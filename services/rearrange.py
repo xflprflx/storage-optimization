@@ -277,6 +277,145 @@ def add_passages(data: dict, g, orient: str, cuts: list[float], gap: float = PAS
     return new, ""
 
 
+def _fits(data: dict, new_rows: list, moved: set, g) -> str:
+    """"" se as fileiras que andaram (`moved`, índices) cabem no imóvel sem bater em outra fileira, em obstáculo nem
+    na referência; senão o motivo."""
+    from services.branch_layout import build
+
+    new = {**data, "rows": new_rows}
+    g2 = build(new, g.bays)
+    L, W = data["L"], data["W"]
+    for a in g2.row_rects:
+        if a[4] not in moved:
+            continue
+        if a[0] < -1e-6 or a[1] < -1e-6 or a[0] + a[2] > L + 1e-6 or a[1] + a[3] > W + 1e-6:
+            return _("não cabe: a fileira {aisle} passaria do limite do imóvel", aisle=new_rows[a[4]]["aisle"])
+        for b in g2.row_rects:
+            if b[4] != a[4] and _overlap(a, b):
+                return _("não cabe: bateria na fileira {aisle}", aisle=new_rows[b[4]]["aisle"])
+        for o in data.get("obstacles") or []:
+            if _overlap(a, (o["x"], o["y"], o["w"], o["d"])):
+                return _("não cabe: bateria no obstáculo {name}", name=o.get("name") or "")
+        ref = data["ref"]
+        if a[0] <= ref["x"] <= a[0] + a[2] and a[1] <= ref["y"] <= a[1] + a[3]:
+            return _("não cabe: cobriria a referência")
+    return ""
+
+
+def resize_aisles(data: dict, g, mins: dict, dflt: str, fixed: Optional[dict] = None,
+                  mode: str = "both") -> tuple[Optional[dict], object]:
+    """Corredores na largura mínima do equipamento que anda neles: as fileiras andam na transversal para que o vão
+    entre cada par de fileiras que se olham seja o mínimo do equipamento (Configurações; o maior entre as duas
+    fileiras). `mode`: "both" (estreita os largos e alarga os estreitos) ou "widen" (só alarga os abaixo do
+    mínimo). As fileiras de cada bloco (fileiras de mesma orientação que se sobrepõem ao longo) andam juntas; a
+    ponta do bloco mais perto da referência fica no lugar (o espaço liberado fica contínuo na outra ponta) — ou a
+    fileira que tem estante de posição fixa.
+    Retorna (nova planta, {"changes", "rows", "bays", "freed"}) ou (None, motivo)."""
+    rows = data["rows"]
+    eq = lambda ri: rows[ri].get("equip") or dflt  # noqa: E731
+    span = {}  # fileira -> (início, fim) ao longo
+    for x, y, w, d, ri in g.row_rects:
+        span[ri] = (x, x + w) if rows[ri]["orient"] == "h" else (y, y + d)
+    ref = data["ref"]
+    shift: dict[int, float] = {}
+    changes = []
+    gaps: list[float] = []
+    fixed_rows = {ri for ri in range(len(rows)) if any((p.bay.aisle, p.bay.bay) in (fixed or {}) for p in _row_parts(g, ri))}
+    for orient in ("h", "v"):
+        k = "y" if orient == "h" else "x"
+        ids = [ri for ri, r in enumerate(rows) if r["orient"] == orient]
+        # blocos: fileiras que se sobrepõem ao longo (de forma transitiva)
+        parent = {ri: ri for ri in ids}
+
+        def find(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        for a_ in ids:
+            for b_ in ids:
+                if a_ < b_ and min(span[a_][1], span[b_][1]) - max(span[a_][0], span[b_][0]) > 1.0:
+                    parent[find(b_)] = find(a_)
+        blocks: dict[int, list] = {}
+        for ri in ids:
+            blocks.setdefault(find(ri), []).append(ri)
+        for members in blocks.values():
+            mset = set(members)
+            sh = {ri: 0.0 for ri in members}
+            pairs = [(i, j, gap) for i, j, gap, _m in g.pairs if i in mset and j in mset and i != j]
+            pairs.sort(key=lambda t: max(rows[t[0]][k], rows[t[1]][k]))
+            for i, j, gap in pairs:
+                need = max(mins[eq(i)], mins[eq(j)])
+                target = need if mode == "both" else max(gap, need)
+                delta = target - gap
+                if abs(delta) < 1.0:
+                    continue
+                near, far = (i, j) if rows[i][k] < rows[j][k] else (j, i)
+                thr = rows[far][k]
+                for ri in members:
+                    if ri != near and rows[ri][k] >= thr - 1.0:
+                        sh[ri] += delta
+                changes.append({"rows": (near, far), "from": gap, "to": target,
+                                "equip": eq(i) if mins[eq(i)] >= mins[eq(j)] else eq(j)})
+            if not any(abs(v) > 1e-6 for v in sh.values()):
+                continue
+            fx = [ri for ri in members if ri in fixed_rows]
+            if fx:
+                vals = {round(sh[ri], 1) for ri in fx}
+                if len(vals) > 1:
+                    return None, _("não cabe: estantes com posição fixa em fileiras que teriam de andar diferente")
+                base = sh[fx[0]]
+            else:  # a ponta do bloco mais perto da referência fica no lugar: tudo encosta nela e o espaço
+                # liberado fica contínuo do outro lado
+                rc = ref["y"] if orient == "h" else ref["x"]
+                lo_r = min(members, key=lambda ri: rows[ri][k])
+                hi_r = max(members, key=lambda ri: rows[ri][k] + rows[ri]["depth"])
+                anchor = lo_r if abs(rows[lo_r][k] - rc) <= abs(rows[hi_r][k] + rows[hi_r]["depth"] - rc) else hi_r
+                base = sh[anchor]
+            for ri in members:
+                shift[ri] = sh[ri] - base
+            old_lo = min(rows[ri][k] for ri in members)
+            old_hi = max(rows[ri][k] + rows[ri]["depth"] for ri in members)
+            new_lo = min(rows[ri][k] + shift[ri] for ri in members)
+            new_hi = max(rows[ri][k] + rows[ri]["depth"] + shift[ri] for ri in members)
+            gaps.append(max(new_lo - old_lo, old_hi - new_hi, 0.0))  # trecho contínuo liberado numa ponta
+    moved = {ri for ri, v in shift.items() if abs(v) > 1e-6}
+    if not moved:
+        return None, (_("todos os corredores já estão na largura mínima do equipamento") if mode == "both"
+                      else _("nenhum corredor está abaixo da largura mínima do equipamento"))
+    new_rows = copy.deepcopy(rows)
+    for ri in moved:
+        k = "y" if rows[ri]["orient"] == "h" else "x"
+        new_rows[ri][k] = round(rows[ri][k] + shift[ri], 1)
+    why = _fits(data, new_rows, moved, g)
+    if why:
+        return None, why
+    # espaço liberado na transversal (soma dos vãos que diminuíram menos os que aumentaram) e fileiras a mais que caberiam
+    nbays = sum(len(_row_parts(g, ri)) for ri in moved)
+    return {**data, "rows": new_rows}, {"changes": changes, "rows": len(moved), "bays": nbays,
+                                        "freed": sum(c["from"] - c["to"] for c in changes),  # soma dos corredores
+                                        "freed_block": max(gaps or [0.0])}  # o maior trecho contínuo numa ponta
+
+
+def extra_rows(data: dict, g, freed: float, mins: dict, dflt: str) -> Optional[dict]:
+    """Estimativa do que cabe no espaço liberado (`freed` = o maior trecho de um bloco, que fica contínuo do lado
+    oposto à fileira que não anda): fileiras duplas (costas com costas) com um corredor do equipamento padrão, da
+    profundidade e do comprimento típicos da planta."""
+    import statistics
+
+    rows = data["rows"]
+    if freed <= 0 or not rows:
+        return None
+    depth = statistics.median(r["depth"] for r in rows)
+    unit = 2 * depth + mins[dflt]
+    n = int(freed // unit)
+    if n <= 0:
+        return {"double": 0, "bays": 0, "unit": unit}
+    per_row = statistics.median([len(_row_parts(g, ri)) for ri in range(len(rows))] or [0])
+    return {"double": n, "bays": int(n * 2 * per_row), "unit": unit}
+
+
 def _nat(v: str):
     from services.layout_service import natural_key
 
@@ -459,6 +598,57 @@ def lateral_delta(db, branch_id: int, wid: Optional[int], g_before, g_after, inf
     return {"sides": len(lost) - len(gained), "pieces": rows, "cost": sum(costs) if costs else None}
 
 
+def _aisle_variants(data: dict, g, fixed, variants: list, measure, door_block) -> None:
+    """Variações "corredores na largura mínima do equipamento" (estreitar e alargar) e "só alargar os abaixo do
+    mínimo" — a 2ª só quando há corredor abaixo do mínimo e ela difere da 1ª."""
+    from services import app_settings
+    from services.branch_layout import EQUIP_LABELS
+
+    mins, dflt = app_settings.aisle_mins(), app_settings.default_equip()
+    rows = data["rows"]
+    done = []
+    for mode, label in (("both", _("Corredores na largura mínima do equipamento")),
+                        ("widen", _("Alargar só os corredores abaixo do mínimo do equipamento"))):
+        new, info = resize_aisles(data, g, mins, dflt, fixed, mode)
+        if new is None:
+            if mode == "both" or info != _("nenhum corredor está abaixo da largura mínima do equipamento"):
+                variants.append({"label": label, "error": info})
+            continue
+        if any(new["rows"] == d["rows"] for d in done):
+            continue  # igual à anterior (todos os ajustes eram para alargar)
+        done.append(new)
+        wv, g_new = measure(new)
+        blocked = door_block(g_new)
+        if blocked:
+            variants.append({"label": label, "error": blocked})
+            continue
+        narrow = [c for c in info["changes"] if c["to"] < c["from"]]
+        wide = [c for c in info["changes"] if c["to"] > c["from"]]
+        what = [_("{n} corredor(es) estreitado(s) e {m} alargado(s); {r} fileira(s) com {b} estante(s) andam na "
+                  "transversal (as estantes vão com o que está nelas).", n=len(narrow), m=len(wide), r=info["rows"],
+                  b=info["bays"])]
+        for c in sorted(info["changes"], key=lambda c: c["to"] - c["from"])[:12]:
+            a, b = c["rows"]
+            what.append(_("Corredor {a} | {b}: {f} m → {t} m ({e})", a=rows[a]["aisle"], b=rows[b]["aisle"],
+                          f=fmt_num(c["from"] / 100, 2), t=fmt_num(c["to"] / 100, 2), e=_(EQUIP_LABELS[c["equip"]])))
+        if len(info["changes"]) > 12:
+            what.append(_("… e mais {n} corredor(es).", n=len(info["changes"]) - 12))
+        extra = None
+        if info["freed"] > 0:
+            what.append(_("Libera {m} m na transversal (somando os corredores).", m=fmt_num(info["freed"] / 100, 1)))
+            extra = extra_rows(data, g, info["freed_block"], mins, dflt)
+            if extra and extra["double"]:
+                what.append(_("Estimativa: no maior trecho liberado ({m} m) cabem {n} fileira(s) dupla(s) a mais com "
+                              "corredor ({e}) — cerca de {b} estante(s) novas, da profundidade e do comprimento "
+                              "típicos da planta.", m=fmt_num(info["freed_block"] / 100, 1), n=extra["double"],
+                              e=_(EQUIP_LABELS[dflt]), b=extra["bays"]))
+        elif info["freed"] < 0:
+            what.append(_("Ocupa mais {m} m na transversal (alargar exige espaço).", m=fmt_num(-info["freed"] / 100, 1)))
+        variants.append({"label": label, "data": new, **wv, "what": what, "aisles": {
+            "narrowed": len(narrow), "widened": len(wide), "rows": info["rows"], "bays": info["bays"],
+            "freed_m": round(info["freed"] / 100, 2), "extra": extra}})
+
+
 def propose_branch(db, branch_id: int, wid: Optional[int], assign: Optional[dict] = None, gap: float = PASSAGE_CM,
                    progress: Optional[Callable] = None, cancelled: Optional[Callable] = None) -> dict:
     """Variações da planta desenhada (passagens transversais, troca de corredores e as duas) medidas pelos pedidos do
@@ -500,7 +690,7 @@ def propose_branch(db, branch_id: int, wid: Optional[int], assign: Optional[dict
         more = _(" e mais {n}", n=len(new) - 1) if len(new) > 1 else ""
         return _("não serve: a porta de {bay} bateria em {what} ao abrir{more}", bay=new[0]["bay"], what=new[0]["hit"], more=more)
 
-    steps = 6
+    steps = 7
     prog(0, steps, _("Medindo a planta atual"))
     w0, g = measure(data)
     base_hits = {dr["bay"] for dr in g.doors if dr["hit"]}
@@ -574,6 +764,9 @@ def propose_branch(db, branch_id: int, wid: Optional[int], assign: Optional[dict
                                                                            "formato já estão na ordem das saídas, ou não há "
                                                                            "corredores de mesmo formato (os corredores com "
                                                                            "estante de posição fixa ficam de fora)")})
+    if not stop():
+        prog(6, steps, _("Testando a largura dos corredores"))
+        _aisle_variants(data, g, fixed, variants, measure, door_block)
     for v in variants:  # passagem no meio de estantes que compartilham a lateral: laterais a mais (peças)
         if v.get("data") is not None and not v.get("current") and not v.get("error"):
             v["laterals"] = lateral_delta(db, branch_id, wid, g, build(v["data"], bays), lat_info)

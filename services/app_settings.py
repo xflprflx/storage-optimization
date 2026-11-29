@@ -22,7 +22,13 @@ DEFAULTS: dict[str, Any] = {"addr_sort": "natural", "addr_zero_eq": False,
                             "sim_batch": 4,  # separação em lote: pedidos por trajeto
                             "sim_bwait": 0,  # lote com horário de liberação: espera máx. para completar o lote (min)
                             # caminhada 3D: velocidade do vídeo (×) e câmera iniciais
-                            "sim_video": 10, "sim_camera": "follow"}
+                            "sim_video": 10, "sim_camera": "follow",
+                            # largura mínima do corredor (cm) por equipamento que anda nele e o equipamento padrão
+                            # (fileira sem equipamento escolhido na planta) — usados na proposta de rearranjo
+                            "aisle_foot": 90.0, "aisle_cart": 120.0, "aisle_jack": 180.0, "aisle_reach": 280.0,
+                            "aisle_forklift": 350.0, "aisle_equip": "cart"}
+EQUIPS = ("foot", "cart", "jack", "reach", "forklift")  # do mais estreito ao mais largo
+AISLE_LIMITS = (40.0, 600.0)  # até o vão máximo entre fileiras que se olham (branch_layout.MAX_AISLE)
 SIM_VIDEO = (1, 2, 5, 10, 20, 50)
 SIM_CAMERAS = ("follow", "fp", "top", "free")
 # limites de cada valor da simulação (mínimo, máximo)
@@ -68,6 +74,16 @@ def sim_times() -> dict[str, float]:
             "t_batch": int(float(get("sim_batch") or 4)), "t_bwait": float(get("sim_bwait") or 0),
             "video": int(get("sim_video")) if get("sim_video") in SIM_VIDEO else 10,
             "camera": get("sim_camera") if get("sim_camera") in SIM_CAMERAS else "follow"}
+
+
+def aisle_mins() -> dict[str, float]:
+    """Largura mínima do corredor (cm) por equipamento: {"foot": 90, …}."""
+    return {k: float(get(f"aisle_{k}")) for k in EQUIPS}
+
+
+def default_equip() -> str:
+    v = get("aisle_equip")
+    return v if v in EQUIPS else "cart"
 
 
 def canon(code: str) -> str:

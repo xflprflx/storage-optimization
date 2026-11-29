@@ -55,6 +55,23 @@
       <div class="form-text">{{ _("Como a câmera acompanha a caminhada ao abrir a simulação.") }}</div>
     </div>
   </div>
+  <hr class="my-4">
+  <h5 id="corredores">{{ _("Largura mínima dos corredores") }}</h5>
+  <div class="form-text mb-2">{{ _("Vão mínimo entre as fileiras que se olham, conforme o equipamento que anda no corredor. Na planta, cada corredor pode ter o seu equipamento; sem escolha, vale o padrão. A proposta de rearranjo usa estes valores para estreitar os corredores largos demais e alargar os estreitos demais.") }}</div>
+  <div class="row g-2 mb-3">
+    {% for key, label in equip_labels.items() %}
+    <div class="col-md-4 col-sm-6">
+      <label class="form-label small mb-0" for="aisle_{{ key }}">{{ _(label) }} (cm)</label>
+      <input class="form-control form-control-sm" type="number" step="5" name="aisle_{{ key }}" id="aisle_{{ key }}" data-u="cm" value="{{ '%g'|format(s['aisle_' ~ key]) }}">
+    </div>
+    {% endfor %}
+    <div class="col-md-4 col-sm-6">
+      <label class="form-label small mb-0" for="aisle_equip">{{ _("Equipamento padrão dos corredores") }}</label>
+      <select class="form-select form-select-sm" name="aisle_equip" id="aisle_equip">
+        {% for key, label in equip_labels.items() %}<option value="{{ key }}" {% if s.aisle_equip == key %}selected{% endif %}>{{ _(label) }}</option>{% endfor %}
+      </select>
+    </div>
+  </div>
   <button class="btn btn-accent"><i class="bi bi-save"></i> {{ _("Salvar") }}</button>
 </div></form>
 {% endblock %}

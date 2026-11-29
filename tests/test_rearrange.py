@@ -190,3 +190,83 @@ def test_site_layout_job_runs_in_background_and_can_be_cancelled(client, project
     assert st["done"]
     res = client.get(base + "/result", follow_redirects=False)
     assert res.status_code in (200, 303)
+
+
+def test_resize_aisles_to_equipment_minimum():
+    """Corredores na largura mínima do equipamento: os de 3 m viram 1,2 m (carrinho), a ponta perto da referência fica
+    no lugar e o espaço liberado fica contínuo na outra ponta; só alargar abre apenas o da empilhadeira; estante fixa
+    ancora o bloco; sem espaço, recusa com o motivo."""
+    from services.rearrange import extra_rows, resize_aisles
+
+    mins = {"foot": 90.0, "cart": 120.0, "jack": 180.0, "reach": 280.0, "forklift": 350.0}
+    bays = _bays()
+    data = clean(auto_layout(bays))
+    g = build(data, bays)
+    assert sorted(gp for _i, _j, gp, _m in g.pairs) == [300.0] * 3
+    new, info = resize_aisles(data, g, mins, "cart")
+    assert new is not None, info
+    g2 = build(new, bays)
+    assert set(g2.placed) == set(g.placed) and sorted(gp for _i, _j, gp, _m in g2.pairs) == [120.0] * 3
+    assert info["freed"] == 540.0 and info["freed_block"] == 540.0 and len(info["changes"]) == 3
+    lo = lambda d: min(r["y"] for r in d["rows"])  # noqa: E731
+    hi = lambda d: max(r["y"] + r["depth"] for r in d["rows"])  # noqa: E731
+    assert hi(new) == hi(data) and lo(new) == lo(data) + 540  # encostou na ponta de baixo (mais perto da referência)
+    ex = extra_rows(data, g, info["freed_block"], mins, "cart")
+    assert ex["double"] == 2 and ex["bays"] > 0  # 540 ÷ (2 × 60 + 120)
+    # já na largura mínima: nada a fazer
+    none, why = resize_aisles(new, g2, mins, "cart")
+    assert none is None and "já estão" in why
+    # só alargar: o corredor A com empilhadeira (3,5 m) abre; os outros ficam
+    wide = clean({**data, "rows": [{**r, "equip": "forklift"} if r["aisle"] == "A" else r for r in data["rows"]]})
+    new_w, info_w = resize_aisles(wide, build(wide, bays), mins, "cart", mode="widen")
+    assert new_w is not None, info_w
+    assert sorted(gp for _i, _j, gp, _m in build(new_w, bays).pairs) == [300.0, 300.0, 350.0]
+    # estante com posição fixa no corredor C: o bloco é ancorado nela
+    fixed = {("C", "01"): ""}
+    new_f, info_f = resize_aisles(data, g, mins, "cart", fixed)
+    assert new_f is not None, info_f
+    yc = {(r["aisle"], r["side"]): r["y"] for r in data["rows"]}
+    yf = {(r["aisle"], r["side"]): r["y"] for r in new_f["rows"]}
+    assert yf[("C", "odd")] == yc[("C", "odd")]
+    # sem espaço para alargar: recusa com o motivo
+    tight = clean({**wide, "W": hi(wide) + 10})
+    none, why = resize_aisles(tight, build(tight, bays), {**mins, "forklift": 600.0}, "forklift", mode="widen")
+    assert none is None and "não cabe" in why
+
+
+def test_branch_rearrange_offers_aisle_width_variant(client, db, seeded):
+    """A proposta de rearranjo da filial traz a variação da largura dos corredores, com o plano de obra."""
+    b, w = seeded["b"], seeded["w"]
+    r = client.post("/layout/plan/rearrange", data={"branch_id": b, "warehouse_id": w})
+    base = re.search(r"const base = '([^']+)'", r.text).group(1)
+    assert not _wait_job(client, base)["error"]
+    token = base.rsplit("/", 1)[1]
+    from services import jobs
+
+    variants = jobs.get(token, jobs.owner_of(token))["res"]["variants"]
+    i, v = next((i, v) for i, v in enumerate(variants) if v["label"] == "Corredores na largura mínima do equipamento")
+    assert not v.get("error") and v["aisles"]["narrowed"] >= 1 and v["aisles"]["freed_m"] > 0
+    assert any("→ 1,20 m" in t for t in v["what"])
+    assert "Corredores na largura mínima" in client.get(base + "/result").text
+    plan = client.get(base + "/workplan", params={"idx": i})
+    assert plan.status_code == 200 and "Planta" in plan.text
+    # equipamento no editor e nas configurações
+    page = client.get(f"/layout/plan?branch_id={b}&warehouse_id={w}").text
+    assert 'id="pEquip"' in page and "Transpaleteira" in page
+    assert 'name="aisle_forklift"' in client.get("/settings").text
+
+
+def test_aisle_settings_save_and_equip_kept_in_plan(client, db):
+    from services import app_settings
+
+    form = {k: str(v) for k, v in app_settings.DEFAULTS.items() if not isinstance(v, bool)}
+    form.update({"aisle_jack": "200", "aisle_equip": "jack", "aisle_reach": "999"})  # 999: fora do limite
+    r = client.post("/settings", data=form, follow_redirects=False)
+    assert "level=warning" in r.headers["location"]
+    assert app_settings.aisle_mins()["jack"] == 200.0 and app_settings.default_equip() == "jack"
+    assert app_settings.aisle_mins()["reach"] == 280.0  # inválido: fica o anterior
+    form.update({"aisle_jack": "180", "aisle_equip": "cart", "aisle_reach": "280"})
+    client.post("/settings", data=form)
+    assert app_settings.default_equip() == "cart"
+    d = clean({"L": 1000, "W": 1000, "rows": [{"aisle": "A", "equip": "reach"}, {"aisle": "B", "equip": "x"}]})
+    assert d["rows"][0]["equip"] == "reach" and "equip" not in d["rows"][1]

@@ -16,7 +16,10 @@ router = APIRouter(prefix="/settings", tags=[N_("Configurações")])
 @router.get("")
 def settings_page(request: Request, db: Session = Depends(get_db)):
     app_settings.load(db)
-    return render(request, "settings.html", s={k: app_settings.get(k) for k in app_settings.DEFAULTS})
+    from services.branch_layout import EQUIP_LABELS
+
+    return render(request, "settings.html", s={k: app_settings.get(k) for k in app_settings.DEFAULTS},
+                  equip_labels=EQUIP_LABELS)
 
 
 @router.post("")
@@ -41,7 +44,18 @@ def settings_save(form: FormData = Depends(form_data), db: Session = Depends(get
         video = 10
     values["sim_video"] = video if video in app_settings.SIM_VIDEO else 10
     values["sim_camera"] = form.get("sim_camera") if form.get("sim_camera") in app_settings.SIM_CAMERAS else "follow"
+    lo, hi = app_settings.AISLE_LIMITS  # largura mínima do corredor por equipamento
+    for e in app_settings.EQUIPS:
+        try:
+            v = parse_decimal(form.get(f"aisle_{e}"))
+        except ValueError:
+            v = None
+        if v is None or not (lo <= float(v) <= hi):
+            bad.append(f"aisle_{e}")
+            continue
+        values[f"aisle_{e}"] = float(v)
+    values["aisle_equip"] = form.get("aisle_equip") if form.get("aisle_equip") in app_settings.EQUIPS else "cart"
     app_settings.save(db, values)
     if bad:
-        return redirect("/settings", _("Configurações salvas, exceto tempos de simulação inválidos (fora dos limites)."), "warning")
+        return redirect("/settings", _("Configurações salvas, exceto valores fora dos limites (tempos de simulação ou largura mínima dos corredores)."), "warning")
     return redirect("/settings", _("Configurações salvas."))

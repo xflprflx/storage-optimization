@@ -101,6 +101,8 @@
           <label class="form-check-label" for="pPush" title="{{ _("Ao mudar a largura, as fileiras depois do vizinho andam junto") }}">{{ _("empurrar as seguintes") }}</label></div></div>
         <div class="col-12"><label class="form-label mb-0" title="{{ _("Mão única: o separador só anda no corredor num sentido (sem contra fluxo)") }}">{{ _("Sentido") }}</label>
           <select class="form-select form-select-sm" id="pFlow"></select></div>
+        <div class="col-12"><label class="form-label mb-0" for="pEquip" title="{{ _("Define a largura mínima do corredor (Configurações) na proposta de rearranjo") }}">{{ _("Equipamento no corredor") }}</label>
+          <select class="form-select form-select-sm" id="pEquip">{% for k, t in equips %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></div>
         <div class="col-12 mt-1"><div class="form-check">
           <input class="form-check-input" type="checkbox" id="pBoth">
           <label class="form-check-label" for="pBoth" title="{{ _("Para estruturas que comportam 2 (ou mais) bins na profundidade e não têm vizinho encostado atrás") }}">
@@ -488,6 +490,8 @@
     $('pFlow').innerHTML = '<option value="">' + _t('Dois sentidos (contra fluxo permitido)') + '<\/option><option value="+">' + _t('Mão única {h}', {h: h ? '→ (X crescente)' : '↓ (Y crescente)'}) + '<\/option><option value="-">' + _t('Mão única {h}', {h: h ? '← (X decrescente)' : '↑ (Y decrescente)'}) + '<\/option>';
     const c = corridorOf(r);
     $('pFlow').value = c && c.flow ? (c.flow > 0 ? '+' : '-') : (r.flow || '');
+    const eq = c ? c.rows.map(id => (byId(id) || {}).equip).find(v => v) : r.equip;  // o corredor tem um equipamento
+    $('pEquip').value = eq || r.equip || '';
     $('pBoth').checked = !!r.both;
     const w = (INFO.warn || []).find(t => t.startsWith(r.aisle + ' '));
     $('pBothInfo').innerHTML = r.both ? (w ? `<span class="text-danger">${esc(w)}</span>` : _t('Cada bin é pega pelo corredor do seu lado: as da frente pela face laranja cheia, as do fundo pela tracejada.')) : '';
@@ -520,6 +524,12 @@
     D.rows.forEach(o => { if (ids.includes(o.id)) o.flow = $('pFlow').value; });
     draw(); props(); changed();
   });
+  $('pEquip').addEventListener('change', () => {
+    if (!sel || sel.kind !== 'row') return;
+    const r = D.rows[sel.i], c = corridorOf(r), ids = c ? c.rows : [r.id], v = $('pEquip').value;
+    D.rows.forEach(o => { if (ids.includes(o.id)) { if (v) o.equip = v; else delete o.equip; } });
+    draw(); props(); changed();
+  });
   const nextId = () => Math.max(0, ...D.rows.map(r => r.id || 0)) + 1;
   $('pBoth').addEventListener('change', () => {
     if (!sel || sel.kind !== 'row') return;
@@ -542,7 +552,7 @@
     if (!sel || sel.kind !== 'row' || !pick.size) return;
     const r = D.rows[sel.i], G = rowGeom(r), h = r.orient === 'h';
     const at = (off) => h ? { x: r.x + off, y: r.y } : { x: r.x, y: r.y + off };
-    const base = { aisle: r.aisle, side: r.side, orient: r.orient, rev: false, face: r.face, depth: r.depth, bay_w: r.bay_w, flow: r.flow || '' };
+    const base = { aisle: r.aisle, side: r.side, orient: r.orient, rev: false, face: r.face, depth: r.depth, bay_w: r.bay_w, flow: r.flow || '', ...(r.equip ? { equip: r.equip } : {}) };
     // trechos contínuos das estantes que ficam (o 1º continua sendo esta fileira; os outros viram fileiras no mesmo lugar)
     const runs = [];
     let cur = null;

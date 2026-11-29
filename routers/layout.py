@@ -119,7 +119,19 @@ def plan_editor(request: Request, branch_id: str = "", warehouse_id: str = "", d
 
     lay = get_layout(db, br.id, wid)
     return render(request, "layout/plan.html", branch=br, wid=wid, wlabel=wlabel, qs=_plan_qs(br, wid), projects=projects,
-                  has_prev=bool(lay is not None and (lay.data or {}).get("_prev")), **lk)
+                  has_prev=bool(lay is not None and (lay.data or {}).get("_prev")), equips=_equip_options(), **lk)
+
+
+def _equip_options() -> list[tuple[str, str]]:
+    """[(chave, texto)] do equipamento do corredor: o padrão das Configurações e cada tipo com a largura mínima."""
+    from services import app_settings
+    from services.branch_layout import EQUIP_LABELS
+    from services.i18n import fmt_num
+
+    mins, dflt = app_settings.aisle_mins(), app_settings.default_equip()
+    out = [("", _("Padrão: {e} (mín. {w} m)", e=_(EQUIP_LABELS[dflt]), w=fmt_num(mins[dflt] / 100, 2)))]
+    out += [(k, _("{e} (mín. {w} m)", e=_(lbl), w=fmt_num(mins[k] / 100, 2))) for k, lbl in EQUIP_LABELS.items()]
+    return out
 
 
 @router.get("/layout/plan/data")

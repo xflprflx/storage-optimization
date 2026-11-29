@@ -668,7 +668,19 @@ pelo **trajeto dos pedidos** do histórico (`services/rearrange.py`). Nada muda 
     e nº de estantes), os de mais saídas vão para as posições mais perto da referência; as estantes mudam de lugar com
     o que está nelas e os endereços não mudam (a lista "A vai para o lugar de B" fica num item recolhível, na
     proposta de rearranjo e na combinada);
-  - as duas juntas (a troca + a melhor passagem).
+  - as duas juntas (a troca + a melhor passagem);
+  - **corredores na largura mínima do equipamento**: cada corredor (duas fileiras que se olham) fica com a largura
+    mínima do equipamento que anda nele — estreita os largos demais e alarga os estreitos demais; as fileiras de cada
+    bloco andam na transversal com as estantes e o que está nelas. A ponta do bloco mais perto da referência fica no
+    lugar (ou a fileira com estante de posição fixa), então o espaço liberado fica contínuo na outra ponta; a tabela
+    mostra cada corredor (de → para, equipamento), os metros liberados e a **estimativa** de fileiras duplas e
+    estantes novas que caberiam nele (profundidade e comprimento típicos da planta). Também **Alargar só os corredores
+    abaixo do mínimo**, quando há algum. Só vale se couber no imóvel sem bater em outra fileira, obstáculo, referência
+    ou porta de giro. O **Plano de obra** da variação lista as estantes que mudam de lugar, com bins e horas.
+  **Equipamento do corredor**: no editor da planta, painel da fileira, *Equipamento no corredor* (a pé, carrinho de
+  separação, transpaleteira, empilhadeira retrátil, empilhadeira contrabalançada) — vale para o corredor todo; sem
+  escolha, o padrão. A largura mínima de cada equipamento e o padrão ficam em **Configurações → Largura mínima dos
+  corredores** (padrões: 0,9 / 1,2 / 1,8 / 2,8 / 3,5 m; de 40 a 600 cm).
   **Aplicar à planta** grava a variação como a planta da filial e guarda a anterior: **Desfazer rearranjo** (na
   planta) volta a ela. Salvar a planta pelo editor descarta a anterior guardada.
 - **Sem saldo nos endereços** (filial nova no sistema, com os produtos atribuídos mas sem estoque lançado): o resultado

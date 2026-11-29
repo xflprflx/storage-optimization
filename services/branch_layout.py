@@ -16,6 +16,8 @@ todos). Cada fileira guarda:
             ou o id da fileira escolhida
     flow    sentido do corredor: "" = dois sentidos (contra fluxo permitido), "+" = só no sentido crescente de X/Y,
             "-" = só no decrescente (mão única)
+    equip   opcional: equipamento que anda no corredor da fileira ("foot", "cart", "jack", "reach", "forklift"); sem
+            ele, o padrão das Configurações. Define a largura mínima do corredor na proposta de rearranjo
     bays    opcional: lista fixa das estantes da fileira, na ordem (plantas geradas do projeto de filial nova)
 A frente de cada estante vem da estrutura cadastrada (Estruturas nas estantes) ou de bay_w.
 
@@ -52,6 +54,9 @@ DEFAULT_BAY_W = 100.0
 DEFAULT_DEPTH = 60.0
 DEFAULT_PITCH = 50.0  # altura de cada nível quando a estante não tem estrutura (cm)
 SIDES = {"odd": N_("ímpares"), "even": "pares", "all": "todas"}
+# equipamento que anda no corredor (a largura mínima de cada um fica nas Configurações)
+EQUIP_LABELS = {"foot": N_("A pé"), "cart": N_("Carrinho de separação"), "jack": N_("Transpaleteira"),
+                "reach": N_("Empilhadeira retrátil"), "forklift": N_("Empilhadeira contrabalançada")}
 
 
 def _num(v, default: float, lo: float = 0.0, hi: float = 1e7) -> float:
@@ -240,6 +245,7 @@ def clean(data: dict) -> dict:
         bl = [str(b).strip().upper()[:20] for b in (r.get("bays") or []) if str(b).strip()][:2000] \
             if isinstance(r.get("bays"), list) else []
         rows.append({"id": r["_id"], "pair": pair, "flow": r.get("flow") if r.get("flow") in ("+", "-") else "",
+                     **({"equip": r["equip"]} if r.get("equip") in EQUIP_LABELS else {}),
                      **({"both": True} if r.get("both") else {}),
                      **({"bays": bl} if bl else {}),
                      "aisle": str(r["aisle"]).strip().upper()[:20],

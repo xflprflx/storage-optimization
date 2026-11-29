@@ -667,6 +667,7 @@
     {# ---- tabela ---- #}
     <form method="post" action="{{ base_url }}/apply" id="applyForm">
       {{ param_hidden() }}
+      <input type="hidden" name="rt" value="{{ run_token or '' }}">
       <div class="card mb-3" data-tour="opt-table">
         <div class="card-header bg-white">
           <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">

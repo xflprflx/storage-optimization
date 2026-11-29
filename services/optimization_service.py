@@ -312,10 +312,12 @@ def _kept_contents(db: Session, r) -> list:
 
 
 def apply(db: Session, location_ids: list[int], prm: Params, only: Optional[set] = None,
-          donors: Optional[list[int]] = None) -> int:
-    """Recalcula (mesmos parâmetros, no escopo todo) e grava as sugestões aplicáveis — todas, ou só as de `only`
-    (com bins existentes, mais os endereços que liberam as bins que eles recebem). Retorna nº de endereços alterados."""
-    results, _x, _x = run(db, location_ids, prm, donors)
+          donors: Optional[list[int]] = None, results: Optional[list] = None) -> int:
+    """Grava as sugestões aplicáveis — todas, ou só as de `only` (com bins existentes, mais os endereços que liberam
+    as bins que eles recebem). `results` = os da rodada mostrada na tela (services/run_store); sem eles, recalcula
+    (mesmos parâmetros, no escopo todo). Retorna nº de endereços alterados."""
+    if results is None:
+        results, _x, _x = run(db, location_ids, prm, donors)
     chosen = None
     if only is not None:
         chosen = inventory_closure(results, only, load_splits(db)) if prm.limit_inventory else set(only)

@@ -439,6 +439,9 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
             except ValueError as exc:
                 ctx["errors"] = [str(exc)]
             else:
+                from services import run_store
+
+                ctx["run_token"] = run_store.save(db, "address", ids, results)  # o Aplicar grava esta rodada
                 status_f = qp.get("status", "")
                 shown = [r for r in results if not status_f or r.status == status_f]
                 sort = qp.get("sort", "status")
@@ -572,13 +575,44 @@ def apply_page(form: FormData = Depends(form_data), db: Session = Depends(get_db
             scope_ids = sorted(only)
     if not scope_ids:
         return redirect(back, _("Nenhum endereço no escopo."), "warning")
+    stored, why = _stored_run(db, form, "address", scope_ids)
+    if why:
+        return redirect(back, why, "warning")
     try:
-        changed = apply_suggestions(db, scope_ids, prm, only, donors)
+        changed = apply_suggestions(db, scope_ids, prm, only, donors, results=stored)
     except ValueError as exc:
         return redirect(back, str(exc), "danger")
+    _drop_run(form)
     extra = (_(" {v} endereço(s) foram junto por liberarem as bins recebidas (bins existentes).", v=changed - len(only))
              if only is not None and changed > len(only) else "")
-    return redirect(back, _("Sugestões aplicadas em {changed} endereço(s).{extra} A análise abaixo já reflete as novas bins.", changed=changed, extra=extra))
+    return redirect(_no_run(back), _("Sugestões aplicadas em {changed} endereço(s).{extra} Clique em Otimizar para ver a análise com as novas bins.", changed=changed, extra=extra))
+
+
+def _stored_run(db: Session, form, kind: str, ids: list[int]):
+    """Resultados da rodada mostrada na tela (token `rt` do formulário): (resultados, "") ou (None, motivo). Sem token
+    (chamada antiga ou externa), (None, ""): o Aplicar recalcula."""
+    from services import run_store
+
+    tok = str(form.get("rt") or "")
+    if not tok:
+        return None, ""
+    e, why = run_store.load(db, tok, kind, ids)
+    return (e["results"], "") if e else (None, why)
+
+
+def _drop_run(form) -> None:
+    from services import run_store
+
+    run_store.drop(str(form.get("rt") or ""))  # aplicada: os dados mudaram, a rodada não vale mais
+
+
+def _no_run(url: str) -> str:
+    """A mesma tela com os mesmos filtros e parâmetros, sem rodar a otimização de novo (o usuário clica Otimizar)."""
+    from urllib.parse import parse_qsl, urlsplit
+
+    u = urlsplit(url)
+    q = [(k, v) for k, v in parse_qsl(u.query, keep_blank_values=True) if k != "run"]
+    return f"{u.path}?{urlencode(q)}"
 
 
 # --------------------------------------------------------------------------- #
@@ -896,6 +930,10 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
             except ValueError as exc:
                 ctx["errors"] = [str(exc)]
             else:
+                from services import run_store
+
+                if not prm.unlimited:  # o Aplicar grava esta rodada (com a posição pela saída, se ligada)
+                    ctx["run_token"] = run_store.save(db, "pool", ids, results)
                 rows_all = [pool_row(p, types, prm.unlimited) for r in results for p in r.plans]
                 status_f = qp.get("status", "")
                 shown = [m for m in rows_all if not status_f or m["status"] == status_f]
@@ -1008,16 +1046,20 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
         only = {s_ for s_ in form.getlist("ids") if s_}
         if not only:
             return redirect(back, _("Nenhum SKU selecionado."), "warning")
+    stored, why = _stored_run(db, form, "pool", ids)
+    if why:
+        return redirect(back, why, "warning")
     try:
-        n, nl, applied = apply_pool(db, ids, prm, basis, only, focus)
+        n, nl, applied = apply_pool(db, ids, prm, basis, only, focus, results=stored)
     except ValueError as exc:
         return redirect(back, str(exc), "danger")
+    _drop_run(form)
     extra = ""
     if only is not None and len(applied) > len(only):
         dep = sorted(applied - only)
         extra = (_(" Foram junto {len} SKU(s) que precisavam sair das bins de destino: ", len=len(dep))
                  + ", ".join(dep[:10]) + ("…" if len(dep) > 10 else "") + ".")
-    return redirect(back, _("Plano aplicado: {n} SKU(s) movimentado(s) em {nl} endereço(s).{extra} A análise abaixo já reflete os novos saldos.", n=n, nl=nl, extra=extra))
+    return redirect(_no_run(back), _("Plano aplicado: {n} SKU(s) movimentado(s) em {nl} endereço(s).{extra} Clique em Otimizar para ver a análise com os novos saldos.", n=n, nl=nl, extra=extra))
 
 
 # --------------------------------------------------------------------------- #

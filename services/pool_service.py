@@ -317,13 +317,15 @@ def _reshape_bins(db: Session, results) -> set:
 
 
 def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str = "stock",
-               only_skus: Optional[set] = None, focus: Optional[set] = None) -> tuple[int, int, set]:
-    """Recalcula o plano e executa: move os saldos entre endereços e grava o conteúdo de cada bin física.
-    As bins não mudam de lugar. `only_skus` = aplicar só esses SKUs (mais os que dependem deles).
-    Retorna (SKUs alterados, endereços tocados, SKUs aplicados)."""
+               only_skus: Optional[set] = None, focus: Optional[set] = None,
+               results: Optional[list] = None) -> tuple[int, int, set]:
+    """Executa o plano: move os saldos entre endereços e grava o conteúdo de cada bin física. As bins não mudam de
+    lugar. `only_skus` = aplicar só esses SKUs (mais os que dependem deles). `results` = os da rodada mostrada na
+    tela (services/run_store); sem eles, recalcula o plano. Retorna (SKUs alterados, endereços tocados, SKUs aplicados)."""
     from services.bin_content_service import refresh_contents, set_contents
 
-    results, locs, _x, _x = run_pool(db, location_ids, prm, basis, focus)
+    if results is None:
+        results, _locs, _x, _x = run_pool(db, location_ids, prm, basis, focus)
     if prm.unlimited:
         raise ValueError(_("Com bins como recurso infinito o plano é só um dimensionamento e não pode ser aplicado."))
     all_skus = {p.sku for r in results for p in r.plans}

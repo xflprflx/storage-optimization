@@ -210,6 +210,13 @@ flowchart TD
     H --> K[Aplicar Alterações no Banco]
 ```
 
+**Aplicar grava o plano da tela, sem rodar de novo** (`services/run_store.py`): cada rodada (Por endereço e Pool) fica
+guardada no servidor, com um token no formulário e o carimbo dos dados (saldos, bins, conteúdo, níveis, cadastros).
+O **Aplicar** grava exatamente esse plano — inclusive no Pool com a posição pela saída, que muda o motor — em alguns
+segundos. Se os dados mudaram depois da rodada, se o escopo é outro ou se a rodada expirou (o servidor guarda as
+últimas 8 por 1 hora), nada é gravado e a tela pede para otimizar de novo. Depois de aplicar, a tela volta com os
+mesmos filtros e parâmetros, **sem rodar a otimização**: clique em **Otimizar** para ver a análise com os dados novos.
+
 ---
 
 ## 4. Packing (Arranjo das Unidades) e Plano de Ação

@@ -221,7 +221,11 @@ Além disso, o Pool não avalia mais todos os endereços para cada SKU: endereç
 pré-seleção dos grupos candidatos de cada SKU intercala listas já ordenadas por tipo de bin em vez de ordenar todos
 os grupos 5 vezes por SKU. O plano da heurística e o modelo do solver são idênticos aos de antes (conferidos em 60 e
 48 cenários). Numa filial sintética de 8.000 SKUs e 12.000 endereços: heurística ~2 min → 1,2 s; com o solver
-(limite de 15 s), 4.000 SKUs 48 s → 13 s e 8.000 SKUs em 18 s.
+(limite de 15 s), 4.000 SKUs 48 s → 13 s e 8.000 SKUs em 18 s. Com a **posição pela saída**, a nota de cada endereço
+é calculada uma vez por SKU e endereço, e a escolha usa o limite inferior exato da nota (peso ABC × facilidade): os
+endereços de cada grupo ficam em baldes por facilidade, e só os que podem vencer são avaliados (com parceiros de
+pedido já posicionados, o grupo é varrido sem ordenar). Tela do Pool com posição pela saída, 8.000 SKUs: 70 s → 4,6 s
+(11,6 s com ~950 pares de afinidade); planos idênticos aos de antes.
 
 **Aplicar grava o plano da tela, sem rodar de novo** (`services/run_store.py`): cada rodada (Por endereço e Pool) fica
 guardada no servidor, com um token no formulário e o carimbo dos dados (saldos, bins, conteúdo, níveis, cadastros).

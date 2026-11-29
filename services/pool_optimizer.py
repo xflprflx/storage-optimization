@@ -474,6 +474,24 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
             groups.setdefault(sg, []).append((addr_l.get(l, ""), loc_order[l], l))
     for h in groups.values():
         heapq.heapify(h)
+    # com a posição pela saída: os endereços de cada grupo também em ordem de facilidade (a nota do endereço nunca é
+    # menor que peso ABC × facilidade — busca com poda, ver a escolha do endereço)
+    sl_geo = (prm.slotting or {}).get("geo") if (prm.slotting and prm.slotting.get("pop") and not prm.unlimited) else None
+    ease_of = (lambda l: sl_geo[l].ease if l in sl_geo else 0.0) if sl_geo is not None else None
+    groups_eb: dict[tuple, dict] = {}  # grupo -> facilidade -> heap [(endereço, ordem, id)]
+    groups_ek: dict[tuple, list] = {}  # grupo -> heap das facilidades distintas
+
+    def e_push(sg, l) -> None:
+        e_ = ease_of(l)
+        eb = groups_eb.setdefault(sg, {})
+        if e_ not in eb:
+            eb[e_] = []
+            heapq.heappush(groups_ek.setdefault(sg, []), e_)
+        heapq.heappush(eb[e_], (addr_l.get(l, ""), loc_order[l], l))
+    if ease_of is not None:
+        for sg, h in groups.items():
+            for _a, _o, l in h:
+                e_push(sg, l)
 
     def take_bin(b) -> None:
         """Tira a bin das livres e atualiza a assinatura do endereço e a contagem do tipo."""
@@ -485,6 +503,8 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
             sig_of[l] = sg
             if sg:
                 heapq.heappush(groups.setdefault(sg, []), (addr_l.get(l, ""), loc_order[l], l))
+                if ease_of is not None:
+                    e_push(sg, l)
 
     only = {"loc": None}  # endereço escolhido para o SKU (quando não pode dividir entre endereços)
 
@@ -595,17 +615,30 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
             continue
         here = set(d.current) | ({d.default_location_id} if d.default_location_id else set())
 
+        sk_w = {"A": 1.0, "B": 0.5}.get(abc.get(d.sku, "C"), 0.0) if sl else 0.0
+        sk_memo: dict = {}
+        # parceiros já posicionados: não dependem do endereço avaliado (calculados uma vez por SKU, salvo se o SKU for
+        # parceiro de si mesmo — aí mudam enquanto ele é alocado)
+        sk_self = bool(sl) and d.sku in partners.get(d.sku, {})
+        sk_near = ([(st, o) for o_, st in partners.get(d.sku, {}).items() for o in placed_locs.get(o_, ()) if o in geo]
+                   if sl and not sk_self else None)
+
         def sk(l) -> float:
             """Nota do endereço para o SKU (posição pela saída): facilidade para os itens A/B (os C não disputam os
             melhores endereços) + força × distância até os parceiros já posicionados."""
             if not sl or l is None or l not in geo:
                 return 0.0
-            w = {"A": 1.0, "B": 0.5}.get(abc.get(d.sku, "C"), 0.0)
-            v = w * geo[l].ease
-            near = [(st, o) for o_, st in partners.get(d.sku, {}).items() for o in placed_locs.get(o_, ()) if o in geo]
+            if not sk_self and l in sk_memo:
+                return sk_memo[l]
+            v = sk_w * geo[l].ease
+            near = sk_near if not sk_self else [(st, o) for o_, st in partners.get(d.sku, {}).items()
+                                                 for o in placed_locs.get(o_, ()) if o in geo]
             if near:
                 v += min(st * geo_dist(geo[l], geo[o]) for st, o in near)
-            return round(v, 1)
+            v = round(v, 1)
+            if not sk_self:
+                sk_memo[l] = v
+            return v
         def skb(b) -> float:
             """Nota do endereço (sk) com tolerância para as irmãs: um compartimento de bin pai já usada vale até 1
             ponto (≈ 1 m de caminhada) a menos — só desempata posições parecidas."""
@@ -780,14 +813,72 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
                     cs = [(cap[t], 1, vol[t], wid[t], 1 if f else 0) for t, fl in sg if cap.get(t, 0) for f in fl]
                     sig_ev[sg] = eval_cs(cs) if cs else None
                 return sig_ev[sg]
-            if sl:  # posição pela saída: a nota varia por endereço — todos entram (a avaliação vem da assinatura)
-                for l, sg in sig_of.items():
-                    if l in special or not sg:
-                        continue
+            if sl:
+                # posição pela saída: num grupo de mesma assinatura, o resto da chave empata e vence o menor
+                # (nota, endereço). A nota nunca é menor que arredondar(peso ABC × facilidade): percorre do mais fácil
+                # e para quando esse limite passa da melhor nota achada (mesma escolha de avaliar todos)
+                slot_custom = any(c in SLOT_CRITERIA for c in custom)
+                has_near = sk_self or bool(sk_near)
+                for sg in list(groups):
                     r = ev_sig(sg)
-                    if r is not None:
-                        ev[l] = (r[0], r[1], 2, r[2], r[3], r[4])
-                        order[l] = loc_order[l]
+                    if r is None or r[0] < need:
+                        continue
+                    best = None
+                    if slot_custom:  # desempate de caminhada/pega do usuário: todos os endereços do grupo entram
+                        for a_, o_, l in groups[sg]:
+                            if sig_of.get(l) == sg and l not in special:
+                                ev[l] = (r[0], r[1], 2, r[2], r[3], r[4])
+                                order[l] = o_
+                        continue
+                    if has_near:  # parceiros já posicionados: a nota depende da distância a eles — varre o grupo
+                        for a_, o_, l in groups[sg]:
+                            if sig_of.get(l) == sg and l not in special:
+                                c_ = (sk(l), a_, o_, l)
+                                if best is None or c_ < best:
+                                    best = c_
+                    elif sk_w == 0:  # nota 0 em todo endereço: vence o de menor endereço
+                        h = groups[sg]
+                        held = []
+                        while h:
+                            a_, o_, l = h[0]
+                            if sig_of.get(l) != sg:
+                                heapq.heappop(h)
+                                continue
+                            if l in special:
+                                held.append(heapq.heappop(h))
+                                continue
+                            best = (0.0, a_, o_, l)
+                            break
+                        for x in held:
+                            heapq.heappush(h, x)
+                    else:  # nota = arredondar(peso × facilidade): das facilidades menores para as maiores
+                        eb, ek = groups_eb.get(sg, {}), groups_ek.get(sg, [])
+                        popped_e = []
+                        while ek:
+                            e_ = ek[0]
+                            if best is not None and round(sk_w * e_, 1) > best[0]:
+                                break
+                            popped_e.append(heapq.heappop(ek))
+                            hb, held = eb[e_], []
+                            while hb:
+                                a_, o_, l = hb[0]
+                                if sig_of.get(l) != sg:
+                                    heapq.heappop(hb)
+                                    continue
+                                if l in special:
+                                    held.append(heapq.heappop(hb))
+                                    continue
+                                c_ = (sk(l), a_, o_, l)
+                                if best is None or c_ < best:
+                                    best = c_
+                                break
+                            for x in held:
+                                heapq.heappush(hb, x)
+                        for e_ in popped_e:
+                            heapq.heappush(ek, e_)
+                    if best is not None:
+                        ev[best[3]] = (r[0], r[1], 2, r[2], r[3], r[4])
+                        order[best[3]] = best[2]
             else:  # sem ela, num grupo de mesma assinatura vence o de menor endereço (o resto da chave empata)
                 for sg, h in groups.items():
                     r = ev_sig(sg)
@@ -831,6 +922,26 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
                     k0 = k
                     k = lambda l: k0(l)[:1] + tuple(slot_c(c, l) if c in SLOT_CRITERIA else comp_l[c](l)  # noqa: E731
                                                    for c in custom) + k0(l)[1:]
+                # a chave começa por critérios que dependem só da avaliação (assinatura): fica só com os endereços
+                # que empatam no melhor valor deles e calcula a nota da posição pela saída apenas nesses (mesmo mínimo)
+                if prm.objective == "min_moves":
+                    pf = lambda l: (ev[l][2], ev[l][1], ev[l][5])  # noqa: E731
+                elif prm.objective == "min_volume":
+                    pf = lambda l: (round(ev[l][3], 3), ev[l][5], ev[l][1])  # noqa: E731
+                elif prm.objective == "min_width":
+                    pf = lambda l: (round(ev[l][4], 3), ev[l][5], ev[l][1])  # noqa: E731
+                elif prm.objective == "min_cost":
+                    pf = lambda l: (ev[l][1], round(ev[l][3], 3), ev[l][5])  # noqa: E731
+                elif prm.objective in SLOT_OBJECTIVES:
+                    pf = None
+                else:
+                    pf = lambda l: (ev[l][1], ev[l][5])  # noqa: E731
+                if pf is not None and custom:
+                    pf0 = pf
+                    pf = lambda l: pf0(l)[:1]  # noqa: E731 (os desempates do usuário vêm logo depois do 1º critério)
+                if pf is not None and len(ok_locs) > 1:
+                    best = min(pf(l) for l in ok_locs)
+                    ok_locs = [l for l in ok_locs if pf(l) == best]
                 only["loc"] = min(ok_locs, key=k)
         if prm.objective == "min_moves" and not prm.unlimited:
             # mínimo de movimentações: o que já está numa bin fica nela (até a capacidade física da bin)

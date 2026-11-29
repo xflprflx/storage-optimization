@@ -42,7 +42,11 @@ templates.env.globals["sim_times"] = _sim_times  # tempos padrão da simulação
 # --------------------------------------------------------------------------- #
 def fmt_dec(value: Any, places: Optional[int] = None) -> str:
     """Formata Decimal no padrão do idioma atual (pt-BR: 1.234,5), removendo zeros à direita. Aceita também
-    número em texto (como foi digitado no formulário, ex.: "7,5")."""
+    número em texto (como foi digitado no formulário, ex.: "7,5"). Sem valor (None ou indefinido no template): "—"."""
+    from jinja2 import Undefined
+
+    if value is None or isinstance(value, Undefined):
+        return "—"
     if isinstance(value, str):
         from services.file_reader import parse_decimal
         try:

@@ -3677,6 +3677,7 @@
 "Recomposição na variação: {label}": "Neuzusammensetzung in der Variante: {label}",
 "Recurso infinito": "Unbegrenzte Ressource",
 "Recurso infinito é só dimensionamento": "Unbegrenzte Ressource ist nur Dimensionierung",
+"Recurso infinito: as bins novas do plano ainda não têm endereço, então o depois da posição pela saída não é medido (só o hoje). Para comparar, use bins existentes.": "Unbegrenzte Ressource: Die neuen Behälter des Plans haben noch keinen Lagerplatz, daher wird das Danach der Platzierung nach Abgang nicht gemessen (nur das Heute). Zum Vergleichen vorhandene Behälter verwenden.",
 "Recurso infinito: mesmo sem limite de quantidade, o plano cabe nas bins que já existem no escopo.": "Unbegrenzte Ressource: Auch ohne Mengenbegrenzung passt der Plan in die bereits im Umfang vorhandenen Behälter.",
 "Recurso infinito: o plano pode usar bins que não existem hoje no escopo (providencie as bins a mais antes de executar; veja Bins por tipo).": "Unbegrenzte Ressource: Der Plan kann Behälter verwenden, die heute im Umfang nicht vorhanden sind (beschaffen Sie die zusätzlichen Behälter vor der Ausführung; siehe Behälter nach Typ).",
 "Recurso infinito: o plano usa bins que não existem no escopo — ": "Unbegrenzte Ressource: Der Plan nutzt Behälter, die im Umfang nicht vorhanden sind — ",

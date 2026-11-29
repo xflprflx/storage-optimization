@@ -3677,6 +3677,7 @@
 "Recomposição na variação: {label}": "Recomposición en la variación: {label}",
 "Recurso infinito": "Recurso infinito",
 "Recurso infinito é só dimensionamento": "Recurso infinito es solo dimensionamiento",
+"Recurso infinito: as bins novas do plano ainda não têm endereço, então o depois da posição pela saída não é medido (só o hoje). Para comparar, use bins existentes.": "Recurso infinito: los bins nuevos del plan aún no tienen ubicación, así que el después de la posición por salida no se mide (solo el hoy). Para comparar, use bins existentes.",
 "Recurso infinito: mesmo sem limite de quantidade, o plano cabe nas bins que já existem no escopo.": "Recurso infinito: incluso sin límite de cantidad, el plan cabe en los bins que ya existen en el alcance.",
 "Recurso infinito: o plano pode usar bins que não existem hoje no escopo (providencie as bins a mais antes de executar; veja Bins por tipo).": "Recurso infinito: el plan puede usar bins que hoy no existen en el alcance (consiga los bins adicionales antes de ejecutar; vea Bins por tipo).",
 "Recurso infinito: o plano usa bins que não existem no escopo — ": "Recurso infinito: el plan usa bins que no existen en el alcance — ",

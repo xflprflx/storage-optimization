@@ -3677,6 +3677,7 @@
 "Recomposição na variação: {label}": "Recomposition in variation: {label}",
 "Recurso infinito": "Unlimited resource",
 "Recurso infinito é só dimensionamento": "Unlimited resource is sizing only",
+"Recurso infinito: as bins novas do plano ainda não têm endereço, então o depois da posição pela saída não é medido (só o hoje). Para comparar, use bins existentes.": "Unlimited resources: the plan's new bins have no location yet, so the after of the slotting is not measured (only today). To compare, use existing bins.",
 "Recurso infinito: mesmo sem limite de quantidade, o plano cabe nas bins que já existem no escopo.": "Unlimited resource: even with no quantity limit, the plan fits in the bins that already exist in scope.",
 "Recurso infinito: o plano pode usar bins que não existem hoje no escopo (providencie as bins a mais antes de executar; veja Bins por tipo).": "Unlimited resource: the plan may use bins that do not exist in scope today (get the extra bins before executing; see Bins by type).",
 "Recurso infinito: o plano usa bins que não existem no escopo — ": "Unlimited resource: the plan uses bins that do not exist in scope — ",

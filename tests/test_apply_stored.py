@@ -138,3 +138,17 @@ def test_stored_run_is_valid_right_after_the_page(client, db, small):
         data = _form(client.get(url, params=q).text, action)
         e, why = run_store.load(db, data["rt"][0], kind, small["ids"])
         assert e is not None, why
+
+
+def test_pool_unlimited_with_slotting_renders(client, seeded):
+    """Pool com recurso infinito e posição pela saída: as bins novas não têm endereço, o "depois" fica vazio — a tela
+    mostra "—" e o aviso, sem erro (antes: 500 ao formatar a zona de ouro)."""
+    q = {"run": "1", "branch_id": seeded["b"], "warehouse_id": seeded["w"], "focus": "1", "bins_mode": "unlimited",
+         "bin_source": "any", "basis": "max", "objective": "max_fill", "engine": "or", "tl_unlimited": "1", "slot": "1",
+         "slot_metric": "lines", "slot_aisle_m": "3", "slot_bay_m": "1", "slot_golden_m": "5", "slot_v": "1",
+         "slot_gold_s": "1", "slot_batch": "4", "slot_release": "1", "slot_bwait": "1", "slot_rows": "1", "slot_serp": "1",
+         "slot_aff": "1", "slot_rearr": "1", "fill_limit": "85", "growth": "0", "geometry": "1", "rotation": "any",
+         "single_type": "1", "recomp": "1", "recomp_pieces": "unlimited", "recomp_min": "1"}
+    r = client.get("/optimization/pool", params=q)
+    assert r.status_code == 200, r.text[-2000:]
+    assert "Recurso infinito: as bins novas do plano ainda não têm endereço" in r.text

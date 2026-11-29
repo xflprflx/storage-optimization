@@ -3677,6 +3677,7 @@
 "Recomposição na variação: {label}": "Recomposition dans la variante : {label}",
 "Recurso infinito": "Ressource illimitée",
 "Recurso infinito é só dimensionamento": "La ressource illimitée n'est qu'un dimensionnement",
+"Recurso infinito: as bins novas do plano ainda não têm endereço, então o depois da posição pela saída não é medido (só o hoje). Para comparar, use bins existentes.": "Ressource illimitée : les nouveaux bacs du plan n'ont pas encore d'emplacement, donc l'après du placement par sortie n'est pas mesuré (seulement l'actuel). Pour comparer, utilisez les bacs existants.",
 "Recurso infinito: mesmo sem limite de quantidade, o plano cabe nas bins que já existem no escopo.": "Ressource illimitée : même sans limite de quantité, le plan tient dans les bacs qui existent déjà dans le périmètre.",
 "Recurso infinito: o plano pode usar bins que não existem hoje no escopo (providencie as bins a mais antes de executar; veja Bins por tipo).": "Ressource illimitée : le plan peut utiliser des bacs qui n'existent pas aujourd'hui dans le périmètre (procurez-vous les bacs supplémentaires avant d'exécuter ; voir Bacs par type).",
 "Recurso infinito: o plano usa bins que não existem no escopo — ": "Ressource illimitée : le plan utilise des bacs qui n'existent pas dans le périmètre — ",

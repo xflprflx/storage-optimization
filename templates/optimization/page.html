@@ -459,11 +459,12 @@
             {% if b is not none and c is not none %}{% set dl = c - b %}<div class="{{ ('text-success' if (dl < 0) == better_low else 'text-danger') if dl|abs > 0.05 else 'text-muted' }}">{{ '+' if dl > 0 }}{{ dl|dec(1) }}{{ unit }}</div>{% endif %}
             {% if hint %}<div class="text-muted" style="font-size:.72rem">{{ hint }}</div>{% endif %}</div></div>
           {% endmacro %}
-          {{ cmp(_('Caminhada média por saída'), a.get('avg_dist'), z.get('avg_dist'), ' m', true, _('ponderada pela popularidade; ao acaso: ') ~ (z.random_dist|dec(1) if z.random_dist is not none else '—') ~ ' m') }}
+          {{ cmp(_('Caminhada média por saída'), a.get('avg_dist'), z.get('avg_dist'), ' m', true, _('ponderada pela popularidade; ao acaso: ') ~ (z.get('random_dist')|dec(1)) ~ ' m') }}
           {% if a.get('avg_dist') is not none and z.get('avg_dist') is not none %}{% set sv = [params.slot_v|float(1.0), 0.05]|max %}{% set sg = params.slot_gold_s|float(5.0) %}{{ cmp(_('Tempo estimado por saída'), a.avg_dist / sv + ((1 - a.golden_picks / 100) * sg if a.get('golden_picks') is not none else 0), z.avg_dist / sv + ((1 - z.golden_picks / 100) * sg if z.get('golden_picks') is not none else 0), ' s', true, _('caminhada ÷ ') ~ (sv|dec(1)) ~ ' m/s + ' ~ (sg|dec(0)) ~ _(' s por item fora da zona de ouro')) }}{% endif %}
-          {% if a.get('golden_picks') is not none %}{{ cmp(_('Saídas na zona de ouro da pega'), a.golden_picks, z.golden_picks, '%', false, _('altura ergonômica · tem ') ~ (z.golden_positions|dec(0)) ~ _('% das posições usadas')) }}{% endif %}
-          {% if a.get('walk_picks') is not none %}{{ cmp(_('Saídas na zona de ouro da caminhada'), a.walk_picks, z.walk_picks, '%', false, _('até ') ~ (slot.info.spec.walk_limit|dec(1)) ~ _(' m da referência') ~ ((_(' · nas duas: ') ~ (a.both_picks|dec(0)) ~ '% → ' ~ (z.both_picks|dec(0)) ~ '%') if a.get('both_picks') is not none else '')) }}{% endif %}
+          {% if a.get('golden_picks') is not none %}{{ cmp(_('Saídas na zona de ouro da pega'), a.golden_picks, z.get('golden_picks'), '%', false, _('altura ergonômica · tem ') ~ (z.get('golden_positions')|dec(0)) ~ _('% das posições usadas')) }}{% endif %}
+          {% if a.get('walk_picks') is not none %}{{ cmp(_('Saídas na zona de ouro da caminhada'), a.walk_picks, z.get('walk_picks'), '%', false, _('até ') ~ (slot.info.spec.walk_limit|dec(1)) ~ _(' m da referência') ~ ((_(' · nas duas: ') ~ (a.both_picks|dec(0)) ~ '% → ' ~ (z.get('both_picks')|dec(0)) ~ '%') if a.get('both_picks') is not none else '')) }}{% endif %}
           {% if a.get('pairs_avg') is not none or z.get('pairs_avg') is not none %}{{ cmp(_('Itens que saem juntos'), a.get('pairs_avg'), z.get('pairs_avg'), ' m', true, _('distância entre os pares mais frequentes')) }}{% endif %}
+          {% if POOL and unlimited %}<div class="col-12 text-muted"><i class="bi bi-info-circle"></i> {{ _("Recurso infinito: as bins novas do plano ainda não têm endereço, então o depois da posição pela saída não é medido (só o hoje). Para comparar, use bins existentes.") }}</div>{% endif %}
           {% if not POOL %}<div class="col-md-3 col-6"><div class="border rounded p-2 h-100"><div class="text-muted">{{ _("Trocas sugeridas") }}</div>
             <div class="fs-6 fw-semibold">{{ _h("{n_pairs} troca(s)", n_pairs=(slot.n_pairs)) }}</div><div class="text-muted" style="font-size:.72rem">{{ _h("{swaps} SKUs mudam · entre {mono} endereços com 1 SKU e as mesmas bins de outros ({groups} grupos) · só quando o mais procurado ganha {v} m ou mais", swaps=(slot.swaps|length), mono=(slot.mono), groups=(slot.groups), v=([2, 2 * (slot.info.spec.bay_m)]|max|dec(1))) }}</div></div></div>{% endif %}
         </div>
@@ -610,9 +611,9 @@
         </details>
         {% endif %}
         {% if z.get('pairs') %}
-        <details class="mt-2"><summary>{{ _h("Pares que mais saem juntos ({pairs})", pairs=(z.pairs|length)) }}</summary>
+        <details class="mt-2"><summary>{{ _h("Pares que mais saem juntos ({pairs})", pairs=(z.get('pairs') or [])|length) }}</summary>
           <table class="table table-sm w-auto mb-0 mt-1" data-no-resize><thead><tr><th>SKU</th><th>SKU</th><th class="text-end">{{ _("Pedidos juntos") }}</th><th class="text-end">{{ _h("Distância {v}", v=(_('no plano') if POOL else _('com as trocas'))) }}</th></tr></thead>
-            <tbody>{% for x in z.pairs %}<tr><td class="mono">{{ x.a }}</td><td class="mono">{{ x.b }}</td><td class="text-end">{{ x.count }}</td><td class="text-end">{{ x.dist|dec(1) }} m</td></tr>{% endfor %}</tbody></table>
+            <tbody>{% for x in z.get('pairs') or [] %}<tr><td class="mono">{{ x.a }}</td><td class="mono">{{ x.b }}</td><td class="text-end">{{ x.count }}</td><td class="text-end">{{ x.dist|dec(1) }} m</td></tr>{% endfor %}</tbody></table>
         </details>
         {% endif %}
       </div>

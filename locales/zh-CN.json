@@ -3677,6 +3677,7 @@
 "Recomposição na variação: {label}": "变体中的重组：{label}",
 "Recurso infinito": "无限资源",
 "Recurso infinito é só dimensionamento": "无限资源仅用于测算",
+"Recurso infinito: as bins novas do plano ainda não têm endereço, então o depois da posição pela saída não é medido (só o hoje). Para comparar, use bins existentes.": "无限资源：方案中的新料箱尚无库位，因此不测量按出库定位的“之后”（只显示当前）。如需比较，请使用现有料箱。",
 "Recurso infinito: mesmo sem limite de quantidade, o plano cabe nas bins que já existem no escopo.": "无限资源：即使不限数量，方案也能放入范围内已有的料箱。",
 "Recurso infinito: o plano pode usar bins que não existem hoje no escopo (providencie as bins a mais antes de executar; veja Bins por tipo).": "无限资源：方案可使用范围内当前不存在的料箱（执行前请备好额外料箱；见“按类型统计料箱”）。",
 "Recurso infinito: o plano usa bins que não existem no escopo — ": "无限资源：方案使用了范围内不存在的料箱 — ",

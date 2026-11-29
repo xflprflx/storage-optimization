@@ -269,6 +269,40 @@ def pool_closure(results, skus) -> set:
     return need
 
 
+def pool_blocked(results) -> tuple[set, dict]:
+    """(SKUs aplicáveis, {SKU bloqueado: (motivo, SKU de que depende)}). Bloqueados: os SKUs com falta de bin
+    ("short") e os que dependem deles ("dep": vão para uma bin de onde um bloqueado precisaria sair — a mesma regra
+    de pool_closure). Os aplicáveis não dependem de nenhum bloqueado: aplicá-los nunca puxa um SKU com falta."""
+    plans = {p.sku: p for r in results for p in r.plans}
+    rev: dict[str, set] = {}  # o -> SKUs que precisam que o saia das bins
+    for s_, p in plans.items():
+        for b, _n in p.allocations:
+            for o, q in b.orig.items():
+                if o == s_ or o not in plans:
+                    continue
+                if plans[o].physical_after.get(b.id, 0) < q - 1e-9:
+                    rev.setdefault(o, set()).add(s_)
+    blocked: dict = {s_: ("short", None) for s_, p in plans.items() if p.shortage}
+    stack = list(blocked)
+    while stack:
+        o = stack.pop()
+        for s_ in sorted(rev.get(o, ())):
+            if s_ not in blocked:
+                blocked[s_] = ("dep", o)
+                stack.append(s_)
+    return set(plans) - set(blocked), blocked
+
+
+def short_reasons(results, skus) -> str:
+    """Os SKUs com falta agrupados pelo motivo (a observação do plano): "motivo: A, B, C; outro: D"."""
+    plans = {p.sku: p for r in results for p in r.plans}
+    by: dict[str, list] = {}
+    for s_ in sorted(skus):
+        p = plans.get(s_)
+        by.setdefault((p.note if p is not None and p.note else _("faltam bins no escopo")).rstrip("."), []).append(s_)
+    return "; ".join(f"{k}: " + ", ".join(v[:8]) + ("…" if len(v) > 8 else "") for k, v in by.items())
+
+
 def _reshape_bins(db: Session, results) -> set:
     """Grava as bins que mudam de forma (bin pai <-> compartimentos) e renumera as bins dos endereços tocados como o
     cadastro numera. Retorna os endereços tocados."""
@@ -318,10 +352,12 @@ def _reshape_bins(db: Session, results) -> set:
 
 def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str = "stock",
                only_skus: Optional[set] = None, focus: Optional[set] = None,
-               results: Optional[list] = None) -> tuple[int, int, set]:
+               results: Optional[list] = None, complete_only: bool = False) -> tuple[int, int, set, dict]:
     """Executa o plano: move os saldos entre endereços e grava o conteúdo de cada bin física. As bins não mudam de
     lugar. `only_skus` = aplicar só esses SKUs (mais os que dependem deles). `results` = os da rodada mostrada na
-    tela (services/run_store); sem eles, recalcula o plano. Retorna (SKUs alterados, endereços tocados, SKUs aplicados)."""
+    tela (services/run_store); sem eles, recalcula o plano. `complete_only`: aplica só os SKUs completos (deixa de fora
+    os com falta de bin e os que dependem deles). Retorna (SKUs alterados, endereços tocados, SKUs aplicados,
+    {SKU deixado de fora: (motivo, SKU de que depende)})."""
     from services.bin_content_service import refresh_contents, set_contents
 
     if results is None:
@@ -329,6 +365,16 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     if prm.unlimited:
         raise ValueError(_("Com bins como recurso infinito o plano é só um dimensionamento e não pode ser aplicado."))
     all_skus = {p.sku for r in results for p in r.plans}
+    left_out: dict = {}
+    if complete_only:
+        good, left_out = pool_blocked(results)
+        if not left_out:
+            only_skus = None  # nada com falta: é o plano inteiro
+        elif not good:
+            raise ValueError(_("Nenhum SKU completo para aplicar: todos têm falta de bin ou dependem de um que tem ({why}).",
+                               why=short_reasons(results, [s_ for s_, (k, _o) in left_out.items() if k == "short"])))
+        else:
+            only_skus = (only_skus & good) if only_skus is not None else good
     applied = all_skus if only_skus is None else pool_closure(results, only_skus)
     if only_skus is not None:  # fracionar/juntar: os produtos que estavam nas bins que mudam de forma vão junto
         applied |= {s for r in results for op in (r.reshape or []) for b in op["removed"] for s in b.orig
@@ -338,10 +384,13 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     if not applied:
         raise ValueError(_("Nenhum SKU selecionado."))
     short = sorted(p.sku for r in results for p in r.plans if p.sku in applied and p.shortage)
+    if short and complete_only:  # só pela mudança de forma das bins (fracionar/juntar), que vale para o plano todo
+        raise ValueError(_("Não dá para aplicar só os completos: a mudança de forma das bins (fracionar/juntar) envolve "
+                           "SKUs sem bin ({skus}). Nada foi alterado.", skus=", ".join(short[:8])))
     if short:
-        raise ValueError(_("O plano está incompleto (faltam bins para ") + ", ".join(short[:8])
-                         + ("…" if len(short) > 8 else "") + _(") — nada foi alterado. "
-                         "Amplie o escopo, mude o objetivo ou cadastre mais bins."))
+        raise ValueError(_("O plano está incompleto — nada foi alterado. {n} SKU(s) sem bin: {why}. Use \"Aplicar só os "
+                           "completos\" para aplicar o resto, ou amplie o escopo, mude o objetivo ou cadastre mais bins.",
+                           n=len(short), why=short_reasons(results, short)))
     pid_of = {p.sku: p.product_id for r in results for p in r.plans}
     orphan_keys = {(sku, b.id) for r in results for sku, _l, b, _q in (r.orphans or []) if b is not None}
     for r in results:  # produtos fora do foco: continuam nas bins de hoje
@@ -421,4 +470,4 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
         if err:
             refresh_contents(db, [l], force=True)
     db.commit()
-    return changed, len({l for l in touched_locs | set(applied_entries) if l}), applied
+    return changed, len({l for l in touched_locs | set(applied_entries) if l}), applied, left_out

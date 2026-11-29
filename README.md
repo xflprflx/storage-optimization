@@ -210,6 +210,13 @@ flowchart TD
     H --> K[Aplicar Alterações no Banco]
 ```
 
+**Pool com SKUs sem bin:** **Aplicar todos** não grava nada quando algum SKU ficou sem bin (os SKUs trocam de
+endereço em cadeia: aplicar só parte sem cuidado deixaria unidades sem bin) — a mensagem lista os SKUs sem bin
+agrupados pelo motivo. **Aplicar só os completos** (aparece quando há falta) grava o resto: deixa de fora os SKUs sem
+bin e os que dependem deles — os que iriam para uma bin de onde um SKU sem bin teria de sair, e assim por diante — e
+a mensagem diz quem ficou de fora. Se a mudança de forma das bins (fracionar/juntar compartimentos) envolver um SKU
+sem bin, nada é gravado.
+
 **Desempenho do motor de pesquisa operacional (Por endereço):** para montar as opções de cada endereço, o motor
 simula o endereço sobre o uso dos níveis da filial; essa simulação usa uma cópia que só duplica os níveis que o
 endereço mexe (antes, a filial inteira era copiada a cada endereço — numa filial de 3.200 endereços, 73 dos 93 s da

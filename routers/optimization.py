@@ -997,6 +997,14 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                     counts[m["status"]] = counts.get(m["status"], 0) + 1
                 chips = [(k, lbl, cls, counts[k]) for k, (lbl, cls) in POOL_STATUS.items() if counts.get(k)]
                 shortage = any(r.shortage for r in results)
+                n_complete, n_blocked = 0, 0
+                if shortage and not prm.unlimited:  # "Aplicar só os completos": SKUs que andam e não dependem de um sem bin
+                    from services.pool_service import pool_blocked
+
+                    good, blocked_ = pool_blocked(results)
+                    n_complete = sum(1 for m in rows_all if m["status"] == "mover" and m["sku"] in good)
+                    n_blocked = len(blocked_)
+                ctx.update(n_complete=n_complete, n_blocked=n_blocked)
                 ctx.update(results=results, rows=page_rows, by_type=by_type, packs=packs, phys=phys,
                            n_shown=len(shown), n_total=len(rows_all), page_no=page, pages=pages, sort=sort,
                            sort_dir="desc" if desc else "asc", status_filter=status_f, chips=chips, kpis=kpis,
@@ -1042,6 +1050,7 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
     if not ids:
         return redirect(back, _("Nenhum endereço no escopo."), "warning")
     only = None
+    complete = form.get("scope") == "complete"  # só os SKUs completos (deixa de fora os sem bin e os que dependem deles)
     if form.get("scope") == "selected":
         only = {s_ for s_ in form.getlist("ids") if s_}
         if not only:
@@ -1050,7 +1059,7 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
     if why:
         return redirect(back, why, "warning")
     try:
-        n, nl, applied = apply_pool(db, ids, prm, basis, only, focus, results=stored)
+        n, nl, applied, left_out = apply_pool(db, ids, prm, basis, only, focus, results=stored, complete_only=complete)
     except ValueError as exc:
         return redirect(back, str(exc), "danger")
     _drop_run(form)
@@ -1059,6 +1068,14 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
         dep = sorted(applied - only)
         extra = (_(" Foram junto {len} SKU(s) que precisavam sair das bins de destino: ", len=len(dep))
                  + ", ".join(dep[:10]) + ("…" if len(dep) > 10 else "") + ".")
+    if left_out:
+        sh = sorted(s_ for s_, (k, _o) in left_out.items() if k == "short")
+        dp = sorted(s_ for s_, (k, _o) in left_out.items() if k == "dep")
+        extra += _(" Ficaram de fora {n} SKU(s) sem bin ({skus})", n=len(sh), skus=", ".join(sh[:8]) + ("…" if len(sh) > 8 else ""))
+        if dp:
+            extra += _(" e {n} que dependem deles — iriam para bins de onde eles teriam de sair ({skus})", n=len(dp),
+                       skus=", ".join(dp[:8]) + ("…" if len(dp) > 8 else ""))
+        extra += "."
     return redirect(_no_run(back), _("Plano aplicado: {n} SKU(s) movimentado(s) em {nl} endereço(s).{extra} Clique em Otimizar para ver a análise com os novos saldos.", n=n, nl=nl, extra=extra))
 
 

@@ -642,7 +642,7 @@
       {% if tot.no_dims %}<div class="alert alert-secondary py-2 small">{{ _h("<b>{no_dims} SKU(s) sem dimensões</b> ficam onde estão e as bins dos seus endereços não entram no pool: {v}", no_dims=(tot.no_dims|length), v=(tot.no_dims[:15]|join(', '))) }}{% if tot.no_dims|length > 15 %}…{% endif %}</div>{% endif %}
       {% if shortage %}<div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle"></i>
         {% if unlimited %}{{ _("Alguns SKUs não cabem em nenhum tipo de bin permitido (situação \"Sem bin\").") }}
-        {% else %}{{ _("Faltam bins para alguns SKUs (situação \"Sem bin\"): esses SKUs não podem ser aplicados — amplie o escopo, mude o objetivo, cadastre mais bins ou simule com \"Recurso infinito\".") }}{% endif %}</div>{% endif %}
+        {% else %}{{ _("Faltam bins para alguns SKUs (situação \"Sem bin\"): eles não podem ser aplicados. Use \"Aplicar só os completos\" para aplicar o resto (ficam de fora os sem bin e os que dependem deles), ou amplie o escopo, mude o objetivo, cadastre mais bins ou simule com \"Recurso infinito\".") }}{% if n_blocked %} {{ _h("Ficariam de fora: {n} SKU(s).", n=n_blocked) }}{% endif %}{% endif %}</div>{% endif %}
     {% endif %}
 
     {# ---- bins por tipo (mesmo quadro nos dois modos) ---- #}
@@ -681,6 +681,7 @@
                 <a class="btn btn-outline-danger" href="{{ base_url }}/plan.pdf?{{ request.url.query }}" title="{{ _("Exportar para PDF") }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
               </div>
               <button class="btn btn-sm btn-outline-primary" name="scope" value="selected" id="applySel" {% if not can_apply %}disabled{% endif %}><i class="bi bi-check2-square"></i> {{ _("Aplicar selecionados") }}</button>
+              {% if POOL and shortage and can_apply %}<button class="btn btn-sm btn-success" name="scope" value="complete" id="applyComplete" {% if not n_complete %}disabled{% endif %} title="{{ _("Aplica os SKUs que têm bin e não dependem de um SKU sem bin; deixa de fora os {n} restantes", n=n_blocked) }}"><i class="bi bi-check2-circle"></i> {{ _h("Aplicar só os completos ({n})", n=n_complete) }}</button>{% endif %}
               <button class="btn btn-sm btn-accent" name="scope" value="all" id="applyAll" {% if not can_apply or not n_applicable %}disabled{% endif %}><i class="bi bi-check2-all"></i> {{ _h("Aplicar todos ({n_applicable})", n_applicable=(n_applicable)) }}</button>
             </div>
           </div>
@@ -824,7 +825,10 @@
     if (!confirm(msg)) e.preventDefault();
   });
   document.getElementById('applyAll').addEventListener('click', e => {
-    if (!confirm(_t('Aplicar TODO o plano do escopo analisado (recalculado com os mesmos parâmetros)?'))) e.preventDefault();
+    if (!confirm(_t('Aplicar TODO o plano mostrado na tela?'))) e.preventDefault();
+  });
+  document.getElementById('applyComplete')?.addEventListener('click', e => {
+    if (!confirm(_t('Aplicar só os SKUs completos? Os SKUs sem bin e os que dependem deles ficam como estão.'))) e.preventDefault();
   });
 })();
 </script>

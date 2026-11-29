@@ -486,11 +486,23 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
         for t_ in locs_by_type:
             locs_by_type[t_].sort(key=far_ease)
 
+    # o conteúdo original das bins não muda no laço: onde cada SKU está e o endereço de cada local, calculados uma
+    # vez (antes, varridos no pool inteiro para cada SKU e cada endereço candidato)
+    orig_bins_of: dict[str, list] = {}
+    for b in bins:
+        for s_ in b.orig:
+            orig_bins_of.setdefault(s_, []).append(b)
+    orig_locs_of: dict[str, set] = {}
+    for b in pool:
+        for s_ in b.orig:
+            orig_locs_of.setdefault(s_, set()).add(b.location_id)
+    addr_of = {b.location_id: b.address for b in pool}
+
     for d in order:
         need = int(math.ceil(d.qty * (1 + prm.growth) - EPS)) if d.qty > 0 else 0
         plan = SkuPlan(d.sku, d.product_id, d.qty, need, dict(d.current), spread=prm.objective != "min_moves",
                        unit_vol=d.unit.volume_cm3 or 0.0)
-        plan.orig_bins = [(b, b.orig[d.sku]) for b in bins if d.sku in b.orig]
+        plan.orig_bins = [(b, b.orig[d.sku]) for b in orig_bins_of.get(d.sku, ())]
         plans.append(plan)
         cap = caps[d.sku]
         if need <= 0:
@@ -622,12 +634,11 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
                         ww += w
                         no += oc
                         k += 1
-                    has_orig = any(d.sku in b.orig for b in pool if b.location_id == l)
+                    has_orig = l in orig_locs_of.get(d.sku, ())
                     closeness = 0 if has_orig else (1 if l in here else 2)
                     return total, nb, closeness, vv, ww, no
                 ev = {l: evaluate(l) for l in per_loc}
                 ok_locs = [l for l, e in ev.items() if e[0] >= need]
-                addr_of = {b.location_id: b.address for b in pool}
                 if ok_locs:
                     # com a posição pela saída, a nota do endereço (sk) vem antes da proximidade de hoje (ev[l][2])
                     if prm.objective == "min_moves":

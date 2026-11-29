@@ -213,7 +213,9 @@ flowchart TD
 **Desempenho do motor de pesquisa operacional (Por endereço):** para montar as opções de cada endereço, o motor
 simula o endereço sobre o uso dos níveis da filial; essa simulação usa uma cópia que só duplica os níveis que o
 endereço mexe (antes, a filial inteira era copiada a cada endereço — numa filial de 3.200 endereços, 73 dos 93 s da
-rodada). As opções que entram no solver são as mesmas de antes.
+rodada). As opções que entram no solver são as mesmas de antes. No **Pool**, a heurística (que também é o ponto de
+partida do solver) calcula uma vez onde cada SKU está hoje e o endereço de cada local, em vez de varrer o pool inteiro
+para cada SKU e cada endereço candidato (5,8 s → 0,9 s na base de demonstração; o plano é o mesmo).
 
 **Aplicar grava o plano da tela, sem rodar de novo** (`services/run_store.py`): cada rodada (Por endereço e Pool) fica
 guardada no servidor, com um token no formulário e o carimbo dos dados (saldos, bins, conteúdo, níveis, cadastros).

@@ -426,6 +426,65 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
     for (t, l) in fresh:
         locs_by_type.setdefault(t, []).append(l)
     partials: list[PoolBin] = []  # bins abertas e não cheias
+    # índices das bins abertas (mesma ordem da lista): por endereço, e as que cada SKU abriu — para não varrer todas
+    # as bins abertas a cada SKU
+    partials_at: dict = {}
+    in_partials: set = set()
+    opened_by: dict[str, list] = {}
+
+    def p_add(b) -> None:
+        partials.append(b)
+        partials_at.setdefault(b.location_id, []).append(b)
+        in_partials.add(b.id)
+
+    def p_del(b) -> None:
+        partials.remove(b)
+        partials_at[b.location_id].remove(b)
+        in_partials.discard(b.id)
+
+    def note_sku(b, sku) -> None:
+        if sku not in b.contents:
+            opened_by.setdefault(sku, []).append(b)
+
+    # Índice para escolher o endereço do SKU sem avaliar todos os endereços a cada SKU (antes, SKUs × endereços):
+    # a "assinatura" de um endereço = as bins livres dele, por tipo, na ordem em que a escolha as considera (com a marca
+    # "guarda outro produto"); endereços de mesma assinatura têm a mesma avaliação de capacidade, volume e largura.
+    fb = {b.id: foreign(b) for b in pool}  # o conteúdo original não muda
+    loc_types: dict[int, list[int]] = {}
+    loc_order: dict[int, int] = {}  # ordem do endereço na varredura original (desempate igual ao de antes)
+    for (t, l) in fresh:
+        loc_types.setdefault(l, []).append(t)
+        loc_order.setdefault(l, len(loc_order))
+    free_count: dict[int, int] = {}
+    for (t, _l), lst in fresh.items():
+        free_count[t] = free_count.get(t, 0) + len(lst)
+    addr_l = {b.location_id: b.address for b in pool}
+
+    def sig_now(l) -> tuple:
+        return tuple((t, tuple(fb[x.id] for x in fresh[(t, l)])) for t in loc_types.get(l, ()) if fresh[(t, l)])
+
+    import heapq
+
+    sig_of: dict[int, tuple] = {}
+    groups: dict[tuple, list] = {}  # assinatura -> heap [(endereço, ordem, id)] (entradas velhas são ignoradas)
+    for l in loc_types:
+        sg = sig_now(l)
+        sig_of[l] = sg
+        if sg:
+            groups.setdefault(sg, []).append((addr_l.get(l, ""), loc_order[l], l))
+    for h in groups.values():
+        heapq.heapify(h)
+
+    def take_bin(b) -> None:
+        """Tira a bin das livres e atualiza a assinatura do endereço e a contagem do tipo."""
+        fresh[(b.type_id, b.location_id)].remove(b)
+        free_count[b.type_id] -= 1
+        l = b.location_id
+        sg = sig_now(l)
+        if sg != sig_of.get(l):
+            sig_of[l] = sg
+            if sg:
+                heapq.heappush(groups.setdefault(sg, []), (addr_l.get(l, ""), loc_order[l], l))
 
     only = {"loc": None}  # endereço escolhido para o SKU (quando não pode dividir entre endereços)
 
@@ -509,8 +568,7 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
             continue
         if prm.single_type and any(cap.values()):
             # um único tipo de bin para o SKU: escolhe o tipo antes, pelo objetivo, entre os que têm bins livres suficientes
-            free_n = {t: (math.inf if prm.unlimited else sum(len(v) for (tt, _l), v in fresh.items() if tt == t))
-                      for t in cap}
+            free_n = {t: (math.inf if prm.unlimited else free_count.get(t, 0)) for t in cap}
             orig_types = {b.type_id for b, _q in plan.orig_bins}
 
             def tkey(t):
@@ -609,62 +667,171 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
         only["loc"] = None
         if not prm.allow_split and not prm.unlimited:
             # o SKU inteiro precisa caber em UM endereço: escolhe o endereço antes de escolher as bins
-            per_loc: dict[int, list[tuple]] = {}  # endereço -> [(capacidade, bin nova?, volume)]
-            for (t, l), lst in fresh.items():
-                c = cap.get(t, 0)
-                if c and lst:
-                    per_loc.setdefault(l, []).extend([(c, 1, vol[t], wid[t], 1 if foreign(b) else 0) for b in lst])
-            for b in partials:
+            def choose_full():
+                """Escolha original, avaliando todos os endereços (só quando nenhum endereço comporta o SKU)."""
+                per_loc: dict[int, list[tuple]] = {}  # endereço -> [(capacidade, bin nova?, volume)]
+                for (t, l), lst in fresh.items():
+                    c = cap.get(t, 0)
+                    if c and lst:
+                        per_loc.setdefault(l, []).extend([(c, 1, vol[t], wid[t], 1 if foreign(b) else 0) for b in lst])
+                for b in partials:
+                    c = cap.get(b.type_id, 0)
+                    if c and (prm.mix_skus or set(b.contents) == {d.sku}):
+                        e = math.floor((1 - b.used) * c + EPS)
+                        if e > 0:
+                            per_loc.setdefault(b.location_id, []).append((e, 0, 0.0, 0.0, 0))
+                if per_loc:
+                    def evaluate(l):
+                        # bins já abertas primeiro (não custam bin nova), depois as maiores
+                        cs = sorted(per_loc[l], key=lambda x: (x[1], -x[0], x[4]))
+                        total, nb, vv, ww, k, no = 0, 0, 0.0, 0.0, 0, 0
+                        for c, new_bin, v, w, oc in cs:
+                            if total >= need or (prm.max_bins and k >= prm.max_bins):
+                                break
+                            total += c
+                            nb += new_bin
+                            vv += v
+                            ww += w
+                            no += oc
+                            k += 1
+                        has_orig = l in orig_locs_of.get(d.sku, ())
+                        closeness = 0 if has_orig else (1 if l in here else 2)
+                        return total, nb, closeness, vv, ww, no
+                    ev = {l: evaluate(l) for l in per_loc}
+                    ok_locs = [l for l, e in ev.items() if e[0] >= need]
+                    if ok_locs:
+                        # com a posição pela saída, a nota do endereço (sk) vem antes da proximidade de hoje (ev[l][2])
+                        if prm.objective == "min_moves":
+                            k = lambda l: (ev[l][2], ev[l][1], ev[l][5], sk(l), ev[l][3], addr_of.get(l, ""))  # noqa: E731
+                        elif prm.objective == "min_volume":
+                            k = lambda l: (round(ev[l][3], 3), ev[l][5], ev[l][1], sk(l), ev[l][2], addr_of.get(l, ""))  # noqa: E731
+                        elif prm.objective == "min_width":
+                            k = lambda l: (round(ev[l][4], 3), ev[l][5], ev[l][1], sk(l), ev[l][2], addr_of.get(l, ""))  # noqa: E731
+                        elif prm.objective == "min_cost":  # bins já existentes: menos bins de maior valor
+                            k = lambda l: (ev[l][1], round(ev[l][3], 3), ev[l][5], sk(l), ev[l][2], addr_of.get(l, ""))  # noqa: E731
+                        elif prm.objective in SLOT_OBJECTIVES:
+                            k = lambda l: (sk(l), ev[l][1], ev[l][5], ev[l][2], round(ev[l][3], 3), addr_of.get(l, ""))  # noqa: E731
+                        else:
+                            k = lambda l: (ev[l][1], ev[l][5], sk(l), ev[l][2], round(ev[l][3], 3), addr_of.get(l, ""))  # noqa: E731
+                        if custom:  # desempates do usuário logo depois do critério principal do endereço
+                            comp_l = {"bins": lambda l: ev[l][1], "volume": lambda l: round(ev[l][3], 3),
+                                      "width": lambda l: round(ev[l][4], 3), "changes": lambda l: ev[l][2],
+                                      "cost": lambda l: ev[l][1]}
+                            k0 = k
+                            k = lambda l: k0(l)[:1] + tuple(slot_c(c, l) if c in SLOT_CRITERIA else comp_l[c](l)  # noqa: E731
+                                                           for c in custom) + k0(l)[1:]
+                        only["loc"] = min(ok_locs, key=k)
+                    else:
+                        only["loc"] = max(per_loc, key=lambda l: (ev[l][0], -ev[l][2]))
+                        plan.note = (_("Nenhum endereço do escopo comporta todo o SKU (o mesmo SKU em mais de um endereço "
+                                     "não está permitido)."))
+
+            def eval_cs(cs):
+                # bins já abertas primeiro (não custam bin nova), depois as maiores
+                cs = sorted(cs, key=lambda x: (x[1], -x[0], x[4]))
+                total, nb, vv, ww, k_, no = 0, 0, 0.0, 0.0, 0, 0
+                for c, new_bin, v, w, oc in cs:
+                    if total >= need or (prm.max_bins and k_ >= prm.max_bins):
+                        break
+                    total += c
+                    nb += new_bin
+                    vv += v
+                    ww += w
+                    no += oc
+                    k_ += 1
+                return total, nb, vv, ww, no
+
+            def fresh_cs(l) -> list:
+                out = []
+                for t in loc_types.get(l, ()):
+                    c, lst = cap.get(t, 0), fresh[(t, l)]
+                    if c and lst:
+                        out.extend((c, 1, vol[t], wid[t], 1 if fb[b.id] else 0) for b in lst)
+                return out
+
+            part_of: dict[int, list] = {}  # bins abertas que servem a este SKU, por endereço
+            part_pos: dict[int, int] = {}
+            # sem misturar SKUs, só servem as bins abertas que têm apenas este SKU (as que ele mesmo abriu)
+            p_src = (list(enumerate(partials)) if prm.mix_skus else
+                     sorted((partials.index(b), b) for b in opened_by.get(d.sku, ()) if b.id in in_partials))
+            for i_, b in p_src:
                 c = cap.get(b.type_id, 0)
                 if c and (prm.mix_skus or set(b.contents) == {d.sku}):
                     e = math.floor((1 - b.used) * c + EPS)
                     if e > 0:
-                        per_loc.setdefault(b.location_id, []).append((e, 0, 0.0, 0.0, 0))
-            if per_loc:
-                def evaluate(l):
-                    # bins já abertas primeiro (não custam bin nova), depois as maiores
-                    cs = sorted(per_loc[l], key=lambda x: (x[1], -x[0], x[4]))
-                    total, nb, vv, ww, k, no = 0, 0, 0.0, 0.0, 0, 0
-                    for c, new_bin, v, w, oc in cs:
-                        if total >= need or (prm.max_bins and k >= prm.max_bins):
-                            break
-                        total += c
-                        nb += new_bin
-                        vv += v
-                        ww += w
-                        no += oc
-                        k += 1
-                    has_orig = l in orig_locs_of.get(d.sku, ())
-                    closeness = 0 if has_orig else (1 if l in here else 2)
-                    return total, nb, closeness, vv, ww, no
-                ev = {l: evaluate(l) for l in per_loc}
-                ok_locs = [l for l, e in ev.items() if e[0] >= need]
-                if ok_locs:
-                    # com a posição pela saída, a nota do endereço (sk) vem antes da proximidade de hoje (ev[l][2])
-                    if prm.objective == "min_moves":
-                        k = lambda l: (ev[l][2], ev[l][1], ev[l][5], sk(l), ev[l][3], addr_of.get(l, ""))  # noqa: E731
-                    elif prm.objective == "min_volume":
-                        k = lambda l: (round(ev[l][3], 3), ev[l][5], ev[l][1], sk(l), ev[l][2], addr_of.get(l, ""))  # noqa: E731
-                    elif prm.objective == "min_width":
-                        k = lambda l: (round(ev[l][4], 3), ev[l][5], ev[l][1], sk(l), ev[l][2], addr_of.get(l, ""))  # noqa: E731
-                    elif prm.objective == "min_cost":  # bins já existentes: menos bins de maior valor
-                        k = lambda l: (ev[l][1], round(ev[l][3], 3), ev[l][5], sk(l), ev[l][2], addr_of.get(l, ""))  # noqa: E731
-                    elif prm.objective in SLOT_OBJECTIVES:
-                        k = lambda l: (sk(l), ev[l][1], ev[l][5], ev[l][2], round(ev[l][3], 3), addr_of.get(l, ""))  # noqa: E731
-                    else:
-                        k = lambda l: (ev[l][1], ev[l][5], sk(l), ev[l][2], round(ev[l][3], 3), addr_of.get(l, ""))  # noqa: E731
-                    if custom:  # desempates do usuário logo depois do critério principal do endereço
-                        comp_l = {"bins": lambda l: ev[l][1], "volume": lambda l: round(ev[l][3], 3),
-                                  "width": lambda l: round(ev[l][4], 3), "changes": lambda l: ev[l][2],
-                                  "cost": lambda l: ev[l][1]}
-                        k0 = k
-                        k = lambda l: k0(l)[:1] + tuple(slot_c(c, l) if c in SLOT_CRITERIA else comp_l[c](l)  # noqa: E731
-                                                       for c in custom) + k0(l)[1:]
-                    only["loc"] = min(ok_locs, key=k)
+                        part_of.setdefault(b.location_id, []).append((e, 0, 0.0, 0.0, 0))
+                        part_pos.setdefault(b.location_id, i_)
+            orig_l = orig_locs_of.get(d.sku, set())
+            special = orig_l | here | set(part_of)  # avaliados um a um (o SKU já está, endereço de hoje, bin aberta)
+            ev: dict = {}
+            order: dict = {}
+            for l in special:
+                fc = fresh_cs(l)
+                cs = fc + part_of.get(l, [])
+                if not cs:
+                    continue
+                r = eval_cs(cs)
+                ev[l] = (r[0], r[1], 0 if l in orig_l else (1 if l in here else 2), r[2], r[3], r[4])
+                order[l] = loc_order[l] if fc else 10 ** 9 + part_pos[l]
+            sig_ev: dict = {}
+
+            def ev_sig(sg):
+                if sg not in sig_ev:
+                    cs = [(cap[t], 1, vol[t], wid[t], 1 if f else 0) for t, fl in sg if cap.get(t, 0) for f in fl]
+                    sig_ev[sg] = eval_cs(cs) if cs else None
+                return sig_ev[sg]
+            if sl:  # posição pela saída: a nota varia por endereço — todos entram (a avaliação vem da assinatura)
+                for l, sg in sig_of.items():
+                    if l in special or not sg:
+                        continue
+                    r = ev_sig(sg)
+                    if r is not None:
+                        ev[l] = (r[0], r[1], 2, r[2], r[3], r[4])
+                        order[l] = loc_order[l]
+            else:  # sem ela, num grupo de mesma assinatura vence o de menor endereço (o resto da chave empata)
+                for sg, h in groups.items():
+                    r = ev_sig(sg)
+                    if r is None or r[0] < need:
+                        continue
+                    held = []
+                    while h:
+                        a_, o_, l = h[0]
+                        if sig_of.get(l) != sg:
+                            heapq.heappop(h)  # entrada velha: o endereço mudou de assinatura
+                            continue
+                        if l in special:
+                            held.append(heapq.heappop(h))
+                            continue
+                        ev[l] = (r[0], r[1], 2, r[2], r[3], r[4])
+                        order[l] = o_
+                        break
+                    for x in held:
+                        heapq.heappush(h, x)
+            ok_locs = sorted((l for l, e in ev.items() if e[0] >= need), key=lambda l: order[l])
+            if not ok_locs:
+                choose_full()
+            else:
+                # com a posição pela saída, a nota do endereço (sk) vem antes da proximidade de hoje (ev[l][2])
+                if prm.objective == "min_moves":
+                    k = lambda l: (ev[l][2], ev[l][1], ev[l][5], sk(l), ev[l][3], addr_of.get(l, ""))  # noqa: E731
+                elif prm.objective == "min_volume":
+                    k = lambda l: (round(ev[l][3], 3), ev[l][5], ev[l][1], sk(l), ev[l][2], addr_of.get(l, ""))  # noqa: E731
+                elif prm.objective == "min_width":
+                    k = lambda l: (round(ev[l][4], 3), ev[l][5], ev[l][1], sk(l), ev[l][2], addr_of.get(l, ""))  # noqa: E731
+                elif prm.objective == "min_cost":  # bins já existentes: menos bins de maior valor
+                    k = lambda l: (ev[l][1], round(ev[l][3], 3), ev[l][5], sk(l), ev[l][2], addr_of.get(l, ""))  # noqa: E731
+                elif prm.objective in SLOT_OBJECTIVES:
+                    k = lambda l: (sk(l), ev[l][1], ev[l][5], ev[l][2], round(ev[l][3], 3), addr_of.get(l, ""))  # noqa: E731
                 else:
-                    only["loc"] = max(per_loc, key=lambda l: (ev[l][0], -ev[l][2]))
-                    plan.note = (_("Nenhum endereço do escopo comporta todo o SKU (o mesmo SKU em mais de um endereço "
-                                 "não está permitido)."))
+                    k = lambda l: (ev[l][1], ev[l][5], sk(l), ev[l][2], round(ev[l][3], 3), addr_of.get(l, ""))  # noqa: E731
+                if custom:  # desempates do usuário logo depois do critério principal do endereço
+                    comp_l = {"bins": lambda l: ev[l][1], "volume": lambda l: round(ev[l][3], 3),
+                              "width": lambda l: round(ev[l][4], 3), "changes": lambda l: ev[l][2],
+                              "cost": lambda l: ev[l][1]}
+                    k0 = k
+                    k = lambda l: k0(l)[:1] + tuple(slot_c(c, l) if c in SLOT_CRITERIA else comp_l[c](l)  # noqa: E731
+                                                   for c in custom) + k0(l)[1:]
+                only["loc"] = min(ok_locs, key=k)
         if prm.objective == "min_moves" and not prm.unlimited:
             # mínimo de movimentações: o que já está numa bin fica nela (até a capacidade física da bin)
             for b, q in sorted(plan.orig_bins, key=lambda bq: -bq[1]):
@@ -677,11 +844,12 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
                 m = int(min(need, math.floor(q + EPS), full_caps[d.sku].get(b.type_id, 0)))
                 if m <= 0:
                     continue
-                fresh[(b.type_id, b.location_id)].remove(b)
+                take_bin(b)
+                note_sku(b, d.sku)
                 b.contents[d.sku] = m
                 b.used = m / cap[b.type_id]
                 if b.used < 1 - EPS:
-                    partials.append(b)
+                    p_add(b)
                 plan.allocations.append((b, m))
                 need -= m
         partial = lambda b: 0 if b.used > EPS else 1  # noqa: E731 (completar bins já abertas primeiro)
@@ -690,7 +858,7 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
                 plan.shortage = need
                 plan.note = plan.note or _("Atingiu o máximo de {max_bins} bin(s) por SKU.", max_bins=prm.max_bins)
                 break
-            pool_c = [b for b in partials if only["loc"] is None or b.location_id == only["loc"]]
+            pool_c = list(partials) if only["loc"] is None else list(partials_at.get(only["loc"], ()))
             for t, c in cap.items():
                 if c > 0:
                     pool_c += take_fresh(t, here, d.sku)
@@ -746,12 +914,13 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
                 if b.location_id is None:
                     virtual.append(b)
                 else:
-                    fresh[(b.type_id, b.location_id)].remove(b)
-                partials.append(b)
+                    take_bin(b)
+                p_add(b)
+            note_sku(b, d.sku)
             b.contents[d.sku] = b.contents.get(d.sku, 0) + m
             b.used += m / cap[b.type_id]
-            if b.used >= 1 - EPS and b in partials:
-                partials.remove(b)
+            if b.used >= 1 - EPS and b.id in in_partials:
+                p_del(b)
             plan.allocations.append((b, m))
             if b.location_id is not None:
                 placed_locs.setdefault(d.sku, set()).add(b.location_id)

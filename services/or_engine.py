@@ -214,27 +214,83 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
     cand: dict[str, list] = {}
     limit_k = CAND_PER_SKU
     reduced = False
+    # índices para a redução dos candidatos sem ordenar todos os grupos para cada SKU (antes, 5 ordenações de todos
+    # os grupos por SKU): os grupos de cada tipo já ordenados; cada ranking é a intercalação deles, gerada sob demanda
+    # (só os primeiros importam) — o resultado é o mesmo das ordenações completas
+    import heapq
+
+    pos = {g: i for i, g in enumerate(gkeys)}
+    by_type: dict[int, list] = {}
+    loc_groups: dict = {}
+    for g in gkeys:
+        by_type.setdefault(g[1], []).append(g)
+        loc_groups.setdefault(g[0], []).append(g)
+    by_type_len = {t: sorted(gs, key=lambda g: (-len(groups[g]), g)) for t, gs in by_type.items()}
+    for t in by_type:
+        by_type[t].sort()
+    by_type_n: dict[int, dict] = {}  # tipo -> nº de bins do grupo -> grupos (ordenados)
+    for t, gs in by_type.items():
+        for g in gs:
+            by_type_n.setdefault(t, {}).setdefault(len(groups[g]), []).append(g)
+    sku_orig_groups: dict[str, list] = {}
+    for (sk_, g), v in orig.items():
+        if v:
+            sku_orig_groups.setdefault(sk_, []).append(g)
+
+    class _Lazy:
+        """Sequência indexável que tira os itens de um iterador só quando pedidos."""
+
+        def __init__(self, it):
+            self.it, self.buf = it, []
+
+        def __getitem__(self, i):
+            while len(self.buf) <= i:
+                self.buf.append(next(self.it)[1])
+            return self.buf[i]
+
+    def merged(streams):
+        return _Lazy(heapq.merge(*streams))
+
     for d in S:
-        lst = [g for g in gkeys if caps[d.sku].get(g[1])]
-        if len(lst) > limit_k:
+        c_ = caps[d.sku]
+        tys = [t for t in by_type if c_.get(t)]
+        n_lst = sum(len(by_type[t]) for t in tys)
+        if n_lst > limit_k:
             reduced = True
             here = set(d.current) | ({d.default_location_id} if d.default_location_id else set())
-            keep = {g for g in lst if g[0] in here or orig.get((d.sku, g))} | (used_g.get(d.sku) or set())
-            c_ = caps[d.sku]
-            rankings = [sorted(lst, key=lambda g: (vol[g[1]] / c_[g[1]], g)),  # volume por unidade
-                        sorted(lst, key=lambda g: (cst[g[1]] / c_[g[1]], g)),  # custo por unidade
-                        sorted(lst, key=lambda g: (wid[g[1]] / c_[g[1]], g)),  # largura por unidade
-                        sorted(lst, key=lambda g: (-c_[g[1]] * len(groups[g]), g)),  # mais capacidade (menos bins)
-                        sorted(lst, key=lambda g: (-(len(groups[g]) * c_[g[1]] >= needs[d.sku]), vol[g[1]] * math.ceil(needs[d.sku] / c_[g[1]]), g))]
+            keep = ({g for l in here for g in loc_groups.get(l, ()) if c_.get(g[1])}
+                    | {g for g in sku_orig_groups.get(d.sku, ()) if c_.get(g[1])} | (used_g.get(d.sku) or set()))
+            need_ = needs[d.sku]
+
+            def per_unit(val, t):
+                return (((val[t] / c_[t], g), g) for g in by_type[t])
+
+            def most_cap(t):  # (função: o tipo fica fixo em cada fluxo)
+                return (((-c_[t] * len(groups[g]), g), g) for g in by_type_len[t])
+
+            def fits(t, want):  # grupos que comportam (ou não) o SKU inteiro, sem varrer todos os do tipo
+                lists = [gs for n_, gs in by_type_n[t].items() if (n_ * c_[t] >= need_) == want]
+                key0 = (0 if want else 1, vol[t] * math.ceil(need_ / c_[t]))
+                return (((*key0, g), g) for g in heapq.merge(*lists))
+            rankings = [merged([per_unit(vol, t) for t in tys]),  # volume por unidade
+                        merged([per_unit(cst, t) for t in tys]),  # custo por unidade
+                        merged([per_unit(wid, t) for t in tys]),  # largura por unidade
+                        merged([most_cap(t) for t in tys]),  # mais capacidade (menos bins)
+                        merged([fits(t, True) for t in tys] + [fits(t, False) for t in tys])]  # cabe inteiro, menor volume
             i = 0
-            while len(keep) < limit_k and i < len(lst):
+            while len(keep) < limit_k and i < n_lst:
                 for r in rankings:
                     if len(keep) >= limit_k:
                         break
                     keep.add(r[i])
                 i += 1
-            lst = [g for g in lst if g in keep]
-        cand[d.sku] = lst
+            cand[d.sku] = sorted((g for g in keep if c_.get(g[1])), key=pos.__getitem__)
+        else:
+            cand[d.sku] = sorted((g for t in tys for g in by_type[t]), key=pos.__getitem__)
+    members_of: dict = {}  # grupo -> SKUs candidatos (na ordem dos SKUs)
+    for s_, gl in cand.items():
+        for g in gl:
+            members_of.setdefault(g, []).append(s_)
 
     m = cp_model.CpModel()
     mix = prm.mix_skus
@@ -271,7 +327,7 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
     # capacidade dos grupos
     for g in gkeys:
         n_g = len(groups[g])
-        members = [s_ for s_ in cand if (s_, g) in q]
+        members = members_of.get(g, [])
         if not members:
             continue
         if mix:
@@ -338,8 +394,11 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
         m.AddHint(v, int(hk.get(key, 0)))
     for g, v in u.items():
         m.AddHint(v, len(hu.get(g, ())))
+    g_short = {}
+    for p in greedy.plans:
+        g_short.setdefault(p.sku, p.shortage)
     for s_, v in short.items():
-        m.AddHint(v, next((p.shortage for p in greedy.plans if p.sku == s_), 0))
+        m.AddHint(v, g_short.get(s_, 0))
     for key, v in kept.items():
         m.AddHint(v, int(min(hq.get(key, 0), orig.get(key, 0))))
 
@@ -362,7 +421,7 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
     vgroups: dict[tuple, list] = {}
     for g in gkeys:
         if prm.unlimited:
-            n_used = lex.val(u[g]) if mix and g in u else sum(lex.val(k[(s_, g)]) for s_ in cand if (s_, g) in k)
+            n_used = lex.val(u[g]) if mix and g in u else sum(lex.val(k[(s_, g)]) for s_ in members_of.get(g, ()) if (s_, g) in k)
             lst = []
             for _x in range(n_used):
                 vb = PoolBin(-(len(virtual) + 1), None, "", g[1], 0, type_code=types[g[1]].code)
@@ -371,18 +430,22 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
             vgroups[g] = lst
         else:
             vgroups[g] = list(groups[g])
+    orig_bins_of: dict[str, list] = {}
+    for b in bins:
+        for sk_ in b.orig:
+            orig_bins_of.setdefault(sk_, []).append(b)
     for d in demands:
         need = needs[d.sku]
         plan = SkuPlan(d.sku, d.product_id, d.qty, need, dict(d.current), spread=prm.objective != "min_moves",
                        unit_vol=d.unit.volume_cm3 or 0.0)
-        plan.orig_bins = [(b, b.orig[d.sku]) for b in bins if d.sku in b.orig]
+        plan.orig_bins = [(b, b.orig[d.sku]) for b in orig_bins_of.get(d.sku, ())]
         plans.append(plan)
         if need > 0 and not any(caps[d.sku].values()):
             plan.shortage, plan.note = need, _("Não cabe em nenhum tipo de bin do escopo.")
     plan_of = {p.sku: p for p in plans}
     leftover: dict[str, int] = {}
     for g in gkeys:
-        members = [(s_, lex.val(q[(s_, g)])) for s_ in cand if (s_, g) in q and lex.val(q[(s_, g)]) > 0]
+        members = [(s_, lex.val(q[(s_, g)])) for s_ in members_of.get(g, ()) if lex.val(q[(s_, g)]) > 0]
         if not members:
             continue
         lst = vgroups[g]

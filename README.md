@@ -216,6 +216,12 @@ endereço mexe (antes, a filial inteira era copiada a cada endereço — numa fi
 rodada). As opções que entram no solver são as mesmas de antes. No **Pool**, a heurística (que também é o ponto de
 partida do solver) calcula uma vez onde cada SKU está hoje e o endereço de cada local, em vez de varrer o pool inteiro
 para cada SKU e cada endereço candidato (5,8 s → 0,9 s na base de demonstração; o plano é o mesmo).
+Além disso, o Pool não avalia mais todos os endereços para cada SKU: endereços com as mesmas bins livres (a
+"assinatura") são avaliados uma vez, e as bins abertas ficam indexadas por endereço e por SKU; no solver, a
+pré-seleção dos grupos candidatos de cada SKU intercala listas já ordenadas por tipo de bin em vez de ordenar todos
+os grupos 5 vezes por SKU. O plano da heurística e o modelo do solver são idênticos aos de antes (conferidos em 60 e
+48 cenários). Numa filial sintética de 8.000 SKUs e 12.000 endereços: heurística ~2 min → 1,2 s; com o solver
+(limite de 15 s), 4.000 SKUs 48 s → 13 s e 8.000 SKUs em 18 s.
 
 **Aplicar grava o plano da tela, sem rodar de novo** (`services/run_store.py`): cada rodada (Por endereço e Pool) fica
 guardada no servidor, com um token no formulário e o carimbo dos dados (saldos, bins, conteúdo, níveis, cadastros).

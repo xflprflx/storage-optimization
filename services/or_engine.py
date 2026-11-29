@@ -552,7 +552,8 @@ def solve_addresses(addresses, types: dict[int, BinSpec], prm, ledger=None):
     fixed_pl = {}
     for a in addresses:
         col: dict = {}
-        optimize_address(a, types, prm, copy.deepcopy(base_ledger) if base_ledger is not None else None, collect=col)
+        # cópia barata por endereço: o livro-base não muda neste laço (antes, deepcopy da filial inteira a cada endereço)
+        optimize_address(a, types, prm, base_ledger.fork() if base_ledger is not None else None, collect=col)
         g = g_by_id[a.id]
         if "cands" not in col or not col["cands"]:
             after = (g.suggested or {}) if (g.applicable or g.status == "liberar") else dict(a.current)

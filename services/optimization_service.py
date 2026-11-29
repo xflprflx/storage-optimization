@@ -241,7 +241,7 @@ def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[lis
         d.bins = pbins.get(d.a.id, [])
     extra = donors_inventory(dn, prm)
     for _x in range(4):
-        ledger = copy.deepcopy(ledger0)
+        ledger = ledger0.fork() if ledger0 is not None else None  # ledger0 não muda: cópia barata
         p2 = dataclasses.replace(prm, extra_inventory=extra)
         results, summary = optimize(addresses, types, p2, ledger)
         dres, uncovered, orphans = assign_donors(results, dn, types, prm, ledger)

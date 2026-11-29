@@ -210,6 +210,11 @@ flowchart TD
     H --> K[Aplicar Alterações no Banco]
 ```
 
+**Desempenho do motor de pesquisa operacional (Por endereço):** para montar as opções de cada endereço, o motor
+simula o endereço sobre o uso dos níveis da filial; essa simulação usa uma cópia que só duplica os níveis que o
+endereço mexe (antes, a filial inteira era copiada a cada endereço — numa filial de 3.200 endereços, 73 dos 93 s da
+rodada). As opções que entram no solver são as mesmas de antes.
+
 **Aplicar grava o plano da tela, sem rodar de novo** (`services/run_store.py`): cada rodada (Por endereço e Pool) fica
 guardada no servidor, com um token no formulário e o carimbo dos dados (saldos, bins, conteúdo, níveis, cadastros).
 O **Aplicar** grava exatamente esse plano — inclusive no Pool com a posição pela saída, que muda o motor — em alguns

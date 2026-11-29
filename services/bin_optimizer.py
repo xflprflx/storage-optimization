@@ -168,6 +168,44 @@ class LevelSlot:
     derived: set = field(default_factory=set)  # tipos com capacidade estimada pela largura do nível
 
 
+class _ForkUsage:
+    """Uso dos níveis de uma cópia (LevelLedger.fork): lê do livro de origem e copia o nível na 1ª alteração."""
+
+    __slots__ = ("base", "own")
+
+    def __init__(self, base):
+        self.base, self.own = base, {}
+
+    def get(self, k, default=None):
+        if k in self.own:
+            return self.own[k]
+        return self.base.get(k, default)
+
+    def setdefault(self, k, default=None):
+        if k not in self.own:
+            v = self.base.get(k)
+            self.own[k] = dict(v) if v is not None else (default if default is not None else {})
+        return self.own[k]
+
+    def __getitem__(self, k):
+        v = self.get(k)
+        if v is None:
+            raise KeyError(k)
+        return v
+
+    def __contains__(self, k):
+        return k in self.own or k in self.base
+
+    def keys(self):
+        return set(self.base.keys()) | set(self.own)
+
+    def items(self):
+        return [(k, self.get(k)) for k in self.keys()]
+
+    def values(self):
+        return [self.get(k) for k in self.keys()]
+
+
 class LevelLedger:
     """Uso corrente de cada nível (todas as bins de todos os endereços), atualizado à medida
     que as sugestões são decididas — assim dois endereços não disputam o mesmo espaço livre."""
@@ -193,6 +231,14 @@ class LevelLedger:
         slot = self.slots[slot_id]
         used = self.usage.get(slot_id, {})
         return sum(n / slot.caps[t] for t, n in used.items() if n > 0 and slot.caps.get(t)) > 1.0 + EPS
+
+    def fork(self) -> "LevelLedger":
+        """Cópia barata para simular um endereço: os níveis são compartilhados (não mudam) e o uso é copiado só nos
+        níveis que a cópia altera. O livro de origem NÃO pode mudar enquanto a cópia é usada (para isso, deepcopy)."""
+        new = LevelLedger.__new__(LevelLedger)
+        new.slots = self.slots
+        new.usage = _ForkUsage(self.usage)
+        return new
 
     def commit(self, old: dict, new: dict) -> None:
         for sid, cfg in old.items():

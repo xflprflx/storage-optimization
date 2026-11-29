@@ -1,0 +1,92 @@
+{# Comparação de propostas de planta: as duas plantas (atual e a opção escolhida) fixas no topo e as opções num
+   carrossel embaixo. Uso:
+     {% import "layout/_compare.html" as cmp with context %}
+     {{ cmp.panels(cur_svg, plans, before_label, after_label, legend) }}   plans = [{idx, svg, title, count}],
+                                                                            legend = [(cor, texto)]
+     {% call cmp.carousel(n, title) %} <div class="card nk-card" data-idx="0">…</div> … {% endcall %}
+     {{ cmp.assets(sel) }}                                                  sel = índice mostrado de início #}
+
+{% macro panels(cur_svg, plans, before_label, after_label, legend=none) %}
+<div class="nk-cmp-panels mb-2">
+  <div class="row g-2">
+    <div class="col-md-6"><div class="card h-100">
+      <div class="card-header bg-white small py-1"><span class="fw-semibold">{{ before_label }}</span></div>
+      <div class="nk-pane">{{ cur_svg|safe if cur_svg else '' }}</div></div></div>
+    <div class="col-md-6"><div class="card h-100 border-primary-subtle">
+      <div class="card-header bg-white small py-1 text-truncate"><span class="fw-semibold">{{ after_label }}</span>
+        <span id="nkCmpTitle"></span> <span id="nkCmpCount" class="text-muted"></span>{% if legend %}<div class="text-muted">{% for color, label in legend %}<span class="d-inline-block align-middle" style="width:11px;height:11px;background:{{ color }};border:1px solid #7b8a95"></span> {{ label }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}</div>
+      <div class="nk-pane">
+        {% for p in plans %}<div class="nk-cmp-svg" data-idx="{{ p.idx }}" data-title="{{ p.title }}" data-count="{{ p.count or '' }}" hidden>{{ p.svg|safe }}</div>{% endfor %}
+        <div class="nk-cmp-none small text-muted p-3 text-center" hidden>{{ _("Esta opção não muda a planta (ou não tem desenho).") }}</div>
+      </div></div></div>
+  </div>
+</div>
+{% endmacro %}
+
+{% macro carousel(n, title) %}
+<div class="nk-car-wrap">
+  <div class="d-flex align-items-center gap-2 mb-1">
+    <strong class="small">{{ title }}</strong>
+    <span class="small text-muted d-none d-md-inline">{{ _("clique numa opção para vê-la na planta · ← → para navegar") }}</span>
+    <div class="ms-auto d-flex align-items-center gap-1">
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="nkCarPrev" title="{{ _('Opção anterior') }}"><i class="bi bi-chevron-left"></i></button>
+      <span class="small text-muted text-nowrap" id="nkCarPos" style="min-width:3.5em;text-align:center">1 / {{ n }}</span>
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="nkCarNext" title="{{ _('Próxima opção') }}"><i class="bi bi-chevron-right"></i></button>
+    </div>
+  </div>
+  <div class="nk-car" id="nkCar" tabindex="0">{{ caller() }}</div>
+</div>
+{% endmacro %}
+
+{% macro assets(sel) %}
+<style>
+  .nk-pane { height: min(40vh, 440px); min-height: 220px; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: .25rem; background: #fbfcfd; }
+  .nk-pane > div:not([hidden]) { width: 100%; height: 100%; }
+  .nk-pane svg { width: 100%; height: 100%; max-width: none !important; display: block; }
+  @media (min-width: 768px) { .nk-cmp-panels { position: sticky; top: 52px; z-index: 5; background: var(--bs-body-bg, #fff); padding-top: .25rem; } }
+  .nk-car { position: relative; display: flex; gap: .6rem; overflow-x: auto; scroll-snap-type: x mandatory; padding: .2rem .1rem .6rem; scroll-behavior: smooth; }
+  .nk-car:focus { outline: none; }
+  .nk-card { flex: 0 0 clamp(260px, 30%, 340px); scroll-snap-align: start; cursor: pointer; transition: box-shadow .15s, border-color .15s; }
+  .nk-card.nk-sel { border-color: #0d6efd; box-shadow: 0 0 0 .15rem rgba(13, 110, 253, .35); }
+  .nk-card .nk-big { font-size: 1.35rem; font-weight: 600; line-height: 1.1; }
+  .nk-card .nk-what { max-height: 7.5em; overflow: auto; }
+  .nk-card.nk-off { opacity: .75; }
+</style>
+<script>
+(function () {
+  const car = document.getElementById('nkCar');
+  if (!car) return;
+  const cards = Array.from(car.querySelectorAll('.nk-card'));
+  const pos = document.getElementById('nkCarPos');
+  let cur = 0;
+  function show(k, scroll) {
+    if (!cards.length) return;
+    cur = Math.max(0, Math.min(cards.length - 1, k));
+    const c = cards[cur], idx = c.dataset.idx;
+    cards.forEach(x => x.classList.toggle('nk-sel', x === c));
+    let found = null;
+    document.querySelectorAll('.nk-cmp-svg').forEach(d => { const on = d.dataset.idx === idx; d.hidden = !on; if (on) found = d; });
+    const none = document.querySelector('.nk-cmp-none');
+    if (none) none.hidden = !!found;
+    const t = document.getElementById('nkCmpTitle'), n = document.getElementById('nkCmpCount');
+    if (t) t.textContent = found ? found.dataset.title : (c.dataset.title || '');
+    if (n) n.textContent = found && found.dataset.count ? '· ' + found.dataset.count : '';
+    if (pos) pos.textContent = (cur + 1) + ' / ' + cards.length;
+    if (scroll !== undefined) car.scrollTo({left: c.offsetLeft - (car.clientWidth - c.clientWidth) / 2, behavior: scroll ? 'smooth' : 'auto'});
+  }
+  cards.forEach((c, k) => c.addEventListener('click', e => {
+    if (e.target.closest('form, a, summary, button')) return;
+    show(k, true);
+  }));
+  document.getElementById('nkCarPrev').addEventListener('click', () => show(cur - 1, true));
+  document.getElementById('nkCarNext').addEventListener('click', () => show(cur + 1, true));
+  document.addEventListener('keydown', e => {
+    if (e.target.closest('input, textarea, select')) return;
+    if (e.key === 'ArrowLeft') { show(cur - 1, true); e.preventDefault(); }
+    if (e.key === 'ArrowRight') { show(cur + 1, true); e.preventDefault(); }
+  });
+  const start = cards.findIndex(c => c.dataset.idx === String({{ sel|tojson }}));
+  show(start < 0 ? 0 : start, false);  // sem rolar a página: só o carrossel
+})();
+</script>
+{% endmacro %}

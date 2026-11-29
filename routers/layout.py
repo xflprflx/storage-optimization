@@ -529,17 +529,38 @@ def rearrange_result(token: str, request: Request, db: Session = Depends(get_db)
     res = j["res"]
     if j["error"] or not res or res.get("error"):
         return redirect(back, j["error"] or (res or {}).get("error") or _("Busca sem resultado."), "danger")
-    bays = scope_bays(db, br.id, wid)
-    svgs = []
-    for v in res["variants"]:
-        if (v.get("current") or v.get("best")) and v.get("data"):
-            svgs.append((_("Atual") if v.get("current") else _("Melhor trajeto: {label}", label=v["label"]),
-                         layout_svg(build(v["data"], bays), 560)))
-    svgs.sort(key=lambda t: 0 if t[0] == _("Atual") else 1)
     from services.proposals import stale_reason
 
+    cur_svg, plans = _variant_plans(db, br.id, wid, res["variants"])
+    sel = next((i for i, v in enumerate(res["variants"]) if v.get("best")), 0)
     return render(request, "layout/rearrange.html", res=res, branch=br, wid=wid, wlabel=wlabel, qs=_plan_qs(br, wid),
-                  token=token, svgs=svgs, back=back, stale=stale_reason(db, br.id, wid, res.get("stamp"), "rearrange"))
+                  token=token, cur_svg=cur_svg, plans=plans, sel=sel, back=back,
+                  stale=stale_reason(db, br.id, wid, res.get("stamp"), "rearrange"))
+
+
+def _variant_plans(db: Session, bid: int, wid: Optional[int], variants: list) -> tuple[str, list]:
+    """Desenho da planta atual e de cada variação do rearranjo (as estantes que mudam de lugar pintadas):
+    (svg da atual, [{idx, svg, title, count}])."""
+    from services.branch_layout import build, get_layout, scope_bays, svg as layout_svg
+
+    bays = scope_bays(db, bid, wid)
+    cur = next((v["data"] for v in variants if v.get("current") and v.get("data")), None)
+    try:
+        g_cur = build(cur or get_layout(db, bid, wid).data, bays)
+    except Exception:  # noqa: BLE001 — planta apagada ou inválida: sem desenhos
+        return "", []
+    pos = {(p.bay.aisle, p.bay.bay): (round(p.x), round(p.y)) for p in g_cur.placed.values()}
+    plans = []
+    for i, v in enumerate(variants):
+        if v.get("error") or not v.get("data"):
+            continue
+        g = g_cur if v.get("current") else build(v["data"], bays)
+        moved = {(p.bay.aisle, p.bay.bay) for p in g.placed.values()
+                 if pos.get((p.bay.aisle, p.bay.bay)) not in (None, (round(p.x), round(p.y)))}
+        mark = {k: (MARK_MOVED, _("muda de lugar")) for k in moved}
+        plans.append({"idx": i, "svg": layout_svg(g, 900, mark), "title": v["label"],
+                      "count": _("{m} estante(s) mudam de lugar", m=len(moved)) if moved else ""})
+    return layout_svg(g_cur, 900), plans
 
 
 @router.post("/layout/plan/rearrange/apply")
@@ -690,11 +711,11 @@ def _combined_svgs(db: Session, bid: int, wid: Optional[int], res: dict) -> tupl
             both = k in recomp and k in moved
             mark[k] = (MARK_BOTH if both else MARK_RECOMP if k in recomp else MARK_MOVED,
                        _("recompor e mudar de lugar") if both else _("recompor") if k in recomp else _("muda de lugar"))
-        out.append({"svg": layout_svg(g, 560, mark), "recomp": len(recomp), "moved": len(moved)})
+        out.append({"svg": layout_svg(g, 900, mark), "recomp": len(recomp), "moved": len(moved)})
     sel = next((i for i, o in enumerate(res["options"]) if o["best_walk"]), None)
     if sel is None:
         sel = next((i for i, o in enumerate(res["options"]) if o["best_gain"]), 0)
-    return out, layout_svg(g_cur, 560), sel
+    return out, layout_svg(g_cur, 900), sel
 
 
 def _moved_bays(db: Session, bid: int, wid: Optional[int], cur_data, data) -> set:

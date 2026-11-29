@@ -28,7 +28,7 @@
  },
  " ({unplaced} fora do plano, sem endereço)": {
   "src": [
-   "routers/site.py:770"
+   "routers/site.py:771"
   ]
  },
  " + {gh} de reserva": {
@@ -84,7 +84,7 @@
  },
  " e histórico de pedidos copiado do projeto": {
   "src": [
-   "routers/site.py:778"
+   "routers/site.py:779"
   ]
  },
  " e mais {n}": {
@@ -646,7 +646,7 @@
  },
  ", {defaults} endereço(s) padrão definido(s)": {
   "src": [
-   "routers/site.py:774"
+   "routers/site.py:775"
   ]
  },
  ", {len} fora da planilha marcada(s) como \"Não usar\".": {
@@ -661,7 +661,7 @@
  },
  ", {stock_units} unidade(s) de saldo lançadas": {
   "src": [
-   "routers/site.py:775"
+   "routers/site.py:776"
   ]
  },
  "- \"tint\": true nas peças do corpo principal ou da carga: o software pinta essas peças com a cor da informação exibida (tipo, curva ABC, ocupação). Marque pelo menos uma.\n": {
@@ -1636,7 +1636,7 @@
  "A busca expirou ou ainda não terminou: rode de novo.": {
   "src": [
    "routers/layout.py:528",
-   "routers/layout.py:655",
+   "routers/layout.py:676",
    "routers/levels.py:466",
    "routers/site.py:431"
   ]
@@ -1933,7 +1933,7 @@
  },
  "A planta atual já tem o menor trajeto entre as variações testadas.": {
   "src": [
-   "templates/layout/rearrange.html:26"
+   "templates/layout/rearrange.html:27"
   ]
  },
  "A planta não tem fileiras disponíveis.": {
@@ -1943,7 +1943,7 @@
  },
  "A posição dos SKUs pela saída está desligada no projeto, mas foi ligada em todas as variações para o trajeto ser comparável.": {
   "src": [
-   "templates/site/layout_proposal.html:17"
+   "templates/site/layout_proposal.html:19"
   ]
  },
  "A primeira linha contém os nomes das colunas": {
@@ -1971,9 +1971,9 @@
  },
  "A proposta expirou: gere de novo.": {
   "src": [
-   "routers/layout.py:560",
-   "routers/layout.py:779",
-   "routers/layout.py:753",
+   "routers/layout.py:581",
+   "routers/layout.py:800",
+   "routers/layout.py:774",
    "routers/levels.py:484",
    "routers/levels.py:500",
    "services/proposals.py:101"
@@ -2241,7 +2241,7 @@
  },
  "Abrir o projeto": {
   "src": [
-   "routers/site.py:538"
+   "routers/site.py:539"
   ]
  },
  "Abrir {n} passagem(ns) de {gap} m atravessando as fileiras ao longo de {axis}, em {where}; as estantes depois de cada passagem andam {gap} m.": {
@@ -2797,7 +2797,9 @@
  },
  "Antes: planta atual": {
   "src": [
-   "templates/layout/combined.html:74"
+   "templates/layout/combined.html:30",
+   "templates/layout/rearrange.html:30",
+   "templates/site/layout_proposal.html:30"
   ]
  },
  "Antigos {v}": {
@@ -2924,7 +2926,7 @@
   "src": [
    "services/field_help.py:304",
    "services/onboarding.py:210",
-   "templates/layout/combined.html:62",
+   "templates/layout/combined.html:61",
    "templates/levels/index.html:94",
    "templates/locations/list.html:122",
    "templates/products/list.html:87"
@@ -2952,7 +2954,7 @@
  },
  "Aplicar as duas": {
   "src": [
-   "templates/layout/combined.html:62"
+   "templates/layout/combined.html:61"
   ]
  },
  "Aplicar as marcadas": {
@@ -2981,7 +2983,7 @@
  },
  "Aplicar esta opção: a planta da variação e a recomposição das estruturas calculada nela?": {
   "src": [
-   "templates/layout/combined.html:60"
+   "templates/layout/combined.html:59"
   ],
   "js": true
  },
@@ -3081,7 +3083,7 @@
  },
  "Aplicar à planta": {
   "src": [
-   "templates/layout/rearrange.html:51"
+   "templates/layout/rearrange.html:52"
   ]
  },
  "Aproveitam a sobra no fim de cada trecho de fileira (menor que um módulo), atravessando a fileira dupla (costas com costas), de frente para o corredor transversal ou para uma faixa reservada com pelo menos a largura de um corredor.": {
@@ -3633,7 +3635,7 @@
  },
  "As variações usam as mesmas estantes da planta salva. Passagem transversal: um vão atravessando as fileiras paralelas; as estantes depois do vão andam para a frente — só aparece quando cabe no imóvel sem bater em outra fileira, obstáculo ou na referência. Troca de corredores: as estantes mudam de lugar com o que está nelas (os corredores com mais saídas vão para mais perto da referência), só entre corredores do mesmo formato. Os endereços não mudam.": {
   "src": [
-   "templates/layout/rearrange.html:21"
+   "templates/layout/rearrange.html:13"
   ]
  },
  "As zonas com comprimento informado ({br} m) não cabem no comprimento útil para zonas ({br2} m, já descontadas paredes, faixas reservadas e avenidas)": {
@@ -3710,16 +3712,9 @@
   ],
   "help": true
  },
- "Atual": {
-  "src": [
-   "routers/layout.py:536",
-   "routers/layout.py:538",
-   "routers/site.py:442"
-  ]
- },
  "Atual: {label}": {
   "src": [
-   "routers/site.py:440"
+   "templates/site/layout_proposal.html:30"
   ]
  },
  "Atualiza nome, medidas e peso com o que veio na planilha.": {
@@ -3903,7 +3898,7 @@
  },
  "Ação inválida.": {
   "src": [
-   "routers/site.py:470"
+   "routers/site.py:471"
   ]
  },
  "Ações": {
@@ -4063,7 +4058,6 @@
  },
  "Bins a mais": {
   "src": [
-   "templates/layout/combined.html:33",
    "templates/levels/recompose.html:24",
    "templates/optimization/pool.html:151"
   ]
@@ -4312,7 +4306,7 @@
  "Bins sem lugar": {
   "src": [
    "routers/site.py:178",
-   "templates/site/layout_proposal.html:37"
+   "templates/site/layout_proposal.html:47"
   ]
  },
  "Bins sugeridas": {
@@ -4403,13 +4397,13 @@
  },
  "Busca cancelada: a tabela tem só as opções testadas até ali.": {
   "src": [
-   "templates/layout/combined.html:23"
+   "templates/layout/combined.html:25"
   ]
  },
  "Busca cancelada: a tabela tem só as variações testadas até ali.": {
   "src": [
-   "templates/layout/rearrange.html:13",
-   "templates/site/layout_proposal.html:14"
+   "templates/layout/rearrange.html:17",
+   "templates/site/layout_proposal.html:18"
   ]
  },
  "Busca cancelada: o fator sugerido é o melhor achado até ali (pode ser menor que o real).": {
@@ -4443,7 +4437,7 @@
  "Busca sem resultado.": {
   "src": [
    "routers/layout.py:531",
-   "routers/layout.py:658",
+   "routers/layout.py:679",
    "routers/levels.py:469",
    "routers/site.py:434"
   ]
@@ -4677,11 +4671,6 @@
   ],
   "lazy": true
  },
- "Cada linha é uma variação da planta (a atual, passagens transversais, troca de corredores) com a recomposição das estruturas calculada NELA: as laterais compartilhadas seguem as estantes vizinhas daquela planta (uma passagem que separa estantes pede laterais a mais). Clique numa linha para ver a planta dela ao lado da atual. Aplicar grava as duas coisas; para voltar, Desfazer rearranjo (na planta) e Desfazer a última recomposição (em Capacidade dos níveis).": {
-  "src": [
-   "templates/layout/combined.html:25"
-  ]
- },
  "Cada nível da estante recebe bins de um só tipo.": {
   "src": [
    "services/field_help.py:364"
@@ -4694,6 +4683,11 @@
   ],
   "help": true
  },
+ "Cada opção é uma variação da planta (a atual, passagens transversais, troca de corredores, largura dos corredores) com a recomposição das estruturas calculada NELA: as laterais compartilhadas seguem as estantes vizinhas daquela planta (uma passagem que separa estantes pede laterais a mais). Aplicar grava as duas coisas; para voltar, Desfazer rearranjo (na planta) e Desfazer a última recomposição (em Capacidade dos níveis).": {
+  "src": [
+   "templates/layout/combined.html:13"
+  ]
+ },
  "Cada peça precisa do tamanho (w, h, d) e do canto (x, y, z), em fração das medidas do item.": {
   "src": [
    "services/appearance.py:286"
@@ -4701,7 +4695,7 @@
  },
  "Cada variação é o projeto inteiro rodado de novo (estruturas, bins e posição dos SKUs pela saída) com outra planta: a orientação das fileiras e a quantidade de corredores transversais. As outras configurações são as do projeto.": {
   "src": [
-   "templates/site/layout_proposal.html:16"
+   "templates/site/layout_proposal.html:14"
   ]
  },
  "Cadastra/atualiza produtos por SKU (nome e dimensões) e define o endereço padrão. Filiais e armazéns informados são criados automaticamente pelos códigos.": {
@@ -5044,7 +5038,7 @@
  },
  "Caminhada por saída (m)": {
   "src": [
-   "templates/site/layout_proposal.html:33"
+   "templates/site/layout_proposal.html:45"
   ]
  },
  "Caminhada total": {
@@ -5171,14 +5165,9 @@
   ],
   "lazy": true
  },
- "Capacidade do piso (módulos)": {
-  "src": [
-   "templates/site/layout_proposal.html:35"
-  ]
- },
  "Capacidade do piso = quantos módulos da estrutura mais estreita cabem nas fileiras: menos capacidade é menos espaço para crescer.": {
   "src": [
-   "templates/site/layout_proposal.html:18"
+   "templates/site/layout_proposal.html:14"
   ]
  },
  "Capacidade do piso: {b} contra {c} módulos ({d}%).": {
@@ -6955,7 +6944,7 @@
    "services/site_report.py:140",
    "services/site_report.py:316",
    "services/site_report.py:563",
-   "templates/site/layout_proposal.html:38",
+   "templates/site/layout_proposal.html:48",
    "templates/site/project.html:546"
   ]
  },
@@ -7531,7 +7520,7 @@
  },
  "Depois:": {
   "src": [
-   "templates/layout/combined.html:77"
+   "templates/layout/combined.html:30"
   ]
  },
  "Depósito de 36 × 22 m com porta-paletes junto às docas e picking em estantes, para ver a unitização: bins de unidades, de caixas e de \"unidades ou caixas\", palete PBR e meio palete. Cada SKU mostra uma situação: embalagens em hierarquia (display → caixa → master), embalagem não habilitada, duas paletizações no mesmo palete (baixo e alto), palete sem paletização (calculada e avisada), SKU que nunca usa embalagem, \"guardar sempre na caixa\" ou \"em unidades soltas\" e quantidades calculadas pelas medidas. Aba Embalagens dos SKUs; unitização ligada (caixas e paletes).": {
@@ -7954,11 +7943,6 @@
   ],
   "help": true
  },
- "Disposição": {
-  "src": [
-   "templates/site/layout_proposal.html:31"
-  ]
- },
  "Disposição aplicada ao projeto.": {
   "src": [
    "routers/site.py:402"
@@ -7967,6 +7951,11 @@
  "Disposição atual": {
   "src": [
    "services/rearrange.py:71"
+  ]
+ },
+ "Disposições": {
+  "src": [
+   "templates/site/layout_proposal.html:32"
   ]
  },
  "Dist. (m)": {
@@ -8082,7 +8071,7 @@
  },
  "Distância pelo menor caminho no piso livre: pelos corredores, saindo pela ponta ou por um transversal para trocar de corredor, contornando estruturas e obstáculos.": {
   "src": [
-   "routers/site.py:628"
+   "routers/site.py:629"
   ]
  },
  "Distância {v}": {
@@ -9695,6 +9684,11 @@
    "services/proposals.py:104"
   ]
  },
+ "Esta opção não muda a planta (ou não tem desenho).": {
+  "src": [
+   "templates/layout/_compare.html:20"
+  ]
+ },
  "Esta proposta já foi aplicada.": {
   "src": [
    "templates/levels/recompose.html:12"
@@ -9702,8 +9696,8 @@
  },
  "Esta proposta pode estar desatualizada: {why} depois que ela foi gerada.": {
   "src": [
-   "templates/layout/combined.html:17",
-   "templates/layout/rearrange.html:15",
+   "templates/layout/combined.html:19",
+   "templates/layout/rearrange.html:19",
    "templates/levels/recompose.html:14"
   ],
   "html": true
@@ -9799,7 +9793,7 @@
  },
  "Estante(s) com posição fixa mudariam de lugar ({list}): gere a proposta de novo.": {
   "src": [
-   "routers/layout.py:565",
+   "routers/layout.py:586",
    "services/proposals.py:115"
   ]
  },
@@ -9822,7 +9816,7 @@
  },
  "Estantes a recompor": {
   "src": [
-   "templates/layout/combined.html:32",
+   "templates/layout/combined.html:51",
    "templates/levels/recompose.html:24"
   ]
  },
@@ -10848,7 +10842,7 @@
  },
  "Fator da demanda ajustado para {val}%.": {
   "src": [
-   "routers/site.py:456"
+   "routers/site.py:457"
   ]
  },
  "Fechar": {
@@ -11312,7 +11306,7 @@
  },
  "Filial {code} criada: {bays} estantes com estrutura, {levels} níveis, {locations} endereços e {bins} bins.": {
   "src": [
-   "routers/site.py:767"
+   "routers/site.py:768"
   ]
  },
  "Filial {code} excluída.": {
@@ -11929,8 +11923,8 @@
  },
  "Gerar de novo": {
   "src": [
-   "templates/layout/combined.html:22",
-   "templates/layout/rearrange.html:19",
+   "templates/layout/combined.html:24",
+   "templates/layout/rearrange.html:23",
    "templates/levels/recompose.html:18"
   ]
  },
@@ -12002,7 +11996,7 @@
  },
  "Grava esta orientação e estes transversais no projeto e otimiza de novo": {
   "src": [
-   "templates/site/layout_proposal.html:55"
+   "templates/site/layout_proposal.html:54"
   ]
  },
  "Grava nas estantes exatamente o que está marcado (desmarcado = sem essa trava)": {
@@ -12024,7 +12018,7 @@
  },
  "Gravar esta variação como a planta da filial? A planta atual fica guardada (Desfazer rearranjo).": {
   "src": [
-   "templates/layout/rearrange.html:49"
+   "templates/layout/rearrange.html:50"
   ],
   "js": true
  },
@@ -12513,7 +12507,7 @@
  },
  "Importação cancelada.": {
   "src": [
-   "routers/site.py:853"
+   "routers/site.py:854"
   ]
  },
  "Importação da Estrutura das estantes": {
@@ -12781,7 +12775,7 @@
  },
  "Informe código (até 30 caracteres) e nome da filial nova.": {
   "src": [
-   "routers/site.py:741"
+   "routers/site.py:742"
   ]
  },
  "Informe o endereço completo (A-01-02-03) OU as colunas Corredor, Estante, Nível, Posição e Compartimento (só o corredor é obrigatório). Se as duas formas forem mapeadas, valem as colunas separadas.": {
@@ -13014,7 +13008,7 @@
  "Já existe uma filial com o código {code}.": {
   "src": [
    "routers/branches.py:45",
-   "routers/site.py:743"
+   "routers/site.py:744"
   ]
  },
  "Já existe uma peça com o código {code}.": {
@@ -13525,7 +13519,7 @@
  },
  "Limite de quantidade aplicado a {len} SKU(s) (total com limite: {len2}).": {
   "src": [
-   "routers/site.py:465"
+   "routers/site.py:466"
   ]
  },
  "Limite de {code} removido de {n} nível(is) (nas estantes com estrutura vale a capacidade calculada).": {
@@ -13566,7 +13560,7 @@
  },
  "Limites por SKU removidos.": {
   "src": [
-   "routers/site.py:468"
+   "routers/site.py:469"
   ]
  },
  "Limpar": {
@@ -13707,11 +13701,6 @@
    "templates/slotting/routes.html:42"
   ],
   "lazy": true
- },
- "Lista de separação (m)": {
-  "src": [
-   "templates/layout/rearrange.html:32"
-  ]
  },
  "Lista de separação (ordem dos endereços)": {
   "src": [
@@ -14411,15 +14400,9 @@
  },
  "Melhor trajeto: <b>{label}</b> — {v} m por pedido contra {c} m hoje ({d}%).": {
   "src": [
-   "templates/layout/rearrange.html:24"
+   "templates/layout/rearrange.html:25"
   ],
   "html": true
- },
- "Melhor trajeto: {label}": {
-  "src": [
-   "routers/layout.py:536",
-   "routers/site.py:440"
-  ]
  },
  "Menor caminhada na separação": {
   "src": [
@@ -15471,7 +15454,7 @@
  },
  "Módulos no plano": {
   "src": [
-   "templates/site/layout_proposal.html:36"
+   "templates/site/layout_proposal.html:46"
   ]
  },
  "Na filial": {
@@ -15565,12 +15548,12 @@
  },
  "Nada importado.": {
   "src": [
-   "routers/site.py:878"
+   "routers/site.py:879"
   ]
  },
  "Nada importado. ": {
   "src": [
-   "routers/site.py:877"
+   "routers/site.py:878"
   ]
  },
  "Nada é gravado até você aplicar.": {
@@ -16549,7 +16532,7 @@
  },
  "Não cabe nas peças existentes (laterais a mais ou peças da recomposição): gere com peças ilimitadas.": {
   "src": [
-   "templates/layout/combined.html:44"
+   "templates/layout/combined.html:48"
   ]
  },
  "Não cabe neste nível (pela estrutura e pelo vão)": {
@@ -16565,7 +16548,7 @@
  },
  "Não dá para desfazer: estante(s) com posição fixa mudariam de lugar ({list}).": {
   "src": [
-   "routers/layout.py:588"
+   "routers/layout.py:609"
   ]
  },
  "Não exceder espaço atual": {
@@ -16598,7 +16581,7 @@
  },
  "Não foi possível gerar o plano.": {
   "src": [
-   "routers/site.py:502"
+   "routers/site.py:503"
   ]
  },
  "Não foi possível guardar o resultado da otimização": {
@@ -16613,7 +16596,7 @@
  },
  "Não foi possível importar: {exc}": {
   "src": [
-   "routers/site.py:871"
+   "routers/site.py:872"
   ]
  },
  "Não foi possível iniciar a gravação.": {
@@ -16626,7 +16609,7 @@
   "src": [
    "routers/imports.py:146",
    "routers/imports.py:216",
-   "routers/site.py:823"
+   "routers/site.py:824"
   ]
  },
  "Não foi possível montar um plano com essas restrições (confira as quantidades fixas/mínimas e o tamanho do imóvel).": {
@@ -16642,7 +16625,7 @@
  },
  "Não há rearranjo para desfazer.": {
   "src": [
-   "routers/layout.py:583"
+   "routers/layout.py:604"
   ]
  },
  "Não há recomposição para desfazer.": {
@@ -17032,7 +17015,7 @@
  },
  "O arquivo não tem linhas.": {
   "src": [
-   "routers/site.py:826"
+   "routers/site.py:827"
   ]
  },
  "O arquivo é": {
@@ -17297,12 +17280,12 @@
  },
  "O plano não tem estruturas para mostrar. Rode a otimização.": {
   "src": [
-   "routers/site.py:553"
+   "routers/site.py:554"
   ]
  },
  "O plano não é válido para gerar o cadastro: ": {
   "src": [
-   "routers/site.py:746"
+   "routers/site.py:747"
   ]
  },
  "O plano reserva espaço para o planejado; as bins recebem só o saldo físico, o resto fica como reserva.": {
@@ -17482,7 +17465,7 @@
  },
  "O simulador usa os pedidos da aba Pedidos (uma amostra é guardada na importação). Importe a planilha com a aba Pedidos — se ela já foi importada antes desta versão, importe de novo.": {
   "src": [
-   "routers/site.py:605"
+   "routers/site.py:606"
   ]
  },
  "O sistema monta a planta, escolhe as bins de cada SKU, calcula quantos módulos de cada estrutura são necessários e gera os endereços.": {
@@ -17503,7 +17486,7 @@
  },
  "O sistema testa as variações da planta (passagens transversais e troca de corredores) e, em cada uma, a recomposição das estruturas com as estantes vizinhas daquela planta. Leva mais que as propostas separadas: uma recomposição por variação.": {
   "src": [
-   "routers/layout.py:632"
+   "routers/layout.py:653"
   ]
  },
  "O sistema testa obras na planta desenhada — passagens transversais e troca de corredores de lugar — e percorre os pedidos do histórico em cada uma. Leva alguns segundos (mais em plantas grandes).": {
@@ -18051,6 +18034,11 @@
    "templates/structure_kinds/piece_form.html:28"
   ]
  },
+ "Opção anterior": {
+  "src": [
+   "templates/layout/_compare.html:32"
+  ]
+ },
  "Opção da proposta": {
   "src": [
    "services/field_help.py:294"
@@ -18061,7 +18049,8 @@
   "src": [
    "templates/imports/mapping_master.html:44",
    "templates/imports/mapping_products.html:44",
-   "templates/imports/mapping_stock.html:55"
+   "templates/imports/mapping_stock.html:55",
+   "templates/layout/combined.html:33"
   ]
  },
  "Ordem": {
@@ -19253,11 +19242,6 @@
    "templates/slotting/routes.html:159"
   ]
  },
- "Peças a comprar": {
-  "src": [
-   "templates/layout/combined.html:34"
-  ]
- },
  "Peças atualizadas": {
   "src": [
    "services/structure_importer.py:70",
@@ -19450,14 +19434,15 @@
  "Plano de obra": {
   "src": [
    "services/work_plan.py:224",
-   "templates/layout/rearrange.html:53",
+   "templates/layout/combined.html:63",
+   "templates/layout/rearrange.html:54",
    "templates/levels/recompose.html:65"
   ]
  },
  "Plano de obra e movimentação": {
   "src": [
-   "templates/layout/combined.html:64",
-   "templates/layout/rearrange.html:53",
+   "templates/layout/combined.html:63",
+   "templates/layout/rearrange.html:54",
    "templates/layout/workplan.html:2",
    "templates/layout/workplan.html:6"
   ]
@@ -19474,7 +19459,7 @@
  },
  "Plano de obra e movimentação · {label} · {scope}": {
   "src": [
-   "routers/layout.py:759"
+   "routers/layout.py:780"
   ]
  },
  "Plano de ocupação": {
@@ -19495,7 +19480,7 @@
  },
  "Plano detalhado": {
   "src": [
-   "routers/site.py:535",
+   "routers/site.py:536",
    "templates/site/project.html:492"
   ]
  },
@@ -19513,7 +19498,6 @@
  "Planta": {
   "src": [
    "services/work_plan.py:186",
-   "templates/layout/combined.html:29",
    "templates/simulator/index.html:17"
   ]
  },
@@ -19558,7 +19542,7 @@
  },
  "Planta da filial gerada a partir do plano ({layout_rows} fileiras)": {
   "src": [
-   "routers/site.py:777"
+   "routers/site.py:778"
   ]
  },
  "Planta da filial — {code}": {
@@ -20304,7 +20288,7 @@
  },
  "Produtos: {products_created} cadastrado(s)": {
   "src": [
-   "routers/site.py:769"
+   "routers/site.py:770"
   ]
  },
  "Prof.": {
@@ -20394,12 +20378,12 @@
  },
  "Projeto duplicado: compare cenários alterando a cópia.": {
   "src": [
-   "routers/site.py:484"
+   "routers/site.py:485"
   ]
  },
  "Projeto excluído.": {
   "src": [
-   "routers/site.py:493"
+   "routers/site.py:494"
   ]
  },
  "Projeto não encontrado.": {
@@ -20419,9 +20403,9 @@
  },
  "Projeto {name}": {
   "src": [
-   "routers/site.py:593",
-   "routers/site.py:626",
-   "routers/site.py:712"
+   "routers/site.py:594",
+   "routers/site.py:627",
+   "routers/site.py:713"
   ]
  },
  "Projetos": {
@@ -20540,27 +20524,27 @@
  },
  "Proposta combinada — {code}": {
   "src": [
-   "templates/layout/combined.html:2"
+   "templates/layout/combined.html:3"
   ],
   "html": true
  },
  "Proposta combinada: rearranjo + recomposição": {
   "src": [
-   "routers/layout.py:629",
-   "templates/layout/combined.html:8"
+   "routers/layout.py:650",
+   "templates/layout/combined.html:9"
   ]
  },
  "Proposta de disposição": {
   "src": [
    "routers/site.py:296",
-   "templates/site/layout_proposal.html:9",
+   "templates/site/layout_proposal.html:12",
    "templates/site/project.html:489"
   ],
   "lazy": true
  },
  "Proposta de disposição — {name}": {
   "src": [
-   "templates/site/layout_proposal.html:2"
+   "templates/site/layout_proposal.html:3"
   ],
   "html": true
  },
@@ -20572,19 +20556,25 @@
  "Proposta de rearranjo das estantes": {
   "src": [
    "routers/layout.py:484",
-   "templates/layout/rearrange.html:8",
+   "templates/layout/rearrange.html:11",
    "templates/optimization/page.html:473"
   ]
  },
  "Proposta de rearranjo — {code}": {
   "src": [
-   "templates/layout/rearrange.html:2"
+   "templates/layout/rearrange.html:3"
   ],
   "html": true
  },
  "Proposta — {route}": {
   "src": [
    "services/route_compare.py:177"
+  ]
+ },
+ "Proposta:": {
+  "src": [
+   "templates/layout/rearrange.html:30",
+   "templates/site/layout_proposal.html:30"
   ]
  },
  "Propõe reespaçar os níveis ou trocar a estrutura das estantes para caber mais bins, com as peças que já existem ou comprando as que faltam. Você confere antes de aplicar, e dá para desfazer.": {
@@ -20657,6 +20647,11 @@
  "Próxima etapa": {
   "src": [
    "templates/onboarding.html:24"
+  ]
+ },
+ "Próxima opção": {
+  "src": [
+   "templates/layout/_compare.html:34"
   ]
  },
  "Próximo": {
@@ -21258,12 +21253,12 @@
  },
  "Rearranjo aplicado à planta: {label}. Use Desfazer rearranjo para voltar à anterior.": {
   "src": [
-   "routers/layout.py:570"
+   "routers/layout.py:591"
   ]
  },
  "Rearranjo desfeito: a planta voltou a ser a anterior.": {
   "src": [
-   "routers/layout.py:592"
+   "routers/layout.py:613"
   ]
  },
  "Recalcular": {
@@ -21364,7 +21359,7 @@
  },
  "Reespaçar os níveis": {
   "src": [
-   "templates/layout/combined.html:5",
+   "templates/layout/combined.html:6",
    "templates/levels/recompose.html:4"
   ]
  },
@@ -21806,7 +21801,7 @@
  },
  "Rode a otimização primeiro.": {
   "src": [
-   "routers/site.py:609"
+   "routers/site.py:610"
   ]
  },
  "Rota": {
@@ -22076,7 +22071,7 @@
  },
  "SKUs do arquivo removidos; a demanda volta a vir do cadastro.": {
   "src": [
-   "routers/site.py:891"
+   "routers/site.py:892"
   ]
  },
  "SKUs na mesma bin": {
@@ -22097,14 +22092,14 @@
  },
  "SKUs onde a proposta do otimizador os põe": {
   "src": [
-   "templates/layout/combined.html:10",
-   "templates/layout/rearrange.html:9"
+   "templates/layout/combined.html:11",
+   "templates/layout/rearrange.html:12"
   ]
  },
  "SKUs onde estão hoje": {
   "src": [
-   "templates/layout/combined.html:10",
-   "templates/layout/rearrange.html:9"
+   "templates/layout/combined.html:11",
+   "templates/layout/rearrange.html:12"
   ]
  },
  "SKUs por endereço": {
@@ -22370,7 +22365,7 @@
  },
  "Saída e volta: {label}": {
   "src": [
-   "routers/site.py:665"
+   "routers/site.py:666"
   ]
  },
  "Saída por dia": {
@@ -23168,7 +23163,7 @@
  "Simulador de trajeto": {
   "src": [
    "routers/layout.py:320",
-   "routers/site.py:536",
+   "routers/site.py:537",
    "services/onboarding.py:248",
    "services/onboarding.py:365",
    "templates/layout/plan.html:26",
@@ -24666,13 +24661,6 @@
   ],
   "html": true
  },
- "Trajeto por pedido (m)": {
-  "src": [
-   "templates/layout/combined.html:30",
-   "templates/layout/rearrange.html:31",
-   "templates/site/layout_proposal.html:32"
-  ]
- },
  "Trajeto {k} de {n}: {orders} ({c} pedido(s), {lines} linha(s))": {
   "src": [
    "templates/site/view3d.html:820"
@@ -24746,7 +24734,7 @@
  },
  "Trocar a estrutura": {
   "src": [
-   "templates/layout/combined.html:5",
+   "templates/layout/combined.html:6",
    "templates/levels/recompose.html:4"
   ]
  },
@@ -25019,7 +25007,7 @@
  },
  "Uma opção desta proposta já foi aplicada.": {
   "src": [
-   "templates/layout/combined.html:15"
+   "templates/layout/combined.html:17"
   ]
  },
  "Uma posição do armazém identificada por Corredor-Estante-Nível-Posição, ex.: A-01-2-1. O nível conta de baixo para cima. Cada endereço tem bins, e cada bin guarda um SKU.": {
@@ -25456,8 +25444,7 @@
   "src": [
    "services/occupancy_plan.py:250",
    "services/plan_export.py:64",
-   "services/plan_export.py:233",
-   "templates/layout/rearrange.html:30"
+   "services/plan_export.py:233"
   ]
  },
  "Variação %": {
@@ -25468,6 +25455,11 @@
  "Variação inválida.": {
   "src": [
    "routers/site.py:399"
+  ]
+ },
+ "Variações": {
+  "src": [
+   "templates/layout/rearrange.html:32"
   ]
  },
  "Vazio = as posições mais perto da referência que somam 20% das bins.": {
@@ -25574,11 +25566,6 @@
    "templates/optimization/page.html:513",
    "templates/site/plan.html:27",
    "templates/site/project.html:493"
-  ]
- },
- "Ver na planta": {
-  "src": [
-   "templates/layout/combined.html:58"
   ]
  },
  "Ver no mapa": {
@@ -25703,7 +25690,7 @@
  },
  "Voltar": {
   "src": [
-   "routers/layout.py:631",
+   "routers/layout.py:652",
    "routers/levels.py:436",
    "templates/bin_types/form.html:8",
    "templates/branches/form.html:7",
@@ -25724,9 +25711,9 @@
  },
  "Voltar ao projeto": {
   "src": [
-   "routers/site.py:534",
+   "routers/site.py:535",
    "templates/site/growth.html:9",
-   "templates/site/layout_proposal.html:12",
+   "templates/site/layout_proposal.html:16",
    "templates/site/mapping.html:8",
    "templates/site/plan.html:26",
    "templates/site/running.html:9"
@@ -25757,8 +25744,8 @@
   "src": [
    "routers/layout.py:317",
    "routers/layout.py:486",
-   "templates/layout/combined.html:13",
-   "templates/layout/rearrange.html:11"
+   "templates/layout/combined.html:15",
+   "templates/layout/rearrange.html:15"
   ]
  },
  "Voltar à planta de antes do rearranjo?": {
@@ -26590,7 +26577,7 @@
  },
  "as duas coisas": {
   "src": [
-   "templates/layout/combined.html:81"
+   "templates/layout/combined.html:31"
   ]
  },
  "as duas iguais": {
@@ -26625,9 +26612,9 @@
  },
  "atual": {
   "src": [
-   "templates/layout/combined.html:39",
-   "templates/layout/rearrange.html:38",
-   "templates/site/layout_proposal.html:43"
+   "templates/layout/combined.html:38",
+   "templates/layout/rearrange.html:37",
+   "templates/site/layout_proposal.html:37"
   ]
  },
  "até ": {
@@ -26725,6 +26712,11 @@
    "templates/levels/index.html:196"
   ],
   "html": true
+ },
+ "bins a mais": {
+  "src": [
+   "templates/layout/combined.html:44"
+  ]
  },
  "bins do próprio endereço (de outro nível)": {
   "src": [
@@ -26828,12 +26820,17 @@
  },
  "caminhada média por saída, ponderada pela popularidade (sem a aba Pedidos)": {
   "src": [
-   "templates/site/layout_proposal.html:10"
+   "templates/site/layout_proposal.html:13"
   ]
  },
  "caminhada ÷ ": {
   "src": [
    "templates/optimization/page.html:463"
+  ]
+ },
+ "capacidade do piso (módulos)": {
+  "src": [
+   "templates/site/layout_proposal.html:42"
   ]
  },
  "capacidades cadastradas": {
@@ -26847,6 +26844,11 @@
    "services/delete_service.py:155"
   ],
   "lazy": true
+ },
+ "clique numa opção para vê-la na planta · ← → para navegar": {
+  "src": [
+   "templates/layout/_compare.html:30"
+  ]
  },
  "coluna Saída ({skus} SKUs)": {
   "src": [
@@ -26920,6 +26922,11 @@
  "composição de peças e aparência no 3D.": {
   "src": [
    "templates/structures/form.html:33"
+  ]
+ },
+ "comprar:": {
+  "src": [
+   "templates/layout/combined.html:47"
   ]
  },
  "comprimento": {
@@ -27302,7 +27309,7 @@
  },
  "estante a recompor": {
   "src": [
-   "templates/layout/combined.html:79"
+   "templates/layout/combined.html:31"
   ]
  },
  "estante vista de frente": {
@@ -27641,7 +27648,7 @@
  },
  "ilimitadas (comprar o que faltar)": {
   "src": [
-   "templates/layout/combined.html:11",
+   "templates/layout/combined.html:12",
    "templates/levels/recompose.html:8",
    "templates/optimization/page.html:438"
   ]
@@ -27806,6 +27813,11 @@
    "templates/slotting/routes.html:42"
   ]
  },
+ "lista de separação": {
+  "src": [
+   "templates/layout/rearrange.html:41"
+  ]
+ },
  "lista {a} km → otim. {b} km": {
   "src": [
    "templates/site/view3d.html:648"
@@ -27859,9 +27871,17 @@
   ],
   "html": true
  },
+ "m por pedido": {
+  "src": [
+   "templates/layout/combined.html:42",
+   "templates/layout/rearrange.html:39",
+   "templates/site/layout_proposal.html:39"
+  ]
+ },
  "m por saída": {
   "src": [
-   "services/site_planner.py:1284"
+   "services/site_planner.py:1284",
+   "templates/site/layout_proposal.html:40"
   ]
  },
  "maior capacidade: enche o imóvel": {
@@ -27872,7 +27892,7 @@
  },
  "mais bins": {
   "src": [
-   "templates/layout/combined.html:41"
+   "templates/layout/combined.html:40"
   ]
  },
  "mais de": {
@@ -27942,9 +27962,9 @@
  },
  "melhor trajeto": {
   "src": [
-   "templates/layout/combined.html:40",
-   "templates/layout/rearrange.html:38",
-   "templates/site/layout_proposal.html:43"
+   "templates/layout/combined.html:39",
+   "templates/layout/rearrange.html:37",
+   "templates/site/layout_proposal.html:37"
   ]
  },
  "menos trocas": {
@@ -27983,8 +28003,10 @@
  },
  "muda de lugar": {
   "src": [
-   "routers/layout.py:692",
-   "templates/layout/combined.html:80"
+   "routers/layout.py:560",
+   "routers/layout.py:713",
+   "templates/layout/combined.html:31",
+   "templates/layout/rearrange.html:30"
   ]
  },
  "mudanças": {
@@ -28070,7 +28092,6 @@
  },
  "nenhuma": {
   "src": [
-   "templates/layout/combined.html:56",
    "templates/packagings/list.html:43"
   ]
  },
@@ -28098,6 +28119,11 @@
   "src": [
    "services/rearrange.py:187",
    "services/rearrange.py:257"
+  ]
+ },
+ "nenhuma peça a comprar": {
+  "src": [
+   "templates/layout/combined.html:47"
   ]
  },
  "nenhuma troca ajuda: os corredores de mesmo formato já estão na ordem das saídas, ou não há corredores de mesmo formato (os corredores com estante de posição fixa ficam de fora)": {
@@ -28732,7 +28758,7 @@
  },
  "peças:": {
   "src": [
-   "templates/layout/combined.html:11",
+   "templates/layout/combined.html:12",
    "templates/levels/recompose.html:8"
   ]
  },
@@ -28912,12 +28938,12 @@
  },
  "recompor": {
   "src": [
-   "routers/layout.py:692"
+   "routers/layout.py:713"
   ]
  },
  "recompor e mudar de lugar": {
   "src": [
-   "routers/layout.py:692"
+   "routers/layout.py:713"
   ]
  },
  "recomposição em {bays} estante(s) ({created} nível(is) criado(s), {removed} removido(s))": {
@@ -29046,12 +29072,12 @@
  },
  "ruas em serpentina": {
   "src": [
-   "routers/site.py:667"
+   "routers/site.py:668"
   ]
  },
  "ruas na mesma direção": {
   "src": [
-   "routers/site.py:667"
+   "routers/site.py:668"
   ]
  },
  "s por saída": {
@@ -29308,7 +29334,7 @@
  },
  "só as das estruturas existentes": {
   "src": [
-   "templates/layout/combined.html:11",
+   "templates/layout/combined.html:12",
    "templates/levels/recompose.html:8",
    "templates/optimization/page.html:438"
   ]
@@ -29514,14 +29540,14 @@
  },
  "trajeto de {n} pedidos da aba Pedidos (rota otimizada)": {
   "src": [
-   "templates/site/layout_proposal.html:10"
+   "templates/site/layout_proposal.html:13"
   ],
   "html": true
  },
  "trajeto de {n} pedidos do histórico (rota otimizada)": {
   "src": [
-   "templates/layout/combined.html:9",
-   "templates/layout/rearrange.html:9"
+   "templates/layout/combined.html:10",
+   "templates/layout/rearrange.html:12"
   ],
   "html": true
  },
@@ -29571,7 +29597,7 @@
  },
  "uma letra por corredor (ímpares/pares)": {
   "src": [
-   "routers/site.py:668"
+   "routers/site.py:669"
   ]
  },
  "uma letra por rua": {
@@ -29757,13 +29783,6 @@
    "templates/site/project.html:550"
   ]
  },
- "vs. atual": {
-  "src": [
-   "templates/layout/combined.html:31",
-   "templates/layout/rearrange.html:33",
-   "templates/site/layout_proposal.html:34"
-  ]
- },
  "vários SKUs: divisão aproximada": {
   "src": [
    "templates/packing/case.html:74",
@@ -29837,7 +29856,7 @@
  },
  "{assigned} atribuição(ões) produto → endereço": {
   "src": [
-   "routers/site.py:773"
+   "routers/site.py:774"
   ]
  },
  "{a} a {b}": {
@@ -29871,7 +29890,7 @@
  },
  "{a} → {b} níveis": {
   "src": [
-   "templates/layout/combined.html:49"
+   "templates/layout/combined.html:54"
   ],
   "html": true
  },
@@ -30402,6 +30421,11 @@
   ],
   "html": true
  },
+ "{m} estante(s) mudam de lugar": {
+  "src": [
+   "routers/layout.py:562"
+  ]
+ },
  "{n_pairs} troca(s)": {
   "src": [
    "templates/optimization/page.html:468"
@@ -30433,7 +30457,7 @@
  },
  "{name} (cópia)": {
   "src": [
-   "routers/site.py:481"
+   "routers/site.py:482"
   ]
  },
  "{name} de {k} un.": {
@@ -30746,7 +30770,7 @@
  },
  "{n} estante(s) a recompor": {
   "src": [
-   "templates/layout/combined.html:45"
+   "templates/layout/combined.html:46"
   ],
   "html": true
  },
@@ -30808,13 +30832,13 @@
  },
  "{n} lateral(is) a mais (estantes vizinhas que compartilhavam a lateral ficam separadas):": {
   "src": [
-   "templates/layout/rearrange.html:43"
+   "templates/layout/rearrange.html:46"
   ],
   "html": true
  },
  "{n} lateral(is) a menos (estantes passam a ser vizinhas):": {
   "src": [
-   "templates/layout/rearrange.html:43"
+   "templates/layout/rearrange.html:46"
   ],
   "html": true
  },
@@ -30936,6 +30960,14 @@
   "src": [
    "services/appearance.py:264"
   ]
+ },
+ "{n} variação(ões) testada(s) que não serve(m)": {
+  "src": [
+   "templates/layout/combined.html:70",
+   "templates/layout/rearrange.html:61",
+   "templates/site/layout_proposal.html:62"
+  ],
+  "html": true
  },
  "{n} × {code} de {k} un. (embalagens inteiras)": {
   "src": [
@@ -31065,9 +31097,8 @@
  },
  "{r} a recompor, {m} mudam de lugar": {
   "src": [
-   "templates/layout/combined.html:85"
-  ],
-  "html": true
+   "templates/layout/combined.html:29"
+  ]
  },
  "{sem_dados} endereço(s) com SKU sem dimensões — ficam como estão.": {
   "src": [
@@ -31092,7 +31123,7 @@
  },
  "{skus_without_product} SKU(s) sem cadastro de produto ficaram sem atribuição.": {
   "src": [
-   "routers/site.py:780"
+   "routers/site.py:781"
   ]
  },
  "{sku} (saldo {quantity})": {
@@ -31946,7 +31977,7 @@
  },
  "… e mais {n}": {
   "src": [
-   "templates/layout/combined.html:50"
+   "templates/layout/combined.html:55"
   ],
   "html": true
  },

@@ -687,6 +687,12 @@ pelo **trajeto dos pedidos** do histórico (`services/rearrange.py`). Nada muda 
   da otimização não tem situação atual para comparar, mas os botões de rearranjo continuam lá, usando só a proposta
   do otimizador (o aviso *Sem saldo: o rearranjo usa só a proposta.* aparece no cartão).
 
+- **Tela das propostas** (rearranjo, combinada e disposição do projeto de filial nova): as duas plantas — a atual e a
+  opção escolhida, com as estantes que mudam de lugar e as que serão recompostas pintadas — ficam **fixas no topo**,
+  lado a lado; as opções ficam num **carrossel** embaixo (a atual primeiro, a melhor já escolhida), com os números
+  principais, o que muda, Aplicar e Plano de obra em cada cartão. Clique num cartão (ou use ← →) para ver a planta
+  dele. As variações que não servem ficam numa lista recolhível, com o motivo.
+
 ## 6.0.8 Aparência 3D de bins e estruturas
 
 No cadastro de **tipos de bin** e de **tipos de estrutura** (ver 6.0.9), a seção *Aparência no 3D* escolhe como o item é desenhado no 3D

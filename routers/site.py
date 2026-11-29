@@ -433,14 +433,15 @@ def job_result(pid: int, token: str, request: Request, db: Session = Depends(get
     if j["error"] or not res or res.get("error"):
         return redirect(f"/optimization/site/{pid}", j["error"] or (res or {}).get("error") or _("Busca sem resultado."), "danger")
     _title, _icon, tpl = _JOB_KINDS[j["kind"]]
-    svgs = []
-    if j["kind"] == "layout":  # plantas da atual e da melhor, lado a lado
-        for v in res.get("variants") or []:
-            if (v.get("current") or v.get("best")) and v.get("plan") is not None:
-                svgs.append((_("Atual: {label}", label=v["label"]) if v.get("current") else _("Melhor trajeto: {label}", label=v["label"]),
-                             floor_svg(v["plan"], 560)))
-        svgs.sort(key=lambda t: 0 if t[0].startswith(_("Atual")) else 1)
-    return render(request, tpl, project=pr, res=res, svgs=svgs)
+    extra = {}
+    if j["kind"] == "layout":  # a planta de cada variação: a atual fixa ao lado da escolhida no carrossel
+        vs = res.get("variants") or []
+        cur = next((v for v in vs if v.get("current") and v.get("plan") is not None), None)
+        extra = {"cur_svg": floor_svg(cur["plan"], 900) if cur else "",
+                 "plans": [{"idx": i, "svg": floor_svg(v["plan"], 900), "title": v["label"], "count": ""}
+                           for i, v in enumerate(vs) if v.get("plan") is not None and not v.get("error")],
+                 "sel": next((i for i, v in enumerate(vs) if v.get("best")), 0)}
+    return render(request, tpl, project=pr, res=res, **extra)
 
 
 @router.post("/{pid}/demand-apply")

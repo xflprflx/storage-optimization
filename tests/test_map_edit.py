@@ -344,3 +344,106 @@ def test_rename_to_other_bay_merges_bins_of_same_type(client, db, bay):
     assert db.get(StorageLocation, bay["l2"]).address == "M-02-2-1"
     _post(client, "/undo")
     assert set(_rows_of(db, bay["l2"])) == {(bay["bt"], 1, None), (bay["bt"], 1, bay["lv"]["3"])}
+
+
+# --------------------------------------------------------------------------- estantes
+@pytest.fixture()
+def stype(bay):
+    """Modelo de estrutura ME-S: 3 níveis × 40 cm, módulo 100 × 50 cm."""
+    from database import SessionLocal
+    from models import BayLock, BayStructure, LockReason, StructureType
+
+    with SessionLocal() as db:
+        st = StructureType(code="ME-S", name="Estante ME", width=Decimal(100), depth=Decimal(50), height=Decimal(150),
+                           levels=3, level_height=Decimal(40))
+        st2 = StructureType(code="ME-T", name="Estante ME baixa", width=Decimal(35), depth=Decimal(50),
+                            height=Decimal(150), levels=3, level_height=Decimal(40))
+        rs = LockReason(name="ME cravada")
+        db.add_all([st, st2, rs])
+        db.commit()
+        ids = {"st": st.id, "st2": st2.id, "rs": rs.id}
+    yield ids
+    with SessionLocal() as db:
+        db.query(BayStructure).filter_by(branch_id=bay["b"]).delete(synchronize_session=False)
+        db.query(BayLock).filter_by(branch_id=bay["b"]).delete(synchronize_session=False)
+        db.query(StructureType).filter(StructureType.id.in_([ids["st"], ids["st2"]])).delete(synchronize_session=False)
+        db.query(LockReason).filter_by(id=ids["rs"]).delete()
+        db.commit()
+
+
+def _bay_body(bay, **kw):
+    return {"branch_id": bay["b"], "warehouse_id": "none", "aisle": "M", "bay": "01", **kw}
+
+
+def test_bay_structure_apply_remove_and_undo(client, db, bay, stype):
+    from models import BayStructure, LevelCapacity
+
+    info = client.get(f"/layout/edit/bay?branch_id={bay['b']}&warehouse_id=none&aisle=M&bay=01").json()
+    assert info["structure_id"] is None and [lv["code"] for lv in info["levels"]] == ["1", "2", "3"]
+    assert any(s["code"] == "ME-S" for s in info["structures"])
+    st, r = _post(client, "/bay/structure", **_bay_body(bay, structure_id=stype["st"]))
+    assert st == 200 and "ME-S" in r["msg"], r
+    db.expire_all()
+    link = db.query(BayStructure).filter_by(branch_id=bay["b"]).one()
+    assert link.structure_type_id == stype["st"]
+    assert db.query(LevelCapacity).filter_by(shelf_level_id=bay["lv"]["1"], bin_type_id=bay["bt"]).one().calc_bins
+    # desfazer volta à estante sem estrutura
+    _post(client, "/undo")
+    db.expire_all()
+    assert db.query(BayStructure).filter_by(branch_id=bay["b"]).count() == 0
+    assert db.query(LevelCapacity).filter_by(shelf_level_id=bay["lv"]["1"], bin_type_id=bay["bt"]).one().max_bins == 3
+    # aplica e remove
+    _post(client, "/bay/structure", **_bay_body(bay, structure_id=stype["st"]))
+    st, r = _post(client, "/bay/structure", **_bay_body(bay, structure_id="remove"))
+    assert st == 200 and "removido" in r["msg"]
+    db.expire_all()
+    assert db.query(BayStructure).filter_by(branch_id=bay["b"]).count() == 0
+    _post(client, "/undo")
+    db.expire_all()
+    assert db.query(BayStructure).filter_by(branch_id=bay["b"]).count() == 1
+
+
+def test_bay_structure_that_spills_asks_first(client, db, bay, stype):
+    """Módulo estreito (35 cm de frente: cabe 1 ME-B de 30 cm) e o endereço com 3 bins: pergunta; confirmado, sobem."""
+    from models import BayStructure
+
+    _post(client, "/bins", location_id=bay["l1"], type_id=bay["bt"], level="", delta=2)
+    before = _rows_of(db, bay["l1"])
+    st, r = _post(client, "/bay/structure", **_bay_body(bay, structure_id=stype["st2"]))
+    assert st == 409 and r["confirm"] and "ME-T" in r["msg"], r
+    db.expire_all()
+    assert db.query(BayStructure).filter_by(branch_id=bay["b"]).count() == 0 and _rows_of(db, bay["l1"]) == before
+    st, r = _post(client, "/bay/structure", **_bay_body(bay, structure_id=stype["st2"], confirm_spill=True))
+    assert st == 200 and r["level"] == "warning", r
+    assert len(_rows_of(db, bay["l1"])) > 1  # parte das bins foi para outro nível
+    _post(client, "/undo")
+    assert _rows_of(db, bay["l1"]) == before
+
+
+def test_bay_locks_and_new_level(client, db, bay, stype):
+    from models import BayLock, ShelfLevel
+
+    st, r = _post(client, "/bay/locks", **_bay_body(bay, fixed=True, no_recompose=False, reason_id=stype["rs"]))
+    assert st == 200, r
+    db.expire_all()
+    lk = db.query(BayLock).filter_by(branch_id=bay["b"]).one()
+    assert lk.fixed_position and not lk.no_recompose and lk.reason_id == stype["rs"]
+    info = client.get(f"/layout/edit/bay?branch_id={bay['b']}&warehouse_id=none&aisle=M&bay=01").json()
+    assert info["fixed"] and info["reason_id"] == stype["rs"]
+    _post(client, "/undo")
+    db.expire_all()
+    assert db.query(BayLock).filter_by(branch_id=bay["b"]).count() == 0
+    # nível novo: o próximo acima (4), com o vão do nível de baixo
+    st, r = _post(client, "/bay/level", **_bay_body(bay))
+    assert st == 200 and "4" in r["msg"], r
+    db.expire_all()
+    sl = db.query(ShelfLevel).filter_by(branch_id=bay["b"], level="4").one()
+    assert float(sl.height_cm) == 40
+    st, r = _post(client, "/bay/level", **_bay_body(bay, code="4"))
+    assert st == 400 and "já existe" in r["msg"]
+    _post(client, "/undo")
+    db.expire_all()
+    assert db.query(ShelfLevel).filter_by(branch_id=bay["b"], level="4").count() == 0
+    # estante inexistente
+    st, r = _post(client, "/bay/locks", **{**_bay_body(bay), "bay": "99", "fixed": True})
+    assert st == 400

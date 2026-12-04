@@ -21,6 +21,11 @@
   body.nk-editing #map { user-select: none; -webkit-user-select: none; }
   body.nk-editing .nk-leaf { cursor: grab; }
   body.nk-editing .nk-lvl { cursor: pointer; }
+  .nk-bayhd { pointer-events: none; }
+  body.nk-editing .nk-bayhd { pointer-events: all; cursor: pointer; }
+  body.nk-editing text.nk-bayhd:hover { fill: #0d6efd; text-decoration: underline; }
+  body.nk-editing rect.nk-bayhd:hover { fill: #0d6efd; }
+  .nk-bay-cur { fill: #0d6efd !important; }
   body.nk-editing .nk-lvl:hover { fill: rgba(13,110,253,.05); }
   .nk-lvl.nk-drop { fill: rgba(25,135,84,.18) !important; stroke: #198754; stroke-width: 2; stroke-dasharray: 5 3; }
   .nk-leaf.nk-drop .nk-box { stroke: #198754 !important; stroke-width: 3 !important; }
@@ -411,16 +416,17 @@
     let nLeaves = 0, nOcc = 0;
     for (const { b, x: bx } of placed) {
       const s = b._s;
-      if (b.depth === 1 && !b.leaf) {   // montantes da estante
-        out.push(`<rect x="${bx - G.UP}" y="${floor - s.h}" width="${G.UP}" height="${s.h}" fill="#3b5b8c"/>`);
-        out.push(`<rect x="${bx + s.w}" y="${floor - s.h}" width="${G.UP}" height="${s.h}" fill="#3b5b8c"/>`);
-      }
       state.curBay = aisle.code + '|' + (b.leaf ? '' : b.code);
+      const hd = b.leaf ? '' : ` class="nk-bayhd" data-bay="${esc(state.curBay)}"`;  // edição: clique abre a estante
+      if (b.depth === 1 && !b.leaf) {   // montantes da estante
+        out.push(`<rect${hd} x="${bx - G.UP}" y="${floor - s.h}" width="${G.UP}" height="${s.h}" fill="#3b5b8c"/>`);
+        out.push(`<rect${hd} x="${bx + s.w}" y="${floor - s.h}" width="${G.UP}" height="${s.h}" fill="#3b5b8c"/>`);
+      }
       drawNode(out, b, bx, floor);
-      out.push(`<text x="${bx + s.w / 2}" y="${floor + 15}" font-size="11" font-weight="600" text-anchor="middle" fill="#1f2d33" font-family="ui-monospace,monospace">${esc(b.leaf ? b.leaf.address : aisle.code + '-' + b.code)}</text>`);
+      out.push(`<text${hd} x="${bx + s.w / 2}" y="${floor + 15}" font-size="11" font-weight="600" text-anchor="middle" fill="#1f2d33" font-family="ui-monospace,monospace">${esc(b.leaf ? b.leaf.address : aisle.code + '-' + b.code)}</text>`);
       if (b.struct) {   // modelo de estrutura da estante
         const st = b.struct;
-        out.push('<text x="' + (bx + s.w / 2) + '" y="' + (floor + 28) + '" font-size="9" text-anchor="middle" fill="#3b5b8c" font-family="ui-monospace,monospace"><title>' + _t('{esc} — frente {fmt} cm, prof. {fmt2} cm, altura {fmt3} cm, {levels} níveis × {fmt4} cm', {esc: esc(st.name), fmt: fmt(st.width), fmt2: fmt(st.depth), fmt3: fmt(st.height), levels: st.levels, fmt4: fmt(st.level_h)}) + '<\/title>▤ ' + (esc(st.code)) + '<\/text>');
+        out.push('<text' + hd + ' x="' + (bx + s.w / 2) + '" y="' + (floor + 28) + '" font-size="9" text-anchor="middle" fill="#3b5b8c" font-family="ui-monospace,monospace"><title>' + _t('{esc} — frente {fmt} cm, prof. {fmt2} cm, altura {fmt3} cm, {levels} níveis × {fmt4} cm', {esc: esc(st.name), fmt: fmt(st.width), fmt2: fmt(st.depth), fmt3: fmt(st.height), levels: st.levels, fmt4: fmt(st.level_h)}) + '<\/title>▤ ' + (esc(st.code)) + '<\/text>');
       }
     }
     (function count(n) { if (n.leaf) { nLeaves++; if (n.leaf.occupied) nOcc++; } (n.children || []).forEach(count); })(aisle);
@@ -607,12 +613,13 @@
   function openPanel(title, html) {
     $('nkPanelTitle').innerHTML = title; $('nkPanelBody').innerHTML = html; panel.style.display = 'block';
   }
-  function closePanel() { panel.style.display = 'none'; panelOpen = null; document.querySelectorAll('.nk-cur').forEach(e => e.classList.remove('nk-cur')); }
+  function closePanel() { panel.style.display = 'none'; panelOpen = null; document.querySelectorAll('.nk-cur, .nk-bay-cur').forEach(e => e.classList.remove('nk-cur', 'nk-bay-cur')); }
   function reopen() {
     const p = panelOpen; if (!p) return;
     if (p.kind === 'leaf') { if (leafIndexAll[p.id]) openLeaf(p.id); else closePanel(); }
     else if (p.kind === 'level') openLevel(p.bay, p.code);
     else if (p.kind === 'multi') { if (state.sel.size) openMulti(); else closePanel(); }
+    else if (p.kind === 'bay') openBay(p.bay);
     else closePanel();
   }
   function mark(id) {
@@ -731,6 +738,7 @@
          <button class="btn btn-sm btn-outline-secondary nk-bt" data-a="clear"><i class="bi bi-eraser"></i> ${_t('Tirar todas as bins')}</button>
          <button class="btn btn-sm btn-outline-danger nk-bt" data-a="delete"><i class="bi bi-trash"></i> ${_t('Excluir os endereços')}${occ ? ' ' + _t('({n} com saldo: pede confirmação)', { n: occ }) : ''}</button>
          <button class="btn btn-sm btn-link" id="nkSelClear">${_t('Limpar a seleção')}</button></div>
+       <div id="nkMultiBays"></div>
        <div class="text-muted mt-2" style="font-size:.72rem">${_t('Shift + clique soma ou tira um endereço; Shift + arrastar seleciona uma área; Esc limpa.')}</div>`);
     $('nkPanelBody').querySelectorAll('.nk-bt').forEach(b => b.addEventListener('click', () => {
       const a = b.dataset.a;
@@ -740,6 +748,85 @@
       api('/batch', { ids: sel, action: a, type_id: $('nkBType').value, qty: Math.max(1, +$('nkBQty').value || 1) }, 'keep_items');
     }));
     $('nkSelClear').addEventListener('click', () => { state.sel.clear(); render(); closePanel(); });
+    // estantes dos endereços selecionados: modelo de estrutura e travas em lote
+    const bays = [...new Set(ids.map(i => leafBay[i]).filter(b => b && b.split('|')[1]))];
+    if (bays.length) bayForms($('nkMultiBays'), bays, null);
+  }
+
+  // ---- estante: modelo de estrutura, travas e nível novo (as operações de Capacidade dos níveis) ----
+  function scopeBody(bays) {
+    return { branch_id: $('branch_id').value, warehouse_id: $('warehouse_id').value, bays: bays.map(b => b.split('|')) };
+  }
+  async function bayInfo(bay) {
+    const [aisle, code] = bay.split('|');
+    const q = new URLSearchParams({ branch_id: $('branch_id').value, warehouse_id: $('warehouse_id').value, aisle, bay: code });
+    const r = await fetch('/layout/edit/bay?' + q.toString());
+    return r.ok ? r.json() : null;
+  }
+  // formulários de estrutura e travas, para uma estante (info) ou para várias (info = null: começa em branco)
+  async function bayForms(box, bays, info) {
+    const inf = info || await bayInfo(bays[0]);
+    if (!inf || !box.isConnected) return;
+    const one = bays.length === 1 && info;
+    const cur = one ? inf.structure_id : null;
+    const stOpts = inf.structures.map(st => `<option value="${st.id}" ${st.id === cur ? 'selected' : ''}>${esc(st.code)} — ${esc(st.name)} (${_t('{n} níveis × {h} cm', { n: st.levels, h: fmt(st.level_h) })})</option>`).join('');
+    const many = bays.length > 1 ? ' ' + _t('({n} estantes)', { n: bays.length }) : '';
+    box.innerHTML = `<div class="border rounded p-2 mt-2"><div class="fw-semibold mb-1"><i class="bi bi-bricks"></i> ${_t('Modelo de estrutura')}${many}</div>
+        <select class="form-select form-select-sm mb-1 nk-st" id="nkSt"><option value="">${_t('— escolha —')}</option>${stOpts}</select>
+        <div class="row g-1 mb-1"><div class="col-6"><label class="form-label mb-0">${_t('Folga acima da bin (cm)')}</label>
+          <input class="form-control form-control-sm text-end nk-gap" id="nkGap" type="number" min="0" step="0.5" value="${one ? inf.top_gap : 5}"></div>
+          <div class="col-6"><label class="form-label mb-0">${_t('1º nível (cm do piso)')}</label>
+          <input class="form-control form-control-sm text-end nk-fl" id="nkFl" type="number" min="0" step="0.5" value="${one && inf.first_level != null ? inf.first_level : ''}" placeholder="${_t('o do modelo')}"></div></div>
+        <div class="form-check"><input class="form-check-input nk-sh" type="checkbox" checked id="nkSh"><label class="form-check-label" for="nkSh">${_t('Vão dos níveis = o do modelo')}</label></div>
+        <div class="form-check"><input class="form-check-input nk-cl" type="checkbox" id="nkCl"><label class="form-check-label" for="nkCl">${_t('Criar os níveis que faltam')}</label></div>
+        <div class="form-check mb-1"><input class="form-check-input nk-cm" type="checkbox" id="nkCm"><label class="form-check-label" for="nkCm">${_t('Apagar os limites manuais')}</label></div>
+        <div class="d-flex gap-2"><button class="btn btn-sm btn-accent nk-st-go"><i class="bi bi-check-lg"></i> ${_t('Aplicar modelo')}</button>
+          ${!one || cur ? `<button class="btn btn-sm btn-outline-danger ms-auto nk-st-rm"><i class="bi bi-x-lg"></i> ${_t('Remover modelo')}</button>` : ''}</div></div>
+      <div class="border rounded p-2 mt-2"><div class="fw-semibold mb-1"><i class="bi bi-lock"></i> ${_t('Travas')}${many}</div>
+        <div class="form-check"><input class="form-check-input nk-fx" type="checkbox" id="nkFx" ${one && inf.fixed ? 'checked' : ''}><label class="form-check-label" for="nkFx">${_t('Posição fixa (não sai do lugar no rearranjo)')}</label></div>
+        <div class="form-check mb-1"><input class="form-check-input nk-nr" type="checkbox" id="nkNr" ${one && inf.no_recompose ? 'checked' : ''}><label class="form-check-label" for="nkNr">${_t('Não recompor (níveis e estrutura)')}</label></div>
+        <div class="d-flex gap-1"><select class="form-select form-select-sm nk-rs" id="nkRs"><option value="">${_t('— motivo —')}</option>${inf.reasons.map(r => `<option value="${r.id}" ${one && r.id === inf.reason_id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select>
+          <button class="btn btn-sm btn-dark text-nowrap nk-lk-go" title="${_t('Grava exatamente o que está marcado (desmarcado = sem essa trava)')}"><i class="bi bi-check-lg"></i> ${_t('Salvar travas')}</button></div></div>`;
+    const q = c => box.querySelector(c);
+    q('.nk-st-go').addEventListener('click', () => {
+      if (!q('.nk-st').value) { toast(_t('Escolha o modelo de estrutura.'), 'danger'); return; }
+      const code = q('.nk-st').selectedOptions[0].textContent.split(' — ')[0];
+      if (!confirm(_t('Aplicar o modelo {code} em {n} estante(s)? Vão e capacidade dos níveis são recalculados. Dá para desfazer.', { code, n: bays.length }))) return;
+      api('/bay/structure', { ...scopeBody(bays), structure_id: q('.nk-st').value, top_gap: q('.nk-gap').value,
+        first_level: q('.nk-fl').value === '' ? (one ? '' : 'keep') : q('.nk-fl').value,
+        set_heights: q('.nk-sh').checked, create_levels: q('.nk-cl').checked, clear_manual: q('.nk-cm').checked }, 'confirm_spill');
+    });
+    if (q('.nk-st-rm')) q('.nk-st-rm').addEventListener('click', () => {
+      if (!confirm(_t('Remover o modelo de estrutura de {n} estante(s)? As capacidades ficam como limites manuais. Dá para desfazer.', { n: bays.length }))) return;
+      api('/bay/structure', { ...scopeBody(bays), structure_id: 'remove' });
+    });
+    q('.nk-lk-go').addEventListener('click', () => api('/bay/locks', { ...scopeBody(bays), fixed: q('.nk-fx').checked, no_recompose: q('.nk-nr').checked, reason_id: q('.nk-rs').value }));
+  }
+  async function openBay(bay) {
+    const [aisle, code] = bay.split('|');
+    panelOpen = { kind: 'bay', bay };
+    document.querySelectorAll('.nk-cur, .nk-bay-cur').forEach(e => e.classList.remove('nk-cur', 'nk-bay-cur'));
+    document.querySelectorAll(`text.nk-bayhd[data-bay="${CSS.escape(bay)}"]`).forEach(e => e.classList.add('nk-bay-cur'));
+    const inf = await bayInfo(bay);
+    if (!inf) { toast(_t('Estante não encontrada.'), 'danger'); closePanel(); return; }
+    if (!panelOpen || panelOpen.kind !== 'bay' || panelOpen.bay !== bay) return;  // outro painel foi aberto no meio
+    const st = inf.structures.find(x => x.id === inf.structure_id);
+    const lk = [inf.fixed ? _t('posição fixa') : '', inf.no_recompose ? _t('não recompor') : ''].filter(Boolean).join(' · ');
+    const lvls = inf.levels.slice().reverse().map(l => `<span class="badge ${l.reserved ? 'text-bg-light border' : 'text-bg-secondary'} mono" title="${l.reserved ? _t('reservado (sem endereços)') : ''}">${esc(l.code)}</span>`).join(' ');
+    openPanel(`<i class="bi bi-bookshelf"></i> ${_t('Estante {b}', { b: `<span class="mono">${esc(aisle)}-${esc(code)}</span>` })}`,
+      `<div class="mb-1">${st ? `▤ <b class="mono">${esc(st.code)}</b> ${esc(st.name)}` : `<span class="text-muted">${_t('Sem modelo de estrutura')}</span>`}${lk ? ` · <span class="text-danger"><i class="bi bi-lock-fill"></i> ${lk}</span>` : ''}</div>
+       <div class="mb-1"><span class="text-muted">${_t('Níveis (de cima para baixo):')}</span> ${lvls}</div>
+       <div class="border rounded p-2 mt-2"><div class="fw-semibold mb-1"><i class="bi bi-plus-square"></i> ${_t('Nível novo (reservado)')}</div>
+         <div class="d-flex gap-1"><input class="form-control form-control-sm mono" id="nkNlCode" maxlength="20" placeholder="${_t('próximo acima')}" title="${_t('Código do nível; vazio = o próximo acima do último')}">
+           <input class="form-control form-control-sm text-end" id="nkNlH" type="number" min="0" step="0.5" placeholder="${_t('vão (cm)')}" title="${_t('Vazio = o do modelo de estrutura (ou o do nível de baixo)')}">
+           <button class="btn btn-sm btn-outline-primary text-nowrap" id="nkNlGo"><i class="bi bi-plus-lg"></i> ${_t('Criar')}</button></div></div>
+       <div id="nkBayForms"></div>
+       <div class="d-flex gap-2 mt-2"><button class="btn btn-sm btn-outline-secondary" id="nkBaySel"><i class="bi bi-ui-checks-grid"></i> ${_t('Selecionar os endereços')}</button>
+         <a class="btn btn-sm btn-outline-secondary ms-auto" href="/levels?branch_id=${encodeURIComponent($('branch_id').value)}&warehouse_id=${encodeURIComponent($('warehouse_id').value)}&aisle=${encodeURIComponent('=' + aisle)}&bay=${encodeURIComponent('=' + code)}" target="_blank"><i class="bi bi-box-arrow-up-right"></i> ${_t('Capacidade dos níveis')}</a></div>
+       <div class="text-muted mt-2" style="font-size:.72rem">${_t('Shift + clique no nome da estante soma os endereços dela à seleção (lote em várias estantes).')}</div>`);
+    bayForms($('nkBayForms'), [bay], inf);
+    $('nkNlGo').addEventListener('click', () => api('/bay/level', { ...scopeBody([bay]), code: $('nkNlCode').value.trim().toUpperCase(), height: $('nkNlH').value }));
+    $('nkBaySel').addEventListener('click', () => { Object.keys(leafBay).filter(i => leafBay[i] === bay && +i > 0).forEach(i => state.sel.add(String(i))); render(); openMulti(); });
   }
 
   // mover (depois de soltar): confirma tipo, quantidade e destino
@@ -784,7 +871,7 @@
   $('map').addEventListener('mousedown', e => {
     if (!state.edit || e.button !== 0) return;
     const src = srcOf(e.target);
-    if (e.shiftKey && !src) { drag = { lasso: true, x0: e.clientX, y0: e.clientY }; e.preventDefault(); return; }
+    if (e.shiftKey && !src && !(e.target.closest && e.target.closest('.nk-bayhd'))) { drag = { lasso: true, x0: e.clientX, y0: e.clientY }; e.preventDefault(); return; }
     drag = { src, x0: e.clientX, y0: e.clientY, moving: false, t: e.target };
     e.preventDefault();  // sem seleção de texto ao arrastar
   });
@@ -833,6 +920,16 @@
     if (d.src) {
       if (e.shiftKey) { const id = d.src.owner; state.sel.has(id) ? state.sel.delete(id) : state.sel.add(id); render(); state.sel.size ? openMulti() : closePanel(); }
       else { if (state.sel.size) { state.sel.clear(); render(); } openLeaf(d.src.owner); }
+      return;
+    }
+    const hd = d.t.closest && d.t.closest('.nk-bayhd');
+    if (hd) {
+      if (e.shiftKey) {  // soma (ou tira) os endereços da estante na seleção
+        const ids = Object.keys(leafBay).filter(i => leafBay[i] === hd.dataset.bay && +i > 0).map(String);
+        const all = ids.length && ids.every(i => state.sel.has(i));
+        ids.forEach(i => all ? state.sel.delete(i) : state.sel.add(i));
+        render(); state.sel.size ? openMulti() : closePanel();
+      } else { if (state.sel.size) { state.sel.clear(); render(); } openBay(hd.dataset.bay); }
       return;
     }
     const lv = d.t.closest && d.t.closest('.nk-lvl');

@@ -558,13 +558,25 @@ rotas `/layout/edit/*`):
   o link para o cadastro;
 - **Clique num nível** (área vazia do nível): uso, capacidade por tipo (limite manual; vazio volta à calculada pela
   estrutura), vão, observação, **Excluir nível** (só sem bins de outros endereços);
+- **Clique no nome da estante** (abaixo do piso) ou num montante: painel da estante — modelo de estrutura atual,
+  travas e níveis (de cima para baixo), com as mesmas operações de *Capacidade dos níveis*:
+  - **Modelo de estrutura**: aplicar (folga acima da bin, altura do 1º nível, vão dos níveis = o do modelo, criar os
+    níveis que faltam, apagar os limites manuais) ou **remover** (as capacidades ficam como limites manuais). Se o
+    modelo novo faz bins deixarem de caber no nível, o sistema **pergunta antes** (elas subiriam pela regra do
+    excedente); recusando, nada muda;
+  - **Travas**: posição fixa e não recompor, com o motivo (grava exatamente o que está marcado);
+  - **Nível novo (reservado)**: código vazio = o próximo acima do último; vão vazio = o do modelo naquela posição (ou o
+    do nível de baixo);
+  - **Selecionar os endereços** da estante e link para *Capacidade dos níveis* já filtrada nela;
+  - **Shift + clique no nome da estante** soma (ou tira) os endereços dela da seleção; o painel de seleção ganha
+    **Modelo de estrutura** e **Travas** para todas as estantes da seleção (rotas `/layout/edit/bay*`);
 - **Arrastar** um endereço (as bins do nível dele) ou um bloco de bins em outro nível para **outro nível da mesma
   estante** ou para **outro endereço** (as bins mudam de dono): o painel confirma o tipo e a quantidade;
 - **Shift + clique** soma/tira endereços da seleção; **Shift + arrastar** seleciona uma área: **pôr / tirar N bins do
   tipo**, **deixar só N bins do tipo**, **tirar todas as bins** e **excluir** (com ocupados na seleção, lista-os e pede confirmação; confirmado, o saldo deles vai para
   *Saldos sem endereço*);
 - **Desfazer** (botão ou Ctrl+Z): antes de cada ação o sistema guarda uma foto das estantes afetadas (endereços, bins,
-  conteúdo das bins, níveis, capacidades e estrutura) e desfazer volta a estante exatamente como estava — inclusive os
+  conteúdo das bins, níveis, capacidades, estrutura e travas) e desfazer volta a estante exatamente como estava — inclusive os
   níveis criados pelo excedente. Ficam as últimas 20 ações por usuário, na memória do servidor.
 
 Depois de cada ação valem as regras de sempre — o excedente do nível sobe (nível de cima ou nível dedicado), a

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from services import map_edit
-from services.i18n import N_
+from services.i18n import N_, _
 
 router = APIRouter(prefix="/layout/edit", tags=[N_("Mapa do estoque")])
 
@@ -75,6 +75,45 @@ async def edit_batch(request: Request, db: Session = Depends(get_db)):
     ids = d.get("ids") if isinstance(d.get("ids"), list) else []
     return _out(map_edit.batch(db, ids, str(d.get("action") or ""), d.get("type_id"), int(d.get("qty") or 1),
                                bool(d.get("keep_items"))))
+
+
+def _bays(db: Session, d: dict) -> list[tuple]:
+    bays = d.get("bays") if isinstance(d.get("bays"), list) else [[d.get("aisle"), d.get("bay")]]
+    return map_edit.parse_bays(db, d.get("branch_id"), d.get("warehouse_id"), bays)
+
+
+@router.get("/bay")
+def edit_bay_info(branch_id: str = "", warehouse_id: str = "", aisle: str = "", bay: str = "",
+                  db: Session = Depends(get_db)):
+    bays = map_edit.parse_bays(db, branch_id, warehouse_id, [[aisle, bay]])
+    if not bays:
+        return JSONResponse({"msg": _("Estante não encontrada."), "level": "danger", "ok": False}, status_code=404)
+    return JSONResponse(map_edit.bay_info(db, bays[0]))
+
+
+@router.post("/bay/structure")
+async def edit_bay_structure(request: Request, db: Session = Depends(get_db)):
+    d = await _body(request)
+    return _out(map_edit.bay_structure(
+        db, _bays(db, d), d.get("structure_id"), first_level=d.get("first_level"), top_gap=d.get("top_gap"),
+        set_heights=bool(d.get("set_heights", True)), create_levels=bool(d.get("create_levels")),
+        clear_manual=bool(d.get("clear_manual")), confirm_spill=bool(d.get("confirm_spill"))))
+
+
+@router.post("/bay/locks")
+async def edit_bay_locks(request: Request, db: Session = Depends(get_db)):
+    d = await _body(request)
+    return _out(map_edit.bay_locks(db, _bays(db, d), bool(d.get("fixed")), bool(d.get("no_recompose")),
+                                   d.get("reason_id")))
+
+
+@router.post("/bay/level")
+async def edit_bay_level(request: Request, db: Session = Depends(get_db)):
+    d = await _body(request)
+    bays = _bays(db, d)
+    if not bays:
+        return _out((_("Estante não encontrada."), "danger"))
+    return _out(map_edit.add_level(db, bays[0], str(d.get("code") or ""), d.get("height"), str(d.get("notes") or "")))
 
 
 @router.post("/undo")

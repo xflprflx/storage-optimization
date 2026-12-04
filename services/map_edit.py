@@ -48,12 +48,12 @@ def bay_of(loc) -> tuple:
 
 def snapshot(db: Session, bays) -> dict:
     """Foto das estantes: endereços, bins, conteúdo das bins, níveis, capacidades e a estrutura."""
-    from models import BayStructure, BinContent, LevelCapacity, LocationBin, ShelfLevel, StorageLocation
+    from models import BayLock, BayStructure, BinContent, LevelCapacity, LocationBin, ShelfLevel, StorageLocation
 
     from models import StockItem, StockPolicy
 
     out = {"bays": [list(b) for b in sorted(set(bays), key=str)], "locs": [], "bins": [], "contents": [], "levels": [],
-           "caps": [], "structs": [], "stock": [], "policies": [], "pending_ids": []}
+           "caps": [], "structs": [], "locks": [], "stock": [], "policies": [], "pending_ids": []}
     for b, w, a, bay in set(bays):
         locs = list(db.scalars(_bay_filter(StorageLocation, b, w, a, bay)))
         ids = [x.id for x in locs]
@@ -70,6 +70,7 @@ def snapshot(db: Session, bays) -> dict:
             out["caps"] += [_cols(x) for x in db.scalars(select(LevelCapacity).where(
                 LevelCapacity.shelf_level_id.in_([x.id for x in lvls])))]
         out["structs"] += [_cols(x) for x in db.scalars(_bay_filter(BayStructure, b, w, a, bay))]
+        out["locks"] += [_cols(x) for x in db.scalars(_bay_filter(BayLock, b, w, a, bay))]
     return out
 
 
@@ -153,6 +154,18 @@ def restore(db: Session, snap: dict) -> None:
             for k, v in r.items():
                 setattr(st, k, v)
     db.flush()
+    # 5) travas da estante (fotos antigas, sem a chave, não mexem nelas)
+    if "locks" in snap:
+        from models import BayLock
+
+        for b, w, a, bay in bays:
+            db.execute(delete(BayLock).where(BayLock.id.in_(select(BayLock.id).where(
+                BayLock.branch_id == b, BayLock.aisle == a, BayLock.bay == bay,
+                BayLock.warehouse_id.is_(None) if w is None else BayLock.warehouse_id == w))))
+        db.flush()
+        if snap["locks"]:
+            db.execute(insert(BayLock), snap["locks"])
+        db.flush()
     refresh_occupancy(db, [r["id"] for r in snap["locs"]])
 
 
@@ -623,3 +636,212 @@ def batch(db: Session, ids: list, action: str, type_id=None, qty: int = 1, keep_
     _push(lbl, snap)
     db.commit()
     return res
+
+
+# --------------------------------------------------------------------------- #
+# Estantes: modelo de estrutura, travas e níveis (as mesmas operações de Capacidade dos níveis)
+# --------------------------------------------------------------------------- #
+def parse_bays(db: Session, branch_id, warehouse_id, bays) -> list[tuple]:
+    """[(filial, armazém, corredor, estante)] a partir de [[corredor, estante], …] do mapa (só as que existem)."""
+    from models import ShelfLevel, StorageLocation
+    from services.app_settings import canon
+
+    try:
+        b = int(branch_id)
+    except (TypeError, ValueError):
+        return []
+    w = None if warehouse_id in (None, "", "none", "null") else int(warehouse_id)
+    out = []
+    for item in bays or []:
+        if not isinstance(item, (list, tuple)) or len(item) != 2:
+            continue
+        a, bay = (str(x or "").strip() for x in item)
+        if not a or not bay:
+            continue
+        found = None
+        for model in (StorageLocation, ShelfLevel):  # o código como está gravado (maiúsculas, zeros)
+            for code in db.scalars(select(model.bay).distinct().where(
+                    model.branch_id == b, model.aisle == a,
+                    model.warehouse_id.is_(None) if w is None else model.warehouse_id == w)):
+                if canon(code) == canon(bay):
+                    found = (b, w, a, code)
+                    break
+            if found:
+                break
+        if found and found not in out:
+            out.append(found)
+    return out
+
+
+def _bay_label(bays: list[tuple]) -> str:
+    names = [f"{a}-{bay}" for _b, _w, a, bay in bays]
+    return ", ".join(names[:6]) + ("…" if len(names) > 6 else "")
+
+
+def bay_info(db: Session, bk: tuple) -> dict:
+    """Para o painel da estante: estrutura, folga, 1º nível, travas, níveis e as listas (modelos e motivos)."""
+    from models import BayLock, BayStructure, LockReason, StructureType
+    from services.layout_service import natural_key
+    from services.level_service import bay_levels
+
+    b, w, a, bay = bk
+    link = db.scalar(_bay_filter(BayStructure, b, w, a, bay))
+    lk = db.scalar(_bay_filter(BayLock, b, w, a, bay))
+    f = lambda v: float(v) if v is not None else None  # noqa: E731
+    levels = bay_levels(db, b, w, a, bay)
+    return {
+        "aisle": a, "bay": bay,
+        "structure_id": link.structure_type_id if link else None,
+        "first_level": f(link.first_level_cm) if link else None,
+        "top_gap": float((link.cap_params or {}).get("top_gap", 5)) if link else 5.0,
+        "fixed": bool(lk and lk.fixed_position), "no_recompose": bool(lk and lk.no_recompose),
+        "reason_id": lk.reason_id if lk else None,
+        "levels": [{"code": lv["level"], "reserved": not lv["has_locations"]} for lv in levels],
+        "structures": [{"id": st.id, "code": st.code, "name": st.name, "levels": st.levels,
+                        "level_h": float(st.level_height), "width": float(st.width), "depth": float(st.depth)}
+                       for st in sorted(db.scalars(select(StructureType)), key=lambda x: natural_key(x.code))],
+        "reasons": [{"id": r.id, "name": r.name} for r in db.scalars(select(LockReason).order_by(LockReason.name))],
+    }
+
+
+def bay_structure(db: Session, bays: list[tuple], structure_id, *, first_level=None, top_gap=None,
+                  set_heights: bool = True, create_levels: bool = False, clear_manual: bool = False,
+                  confirm_spill: bool = False) -> tuple[str, str]:
+    """Aplica o modelo de estrutura às estantes (ou remove, com structure_id "remove"). Se o modelo novo deixa bins
+    sem lugar no nível (elas subiriam pela regra do excedente), pergunta antes."""
+    from decimal import Decimal, InvalidOperation
+
+    from models import StructureType
+    from services.level_service import spill_message, structure_message
+    from services.structure_service import apply_structure, remove_structure
+
+    if not bays:
+        return _("Nenhuma estante selecionada."), "danger"
+    names = _bay_label(bays)
+    if structure_id == "remove":
+        snap = snapshot(db, set(bays))
+        n = remove_structure(db, bays)
+        if not n:
+            db.rollback()
+            return _("As estantes {list} não têm modelo de estrutura.", list=names), "warning"
+        lbl = _("modelo de estrutura removido de {list}", list=names)
+        _push(lbl, snap)
+        db.commit()
+        return _("Modelo removido de {n} estante(s). Vão e capacidades dos níveis foram mantidos (as capacidades "
+                 "passam a ser limites manuais).", n=n), "success"
+    st = db.get(StructureType, int(structure_id)) if str(structure_id or "").isdigit() else None
+    if st is None:
+        return _("Escolha o modelo de estrutura."), "danger"
+    try:
+        gap = float(Decimal(str(top_gap))) if top_gap not in (None, "") else 5.0
+        fl = Decimal(str(first_level)) if first_level not in (None, "", "keep") else None
+    except (InvalidOperation, ValueError):
+        return _("Número inválido."), "danger"
+    if gap < 0 or gap > 500:
+        return _("Folga acima da bin inválida."), "danger"
+    if fl is not None and (fl < 0 or fl > 5000):
+        return _("Altura do 1º nível não pode ser negativa."), "danger"
+    snap = snapshot(db, set(bays))
+    stats = apply_structure(db, bays, st, create_levels=create_levels, set_heights=set_heights,
+                            clear_manual=clear_manual, top_gap_cm=gap,
+                            first_level_cm="keep" if first_level == "keep" else fl)
+    spill = stats["spill"]
+    if spill and not confirm_spill:
+        n_bins = sum(m[1] for m in spill)
+        db.rollback()
+        return _("Com o modelo {code}, {n} bin(s) de {m} endereço(s) não cabem mais no nível delas e sobem para o "
+                 "nível de cima ou para um nível dedicado. Aplicar mesmo assim?", code=st.code, n=n_bins,
+                 m=len({m[0] for m in spill})), "confirm"
+    lbl = _("modelo {code} aplicado em {list}", code=st.code, list=names)
+    msg = _("Modelo {code} aplicado a {bays} estante(s) ({levels} níveis", code=st.code, bays=stats["bays"],
+            levels=stats["levels"]) + (_(", {n} criados", n=stats["levels_created"]) if stats["levels_created"] else "") + ")."
+    level = "success"
+    if stats["extra_levels"]:
+        msg += " " + _("Atenção: {extra_levels} nível(is) além dos {levels} da estrutura.",
+                       extra_levels=stats["extra_levels"], levels=st.levels)
+        level = "warning"
+    for extra in (structure_message(stats["fit"]), spill_message(db, spill)):
+        if extra:
+            msg += " " + extra
+            level = "warning"
+    _push(lbl, snap)
+    db.commit()
+    return msg, level
+
+
+def bay_locks(db: Session, bays: list[tuple], fixed: bool, no_recompose: bool, reason_id=None) -> tuple[str, str]:
+    """Grava exatamente as travas marcadas nas estantes (desmarcado = sem a trava), com o motivo."""
+    from models import LockReason
+    from services.bay_locks import set_locks
+
+    if not bays:
+        return _("Nenhuma estante selecionada."), "danger"
+    rid = int(reason_id) if str(reason_id or "").isdigit() else None
+    if rid is not None and db.get(LockReason, rid) is None:
+        rid = None
+    snap = snapshot(db, set(bays))
+    n = set_locks(db, bays, bool(fixed), bool(no_recompose), rid)
+    if not n:
+        db.rollback()
+        return _("Nada mudou."), "info"
+    names = _bay_label(bays)
+    lbl = _("travas de {list}", list=names)
+    _push(lbl, snap)
+    db.commit()
+    if not (fixed or no_recompose):
+        return _("{n} estante(s) destravada(s).", n=n), "success"
+    return _("Travas salvas: {n} estante(s) alterada(s).", n=n), "success"
+
+
+def add_level(db: Session, bk: tuple, code: str = "", height=None, notes: str = "") -> tuple[str, str]:
+    """Cria um nível reservado (sem endereços) na estante: `code` vazio = o próximo acima do último; o vão vazio =
+    o do modelo de estrutura naquela posição (ou o do nível de baixo)."""
+    from decimal import Decimal, InvalidOperation
+
+    from models import BayStructure, StructureType
+    from services.addressing import normalize_code
+    from services.app_settings import canon
+    from services.layout_service import level_order_key
+    from services.level_service import bay_levels, ensure_level, get_level
+    from services.structure_service import _level_codes, recalc_capacities
+
+    b, w, a, bay = bk
+    levels = sorted(bay_levels(db, b, w, a, bay), key=lambda lv: level_order_key(lv["level"]))
+    codes = [lv["level"] for lv in levels]
+    code = normalize_code(code or "")
+    if not code:  # o próximo acima: maior número entre os níveis numéricos (níveis como "3A" ficam de fora)
+        nums = [int(c) for c in codes if c.isdigit()]
+        if codes and not nums:
+            return _("Os níveis da estante não são numéricos: informe o código do nível novo."), "danger"
+        code = _level_codes([c for c in codes if c.isdigit()], (max(nums) if nums else 0) + 1)[-1]
+    if len(code) > 20:
+        return _("Códigos com no máximo 20 caracteres."), "danger"
+    if any(canon(c) == canon(code) for c in codes):
+        return _("O nível {code} já existe na estante {aisle}-{bay}.", code=code, aisle=a, bay=bay), "danger"
+    try:
+        h = Decimal(str(height)) if height not in (None, "") else None
+    except InvalidOperation:
+        return _("Número inválido."), "danger"
+    if h is not None and (h <= 0 or h > 5000):
+        return _("Altura fora do intervalo (0–5000 cm): {v}", v=height), "danger"
+    snap = snapshot(db, {bk})
+    if h is None:
+        link = db.scalar(_bay_filter(BayStructure, b, w, a, bay))
+        st = db.get(StructureType, link.structure_type_id) if link else None
+        pos = sorted(codes + [code], key=level_order_key).index(code)
+        if st is not None:
+            v = st.vaos()
+            h = Decimal(str(v[min(pos, len(v) - 1)]))
+        elif levels:
+            below = get_level(db, levels[max(0, pos - 1)]["key"])
+            h = below.height_cm if below is not None else None
+    sl = ensure_level(db, (b, w, a, bay, code))
+    sl.height_cm = h
+    sl.notes = str(notes or "").strip()[:200]
+    db.flush()
+    recalc_capacities(db, [bk])
+    lbl = _("nível {code} criado", code=sl.code)
+    _push(lbl, snap)
+    db.commit()
+    return _("Nível {code} criado (reservado, sem endereços){h}.", code=sl.code,
+             h=_(", vão {v} cm", v=f"{float(h):g}") if h is not None else ""), "success"

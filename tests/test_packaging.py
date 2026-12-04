@@ -238,6 +238,8 @@ def test_migration_of_product_cases(db):
     modelo criado pelas medidas da caixa, habilitada em todas as filiais."""
     from sqlalchemy import text
 
+    from sqlalchemy import inspect
+
     from database import _migrate_product_cases, engine
     from models import Branch, Product, ProductPackaging
 
@@ -247,7 +249,7 @@ def test_migration_of_product_cases(db):
         db.add(Branch(code="PKM", name="M"))
     db.commit()
     with engine.begin() as conn:
-        cols = {r[1] for r in conn.execute(text("PRAGMA table_info(products)"))}
+        cols = {c["name"] for c in inspect(conn).get_columns("products")}
         if "case_qty" not in cols:
             conn.execute(text("ALTER TABLE products ADD COLUMN case_qty INTEGER"))
             for c in ("case_model_id", "case_height", "case_width", "case_length", "case_weight", "pallet_type_id",

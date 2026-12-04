@@ -835,15 +835,18 @@ _CACHE_MAX = 12
 def _fingerprint(db) -> tuple:
     from sqlalchemy import text
 
+    from database import sql_total as T
+    from database import try_sql
+
     out = []
-    for t, extra in (("stock_items", "TOTAL(quantity)"), ("location_bins", "TOTAL(quantity)"),
-                     ("bin_contents", "TOTAL(quantity)"), ("bin_types", "COUNT(*)"), ("products", "COUNT(*)"),
-                     ("level_capacities", "TOTAL(max_bins)"), ("shelf_levels", "TOTAL(height_cm)"),
+    for t, extra in (("stock_items", T("quantity")), ("location_bins", T("quantity")),
+                     ("bin_contents", T("quantity")), ("bin_types", "COUNT(*)"), ("products", "COUNT(*)"),
+                     ("level_capacities", T("max_bins")), ("shelf_levels", T("height_cm")),
                      ("storage_locations", "COUNT(*)")):
-        try:
-            out.append(tuple(db.execute(text(f"SELECT COUNT(*), MAX(updated_at), {extra} FROM {t}")).one()))
-        except Exception:
-            out.append(tuple(db.execute(text(f"SELECT COUNT(*), {extra} FROM {t}")).one()))
+        res = try_sql(db, text(f"SELECT COUNT(*), MAX(updated_at), {extra} FROM {t}"))
+        if res is None:
+            res = db.execute(text(f"SELECT COUNT(*), {extra} FROM {t}"))
+        out.append(tuple(res.one()))
     return tuple(out)
 
 

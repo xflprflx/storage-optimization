@@ -7,6 +7,7 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
 
 ## 2. Stack e arquitetura
 - Python ≥3.11 (aqui 3.13), FastAPI + Jinja2 (SSR), SQLAlchemy 2, SQLite (`slotta.db` na raiz, ignorado no git), OR-Tools, openpyxl, reportlab.
+- PostgreSQL opcional: `SLOTTA_DB_URL=postgresql://…` (driver `psycopg[binary]`, fora do requirements). `database.IS_SQLITE` separa o que é de cada dialeto.
 - Front: Bootstrap + JS inline nos templates. CDN só cdn.jsdelivr.net. Sem build.
 - `main.py`: app, middlewares, inclui os `routers/*`. `database.py`: engine, `init_db()` = `create_all` + migrações manuais com `ALTER TABLE ADD COLUMN`.
   - Tabela nova: basta o modelo, que entra via `create_all`.
@@ -17,7 +18,11 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
   - `key` = name do campo ou `#id`; vale a primeira regra que casa.
   - Desenhos em `static/field_help.js` (ex.: `rack:top`, `rack:gap`, `rack:levels`, `addr:all`, `stock:qty`).
   - `tests/test_field_help.py` exige regra para todo campo e que o desenho exista.
-- Env vars: `SLOTTA_DB_URL` (ou legado `NEOKIOSKI_DB_URL`), `SLOTTA_ADMIN_PASSWORD`, `SLOTTA_CJK_FONT`, `NK_OR_DEBUG`, `NK_OR_LOG`, `NK_PYTHON`/`NK_PORT` (start.sh).
+- SQL portável:
+  - `nk_fold`/`nk_canon` são funções Python no SQLite e funções SQL no Postgres (`database._PG_FUNCTIONS`, extensão `unaccent`, criadas no `init_db`).
+  - Use `func.aggregate_strings` (não `group_concat`) e `database.sql_total()` (não `TOTAL()`).
+  - Consulta que pode falhar: `database.try_sql()`, porque no Postgres um erro aborta a transação.
+- Env vars: `SLOTTA_DB_URL` (ou legado `NEOKIOSKI_DB_URL`), `SLOTTA_TEST_DB_URL` (testes num banco externo, que é apagado), `SLOTTA_ADMIN_PASSWORD`, `SLOTTA_CJK_FONT`, `NK_OR_DEBUG`, `NK_OR_LOG`, `NK_PYTHON`/`NK_PORT` (start.sh).
 
 ## 3. Mapa do código (o que mais mexemos)
 - `models/entities.py`: todos os modelos.
@@ -53,6 +58,9 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
 ## 4. Comandos
 - Instalar/rodar: `./start.sh` (cria .venv; porta 8000) ou `python -m uvicorn main:app --port 8000`.
 - Testes: `pip install -r requirements-dev.txt && python -m pytest -q`. Leva ~2–2,5 min; no harness, use timeout ≥600 s.
+- Testes no Postgres: `SLOTTA_TEST_DB_URL="postgresql://postgres@/slotta_test?host=/tmp&port=5433" python -m pytest -q`.
+  - No container: Postgres 16 já instalado. `initdb` precisa de pasta acessível ao usuário postgres (ex.: `/var/tmp/pgslotta`):
+    `su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /var/tmp/pgslotta -U postgres -A trust && /usr/lib/postgresql/16/bin/pg_ctl -D /var/tmp/pgslotta -o '-p 5433 -k /tmp' -l /var/tmp/pgslotta/log start"`, depois `createdb`.
 - i18n: `python scripts/i18n_extract.py`, depois `python scripts/i18n_extract.py --check` (saída vazia + rc 0 = ok).
 - Build/deploy: não há. App local; deploy de produção apenas discutido, nada implementado.
 - Checagem de UI (Playwright pré-instalado, `NODE_PATH=$(npm root -g) node script.js`):
@@ -60,17 +68,17 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
   - Os scripts/DB usados ficavam no scratchpad da sessão, que pode ter sido apagado.
 
 ## 5. Estado atual
-- Branch `claude/practical-lamport-5rykpv`, HEAD `c348d0e`, enviada ao origin. Working tree limpa (só este HANDOFF.md novo, ainda não commitado).
-- Pronto, com testes passando (195) e verificado no navegador:
-  - Edição visual do mapa: bins, mover, nível, lote, renomear endereço, desfazer.
-  - Renomear endereço com saldo e excluir endereço com saldo, ambos com confirmação; excluir com saldo leva o saldo para Saldos sem endereço. Mover para nível cheio → erro vermelho, nada muda.
-  - Renomear para outra estante soma bins do mesmo tipo (corrige o IntegrityError `uq_location_bin_type_level`).
-  - Painel da estante: modelo aplicar/remover com confirmação de spill, travas, nível reservado, lote por estantes; salvar estante como novo modelo + selo "difere do modelo".
-- Nada pela metade, nada quebrado conhecido.
-- Não verificado: comportamento com Postgres ou outro banco (só SQLite testado); desfazer com vários usuários simultâneos editando a mesma estante.
+- Branch `claude/exciting-goldberg-1jbtgb`. Última entrega: suporte opcional a PostgreSQL, com o SQLite ainda como padrão.
+- Verificado:
+  - 195 testes passando no SQLite e no Postgres 16.
+  - Cenário com 192 endereços e 150 SKUs: 11 telas de resultado idênticas byte a byte nos dois bancos (Por endereço, Pool, slotting, rotas, busca, mapa e níveis).
+  - Modelo CP-SAT idêntico nos dois bancos com `PYTHONHASHSEED` fixo. A saída do motor OR já variava entre rodadas no próprio SQLite (multithread + limite de tempo).
+  - `nk_canon`/`nk_fold` comparados com o Python em 3 mil strings: só divergem em Unicode raro (ß, ligaduras, dígitos arábicos, ø/æ).
+- Não verificado: concorrência real com vários usuários no Postgres; migração de dados do `slotta.db` (o usuário disse que os dados não importam agora).
+- Não verificado (de antes): desfazer com vários usuários simultâneos editando a mesma estante.
 
 ## 6. Tarefa em andamento
-Nenhuma em aberto. A última entrega foi "Salvar como novo modelo" (commit c348d0e). Próximo passo concreto: commitar este HANDOFF.md, se o usuário quiser, e aguardar o próximo pedido. Candidatos estão na seção 10.
+Nenhuma em aberto. Próximos passos possíveis na seção 10.
 
 ## 7. Decisões
 - **Confirmação servidor-side**: a ação que precisa de "tem certeza?" (saldo, spill) devolve level `"confirm"`/409 sem gravar nada; o JS pergunta e reenvia com a flag.
@@ -91,6 +99,8 @@ Nenhuma em aberto. A última entrega foi "Salvar como novo modelo" (commit c348d
   - Itens: heaps no Pool, `heapq.merge`, `LevelLedger.fork`, run_store.
   - Validação: planos e protos do modelo OR comparados em 30–60 cenários contra versões antigas.
 
+- **Postgres opcional, sem mudar o SQLite**: no SQLite o SQL continua o mesmo de antes (`TOTAL`, `INSERT OR IGNORE`, `lastrowid`), para não mudar fingerprints de rodadas nem exigir SQLite ≥3.35. O banco Postgres nasce vazio pelo `create_all`; as migrações legadas não fazem nada nele.
+
 ## 8. Armadilhas
 - `@router.get` decora a próxima função: inserir um helper entre o decorator e a rota gerou `FastAPIError: Invalid args for response field! ... Session`.
 - `LocationBin` tem unicidade (location, tipo, nível): ao mover/juntar linhas, some quantidades em vez de só trocar `shelf_level_id`. Foi a origem do erro `UNIQUE constraint failed: index 'uq_location_bin_type_level'` em rename_location.
@@ -109,6 +119,8 @@ Nenhuma em aberto. A última entrega foi "Salvar como novo modelo" (commit c348d
 - `_` não pode ser reatribuído (ex.: `_ = LocationBin`), senão quebra a tradução.
 - `fmt_dec` precisa tolerar None/Undefined no Jinja (antes dava 500 no Pool ilimitado).
 - Já saiu um commit com teste falhando; rode a suíte inteira antes de commitar.
+- O modelo CP-SAT muda entre processos por causa da ordem de `set` (hash aleatório). Para comparar modelos, fixe `PYTHONHASHSEED`.
+- Postgres: `LIKE` diferencia maiúsculas e minúsculas (as buscas usam `nk_fold`, então estão cobertas), e `+` entre textos não funciona como no SQLite.
 
 ## 9. Preferências do usuário
 - Responder sempre em pt-BR. Quando ele diz "não implemente", apenas responder/explicar.
@@ -129,5 +141,6 @@ Nenhuma em aberto. A última entrega foi "Salvar como novo modelo" (commit c348d
 2. Oferecidos e não pedidos:
    - renomear estante inteira pelo mapa, atualizando `BranchLayout` rows/bays;
    - "aplicar o modelo novo às estantes iguais".
-3. Discutidos sem implementação: deploy em produção (Postgres, auth/roles, multitenancy) e chat de ajuda com IA (opção gratuita discutida). Nenhuma decisão tomada.
-4. Dúvida em aberto: o desfazer em memória se perde ao reiniciar o servidor. O usuário não pediu persistência.
+3. Discutidos sem implementação: deploy em produção (auth/roles, multitenancy) e chat de ajuda com IA (opção gratuita discutida). Nenhuma decisão tomada. O Postgres já funciona (ver seção 5).
+4. Postgres em produção: rodar com vários processos exige tirar o desfazer do mapa (`_UNDO`) e as rodadas guardadas (`run_store`) da memória.
+5. Dúvida em aberto: o desfazer em memória se perde ao reiniciar o servidor. O usuário não pediu persistência.

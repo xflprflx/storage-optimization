@@ -1,5 +1,8 @@
 """
-Configuração do banco de dados SQLite + SQLAlchemy 2.x.
+Configuração do banco de dados (SQLite padrão; PostgreSQL opcional) + SQLAlchemy 2.x.
+
+- SLOTTA_DB_URL=postgresql://usuario:senha@host/banco usa o PostgreSQL (driver psycopg 3); o banco nasce vazio e
+  as tabelas são criadas no primeiro uso. As funções nk_fold/nk_canon viram funções SQL (extensão unaccent).
 
 - PRAGMA foreign_keys=ON  -> garante ON DELETE CASCADE / SET NULL no SQLite.
 - PRAGMA journal_mode=WAL -> melhor concorrência leitura/escrita.
@@ -9,6 +12,7 @@ Configuração do banco de dados SQLite + SQLAlchemy 2.x.
 from __future__ import annotations
 
 import os
+import re
 import unicodedata
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
@@ -24,10 +28,13 @@ BASE_DIR = Path(__file__).resolve().parent
 _DB_FILE = BASE_DIR / ("neokioski.db" if (BASE_DIR / "neokioski.db").exists() and not (BASE_DIR / "slotta.db").exists()
                        else "slotta.db")
 DATABASE_URL = os.getenv("SLOTTA_DB_URL") or os.getenv("NEOKIOSKI_DB_URL") or f"sqlite:///{_DB_FILE.as_posix()}"
+# postgresql:// (ou postgres://) sem driver -> psycopg 3 (o psycopg2, padrão do SQLAlchemy, não é dependência)
+DATABASE_URL = re.sub(r"^postgres(?:ql)?://", "postgresql+psycopg://", DATABASE_URL)
+IS_SQLITE = DATABASE_URL.startswith("sqlite")
 
 engine = create_engine(
     DATABASE_URL,
-    connect_args={"check_same_thread": False, "timeout": 30},
+    connect_args={"check_same_thread": False, "timeout": 30} if IS_SQLITE else {},
     pool_pre_ping=True,
 )
 
@@ -40,7 +47,6 @@ def fold_text(value) -> str:
     return "".join(ch for ch in text if not unicodedata.combining(ch)).casefold()
 
 
-@event.listens_for(engine, "connect")
 def _sqlite_pragmas(dbapi_connection, _connection_record) -> None:
     # Função SQL usada nas buscas: ignora acentos e maiúsculas (o LIKE do SQLite só trata ASCII).
     dbapi_connection.create_function("nk_fold", 1, fold_text, deterministic=True)
@@ -53,6 +59,38 @@ def _sqlite_pragmas(dbapi_connection, _connection_record) -> None:
     cursor.execute("PRAGMA journal_mode=WAL")
     cursor.execute("PRAGMA synchronous=NORMAL")
     cursor.close()
+
+
+if IS_SQLITE:
+    event.listen(engine, "connect", _sqlite_pragmas)
+
+def sql_total(expr: str) -> str:
+    """Soma em SQL que vale 0 sem linhas: TOTAL() no SQLite (mantém o mesmo valor de sempre), COALESCE(SUM) nos demais."""
+    return f"TOTAL({expr})" if IS_SQLITE else f"COALESCE(SUM({expr}), 0)"
+
+
+def try_sql(db, stmt, params=None):
+    """Executa uma consulta que pode falhar sem estragar a transação (no PostgreSQL, um erro aborta a transação:
+    roda dentro de um savepoint). Devolve o Result ou None se falhou."""
+    try:
+        if IS_SQLITE:
+            return db.execute(stmt, params)
+        with db.begin_nested():
+            return db.execute(stmt, params)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+# PostgreSQL: as mesmas funções em SQL (criadas no init_db). nk_fold ~ fold_text (sem acentos, minúsculo);
+# nk_canon = canon() com "07 = 7" (só é chamada com essa configuração ligada): maiúsculas, sem zeros à esquerda.
+_PG_FUNCTIONS = (
+    "CREATE EXTENSION IF NOT EXISTS unaccent",
+    "CREATE OR REPLACE FUNCTION nk_fold(v text) RETURNS text LANGUAGE sql STABLE AS "
+    "$$ SELECT lower(unaccent(coalesce(v, ''))) $$",
+    "CREATE OR REPLACE FUNCTION nk_canon(v text) RETURNS text LANGUAGE sql IMMUTABLE AS "
+    "$$ SELECT regexp_replace(upper(btrim(coalesce(v, ''), E' \\t\\r\\n\\f\\v')), "
+    "'(^|[^0-9])0+([0-9])', '\\1\\2', 'g') $$",
+)
 
 
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
@@ -151,9 +189,9 @@ def _add_missing_columns(conn) -> None:
     btcols = {c["name"] for c in insp.get_columns("bin_types")} if "bin_types" in tables else set()
     for col, ddl in (("parent_id", "INTEGER REFERENCES bin_types(id)"), ("fraction_num", "INTEGER"),
                      ("fraction_den", "INTEGER"), ("split_axis", "VARCHAR(10) NOT NULL DEFAULT 'width'"),
-                     ("dims_auto", "BOOLEAN NOT NULL DEFAULT 0"), ("div_w", "INTEGER"), ("div_l", "INTEGER"),
-                     ("cost", "BIGINT"), ("open_top", "BOOLEAN NOT NULL DEFAULT 0"), ("over_cm", "BIGINT"),
-                     ("allow_split", "BOOLEAN NOT NULL DEFAULT 0"), ("store_as", "VARCHAR(10) NOT NULL DEFAULT 'units'")):
+                     ("dims_auto", "BOOLEAN NOT NULL DEFAULT FALSE"), ("div_w", "INTEGER"), ("div_l", "INTEGER"),
+                     ("cost", "BIGINT"), ("open_top", "BOOLEAN NOT NULL DEFAULT FALSE"), ("over_cm", "BIGINT"),
+                     ("allow_split", "BOOLEAN NOT NULL DEFAULT FALSE"), ("store_as", "VARCHAR(10) NOT NULL DEFAULT 'units'")):
         if "bin_types" in tables and col not in btcols:
             conn.execute(text(f"ALTER TABLE bin_types ADD COLUMN {col} {ddl}"))
     if "bin_types" in tables and "div_w" not in btcols:
@@ -171,7 +209,7 @@ def _add_missing_columns(conn) -> None:
     if "bay_structures" in tables and "cap_params" not in {c["name"] for c in insp.get_columns("bay_structures")}:
         conn.execute(text("ALTER TABLE bay_structures ADD COLUMN cap_params JSON"))
     if "structure_kinds" in tables and "shared_sides" not in {c["name"] for c in insp.get_columns("structure_kinds")}:
-        conn.execute(text("ALTER TABLE structure_kinds ADD COLUMN shared_sides BOOLEAN NOT NULL DEFAULT 0"))
+        conn.execute(text("ALTER TABLE structure_kinds ADD COLUMN shared_sides BOOLEAN NOT NULL DEFAULT FALSE"))
     lccols = {c["name"] for c in insp.get_columns("level_capacities")} if "level_capacities" in tables else set()
     if "level_capacities" in tables and "calc_bins" not in lccols:
         # capacidade calculada × limite manual: o que estava gravado vira limite manual; na inicialização, as
@@ -183,7 +221,7 @@ def _add_missing_columns(conn) -> None:
         _CAPS_MIGRATED = True
     lcols = {c["name"] for c in insp.get_columns("storage_locations")} if "storage_locations" in tables else set()
     if "storage_locations" in tables and "is_generic" not in lcols:
-        conn.execute(text("ALTER TABLE storage_locations ADD COLUMN is_generic BOOLEAN NOT NULL DEFAULT 0"))
+        conn.execute(text("ALTER TABLE storage_locations ADD COLUMN is_generic BOOLEAN NOT NULL DEFAULT FALSE"))
     stcols = {c["name"] for c in insp.get_columns("structure_types")} if "structure_types" in tables else set()
     for col in ("golden_from", "golden_to"):
         if "structure_types" in tables and col not in stcols:
@@ -198,7 +236,7 @@ def _add_missing_columns(conn) -> None:
             conn.execute(text(f"ALTER TABLE structure_kinds ADD COLUMN {col} {ddl}"))
     pc2 = {c["name"] for c in insp.get_columns("products")} if "products" in tables else set()
     for col, ddl in (("store_pref", "VARCHAR(10) NOT NULL DEFAULT 'auto'"),
-                     ("unitization", "VARCHAR(10) NOT NULL DEFAULT 'branch'"), ("mixed_packs", "BOOLEAN NOT NULL DEFAULT 0")):
+                     ("unitization", "VARCHAR(10) NOT NULL DEFAULT 'branch'"), ("mixed_packs", "BOOLEAN NOT NULL DEFAULT FALSE")):
         if "products" in tables and pc2 and col not in pc2:  # unitização do SKU
             conn.execute(text(f"ALTER TABLE products ADD COLUMN {col} {ddl}"))
     mcols = {c["name"] for c in insp.get_columns("packaging_models")} if "packaging_models" in tables else set()
@@ -262,6 +300,14 @@ def _migrate_stock_policies(conn) -> None:
                          {"b": b, "p": pid, "l": loc if b == loc_br else None, "mn": mn, "mx": mx})
 
 
+# id da linha inserida: lastrowid no SQLite (RETURNING só existe a partir do 3.35); RETURNING id nos demais
+_RETURNING = "" if IS_SQLITE else " RETURNING id"
+
+
+def _new_id(res):
+    return res.lastrowid if IS_SQLITE else res.scalar()
+
+
 def _auto_model(conn, h, w, ln) -> Optional[int]:
     """Modelo de embalagem com essas medidas (valores gravados, escala 10⁴): o existente ou um novo "EMB-AxLxC"."""
     from sqlalchemy import text
@@ -275,9 +321,9 @@ def _auto_model(conn, h, w, ln) -> Optional[int]:
     fmt = lambda v: f"{v / 10000:g}".replace(".", ",")  # noqa: E731
     code = f"EMB-{fmt(h)}X{fmt(w)}X{fmt(ln)}"[:30]
     res = conn.execute(text("INSERT INTO packaging_models (code, name, height, width, length, notes, created_at, "
-                            "updated_at) VALUES (:c, :n, :h, :w, :l, '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"),
+                            "updated_at) VALUES (:c, :n, :h, :w, :l, '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)" + _RETURNING),
                        {"c": code, "n": f"Caixa {fmt(h)} × {fmt(w)} × {fmt(ln)}", "h": h, "w": w, "l": ln})
-    return res.lastrowid
+    return _new_id(res)
 
 
 def _migrate_product_cases(conn) -> None:
@@ -293,7 +339,8 @@ def _migrate_product_cases(conn) -> None:
 
     def enable_all(kid):
         for bid in branches:
-            conn.execute(text("INSERT OR IGNORE INTO packaging_branches (packaging_id, branch_id) VALUES (:k, :b)"),
+            conn.execute(text(("INSERT OR IGNORE INTO packaging_branches (packaging_id, branch_id) VALUES (:k, :b)" if IS_SQLITE else
+                               "INSERT INTO packaging_branches (packaging_id, branch_id) VALUES (:k, :b) ON CONFLICT DO NOTHING")),
                          {"k": kid, "b": bid})
     pcols = {c["name"] for c in insp.get_columns("products")}
     if "case_qty" in pcols:
@@ -306,9 +353,9 @@ def _migrate_product_cases(conn) -> None:
             code = conn.execute(text("SELECT code FROM packaging_models WHERE id = :m"), {"m": mid}).scalar() if mid else ""
             res = conn.execute(text(
                 "INSERT INTO product_packagings (product_id, name, inner_qty, model_id, weight, sort, created_at, "
-                "updated_at) VALUES (:p, :n, :q, :m, :wt, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"),
+                "updated_at) VALUES (:p, :n, :q, :m, :wt, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)" + _RETURNING),
                 {"p": pid, "n": (code or "Caixa")[:40], "q": qty, "m": mid, "wt": wt})
-            kid = res.lastrowid
+            kid = _new_id(res)
             enable_all(kid)
             if pal:
                 conn.execute(text(
@@ -324,7 +371,7 @@ def _migrate_product_cases(conn) -> None:
                 conn.execute(text("UPDATE product_packagings SET model_id = :m WHERE id = :k"),
                              {"m": _auto_model(conn, h, w, ln), "k": kid})
     if "enabled" in kcols:
-        for (kid,) in conn.execute(text("SELECT id FROM product_packagings WHERE enabled = 1")).all():
+        for (kid,) in conn.execute(text("SELECT id FROM product_packagings WHERE enabled = TRUE")).all():
             enable_all(kid)
     for col in ("height", "width", "length", "enabled", "is_default"):
         if col in kcols:
@@ -335,6 +382,10 @@ def init_db() -> None:
     import models  # noqa: F401  (registra os modelos no metadata)
     from sqlalchemy import text
 
+    if not IS_SQLITE:
+        with engine.begin() as conn:
+            for ddl in _PG_FUNCTIONS:
+                conn.execute(text(ddl))
     # Tabelas novas primeiro (a migração referencia shelf_levels); location_bins existente é mantida.
     Base.metadata.create_all(bind=engine)
     with engine.begin() as conn:

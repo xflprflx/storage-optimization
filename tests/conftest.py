@@ -1,4 +1,7 @@
-"""Testes de regressão: cada sessão de testes usa um banco SQLite próprio, em pasta temporária."""
+"""Testes de regressão: cada sessão de testes usa um banco SQLite próprio, em pasta temporária.
+
+Com SLOTTA_TEST_DB_URL (ex.: postgresql://postgres@/slotta_test?host=/tmp), os testes rodam nesse banco, que é
+APAGADO no início (schema public recriado)."""
 import os
 import sys
 import tempfile
@@ -8,7 +11,14 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 os.chdir(ROOT)
 _TMP = tempfile.mkdtemp(prefix="slotta-tests-")
-os.environ["SLOTTA_DB_URL"] = f"sqlite:///{_TMP}/test.db"  # antes de importar a aplicação
+os.environ["SLOTTA_DB_URL"] = os.getenv("SLOTTA_TEST_DB_URL") or f"sqlite:///{_TMP}/test.db"  # antes de importar a app
+if os.getenv("SLOTTA_TEST_DB_URL"):
+    from database import engine as _engine  # noqa: E402
+    from sqlalchemy import text as _text  # noqa: E402
+
+    with _engine.begin() as _conn:
+        _conn.execute(_text("DROP SCHEMA public CASCADE"))
+        _conn.execute(_text("CREATE SCHEMA public"))
 os.environ["SLOTTA_ADMIN_PASSWORD"] = ADMIN_PASSWORD = "senha-de-teste-123"  # administrador criado no 1º uso
 
 import pytest  # noqa: E402

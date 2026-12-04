@@ -35,6 +35,21 @@ python -m pip install -r requirements.txt
 python -m uvicorn main:app --port 8000
 ```
 
+### Banco PostgreSQL (opcional)
+
+O padrão é o SQLite (`slotta.db`), que não precisa de nada instalado. Para usar um PostgreSQL (versão 13 ou superior),
+instale o driver e aponte `SLOTTA_DB_URL` para um banco vazio:
+```bash
+python -m pip install "psycopg[binary]"
+SLOTTA_DB_URL=postgresql://usuario:senha@host:5432/slotta python -m uvicorn main:app --port 8000
+```
+- As tabelas são criadas no primeiro uso. Os dados de um `slotta.db` existente **não** são copiados.
+- O usuário do banco precisa poder criar a extensão `unaccent` (busca sem acentos) e funções; o app cria as funções
+  `nk_fold` e `nk_canon` ao iniciar.
+- Resultados iguais aos do SQLite: as otimizações e as telas foram comparadas nos dois bancos com os mesmos dados.
+  Diferença conhecida só em letras raras na busca sem acentos (ex.: no PostgreSQL, "ø" e "æ" viram "o" e "ae").
+- O desfazer do mapa continua em memória, por processo: rode um único processo do app (sem `--workers`).
+
 ---
 
 ## 🔐 Acesso (login e usuários)
@@ -1262,10 +1277,13 @@ python -m pytest tests
 
 Os testes usam um banco SQLite próprio, em pasta temporária (não tocam no banco do app), e entram como administrador (`tests/conftest.py`). Além das regras de negócio, eles conferem que todo texto está traduzido (`test_i18n.py`), que todo campo tem ajuda (`test_field_help.py`) e que todo seletor dos tours existe na tela (`test_onboarding.py`).
 
+Para rodar a suíte num PostgreSQL, use `SLOTTA_TEST_DB_URL` com um banco **descartável** (o schema `public` é apagado no
+início): `SLOTTA_TEST_DB_URL=postgresql://postgres@localhost/slotta_test python -m pytest tests`.
+
 ## Estrutura do Projeto
 
 - `main.py`: entrypoint FastAPI.
-- `database.py`: motor SQLite + WAL, sessões e migrações automáticas (tabelas e colunas novas, ajustes de dados na inicialização).
+- `database.py`: motor SQLite + WAL (ou PostgreSQL, com `SLOTTA_DB_URL`), sessões e migrações automáticas (tabelas e colunas novas, ajustes de dados na inicialização).
 - `models/`: entidades SQLAlchemy.
 - `services/`: regras de negócio (otimizadores, projeto de filial nova, planta, simulador, 3D, importações, i18n, ajuda dos campos, onboarding).
 - `routers/` e `templates/`: telas (Jinja2 + Bootstrap 5) e os endpoints JSON pontuais.

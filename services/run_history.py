@@ -46,16 +46,17 @@ def data_fingerprint(db: Session) -> tuple:
     iniciar o sistema não muda o resultado e não deve criar outro registro."""
     from sqlalchemy import text
 
+    from database import sql_total as T
+    from database import try_sql
+
     out = []
-    for t, extra in (("stock_items", "TOTAL(quantity)"), ("location_bins", "TOTAL(quantity)"),
-                     ("bin_types", "TOTAL(height) + TOTAL(width) + TOTAL(length)"), ("products", "COUNT(*)"),
-                     ("level_capacities", "TOTAL(max_bins)"), ("shelf_levels", "TOTAL(height_cm)"),
-                     ("storage_locations", "COUNT(*)"), ("stock_policies", "TOTAL(min_level) + TOTAL(max_level)"),
-                     ("pick_histories", "TOTAL(LENGTH(data))")):
-        try:
-            out.append(tuple(db.execute(text(f"SELECT COUNT(*), {extra} FROM {t}")).one()))
-        except Exception:  # noqa: BLE001
-            out.append(())
+    for t, extra in (("stock_items", T("quantity")), ("location_bins", T("quantity")),
+                     ("bin_types", f"{T('height')} + {T('width')} + {T('length')}"), ("products", "COUNT(*)"),
+                     ("level_capacities", T("max_bins")), ("shelf_levels", T("height_cm")),
+                     ("storage_locations", "COUNT(*)"), ("stock_policies", f"{T('min_level')} + {T('max_level')}"),
+                     ("pick_histories", T("LENGTH(data)"))):
+        res = try_sql(db, text(f"SELECT COUNT(*), {extra} FROM {t}"))
+        out.append(tuple(res.one()) if res is not None else ())
     return tuple(out)
 
 

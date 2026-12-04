@@ -167,7 +167,7 @@ def _default_addresses(first: bool = False):
     from models import StockPolicy
 
     DL = aliased(StorageLocation)
-    col = func.min(DL.address) if first else func.group_concat(DL.address, " ")
+    col = func.min(DL.address) if first else func.aggregate_strings(DL.address, " ")
     return (select(col).select_from(StockPolicy).join(DL, DL.id == StockPolicy.default_location_id)
             .where(StockPolicy.product_id == Product.id).correlate(Product).scalar_subquery())
 
@@ -176,7 +176,7 @@ def _filtered(q: str, material: str, field: str = "", mode: str = "contains"):
     """Produtos que a busca da lista mostra (mesma regra da tela)."""
     DefLoc = aliased(StorageLocation)
     SL = aliased(StorageLocation)
-    stock_addresses = (select(func.group_concat(SL.address, " ")).select_from(StockItem)
+    stock_addresses = (select(func.aggregate_strings(SL.address, " ")).select_from(StockItem)
                        .join(SL, SL.id == StockItem.location_id)
                        .where(StockItem.product_id == Product.id).correlate(Product).scalar_subquery())
     default_addresses = _default_addresses()
@@ -252,7 +252,7 @@ def filtered_products(q: str = "", material: str = "", field: str = "", mode: st
     default_addresses = _default_addresses()
     # Endereços onde o produto está (saldo) — usados na busca
     SL = aliased(StorageLocation)
-    stock_addresses = (select(func.group_concat(SL.address, " ")).select_from(StockItem)
+    stock_addresses = (select(func.aggregate_strings(SL.address, " ")).select_from(StockItem)
                        .join(SL, SL.id == StockItem.location_id)
                        .where(StockItem.product_id == Product.id).correlate(Product).scalar_subquery())
     stmt = text_search(select(Product), q, Product.sku, Product.name, Product.material_type, default_addresses,

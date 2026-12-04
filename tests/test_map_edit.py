@@ -319,3 +319,28 @@ def test_move_into_full_level_is_refused_in_red(client, db, bay):
                   to_level="", qty=3)
     assert st == 400 and r["level"] == "danger" and "não cabe" in r["msg"], r
     assert _bins(db, bay["l1"]) == before1 and _bins(db, bay["l2"]) == before2
+
+
+def _rows_of(db, lid):
+    from models import LocationBin
+
+    db.expire_all()
+    return [(lb.bin_type_id, lb.quantity, lb.shelf_level_id) for lb in db.query(LocationBin).filter_by(location_id=lid)]
+
+
+def test_rename_to_other_bay_merges_bins_of_same_type(client, db, bay):
+    """Mesmo tipo no nível do endereço e em outro nível da estante: ao mudar de estante as linhas se somam (antes: erro
+    de unicidade uq_location_bin_type_level)."""
+    from models import StorageLocation
+
+    _post(client, "/bins", location_id=bay["l2"], type_id=bay["bt"], level="", delta=1)
+    _post(client, "/move", location_id=bay["l2"], type_id=bay["bt"], from_level="", to_location_id=bay["l2"],
+          to_level="3", qty=1)
+    assert set(_rows_of(db, bay["l2"])) == {(bay["bt"], 1, None), (bay["bt"], 1, bay["lv"]["3"])}
+    st, r = _post(client, "/location/rename", location_id=bay["l2"], bay="02")
+    assert st == 200 and "voltaram" in r["msg"], r
+    assert _rows_of(db, bay["l2"]) == [(bay["bt"], 2, None)]
+    db.expire_all()
+    assert db.get(StorageLocation, bay["l2"]).address == "M-02-2-1"
+    _post(client, "/undo")
+    assert set(_rows_of(db, bay["l2"])) == {(bay["bt"], 1, None), (bay["bt"], 1, bay["lv"]["3"])}

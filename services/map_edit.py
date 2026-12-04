@@ -451,10 +451,18 @@ def rename_location(db: Session, loc_id, fields: dict, confirm_stock: bool = Fal
     keys = _keys_of(db, loc)
     back = 0
     if new_bay != old_bay:  # bins em outros níveis da estante antiga: voltam para o nível do endereço
-        for lb in db.scalars(select(LocationBin).where(LocationBin.location_id == loc.id,
-                                                       LocationBin.shelf_level_id.is_not(None))):
-            lb.shelf_level_id = None
+        rows = list(db.scalars(select(LocationBin).where(LocationBin.location_id == loc.id)))
+        own = {lb.bin_type_id: lb for lb in rows if lb.shelf_level_id is None}
+        for lb in rows:
+            if lb.shelf_level_id is None:
+                continue
             back += lb.quantity
+            if lb.bin_type_id in own:  # o tipo já existe no nível do endereço: soma (uma linha por tipo e nível)
+                own[lb.bin_type_id].quantity += lb.quantity
+                db.delete(lb)
+            else:
+                lb.shelf_level_id = None
+                own[lb.bin_type_id] = lb
     for k in SEG_KEYS:
         setattr(loc, k, new[k])
     loc.address = build_address(*(new[k] for k in SEG_KEYS))

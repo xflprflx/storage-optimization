@@ -544,6 +544,29 @@ Cada execução de otimização fica guardada (tabela `optimization_runs`): Por 
 - **Comparar:** marque dois ou mais resultados. A tela mostra os indicadores lado a lado, com a diferença em relação ao 1º (verde = melhor, vermelho = pior), e a tabela dos parâmetros que mudaram.
 - **Após rodar:** a própria tela do resultado mostra "Resultado salvo como nº …" com o link para comparar.
 
+## 6.0.2.1 Editar no mapa do estoque
+
+No **Mapa do estoque**, a chave **Editar no mapa** (rodapé da barra) liga a edição visual — as mesmas operações do
+cadastro do endereço e da capacidade dos níveis, direto no desenho, gravadas na hora (`services/map_edit.py`,
+rotas `/layout/edit/*`):
+
+- **Clique num endereço**: painel ao lado com as bins por tipo e por nível — **+ / −**, **↑ / ↓** (leva 1 bin para o
+  nível de cima ou de baixo da estante), **Pôr bins** (tipo, nível e quantidade), **Excluir endereço** (só sem saldo)
+  e o link para o cadastro;
+- **Clique num nível** (área vazia do nível): uso, capacidade por tipo (limite manual; vazio volta à calculada pela
+  estrutura), vão, observação, **Excluir nível** (só sem bins de outros endereços);
+- **Arrastar** um endereço (as bins do nível dele) ou um bloco de bins em outro nível para **outro nível da mesma
+  estante** ou para **outro endereço** (as bins mudam de dono): o painel confirma o tipo e a quantidade;
+- **Shift + clique** soma/tira endereços da seleção; **Shift + arrastar** seleciona uma área: **pôr / tirar N bins do
+  tipo**, **deixar só N bins do tipo**, **tirar todas as bins** e **excluir** (os ocupados ficam e são listados);
+- **Desfazer** (botão ou Ctrl+Z): antes de cada ação o sistema guarda uma foto das estantes afetadas (endereços, bins,
+  conteúdo das bins, níveis, capacidades e estrutura) e desfazer volta a estante exatamente como estava — inclusive os
+  níveis criados pelo excedente. Ficam as últimas 20 ações por usuário, na memória do servidor.
+
+Depois de cada ação valem as regras de sempre — o excedente do nível sobe (nível de cima ou nível dedicado), a
+estrutura acompanha a bin mais alta, o conteúdo das bins e a ocupação são recalculados — e a mensagem diz o que
+aconteceu, com os avisos de capacidade.
+
 ## 6.0.3 Planta desenhada das filiais existentes
 
 O cadastro de uma filial tem só os endereços. A **Planta da filial** (`/layout/plan`, botão no *Mapa do estoque* e na etapa *Posição pela saída*) diz onde cada estante fica, vista de cima. Fica salva por filial + armazém (tabela `branch_layouts`).

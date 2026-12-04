@@ -1,0 +1,487 @@
+"""Edição visual no mapa do estoque: as mesmas operações do cadastro do endereço e da capacidade dos níveis, feitas
+direto no desenho — bins do endereço (+/−, por tipo e por nível), bins para outro nível do mesmo endereço ou para outro
+endereço, excluir endereço, capacidade/vão/excluir nível e ações em lote — com desfazer.
+
+Depois de cada ação valem as regras de sempre: o excedente do nível sobe (spill_overflow), a estrutura acompanha a bin
+mais alta (fit_structure), o conteúdo das bins e a ocupação são recalculados, e os avisos de capacidade voltam na
+mensagem.
+
+Desfazer: antes de cada ação, uma foto COMPLETA das estantes afetadas (endereços, bins, conteúdo das bins, níveis,
+capacidades e a estrutura da estante); desfazer restaura a foto. Fica na memória do servidor, por usuário (as últimas
+UNDO_MAX ações). Desfazer volta a estante inteira ao momento da foto — inclusive mudanças feitas nela por outra tela
+depois disso.
+"""
+from __future__ import annotations
+
+import threading
+from typing import Optional
+
+from sqlalchemy import delete, insert, inspect, select
+from sqlalchemy.orm import Session
+
+from services.i18n import _
+
+UNDO_MAX = 20
+_UNDO: dict[str, list[dict]] = {}
+_LOCK = threading.Lock()
+
+
+def _user_key() -> str:
+    from services.auth import current_user
+
+    u = current_user() or {}
+    return str(u.get("id") or u.get("username") or "anon")
+
+
+def _cols(obj) -> dict:
+    return {c.key: getattr(obj, c.key) for c in inspect(type(obj)).mapper.column_attrs}
+
+
+def _bay_filter(model, b, w, a, bay):
+    q = select(model).where(model.branch_id == b, model.aisle == a, model.bay == bay)
+    return q.where(model.warehouse_id.is_(None) if w is None else model.warehouse_id == w)
+
+
+def bay_of(loc) -> tuple:
+    return (loc.branch_id, loc.warehouse_id, loc.aisle, loc.bay)
+
+
+def snapshot(db: Session, bays) -> dict:
+    """Foto das estantes: endereços, bins, conteúdo das bins, níveis, capacidades e a estrutura."""
+    from models import BayStructure, BinContent, LevelCapacity, LocationBin, ShelfLevel, StorageLocation
+
+    out = {"bays": [list(b) for b in sorted(set(bays), key=str)], "locs": [], "bins": [], "contents": [], "levels": [],
+           "caps": [], "structs": []}
+    for b, w, a, bay in set(bays):
+        locs = list(db.scalars(_bay_filter(StorageLocation, b, w, a, bay)))
+        ids = [x.id for x in locs]
+        out["locs"] += [_cols(x) for x in locs]
+        if ids:
+            out["bins"] += [_cols(x) for x in db.scalars(select(LocationBin).where(LocationBin.location_id.in_(ids)))]
+            out["contents"] += [_cols(x) for x in db.scalars(select(BinContent).where(BinContent.location_id.in_(ids)))]
+        lvls = list(db.scalars(_bay_filter(ShelfLevel, b, w, a, bay)))
+        out["levels"] += [_cols(x) for x in lvls]
+        if lvls:
+            out["caps"] += [_cols(x) for x in db.scalars(select(LevelCapacity).where(
+                LevelCapacity.shelf_level_id.in_([x.id for x in lvls])))]
+        out["structs"] += [_cols(x) for x in db.scalars(_bay_filter(BayStructure, b, w, a, bay))]
+    return out
+
+
+def restore(db: Session, snap: dict) -> None:
+    """Volta as estantes da foto exatamente como estavam (sem commit)."""
+    from models import BayStructure, BinContent, LevelCapacity, LocationBin, ShelfLevel, StorageLocation
+    from services.stock_service import refresh_occupancy
+
+    bays = [tuple(x) for x in snap["bays"]]
+    cur_locs, cur_lvls, cur_structs = [], [], []
+    for b, w, a, bay in bays:
+        cur_locs += list(db.scalars(_bay_filter(StorageLocation, b, w, a, bay)))
+        cur_lvls += list(db.scalars(_bay_filter(ShelfLevel, b, w, a, bay)))
+        cur_structs += list(db.scalars(_bay_filter(BayStructure, b, w, a, bay)))
+    loc_ids = {x.id for x in cur_locs} | {r["id"] for r in snap["locs"]}
+    # 1) bins e conteúdo dos endereços (libera os níveis)
+    if loc_ids:
+        db.execute(delete(LocationBin).where(LocationBin.location_id.in_(loc_ids)))
+        db.execute(delete(BinContent).where(BinContent.location_id.in_(loc_ids)))
+    # 2) níveis: os criados depois da foto saem; os da foto voltam com o mesmo id, vão, notas e capacidades
+    snap_lvl = {r["id"]: r for r in snap["levels"]}
+    cur_lvl_ids = {x.id for x in cur_lvls}
+    if cur_lvl_ids:
+        db.execute(delete(LevelCapacity).where(LevelCapacity.shelf_level_id.in_(cur_lvl_ids | set(snap_lvl))))
+    gone = [i for i in cur_lvl_ids if i not in snap_lvl]
+    if gone:
+        db.execute(delete(ShelfLevel).where(ShelfLevel.id.in_(gone)))
+    db.flush()
+    db.expire_all()
+    for i, r in snap_lvl.items():
+        sl = db.get(ShelfLevel, i)
+        if sl is None:
+            db.execute(insert(ShelfLevel), [r])
+        else:
+            for k, v in r.items():
+                setattr(sl, k, v)
+    db.flush()
+    if snap["caps"]:
+        db.execute(insert(LevelCapacity), snap["caps"])
+    # 3) endereços: os excluídos voltam com o mesmo id; os existentes voltam aos campos da foto
+    for r in snap["locs"]:
+        loc = db.get(StorageLocation, r["id"])
+        if loc is None:
+            db.execute(insert(StorageLocation), [r])
+        else:
+            for k, v in r.items():
+                setattr(loc, k, v)
+    db.flush()
+    if snap["bins"]:
+        db.execute(insert(LocationBin), snap["bins"])
+    if snap["contents"]:
+        db.execute(insert(BinContent), snap["contents"])
+    # 4) estrutura da estante
+    snap_st = {r["id"]: r for r in snap["structs"]}
+    for x in cur_structs:
+        if x.id not in snap_st:
+            db.delete(x)
+    db.flush()
+    for i, r in snap_st.items():
+        st = db.get(BayStructure, i)
+        if st is None:
+            db.execute(insert(BayStructure), [r])
+        else:
+            for k, v in r.items():
+                setattr(st, k, v)
+    db.flush()
+    refresh_occupancy(db, [r["id"] for r in snap["locs"]])
+
+
+def _push(label: str, snap: dict) -> None:
+    with _LOCK:
+        st = _UNDO.setdefault(_user_key(), [])
+        st.append({"label": label, "snap": snap})
+        del st[:-UNDO_MAX]
+
+
+def undo_info() -> dict:
+    with _LOCK:
+        st = _UNDO.get(_user_key()) or []
+        return {"n": len(st), "label": st[-1]["label"] if st else ""}
+
+
+def undo(db: Session) -> tuple[str, str]:
+    with _LOCK:
+        st = _UNDO.get(_user_key()) or []
+        item = st.pop() if st else None
+    if item is None:
+        return _("Nada para desfazer."), "warning"
+    restore(db, item["snap"])
+    db.commit()
+    return _("Desfeito: {label}.", label=item["label"]), "secondary"
+
+
+def _finish(db: Session, keys: set, msg: str) -> tuple[str, str]:
+    """As regras de depois de mexer nas bins: excedente sobe, estrutura acompanha a bin mais alta, avisos."""
+    from models import BinType
+    from services.level_service import (bay_levels, capacity_warnings, fit_structure, spill_message, spill_overflow,
+                                        structure_message)
+
+    codes = dict(db.execute(select(BinType.id, BinType.code)).all())
+    bays = {k[:4] for k in keys}
+    spilled = spill_message(db, spill_overflow(db, bays)) if bays else ""
+    if spilled:
+        msg += " " + spilled
+        for bk in bays:
+            keys |= {lv["key"] for lv in bay_levels(db, *bk)}
+    adj = structure_message(fit_structure(db, keys)) if keys else ""
+    if adj:
+        msg += " " + adj
+    warns = capacity_warnings(db, keys, codes) if keys else []
+    if warns:
+        return msg + _(" ATENÇÃO: ") + " ".join(warns), "warning"
+    return msg, "success"
+
+
+def _keys_of(db: Session, loc) -> set:
+    """Níveis do endereço: o próprio e os níveis extras onde ele tem bins."""
+    from models import LocationBin, ShelfLevel
+    from services.level_service import level_key_of
+
+    keys = set()
+    own = level_key_of(loc)
+    if own:
+        keys.add(own)
+    ids = {lb.shelf_level_id for lb in db.scalars(select(LocationBin).where(LocationBin.location_id == loc.id))
+           if lb.shelf_level_id}
+    if ids:
+        for sl in db.scalars(select(ShelfLevel).where(ShelfLevel.id.in_(ids))):
+            keys.add((sl.branch_id, sl.warehouse_id, sl.aisle, sl.bay, sl.level))
+    return keys
+
+
+def _level_id(db: Session, loc, code: str) -> tuple[Optional[int], str]:
+    """Nível `code` da estante do endereço: (None, "") = o nível do próprio endereço; (id, "") = outro nível da
+    estante; (None, erro) se não existir."""
+    from models import ShelfLevel
+    from services.app_settings import canon
+
+    code = (code or "").strip()
+    if not code or (loc.level and canon(code) == canon(loc.level) and not loc.is_generic):
+        return None, ""
+    b, w, a, bay = bay_of(loc)
+    for sl in db.scalars(_bay_filter(ShelfLevel, b, w, a, bay)):
+        if canon(sl.level) == canon(code):
+            return sl.id, ""
+    return None, _("O nível {code} não existe na estante {aisle}-{bay}.", code=code, aisle=a, bay=bay)
+
+
+def _rows(db: Session, loc_id: int) -> list[list]:
+    from models import LocationBin
+
+    return [[lb.bin_type_id, lb.quantity, lb.shelf_level_id]
+            for lb in db.scalars(select(LocationBin).where(LocationBin.location_id == loc_id).order_by(LocationBin.id))]
+
+
+def _add(rows: list[list], t: int, sl_id, n: int) -> int:
+    """Soma n bins (negativo tira) na linha (tipo, nível); devolve quanto realmente mudou."""
+    for r in rows:
+        if r[0] == t and r[2] == sl_id:
+            new = max(0, r[1] + n)
+            done = new - r[1]
+            r[1] = new
+            return done
+    if n > 0:
+        rows.append([t, n, sl_id])
+        return n
+    return 0
+
+
+def _set_bins(db: Session, loc, rows) -> None:
+    from services.bin_service import set_location_bins
+    from services.stock_service import refresh_occupancy
+
+    set_location_bins(db, loc.id, [tuple(r) for r in rows if r[1] > 0])
+    refresh_occupancy(db, [loc.id])
+
+
+def _loc(db: Session, loc_id) -> Optional[object]:
+    from models import StorageLocation
+
+    try:
+        return db.get(StorageLocation, int(loc_id))
+    except (TypeError, ValueError):
+        return None
+
+
+def adjust_bins(db: Session, loc_id, type_id, level: str, delta: int) -> tuple[str, str]:
+    """+n / −n bins de um tipo num nível do endereço (o próprio ou outro nível da estante)."""
+    from models import BinType
+
+    loc = _loc(db, loc_id)
+    if loc is None:
+        return _("Endereço não encontrado."), "danger"
+    bt = db.get(BinType, int(type_id or 0))
+    if bt is None:
+        return _("Tipo de bin não encontrado."), "danger"
+    sl_id, err = _level_id(db, loc, level)
+    if err:
+        return err, "danger"
+    snap = snapshot(db, {bay_of(loc)})
+    keys = _keys_of(db, loc)
+    rows = _rows(db, loc.id)
+    done = _add(rows, bt.id, sl_id, int(delta))
+    if not done:
+        db.rollback()
+        return _("Nada mudou."), "info"
+    _set_bins(db, loc, rows)
+    keys |= _keys_of(db, loc)
+    lbl = (_("{n} bin(s) {code} a mais em {address}", n=done, code=bt.code, address=loc.address) if done > 0 else
+           _("{n} bin(s) {code} a menos em {address}", n=-done, code=bt.code, address=loc.address))
+    res = _finish(db, keys, lbl + ".")
+    _push(lbl, snap)
+    db.commit()
+    return res
+
+
+def move_bins(db: Session, loc_id, type_id, from_level: str, to_loc_id, to_level: str, qty: int) -> tuple[str, str]:
+    """Leva `qty` bins de um tipo de um nível do endereço para outro nível (do mesmo endereço) ou para outro
+    endereço (no nível dele ou em outro nível da estante dele). As bins mudam de nível ou de dono; o conteúdo das
+    bins e a ocupação são recalculados."""
+    from models import BinType
+
+    src = _loc(db, loc_id)
+    dst = _loc(db, to_loc_id) if to_loc_id not in (None, "") else src
+    if src is None or dst is None:
+        return _("Endereço não encontrado."), "danger"
+    bt = db.get(BinType, int(type_id or 0))
+    if bt is None:
+        return _("Tipo de bin não encontrado."), "danger"
+    qty = int(qty or 0)
+    if qty <= 0:
+        return _("Quantidade inválida."), "danger"
+    s_sl, err = _level_id(db, src, from_level)
+    if err:
+        return err, "danger"
+    d_sl, err = _level_id(db, dst, to_level)
+    if err:
+        return err, "danger"
+    if dst.id == src.id and s_sl == d_sl:
+        return _("Nada mudou."), "info"
+    snap = snapshot(db, {bay_of(src), bay_of(dst)})
+    keys = _keys_of(db, src) | _keys_of(db, dst)
+    rows = _rows(db, src.id)
+    have = next((r[1] for r in rows if r[0] == bt.id and r[2] == s_sl), 0)
+    if have < qty:
+        db.rollback()
+        return _("O endereço {address} não tem {n} bin(s) {code} nesse nível.", address=src.address, n=qty, code=bt.code), "danger"
+    _add(rows, bt.id, s_sl, -qty)
+    if dst.id == src.id:
+        _add(rows, bt.id, d_sl, qty)
+        _set_bins(db, src, rows)
+        where = to_level or dst.level
+        lbl = _("{n} bin(s) {code} de {address} para o nível {level}", n=qty, code=bt.code, address=src.address, level=where)
+    else:
+        _set_bins(db, src, rows)
+        drows = _rows(db, dst.id)
+        _add(drows, bt.id, d_sl, qty)
+        _set_bins(db, dst, drows)
+        lbl = _("{n} bin(s) {code} de {src} para {dst}", n=qty, code=bt.code, src=src.address, dst=dst.address)
+    keys |= _keys_of(db, src) | _keys_of(db, dst)
+    res = _finish(db, keys, lbl + ".")
+    _push(lbl, snap)
+    db.commit()
+    return res
+
+
+def delete_location(db: Session, loc_id) -> tuple[str, str]:
+    from models import StorageLocation
+    from services.stock_service import location_has_items
+
+    loc = _loc(db, loc_id)
+    if loc is None:
+        return _("Endereço não encontrado."), "danger"
+    if loc.is_occupied or location_has_items(db, loc.id):
+        return _("Endereço {address} está ocupado (tem item atrelado) e não pode ser excluído.", address=loc.address), "danger"
+    snap = snapshot(db, {bay_of(loc)})
+    address = loc.address
+    db.execute(delete(StorageLocation).where(StorageLocation.id == loc.id))
+    lbl = _("endereço {address} excluído", address=address)
+    _push(lbl, snap)
+    db.commit()
+    return _("Endereço {address} excluído.", address=address), "success"
+
+
+def update_level(db: Session, sl_id, caps: dict, height, notes: Optional[str]) -> tuple[str, str]:
+    """Capacidade por tipo (limite manual; vazio/0 = sem limite manual), vão e observação de um nível."""
+    from decimal import Decimal
+
+    from models import BinType, ShelfLevel
+    from services.level_service import set_manual
+    from services.structure_service import recalc_capacities
+
+    sl = db.get(ShelfLevel, int(sl_id or 0))
+    if sl is None:
+        return _("Nível não encontrado."), "danger"
+    bay = (sl.branch_id, sl.warehouse_id, sl.aisle, sl.bay)
+    snap = snapshot(db, {bay})
+    for t, v in (caps or {}).items():
+        if db.get(BinType, int(t)) is None:
+            continue
+        val = int(v) if v not in (None, "") else 0
+        if val < 0 or val > 100_000:
+            db.rollback()
+            return _("Capacidade inválida: {v}", v=v), "danger"
+        set_manual(db, sl.id, int(t), val or None)
+    if height not in (None, "__keep__"):
+        h = Decimal(str(height)) if height != "" else None
+        if h is not None and (h <= 0 or h > 5000):
+            db.rollback()
+            return _("Altura fora do intervalo (0–5000 cm): {v}", v=height), "danger"
+        sl.height_cm = h
+    if notes is not None:
+        sl.notes = str(notes).strip()[:200]
+    db.flush()
+    recalc_capacities(db, [bay])
+    lbl = _("nível {code} alterado", code=sl.code)
+    res = _finish(db, {(sl.branch_id, sl.warehouse_id, sl.aisle, sl.bay, sl.level)}, _("Nível {code} salvo.", code=sl.code))
+    _push(lbl, snap)
+    db.commit()
+    return res
+
+
+def delete_level(db: Session, sl_id) -> tuple[str, str]:
+    from sqlalchemy import func
+
+    from models import LocationBin, ShelfLevel, StorageLocation
+    from services.structure_service import recalc_capacities
+
+    sl = db.get(ShelfLevel, int(sl_id or 0))
+    if sl is None:
+        return _("Nível não encontrado."), "danger"
+    n_bins = db.scalar(select(func.count()).select_from(LocationBin).where(LocationBin.shelf_level_id == sl.id))
+    if n_bins:
+        return _("O nível {code} guarda bins de outros endereços ({n_bins} linha(s)). Mova-as antes de excluir.",
+                 code=sl.code, n_bins=n_bins), "danger"
+    bay = (sl.branch_id, sl.warehouse_id, sl.aisle, sl.bay)
+    n_locs = db.scalar(select(func.count()).select_from(StorageLocation).where(
+        StorageLocation.branch_id == sl.branch_id, StorageLocation.aisle == sl.aisle, StorageLocation.bay == sl.bay,
+        StorageLocation.level == sl.level,
+        StorageLocation.warehouse_id.is_(None) if sl.warehouse_id is None else StorageLocation.warehouse_id == sl.warehouse_id))
+    snap = snapshot(db, {bay})
+    code = sl.code
+    db.delete(sl)
+    db.flush()
+    if n_locs:
+        recalc_capacities(db, [bay])
+    _push(_("nível {code} excluído", code=code), snap)
+    db.commit()
+    if n_locs:
+        return _("Capacidades do nível {code} removidas (o nível continua existindo pelos seus endereços).", code=code), "success"
+    return _("Nível {code} excluído.", code=code), "success"
+
+
+BATCH_ACTIONS = ("add", "remove", "set", "clear", "delete")
+
+
+def batch(db: Session, ids: list, action: str, type_id=None, qty: int = 1) -> tuple[str, str]:
+    """Ação em vários endereços: + bins de um tipo, − bins de um tipo, deixar só N bins do tipo, tirar todas as bins
+    ou excluir os endereços (os ocupados ficam e são listados)."""
+    from models import BinType, StorageLocation
+    from services.bin_service import bulk_assign
+    from services.stock_service import location_has_items, refresh_occupancy
+
+    if action not in BATCH_ACTIONS:
+        return _("Ação inválida."), "danger"
+    locs = [x for x in (_loc(db, i) for i in ids or []) if x is not None]
+    if not locs:
+        return _("Nenhum endereço selecionado."), "warning"
+    bt = db.get(BinType, int(type_id)) if type_id not in (None, "") else None
+    if action in ("add", "remove", "set") and bt is None:
+        return _("Escolha o tipo de bin."), "danger"
+    qty = int(qty or 0)
+    snap = snapshot(db, {bay_of(x) for x in locs})
+    keys: set = set()
+    for x in locs:
+        keys |= _keys_of(db, x)
+    n = len(locs)
+    if action == "delete":
+        busy = [x.address for x in locs if x.is_occupied or location_has_items(db, x.id)]
+        free = [x for x in locs if x.address not in busy]
+        for x in free:
+            db.execute(delete(StorageLocation).where(StorageLocation.id == x.id))
+        lbl = _("{n} endereço(s) excluído(s)", n=len(free))
+        msg = lbl + "."
+        if busy:
+            msg += " " + _("Ocupados (ficaram): {list}.", list=", ".join(busy[:10]) + ("…" if len(busy) > 10 else ""))
+        if free:
+            _push(lbl, snap)
+        db.commit()
+        return msg, ("warning" if busy else "success")
+    if action == "remove":  # tira até qty bins do tipo de cada endereço (no nível do próprio endereço)
+        done = 0
+        for x in locs:
+            rows = _rows(db, x.id)
+            d = -_add(rows, bt.id, None, -max(1, qty))
+            if d:
+                done += d
+                _set_bins(db, x, rows)
+        lbl = _("{d} bin(s) {code} a menos em {n} endereço(s)", d=done, code=bt.code, n=n)
+    else:
+        try:
+            bulk_assign(db, [x.id for x in locs], {"add": "add", "set": "replace", "clear": "clear"}[action],
+                        bt.id if bt else None, max(1, qty))
+        except ValueError as exc:
+            db.rollback()
+            return str(exc), "danger"
+        db.flush()
+        from services.bin_content_service import refresh_contents
+
+        refresh_contents(db, [x.id for x in locs])
+        refresh_occupancy(db, [x.id for x in locs])
+        lbl = {"add": _("{q} bin(s) {code} a mais em {n} endereço(s)", q=max(1, qty), code=bt.code if bt else "", n=n),
+               "set": _("{n} endereço(s) só com {q} bin(s) {code}", n=n, q=max(1, qty), code=bt.code if bt else ""),
+               "clear": _("bins tiradas de {n} endereço(s)", n=n)}[action]
+    for x in locs:
+        keys |= _keys_of(db, x)
+    res = _finish(db, keys, lbl + ".")
+    _push(lbl, snap)
+    db.commit()
+    return res

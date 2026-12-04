@@ -1,0 +1,207 @@
+"""Edição visual no mapa do estoque: bins (+/−, por nível), mover bins entre níveis e endereços, excluir endereço,
+nível (capacidade, vão, excluir), lote e desfazer — cada ação desfeita volta a estante exatamente como estava."""
+from decimal import Decimal
+
+import pytest
+
+
+@pytest.fixture()
+def bay(client):
+    """Filial ME, estante M-01: endereços nos níveis 1 e 2 (1 bin ME-B cada; o do nível 1 com saldo), nível 3 sem
+    endereço; capacidade 3 ME-B por nível, vão 40 cm."""
+    from database import SessionLocal
+    from models import BinType, Branch, LocationBin, Product, StockItem, StorageLocation
+    from services import map_edit
+    from services.level_service import ensure_level, set_capacity
+
+    map_edit._UNDO.clear()  # a pilha de desfazer é por usuário: cada teste começa vazio
+    with SessionLocal() as db:
+        br = Branch(code="ME", name="Mapa edição")
+        bt = BinType(code="ME-B", name="Bin ME", height=Decimal(20), width=Decimal(30), length=Decimal(40))
+        bt2 = BinType(code="ME-C", name="Bin ME alta", height=Decimal(60), width=Decimal(30), length=Decimal(40))
+        db.add_all([br, bt, bt2])
+        db.flush()
+        p = Product(sku="ME-P", name="Peça", height=Decimal(5), width=Decimal(5), length=Decimal(5), weight=Decimal("0.1"))
+        db.add(p)
+        db.flush()
+        ids = []
+        for lv in ("1", "2"):
+            loc = StorageLocation(branch_id=br.id, aisle="M", bay="01", level=lv, position="1", compartment="",
+                                  address=f"M-01-{lv}-1")
+            db.add(loc)
+            db.flush()
+            db.add(LocationBin(location_id=loc.id, bin_type_id=bt.id, quantity=1))
+            ids.append(loc.id)
+        db.add(StockItem(location_id=ids[0], product_id=p.id, quantity=Decimal(4)))
+        lv_ids = {}
+        for lv in ("1", "2", "3"):
+            sl = ensure_level(db, (br.id, None, "M", "01", lv))
+            sl.height_cm = Decimal(40)
+            db.flush()
+            set_capacity(db, [(br.id, None, "M", "01", lv)], bt.id, 3)
+            lv_ids[lv] = sl.id
+        from services.stock_service import refresh_occupancy
+
+        refresh_occupancy(db, ids)
+        db.commit()
+        out = {"b": br.id, "bt": bt.id, "bt2": bt2.id, "l1": ids[0], "l2": ids[1], "lv": lv_ids, "p": p.id}
+    yield out
+    from models import BinContent, ShelfLevel
+
+    with SessionLocal() as db:  # tipos de bin são globais: limpa tudo o que o teste criou
+        locs = [x.id for x in db.query(StorageLocation).filter_by(branch_id=out["b"])]
+        if locs:
+            db.query(BinContent).filter(BinContent.location_id.in_(locs)).delete(synchronize_session=False)
+            db.query(LocationBin).filter(LocationBin.location_id.in_(locs)).delete(synchronize_session=False)
+            db.query(StockItem).filter(StockItem.location_id.in_(locs)).delete(synchronize_session=False)
+            db.query(StorageLocation).filter(StorageLocation.id.in_(locs)).delete(synchronize_session=False)
+        db.query(ShelfLevel).filter_by(branch_id=out["b"]).delete(synchronize_session=False)
+        db.query(Product).filter_by(id=out["p"]).delete()
+        db.query(BinType).filter(BinType.id.in_([out["bt"], out["bt2"]])).delete(synchronize_session=False)
+        db.query(Branch).filter_by(id=out["b"]).delete()
+        db.commit()
+
+
+def _bins(db, lid):
+    from models import LocationBin
+
+    db.expire_all()
+    return sorted((lb.bin_type_id, lb.quantity, lb.shelf_level_id) for lb in db.query(LocationBin).filter_by(location_id=lid))
+
+
+def _post(client, path, **body):
+    r = client.post("/layout/edit" + path, json=body)
+    return r.status_code, r.json()
+
+
+def test_bins_plus_minus_and_undo(client, db, bay):
+    st, r = _post(client, "/bins", location_id=bay["l1"], type_id=bay["bt"], level="", delta=1)
+    assert st == 200 and r["level"] == "success" and r["undo"]["n"] >= 1, r
+    assert _bins(db, bay["l1"]) == [(bay["bt"], 2, None)]
+    st, r = _post(client, "/bins", location_id=bay["l1"], type_id=bay["bt"], level="", delta=-5)  # nunca abaixo de 0
+    assert _bins(db, bay["l1"]) == []
+    st, r = _post(client, "/undo")
+    assert st == 200 and "Desfeito" in r["msg"]
+    assert _bins(db, bay["l1"]) == [(bay["bt"], 2, None)]
+    _post(client, "/undo")
+    assert _bins(db, bay["l1"]) == [(bay["bt"], 1, None)]
+    # nível inexistente na estante: recusa
+    st, r = _post(client, "/bins", location_id=bay["l1"], type_id=bay["bt"], level="9", delta=1)
+    assert st == 400 and "não existe" in r["msg"]
+
+
+def test_excess_goes_up_with_the_usual_rule(client, db, bay):
+    """Mais bins do que cabem no nível (3): o excedente sobe para o nível de cima, como no cadastro."""
+    st, r = _post(client, "/bins", location_id=bay["l1"], type_id=bay["bt"], level="", delta=3)
+    assert st == 200 and ("nível de cima" in r["msg"] or "nível dedicado" in r["msg"]), r
+    rows = _bins(db, bay["l1"])
+    assert sum(q for _t, q, _sl in rows) == 4 and any(sl for _t, _q, sl in rows)
+    _post(client, "/undo")
+    assert _bins(db, bay["l1"]) == [(bay["bt"], 1, None)]
+
+
+def test_move_bins_between_levels_and_addresses(client, db, bay):
+    # para o nível 3 (sem endereço) do mesmo endereço
+    st, r = _post(client, "/move", location_id=bay["l1"], type_id=bay["bt"], from_level="", to_location_id=bay["l1"],
+                  to_level="3", qty=1)
+    assert st == 200, r
+    assert _bins(db, bay["l1"]) == [(bay["bt"], 1, bay["lv"]["3"])]
+    data = client.get(f"/layout/data?branch_id={bay['b']}&warehouse_id=none").json()
+    lvl3 = next(lv for lv in data["aisles"][0]["children"][0]["children"] if lv["code"] == "3")
+    assert lvl3["lvl"]["extra"] and lvl3["lvl"]["extra"][0]["owner_id"] == bay["l1"]  # o mapa mostra a bin no nível 3
+    # de volta ao próprio nível
+    _post(client, "/move", location_id=bay["l1"], type_id=bay["bt"], from_level="3", to_location_id=bay["l1"],
+          to_level="1", qty=1)
+    assert _bins(db, bay["l1"]) == [(bay["bt"], 1, None)]
+    # para outro endereço (a bin muda de dono)
+    st, r = _post(client, "/move", location_id=bay["l2"], type_id=bay["bt"], from_level="", to_location_id=bay["l1"],
+                  to_level="", qty=1)
+    assert st == 200 and _bins(db, bay["l1"]) == [(bay["bt"], 2, None)] and _bins(db, bay["l2"]) == []
+    # mais do que o endereço tem: recusa
+    st, r = _post(client, "/move", location_id=bay["l2"], type_id=bay["bt"], from_level="", to_location_id=bay["l1"],
+                  to_level="", qty=1)
+    assert st == 400
+    for _i in range(3):
+        _post(client, "/undo")
+    assert _bins(db, bay["l1"]) == [(bay["bt"], 1, None)] and _bins(db, bay["l2"]) == [(bay["bt"], 1, None)]
+
+
+def test_delete_location_and_undo_restores_same_id(client, db, bay):
+    from models import StorageLocation
+
+    st, r = _post(client, "/location/delete", location_id=bay["l1"])
+    assert st == 400 and "ocupado" in r["msg"]  # tem saldo
+    st, r = _post(client, "/location/delete", location_id=bay["l2"])
+    assert st == 200
+    db.expire_all()
+    assert db.get(StorageLocation, bay["l2"]) is None
+    _post(client, "/undo")
+    db.expire_all()
+    loc = db.get(StorageLocation, bay["l2"])
+    assert loc is not None and loc.address == "M-01-2-1" and _bins(db, bay["l2"]) == [(bay["bt"], 1, None)]
+
+
+def test_level_capacity_height_delete_and_undo(client, db, bay):
+    from models import LevelCapacity, ShelfLevel
+
+    st, r = _post(client, "/level", sl_id=bay["lv"]["2"], caps={str(bay["bt"]): 2}, height=55, notes="baixo")
+    assert st == 200, r
+    db.expire_all()
+    sl = db.get(ShelfLevel, bay["lv"]["2"])
+    cap = db.query(LevelCapacity).filter_by(shelf_level_id=sl.id, bin_type_id=bay["bt"]).one()
+    assert float(sl.height_cm) == 55 and sl.notes == "baixo" and cap.max_bins == 2
+    _post(client, "/undo")
+    db.expire_all()
+    sl = db.get(ShelfLevel, bay["lv"]["2"])
+    assert float(sl.height_cm) == 40 and sl.notes == ""
+    assert db.query(LevelCapacity).filter_by(shelf_level_id=sl.id, bin_type_id=bay["bt"]).one().max_bins == 3
+    # excluir o nível 3 (sem endereço) e desfazer: volta com o mesmo id
+    st, r = _post(client, "/level/delete", sl_id=bay["lv"]["3"])
+    assert st == 200
+    db.expire_all()
+    assert db.get(ShelfLevel, bay["lv"]["3"]) is None
+    _post(client, "/undo")
+    db.expire_all()
+    assert db.get(ShelfLevel, bay["lv"]["3"]) is not None
+    # nível com bins de outro endereço: recusa
+    _post(client, "/move", location_id=bay["l2"], type_id=bay["bt"], from_level="", to_location_id=bay["l2"],
+          to_level="3", qty=1)
+    st, r = _post(client, "/level/delete", sl_id=bay["lv"]["3"])
+    assert st == 400 and "Mova-as" in r["msg"]
+
+
+def test_taller_bin_raises_the_level_height(client, db, bay):
+    """Bin mais alta que o vão (60 > 40): a estrutura acompanha, como no cadastro."""
+    from models import ShelfLevel
+
+    st, r = _post(client, "/bins", location_id=bay["l2"], type_id=bay["bt2"], level="", delta=1)
+    assert st == 200 and "60" in r["msg"], r
+    db.expire_all()
+    assert float(db.get(ShelfLevel, bay["lv"]["2"]).height_cm) == 60
+    _post(client, "/undo")
+    db.expire_all()
+    assert float(db.get(ShelfLevel, bay["lv"]["2"]).height_cm) == 40
+
+
+def test_batch_actions(client, db, bay):
+    from models import StorageLocation
+
+    ids = [bay["l1"], bay["l2"]]
+    st, r = _post(client, "/batch", ids=ids, action="add", type_id=bay["bt"], qty=1)
+    assert st == 200 and _bins(db, bay["l2"]) == [(bay["bt"], 2, None)]
+    st, r = _post(client, "/batch", ids=ids, action="remove", type_id=bay["bt"], qty=1)
+    assert _bins(db, bay["l2"]) == [(bay["bt"], 1, None)]
+    st, r = _post(client, "/batch", ids=ids, action="set", type_id=bay["bt2"], qty=1)
+    assert _bins(db, bay["l2"]) == [(bay["bt2"], 1, None)]
+    st, r = _post(client, "/batch", ids=ids, action="clear")
+    assert _bins(db, bay["l1"]) == [] and _bins(db, bay["l2"]) == []
+    st, r = _post(client, "/batch", ids=ids, action="delete")
+    assert r["level"] == "warning" and "M-01-1-1" in r["msg"]  # o ocupado fica
+    db.expire_all()
+    assert db.get(StorageLocation, bay["l2"]) is None and db.get(StorageLocation, bay["l1"]) is not None
+    for _i in range(5):
+        _post(client, "/undo")
+    db.expire_all()
+    assert _bins(db, bay["l1"]) == [(bay["bt"], 1, None)] and _bins(db, bay["l2"]) == [(bay["bt"], 1, None)]
+    st, r = _post(client, "/undo")
+    assert r["level"] == "warning"  # nada mais para desfazer

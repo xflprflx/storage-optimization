@@ -46,9 +46,10 @@ def bay(client):
         db.commit()
         out = {"b": br.id, "bt": bt.id, "bt2": bt2.id, "l1": ids[0], "l2": ids[1], "lv": lv_ids, "p": p.id}
     yield out
-    from models import BinContent, ShelfLevel
+    from models import BinContent, ShelfLevel, UnaddressedStock
 
-    with SessionLocal() as db:  # tipos de bin são globais: limpa tudo o que o teste criou
+    with SessionLocal() as db:
+        db.query(UnaddressedStock).filter_by(branch_id=out["b"]).delete(synchronize_session=False)  # tipos de bin são globais: limpa tudo o que o teste criou
         locs = [x.id for x in db.query(StorageLocation).filter_by(branch_id=out["b"])]
         if locs:
             db.query(BinContent).filter(BinContent.location_id.in_(locs)).delete(synchronize_session=False)
@@ -130,7 +131,9 @@ def test_delete_location_and_undo_restores_same_id(client, db, bay):
     from models import StorageLocation
 
     st, r = _post(client, "/location/delete", location_id=bay["l1"])
-    assert st == 400 and "ocupado" in r["msg"]  # tem saldo
+    assert st == 409 and r["confirm"] and "saldo" in r["msg"]  # tem saldo: pede confirmação, nada muda
+    db.expire_all()
+    assert db.get(StorageLocation, bay["l1"]) is not None
     st, r = _post(client, "/location/delete", location_id=bay["l2"])
     assert st == 200
     db.expire_all()
@@ -196,9 +199,17 @@ def test_batch_actions(client, db, bay):
     st, r = _post(client, "/batch", ids=ids, action="clear")
     assert _bins(db, bay["l1"]) == [] and _bins(db, bay["l2"]) == []
     st, r = _post(client, "/batch", ids=ids, action="delete")
-    assert r["level"] == "warning" and "M-01-1-1" in r["msg"]  # o ocupado fica
+    assert st == 409 and r["confirm"] and "M-01-1-1" in r["msg"]  # o ocupado pede confirmação; nada muda
     db.expire_all()
-    assert db.get(StorageLocation, bay["l2"]) is None and db.get(StorageLocation, bay["l1"]) is not None
+    assert db.get(StorageLocation, bay["l2"]) is not None and db.get(StorageLocation, bay["l1"]) is not None
+    st, r = _post(client, "/batch", ids=ids, action="delete", keep_items=True)
+    assert st == 200, r
+    db.expire_all()
+    assert db.get(StorageLocation, bay["l2"]) is None and db.get(StorageLocation, bay["l1"]) is None
+    from models import UnaddressedStock
+
+    assert [(u.former_address, u.quantity) for u in db.query(UnaddressedStock).filter_by(branch_id=bay["b"])] == [
+        ("M-01-1-1", 4)]
     for _i in range(5):
         _post(client, "/undo")
     db.expire_all()
@@ -219,9 +230,16 @@ def test_rename_location_code(client, db, bay):
     assert addr(bay["l2"]) == "M-01-2-2" and _bins(db, bay["l2"]) == [(bay["bt"], 1, None)]  # bins vão junto
     _post(client, "/undo")
     assert addr(bay["l2"]) == "M-01-2-1"
-    # com saldo: recusa (regra do cadastro)
+    # com saldo: pede confirmação; confirmado, o saldo vai junto
     st, r = _post(client, "/location/rename", location_id=bay["l1"], position="9")
-    assert st == 400 and "saldo" in r["msg"]
+    assert st == 409 and r["confirm"] and "saldo" in r["msg"] and addr(bay["l1"]) == "M-01-1-1"
+    st, r = _post(client, "/location/rename", location_id=bay["l1"], position="9", confirm_stock=True)
+    assert st == 200 and addr(bay["l1"]) == "M-01-1-9", r
+    from models import StockItem
+
+    assert db.query(StockItem).filter_by(location_id=bay["l1"]).one().quantity == 4
+    _post(client, "/undo")
+    assert addr(bay["l1"]) == "M-01-1-1"
     # conflito com outro endereço
     st, r = _post(client, "/location/rename", location_id=bay["l2"], level="1")
     assert st == 400 and addr(bay["l2"]) == "M-01-2-1"
@@ -239,3 +257,65 @@ def test_rename_location_code(client, db, bay):
     data = client.get(f"/layout/data?branch_id={bay['b']}&warehouse_id=none").json()
     leaf = next(lv for lv in data["aisles"][0]["children"][0]["children"] if lv["code"] == "2")["children"][0]["leaf"]
     assert leaf["raw"] == ["M", "01", "2", "1", ""]  # segmentos do cadastro para o painel
+
+
+def test_delete_with_stock_keeps_it_unaddressed_and_undo(client, db, bay):
+    """Excluir endereço com saldo (confirmado): o saldo vai para "Saldos sem endereço"; desfazer devolve o saldo ao
+    endereço e tira a pendência; depois de endereçada a pendência, o desfazer é recusado."""
+    from models import StockItem, StorageLocation, UnaddressedStock
+
+    st, r = _post(client, "/location/delete", location_id=bay["l1"], keep_items=True)
+    assert st == 200 and r["level"] == "warning", r
+    db.expire_all()
+    assert db.get(StorageLocation, bay["l1"]) is None
+    u = db.query(UnaddressedStock).filter_by(branch_id=bay["b"]).one()
+    assert (u.former_address, u.quantity, u.product_id) == ("M-01-1-1", 4, bay["p"])
+    page = client.get("/stock/pending").text
+    assert "ME-P" in page and "M-01-1-1" in page
+    _post(client, "/undo")
+    db.expire_all()
+    assert db.query(UnaddressedStock).filter_by(branch_id=bay["b"]).count() == 0
+    assert db.query(StockItem).filter_by(location_id=bay["l1"]).one().quantity == 4
+    # exclui de novo e endereça parte do saldo no M-01-2-1: o desfazer não pode mais trazer o saldo de volta
+    _post(client, "/location/delete", location_id=bay["l1"], keep_items=True)
+    db.expire_all()
+    uid = db.query(UnaddressedStock).filter_by(branch_id=bay["b"]).one().id
+    r = client.post(f"/stock/pending/{uid}/assign", data={"address": "m-01-2-1", "quantity": "1"},
+                    follow_redirects=False)
+    assert r.status_code in (302, 303)
+    db.expire_all()
+    assert db.query(StockItem).filter_by(location_id=bay["l2"]).one().quantity == 1
+    assert db.get(UnaddressedStock, uid).quantity == 3  # o resto continua pendente
+    r = client.post(f"/stock/pending/{uid}/assign", data={"address": "M-01-2-1", "quantity": ""},
+                    follow_redirects=False)
+    db.expire_all()
+    assert db.get(UnaddressedStock, uid) is None
+    assert db.query(StockItem).filter_by(location_id=bay["l2"]).one().quantity == 4
+    st, r = _post(client, "/undo")
+    assert st == 400 and "desfazer" in r["msg"]
+    db.expire_all()
+    assert db.get(StorageLocation, bay["l1"]) is None  # nada mudou
+
+
+def test_pending_discard_and_unknown_address(client, db, bay):
+    from models import UnaddressedStock
+
+    _post(client, "/location/delete", location_id=bay["l1"], keep_items=True)
+    db.expire_all()
+    uid = db.query(UnaddressedStock).filter_by(branch_id=bay["b"]).one().id
+    client.post(f"/stock/pending/{uid}/assign", data={"address": "Z-99", "quantity": ""}, follow_redirects=False)
+    db.expire_all()
+    assert db.get(UnaddressedStock, uid).quantity == 4  # endereço inexistente: nada muda
+    client.post(f"/stock/pending/{uid}/discard", follow_redirects=False)
+    db.expire_all()
+    assert db.get(UnaddressedStock, uid) is None
+
+
+def test_move_into_full_level_is_refused_in_red(client, db, bay):
+    """Nível 2 comporta 3 ME-B: levar 3 bins para lá (que já tem 1) não cabe — erro (400, vermelho) e nada muda."""
+    _post(client, "/bins", location_id=bay["l1"], type_id=bay["bt"], level="", delta=2)
+    before1, before2 = _bins(db, bay["l1"]), _bins(db, bay["l2"])
+    st, r = _post(client, "/move", location_id=bay["l1"], type_id=bay["bt"], from_level="", to_location_id=bay["l2"],
+                  to_level="", qty=3)
+    assert st == 400 and r["level"] == "danger" and "não cabe" in r["msg"], r
+    assert _bins(db, bay["l1"]) == before1 and _bins(db, bay["l2"]) == before2

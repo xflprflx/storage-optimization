@@ -590,6 +590,26 @@ class StockItem(TimestampMixin, Base):
     location: Mapped[StorageLocation] = relationship(back_populates="stock_items")
 
 
+class UnaddressedStock(TimestampMixin, Base):
+    """Saldo que ficou SEM ENDEREÇO: o endereço foi excluído com o saldo dentro (confirmado pelo usuário). Fica aqui,
+    com o código do endereço antigo, até ser endereçado de novo (vira saldo num endereço) ou descartado — tela Saldos
+    sem endereço e Pendências de cadastro no Painel."""
+
+    __tablename__ = "unaddressed_stock"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id", ondelete="CASCADE"), nullable=False, index=True)
+    warehouse_id: Mapped[Optional[int]] = mapped_column(ForeignKey("warehouses.id", ondelete="SET NULL"), nullable=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), nullable=False, index=True)
+    quantity: Mapped[Decimal] = mapped_column(DecimalType(4), nullable=False, default=Decimal("0"))
+    former_address: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    note: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+
+    product: Mapped[Product] = relationship()
+    branch: Mapped[Branch] = relationship()
+    warehouse: Mapped[Optional[Warehouse]] = relationship()
+
+
 # --------------------------------------------------------------------------- #
 # Conteúdo de cada bin física
 # --------------------------------------------------------------------------- #

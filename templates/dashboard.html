@@ -70,6 +70,7 @@
       <div class="small mt-2">
         <div>{{ _h("<a href=\"/locations?bin_type_id=none\">{without_bins}</a> endereço(s) sem bin", without_bins=(stats.without_bins|dec)) }}</div>
         <div>{{ _h("{products_without_location} produto(s) sem endereço padrão e sem saldo", products_without_location=(stats.products_without_location|dec)) }}</div>
+        <div class="{{ 'text-danger fw-semibold' if stats.unaddressed }}">{{ _h("<a href=\"/stock/pending\">{n}</a> saldo(s) sem endereço (endereço excluído)", n=(stats.unaddressed|dec)) }}</div>
       </div>
     </div></div>
   </div>

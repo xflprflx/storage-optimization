@@ -553,21 +553,30 @@ rotas `/layout/edit/*`):
 - **Clique num endereço**: painel ao lado com as bins por tipo e por nível — **+ / −**, **↑ / ↓** (leva 1 bin para o
   nível de cima ou de baixo da estante), **Pôr bins** (tipo, nível e quantidade), **Código do endereço** (corredor,
   estante, nível, posição e compartimento — **Renomear** com as regras do cadastro: hierarquia, até 20 caracteres, sem
-  conflito e sem saldo; mudando de estante, as bins que estavam em outros níveis da estante antiga voltam para o nível
-  do endereço), **Excluir endereço** (só sem saldo) e o link para o cadastro;
+  conflito; com saldo, o sistema pede confirmação e o saldo continua no endereço; mudando de estante, as bins que estavam em outros níveis da estante antiga voltam para o nível
+  do endereço), **Excluir endereço** (pede confirmação; com saldo, o saldo é preservado sem endereço — veja abaixo) e
+  o link para o cadastro;
 - **Clique num nível** (área vazia do nível): uso, capacidade por tipo (limite manual; vazio volta à calculada pela
   estrutura), vão, observação, **Excluir nível** (só sem bins de outros endereços);
 - **Arrastar** um endereço (as bins do nível dele) ou um bloco de bins em outro nível para **outro nível da mesma
   estante** ou para **outro endereço** (as bins mudam de dono): o painel confirma o tipo e a quantidade;
 - **Shift + clique** soma/tira endereços da seleção; **Shift + arrastar** seleciona uma área: **pôr / tirar N bins do
-  tipo**, **deixar só N bins do tipo**, **tirar todas as bins** e **excluir** (os ocupados ficam e são listados);
+  tipo**, **deixar só N bins do tipo**, **tirar todas as bins** e **excluir** (com ocupados na seleção, lista-os e pede confirmação; confirmado, o saldo deles vai para
+  *Saldos sem endereço*);
 - **Desfazer** (botão ou Ctrl+Z): antes de cada ação o sistema guarda uma foto das estantes afetadas (endereços, bins,
   conteúdo das bins, níveis, capacidades e estrutura) e desfazer volta a estante exatamente como estava — inclusive os
   níveis criados pelo excedente. Ficam as últimas 20 ações por usuário, na memória do servidor.
 
 Depois de cada ação valem as regras de sempre — o excedente do nível sobe (nível de cima ou nível dedicado), a
 estrutura acompanha a bin mais alta, o conteúdo das bins e a ocupação são recalculados — e a mensagem diz o que
-aconteceu, com os avisos de capacidade.
+aconteceu, com os avisos de capacidade. Ação impossível (ex.: levar bins para um nível cheio) aparece em
+**vermelho** e não altera nada.
+
+**Saldos sem endereço** (`/stock/pending`, tabela `unaddressed_stock`): ao excluir um endereço com saldo, cada item
+(SKU + quantidade) fica guardado com o endereço antigo. A tela — acessível pelo *Painel → Pendências de cadastro* e
+pelo botão em *Saldos* — permite **Endereçar** (informe o endereço da mesma filial/armazém e, se quiser, só parte da
+quantidade; o saldo soma ao que já estiver lá) ou **Descartar**. Desfazer a exclusão no mapa devolve o saldo ao
+endereço e tira a pendência — se ela já foi endereçada ou descartada, o desfazer é recusado.
 
 ## 6.0.3 Planta desenhada das filiais existentes
 

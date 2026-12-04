@@ -97,8 +97,77 @@ def list_stock(
     }, default="sku", tiebreak=StockItem.id)
     pg = paginate(db, stmt, page)
     total_qty = db.scalar(base.with_only_columns(func.coalesce(func.sum(StockItem.quantity), Decimal("0"))))
-    return render(request, "stock/list.html", page=pg, branch_id=to_int(branch_id), warehouse_id=to_int(warehouse_id), sku=sku, material=material, address=address,
+    from models import UnaddressedStock
+
+    n_pending = db.scalar(select(func.count()).select_from(UnaddressedStock)) or 0
+    return render(request, "stock/list.html", page=pg, n_pending=n_pending, branch_id=to_int(branch_id), warehouse_id=to_int(warehouse_id), sku=sku, material=material, address=address,
                   only_positive=only_positive, total_qty=total_qty, sort=srt, **_lookups(db))
+
+
+# --------------------------------------------------------------------------- #
+# Saldos sem endereço (endereço excluído com saldo): endereçar de novo ou descartar
+# --------------------------------------------------------------------------- #
+@router.get("/pending")
+def pending_stock(request: Request, branch_id: str = "", db: Session = Depends(get_db)):
+    from models import UnaddressedStock
+
+    stmt = select(UnaddressedStock).options(joinedload(UnaddressedStock.product), joinedload(UnaddressedStock.branch),
+                                            joinedload(UnaddressedStock.warehouse)).order_by(UnaddressedStock.created_at.desc())
+    if to_int(branch_id):
+        stmt = stmt.where(UnaddressedStock.branch_id == to_int(branch_id))
+    rows = list(db.scalars(stmt))
+    return render(request, "stock/pending.html", rows=rows, branch_id=to_int(branch_id), **_lookups(db))
+
+
+@router.post("/pending/{pid}/assign")
+def pending_assign(pid: int, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Endereça o saldo pendente: soma no saldo do produto no endereço informado (da mesma filial/armazém)."""
+    from models import UnaddressedStock
+
+    u = db.get(UnaddressedStock, pid)
+    back = "/stock/pending"
+    if u is None:
+        return redirect(back, _("Saldo pendente não encontrado."), "warning")
+    code = normalize_code(f_str(form, "address"))
+    q = select(StorageLocation).where(StorageLocation.branch_id == u.branch_id, StorageLocation.address == code)
+    q = q.where(StorageLocation.warehouse_id.is_(None) if u.warehouse_id is None else StorageLocation.warehouse_id == u.warehouse_id)
+    loc = db.scalar(q)
+    if loc is None:
+        return redirect(back, _("Endereço {a} não encontrado na filial/armazém do saldo.", a=code or "—"), "danger")
+    errors = FormErrors()
+    qty = f_dec(form, "quantity", errors, N_("Quantidade"))
+    if qty is None:
+        qty = u.quantity
+    if errors or qty <= 0 or qty > u.quantity:
+        return redirect(back, _("Quantidade inválida (de 0 a {max}).", max=u.quantity), "danger")
+    si = db.scalar(select(StockItem).where(StockItem.product_id == u.product_id, StockItem.location_id == loc.id))
+    if si is None:
+        db.add(StockItem(product_id=u.product_id, location_id=loc.id, quantity=qty))
+    else:
+        si.quantity = si.quantity + qty
+    sku = u.product.sku
+    u.quantity = u.quantity - qty
+    if u.quantity <= 0:
+        db.delete(u)
+    db.flush()
+    refresh_occupancy(db, [loc.id])
+    sync_default_locations(db, [u.product_id])
+    refresh_contents(db, [loc.id])
+    db.commit()
+    return redirect(back, _("{q} un. de {sku} endereçada(s) em {a}.", q=qty, sku=sku, a=loc.address))
+
+
+@router.post("/pending/{pid}/discard")
+def pending_discard(pid: int, db: Session = Depends(get_db)):
+    from models import UnaddressedStock
+
+    u = db.get(UnaddressedStock, pid)
+    if u is None:
+        return redirect("/stock/pending", _("Saldo pendente não encontrado."), "warning")
+    msg = _("Saldo pendente de {sku} ({q} un., antes em {a}) descartado.", sku=u.product.sku, q=u.quantity, a=u.former_address)
+    db.delete(u)
+    db.commit()
+    return redirect("/stock/pending", msg, "secondary")
 
 
 @router.get("/new")

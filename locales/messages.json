@@ -44,7 +44,7 @@
  " ATENÇÃO: ": {
   "src": [
    "routers/locations.py:120",
-   "services/map_edit.py:179"
+   "services/map_edit.py:205"
   ]
  },
  " As estruturas com quantidade fixa não cabem.": {
@@ -594,9 +594,9 @@
   ],
   "html": true
  },
- "({n} ocupado(s) ficam)": {
+ "({n} com saldo: pede confirmação)": {
   "src": [
-   "templates/layout/index.html:723"
+   "templates/layout/index.html:732"
   ],
   "js": true
  },
@@ -619,7 +619,7 @@
  },
  "+ capacidade de outro tipo…": {
   "src": [
-   "templates/layout/index.html:690"
+   "templates/layout/index.html:699"
   ],
   "js": true
  },
@@ -741,7 +741,7 @@
  },
  "07 e 7 passam a ser o mesmo local em qualquer parte do endereço. Os códigos gravados não mudam.": {
   "src": [
-   "services/field_help.py:620"
+   "services/field_help.py:624"
   ],
   "help": true
  },
@@ -797,7 +797,7 @@
   "src": [
    "templates/locations/list.html:34",
    "templates/optimization/page.html:92",
-   "templates/stock/list.html:17"
+   "templates/stock/list.html:18"
   ]
  },
  "1ª linha = nomes das colunas": {
@@ -1063,6 +1063,12 @@
  "<a href=\"/locations?bin_type_id=none\">{without_bins}</a> endereço(s) sem bin": {
   "src": [
    "templates/dashboard.html:71"
+  ],
+  "html": true
+ },
+ "<a href=\"/stock/pending\">{n}</a> saldo(s) sem endereço (endereço excluído)": {
+  "src": [
+   "templates/dashboard.html:73"
   ],
   "html": true
  },
@@ -2123,7 +2129,7 @@
  "A01 encontra A-01 · A-01* começa com · =A-01-1-1 igual": {
   "src": [
    "templates/locations/list.html:33",
-   "templates/stock/list.html:19"
+   "templates/stock/list.html:20"
   ]
  },
  "Aba": {
@@ -2249,7 +2255,7 @@
  },
  "Abrir cadastro": {
   "src": [
-   "templates/layout/index.html:650"
+   "templates/layout/index.html:655"
   ],
   "js": true
  },
@@ -2429,7 +2435,7 @@
  "Ajustar": {
   "src": [
    "templates/stock/form.html:3",
-   "templates/stock/list.html:62"
+   "templates/stock/list.html:63"
   ]
  },
  "Ajustar saldo": {
@@ -2641,7 +2647,7 @@
  },
  "Altura fora do intervalo (0–5000 cm): {v}": {
   "src": [
-   "services/map_edit.py:438"
+   "services/map_edit.py:500"
   ]
  },
  "Altura interna útil da bin. Precisa caber no vão do nível, com a folga para tirá-la.": {
@@ -3226,7 +3232,7 @@
  },
  "Armazém da filial a que a tela se refere; vazio ou \"sem armazém\" = endereços sem armazém.": {
   "src": [
-   "services/field_help.py:630"
+   "services/field_help.py:634"
   ],
   "help": true
  },
@@ -3359,7 +3365,7 @@
  },
  "Armazéns da filial": {
   "src": [
-   "services/field_help.py:610"
+   "services/field_help.py:614"
   ],
   "help": true
  },
@@ -3376,14 +3382,14 @@
  },
  "Armazéns que esta filial usa. Um armazém pode servir a mais de uma filial.": {
   "src": [
-   "services/field_help.py:610"
+   "services/field_help.py:614"
   ],
   "help": true
  },
  "Arquivo": {
   "src": [
    "services/field_help.py:377",
-   "services/field_help.py:634",
+   "services/field_help.py:638",
    "services/onboarding.py:125"
   ],
   "help": true,
@@ -3424,7 +3430,7 @@
  },
  "Arquivo enviado para o sistema.": {
   "src": [
-   "services/field_help.py:634"
+   "services/field_help.py:638"
   ],
   "help": true
  },
@@ -3772,7 +3778,7 @@
  "Atualizado": {
   "src": [
    "templates/site/index.html:53",
-   "templates/stock/list.html:46"
+   "templates/stock/list.html:47"
   ]
  },
  "Atualizar a embalagem dele": {
@@ -3951,7 +3957,7 @@
  "Ação inválida.": {
   "src": [
    "routers/site.py:471",
-   "services/map_edit.py:493"
+   "services/map_edit.py:555"
   ]
  },
  "Ações": {
@@ -4605,7 +4611,7 @@
  },
  "Cabem": {
   "src": [
-   "templates/layout/index.html:689",
+   "templates/layout/index.html:698",
    "templates/packaging_models/form.html:39"
   ],
   "js": true
@@ -4624,7 +4630,7 @@
  },
  "Cabem = limite manual; vazio volta à capacidade calculada pela estrutura (quando houver).": {
   "src": [
-   "templates/layout/index.html:695"
+   "templates/layout/index.html:704"
   ],
   "js": true
  },
@@ -4806,7 +4812,7 @@
  },
  "Cadastre uma filial e endereços para ver o mapa.": {
   "src": [
-   "templates/layout/index.html:861"
+   "templates/layout/index.html:870"
   ],
   "js": true
  },
@@ -5145,7 +5151,7 @@
    "templates/bin_types/form.html:126",
    "templates/branches/form.html:50",
    "templates/imports/mapping_history.html:43",
-   "templates/layout/index.html:750",
+   "templates/layout/index.html:759",
    "templates/locations/form.html:63",
    "templates/locations/list.html:157"
   ],
@@ -5284,7 +5290,7 @@
  },
  "Capacidade inválida: {v}": {
   "src": [
-   "services/map_edit.py:432"
+   "services/map_edit.py:494"
   ]
  },
  "Capacidade nesta orientação: {per_bin} un. ({nx} × {nz} × {ny})": {
@@ -5301,7 +5307,7 @@
  "Capacidades do nível {code} removidas (o nível continua existindo pelos seus endereços).": {
   "src": [
    "routers/levels.py:295",
-   "services/map_edit.py:478"
+   "services/map_edit.py:540"
   ]
  },
  "Capacidades removidas": {
@@ -5994,9 +6000,9 @@
    "services/batch_generator.py:52",
    "services/batch_generator.py:55",
    "services/field_help.py:34",
-   "services/map_edit.py:372",
+   "services/map_edit.py:432",
    "services/master_importer.py:94",
-   "templates/layout/index.html:646"
+   "templates/layout/index.html:651"
   ],
   "lazy": true,
   "js": true
@@ -6542,7 +6548,7 @@
    "services/field_help.py:456",
    "services/field_help.py:30",
    "services/level_service.py:330",
-   "services/map_edit.py:371"
+   "services/map_edit.py:431"
   ],
   "lazy": true,
   "help": true,
@@ -6688,7 +6694,7 @@
  "Corredor é obrigatório.": {
   "src": [
    "routers/locations.py:180",
-   "services/map_edit.py:370"
+   "services/map_edit.py:430"
   ]
  },
  "Corredor, estante, nível, posição e compartimento do endereço. Renomear muda o código e leva junto bins, conteúdo e política de estoque. Mesmas regras do cadastro: hierarquia (um segmento só com o anterior preenchido), até 20 caracteres, sem conflito com outro endereço e sem saldo no endereço. Mudando de estante, as bins que estavam em outros níveis da estante antiga voltam para o nível do endereço.": {
@@ -6766,7 +6772,7 @@
  },
  "Cotas completas por fora da planta (em volta) ou por dentro (tamanho de cada zona e distância até as paredes).": {
   "src": [
-   "services/field_help.py:624"
+   "services/field_help.py:628"
   ],
   "help": true
  },
@@ -7154,7 +7160,7 @@
  },
  "Código da filial": {
   "src": [
-   "services/field_help.py:607",
+   "services/field_help.py:611",
    "services/master_importer.py:37",
    "services/onboarding.py:53"
   ],
@@ -7215,7 +7221,7 @@
  "Código do armazém": {
   "src": [
    "services/field_help.py:261",
-   "services/field_help.py:612",
+   "services/field_help.py:616",
    "services/master_importer.py:59",
    "services/onboarding.py:61"
   ],
@@ -7225,7 +7231,7 @@
  "Código do endereço": {
   "src": [
    "services/field_help.py:175",
-   "templates/layout/index.html:645"
+   "templates/layout/index.html:650"
   ],
   "help": true,
   "js": true
@@ -7424,7 +7430,7 @@
  },
  "De <b class=\"mono\">{a}</b> (nível {l}) para {w}.": {
   "src": [
-   "templates/layout/index.html:746"
+   "templates/layout/index.html:755"
   ],
   "js": true
  },
@@ -7539,7 +7545,7 @@
  },
  "Deixar cada um só com N bins do tipo": {
   "src": [
-   "templates/layout/index.html:721"
+   "templates/layout/index.html:730"
   ],
   "js": true
  },
@@ -7655,6 +7661,17 @@
    "templates/users/list.html:33"
   ]
  },
+ "Descartar": {
+  "src": [
+   "templates/stock/pending.html:38"
+  ]
+ },
+ "Descartar este saldo? Ele deixa de existir no sistema.": {
+  "src": [
+   "templates/stock/pending.html:37"
+  ],
+  "js": true
+ },
  "Descreva o objeto da foto anexada como um modelo 3D simples para um software de armazém. Responda SOMENTE com um JSON, sem texto antes ou depois, neste formato:\n{\"parts\": [{\"shape\": \"box\", \"x\": 0, \"y\": 0, \"z\": 0, \"w\": 1, \"h\": 0.1, \"d\": 1, \"color\": \"#8b5a2b\"}]}\n\nRegras:\n- O objeto ocupa uma caixa de {w} cm de largura (x, da esquerda para a direita, visto de frente), {h} cm de altura (y, de baixo para cima) e {d} cm de profundidade (z, da frente para o fundo).\n- x, y, z = canto da peça mais à esquerda, mais baixo e mais à frente; w, h, d = tamanho da peça. Tudo em fração (0 a 1) dessas medidas.\n- shape: \"box\" (caixa) ou \"cylinder\" (cilindro, com \"axis\": \"x\", \"y\" ou \"z\" = direção do eixo; padrão \"y\").\n- color: a cor real da peça, em hexadecimal. \"opacity\" (0.1 a 1) para peças transparentes ou translúcidas.\n- \"repeat\": {\"count\": n, \"dx\": 0.1, \"dy\": 0, \"dz\": 0} repete a peça n vezes, deslocando a cada cópia (use para ripas, grades, barras, gavetas).\n": {
   "src": [
    "services/appearance.py:725"
@@ -7699,6 +7716,11 @@
    "services/field_help.py:550"
   ],
   "help": true
+ },
+ "Desde": {
+  "src": [
+   "templates/stock/pending.html:21"
+  ]
  },
  "Desempate": {
   "src": [
@@ -7823,7 +7845,7 @@
  },
  "Desfeito: {label}.": {
   "src": [
-   "services/map_edit.py:158"
+   "services/map_edit.py:184"
   ]
  },
  "Desligada": {
@@ -7833,7 +7855,7 @@
  },
  "Desligada (padrão): as otimizações da filial ignoram as embalagens e os paletes fechados — tudo em unidades soltas. Só caixas: usa as embalagens, sem palete fechado. Caixas e paletes: usa tudo. A rodada pode restringir, nunca ligar.": {
   "src": [
-   "services/field_help.py:609"
+   "services/field_help.py:613"
   ],
   "help": true
  },
@@ -7982,7 +8004,7 @@
  },
  "Dica: arraste o endereço (ou as bins dele em outro nível) para outro nível da estante ou para outro endereço.": {
   "src": [
-   "templates/layout/index.html:652"
+   "templates/layout/index.html:657"
   ],
   "js": true
  },
@@ -8969,16 +8991,28 @@
    "services/site_import.py:1197"
   ]
  },
+ "Endereçar": {
+  "src": [
+   "templates/stock/pending.html:21",
+   "templates/stock/pending.html:35"
+  ]
+ },
  "Endereço": {
   "src": [
    "routers/optimization.py:527",
    "routers/products.py:157",
    "services/action_plan.py:195",
    "services/field_help.py:431",
-   "services/field_help.py:595",
-   "services/field_help.py:600"
+   "services/field_help.py:599",
+   "services/field_help.py:604"
   ],
   "lazy": true,
+  "help": true
+ },
+ "Endereço (da mesma filial e armazém) que recebe o saldo; ele soma ao saldo que já estiver lá.": {
+  "src": [
+   "services/field_help.py:595"
+  ],
   "help": true
  },
  "Endereço (ex.: A-01 ou A01)": {
@@ -8997,19 +9031,19 @@
   ],
   "lazy": true
  },
+ "Endereço antigo": {
+  "src": [
+   "templates/stock/pending.html:20"
+  ]
+ },
  "Endereço com saldo não pode ter filial/armazém/coordenadas alterados. Transfira o saldo antes.": {
   "src": [
    "routers/locations.py:719"
   ]
  },
- "Endereço com saldo não pode ter o código alterado. Transfira o saldo antes.": {
+ "Endereço com saldo: ao renomear, o sistema pede confirmação; o saldo continua neste endereço.": {
   "src": [
-   "services/map_edit.py:381"
-  ]
- },
- "Endereço com saldo: o código só muda depois de transferir o saldo (mesma regra do cadastro).": {
-  "src": [
-   "templates/layout/index.html:649"
+   "templates/layout/index.html:654"
   ],
   "js": true
  },
@@ -9035,6 +9069,12 @@
   ],
   "help": true
  },
+ "Endereço de destino": {
+  "src": [
+   "services/field_help.py:595"
+  ],
+  "help": true
+ },
  "Endereço destino": {
   "src": [
    "services/action_plan.py:376"
@@ -9047,7 +9087,7 @@
  },
  "Endereço físico onde esta quantidade do produto está guardada.": {
   "src": [
-   "services/field_help.py:600"
+   "services/field_help.py:604"
   ],
   "help": true
  },
@@ -9080,7 +9120,7 @@
    "routers/locations.py:715",
    "routers/locations.py:739",
    "routers/optimization.py:766",
-   "services/map_edit.py:260"
+   "services/map_edit.py:286"
   ]
  },
  "Endereço não vinculado: {err}": {
@@ -9088,9 +9128,9 @@
    "services/product_importer.py:344"
   ]
  },
- "Endereço ocupado: não pode ser excluído": {
+ "Endereço ocupado: o sistema pede confirmação e o saldo vai para Saldos sem endereço": {
   "src": [
-   "templates/layout/index.html:651"
+   "templates/layout/index.html:656"
   ],
   "js": true
  },
@@ -9151,14 +9191,13 @@
  },
  "Endereço {address} está ocupado (tem item atrelado) e não pode ser excluído.": {
   "src": [
-   "routers/locations.py:741",
-   "services/map_edit.py:342"
+   "routers/locations.py:741"
   ]
  },
  "Endereço {address} excluído.": {
   "src": [
    "routers/locations.py:747",
-   "services/map_edit.py:349"
+   "services/map_edit.py:406"
   ]
  },
  "Endereço {address} existe em mais de um depósito; informe a filial/armazém.": {
@@ -9181,9 +9220,14 @@
    "services/action_plan.py:394"
   ]
  },
+ "Endereço {a} não encontrado na filial/armazém do saldo.": {
+  "src": [
+   "routers/stock.py:136"
+  ]
+ },
  "Endereço {old} agora é {new}.": {
   "src": [
-   "services/map_edit.py:404"
+   "services/map_edit.py:466"
   ]
  },
  "Endereço {text} associado ao existente {address}": {
@@ -9476,7 +9520,7 @@
  },
  "Erro": {
   "src": [
-   "templates/layout/index.html:593"
+   "templates/layout/index.html:598"
   ],
   "js": true
  },
@@ -9619,7 +9663,7 @@
  },
  "Escolha o tipo de bin.": {
   "src": [
-   "services/map_edit.py:499"
+   "services/map_edit.py:561"
   ]
  },
  "Escolha o tipo de estrutura (cadastre em Tipos de estrutura).": {
@@ -9688,7 +9732,7 @@
  },
  "Esconde os registros com quantidade zero (atribuições sem saldo).": {
   "src": [
-   "services/field_help.py:596"
+   "services/field_help.py:600"
   ],
   "help": true
  },
@@ -9899,7 +9943,7 @@
    "services/field_help.py:457",
    "services/field_help.py:31",
    "services/level_service.py:330",
-   "services/map_edit.py:371"
+   "services/map_edit.py:431"
   ],
   "lazy": true,
   "help": true,
@@ -10100,7 +10144,7 @@
  },
  "Este nível ainda não tem cadastro (capacidade e vão). Cadastre em Capacidade dos níveis.": {
   "src": [
-   "templates/layout/index.html:678"
+   "templates/layout/index.html:687"
   ],
   "js": true
  },
@@ -10586,7 +10630,7 @@
  },
  "Excluir endereço": {
   "src": [
-   "templates/layout/index.html:651",
+   "templates/layout/index.html:656",
    "templates/locations/list.html:142",
    "templates/locations/list.html:229"
   ],
@@ -10618,7 +10662,7 @@
  },
  "Excluir nível": {
   "src": [
-   "templates/layout/index.html:697"
+   "templates/layout/index.html:706"
   ],
   "js": true
  },
@@ -10640,7 +10684,7 @@
  },
  "Excluir o endereço {a}? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:669"
+   "templates/layout/index.html:676"
   ],
   "js": true
  },
@@ -10666,7 +10710,7 @@
  },
  "Excluir o nível {n}? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:707"
+   "templates/layout/index.html:716"
   ],
   "js": true
  },
@@ -10684,7 +10728,7 @@
  },
  "Excluir o registro de saldo?": {
   "src": [
-   "templates/stock/list.html:63"
+   "templates/stock/list.html:64"
   ]
  },
  "Excluir o tipo ": {
@@ -10699,7 +10743,7 @@
  },
  "Excluir os endereços": {
   "src": [
-   "templates/layout/index.html:723"
+   "templates/layout/index.html:732"
   ],
   "js": true
  },
@@ -10770,7 +10814,7 @@
  },
  "Excluir também os relacionados": {
   "src": [
-   "services/field_help.py:621"
+   "services/field_help.py:625"
   ],
   "help": true
  },
@@ -10801,7 +10845,7 @@
  },
  "Excluir {n} endereço(s)? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:728"
+   "templates/layout/index.html:737"
   ],
   "js": true
  },
@@ -11095,7 +11139,7 @@
  },
  "Ferramenta da planta": {
   "src": [
-   "services/field_help.py:626"
+   "services/field_help.py:630"
   ],
   "help": true
  },
@@ -11286,7 +11330,7 @@
  },
  "Filiais do armazém": {
   "src": [
-   "services/field_help.py:614"
+   "services/field_help.py:618"
   ],
   "help": true
  },
@@ -11328,7 +11372,7 @@
  },
  "Filiais que usam este armazém.": {
   "src": [
-   "services/field_help.py:614"
+   "services/field_help.py:618"
   ],
   "help": true
  },
@@ -11382,9 +11426,14 @@
    "templates/optimization/pool.html:38"
   ]
  },
+ "Filial / armazém": {
+  "src": [
+   "templates/stock/pending.html:20"
+  ]
+ },
  "Filial a que a tela se refere.": {
   "src": [
-   "services/field_help.py:629"
+   "services/field_help.py:633"
   ],
   "help": true
  },
@@ -11597,7 +11646,7 @@
  },
  "Filtra pelo tipo de material do produto.": {
   "src": [
-   "services/field_help.py:632"
+   "services/field_help.py:636"
   ],
   "help": true
  },
@@ -11629,7 +11678,7 @@
  "Filtrar a tabela": {
   "src": [
    "services/field_help.py:275",
-   "services/field_help.py:635"
+   "services/field_help.py:639"
   ],
   "help": true
  },
@@ -12640,13 +12689,13 @@
  },
  "Identificador curto e único da filial (ex.: 01).": {
   "src": [
-   "services/field_help.py:607"
+   "services/field_help.py:611"
   ],
   "help": true
  },
  "Identificador curto e único do armazém (ex.: CD1).": {
   "src": [
-   "services/field_help.py:612"
+   "services/field_help.py:616"
   ],
   "help": true
  },
@@ -12730,7 +12779,7 @@
   "src": [
    "templates/dashboard.html:9",
    "templates/imports/index.html:69",
-   "templates/stock/list.html:8"
+   "templates/stock/list.html:9"
   ]
  },
  "Importação cancelada.": {
@@ -12914,7 +12963,7 @@
  },
  "Incluir zerados": {
   "src": [
-   "templates/stock/list.html:33"
+   "templates/stock/list.html:34"
   ]
  },
  "Indicador": {
@@ -13195,7 +13244,7 @@
  },
  "Já existe saldo deste produto neste endereço. Edite o registro existente.": {
   "src": [
-   "routers/stock.py:125"
+   "routers/stock.py:194"
   ]
  },
  "Já existe um armazém com o código {code}.": {
@@ -13308,7 +13357,7 @@
  "Lançar saldo": {
   "src": [
    "templates/stock/form.html:6",
-   "templates/stock/list.html:9"
+   "templates/stock/list.html:10"
   ]
  },
  "Larg.": {
@@ -13563,21 +13612,21 @@
  },
  "Levar": {
   "src": [
-   "templates/layout/index.html:749"
+   "templates/layout/index.html:758"
   ],
   "js": true
  },
  "Levar 1 bin para o nível {l}": {
   "src": [
-   "templates/layout/index.html:632",
-   "templates/layout/index.html:633"
+   "templates/layout/index.html:637",
+   "templates/layout/index.html:638"
   ],
   "js": true
  },
  "Levar bins": {
   "src": [
    "services/field_help.py:178",
-   "templates/layout/index.html:745"
+   "templates/layout/index.html:754"
   ],
   "help": true,
   "js": true
@@ -13825,7 +13874,7 @@
  },
  "Limpar a seleção": {
   "src": [
-   "templates/layout/index.html:724"
+   "templates/layout/index.html:733"
   ],
   "js": true
  },
@@ -13973,7 +14022,7 @@
    "templates/_macros.html:80",
    "templates/layout/index.html:500",
    "templates/layout/index.html:537",
-   "templates/layout/index.html:638"
+   "templates/layout/index.html:643"
   ],
   "js": true
  },
@@ -13985,7 +14034,7 @@
  },
  "Livres": {
   "src": [
-   "templates/dashboard.html:82"
+   "templates/dashboard.html:83"
   ]
  },
  "Locais de Armazenamento": {
@@ -14229,14 +14278,14 @@
  },
  "Marca a linha para a ação em massa.": {
   "src": [
-   "services/field_help.py:637"
+   "services/field_help.py:641"
   ],
   "help": true
  },
  "Marca todas as linhas da página.": {
   "src": [
    "services/field_help.py:373",
-   "services/field_help.py:636"
+   "services/field_help.py:640"
   ],
   "help": true
  },
@@ -14254,7 +14303,7 @@
  },
  "Marca todos os registros da página.": {
   "src": [
-   "services/field_help.py:604"
+   "services/field_help.py:608"
   ],
   "help": true
  },
@@ -14287,8 +14336,8 @@
    "services/field_help.py:282",
    "services/field_help.py:438",
    "services/field_help.py:591",
-   "services/field_help.py:604",
-   "services/field_help.py:636"
+   "services/field_help.py:608",
+   "services/field_help.py:640"
   ],
   "help": true
  },
@@ -14447,7 +14496,7 @@
  },
  "Marque os registros de saldo para excluir.": {
   "src": [
-   "services/field_help.py:603"
+   "services/field_help.py:607"
   ],
   "help": true
  },
@@ -14639,7 +14688,7 @@
  },
  "Medidas na planta": {
   "src": [
-   "services/field_help.py:625"
+   "services/field_help.py:629"
   ],
   "help": true
  },
@@ -15265,14 +15314,14 @@
  },
  "Mostra só as linhas que combinam com o texto.": {
   "src": [
-   "services/field_help.py:633"
+   "services/field_help.py:637"
   ],
   "help": true
  },
  "Mostra só as linhas que contêm o texto digitado.": {
   "src": [
    "services/field_help.py:275",
-   "services/field_help.py:635"
+   "services/field_help.py:639"
   ],
   "help": true
  },
@@ -15284,7 +15333,7 @@
  },
  "Mostra só os armazéns ligados a esta filial.": {
   "src": [
-   "services/field_help.py:615"
+   "services/field_help.py:619"
   ],
   "help": true
  },
@@ -15319,19 +15368,25 @@
  },
  "Mostra só os saldos de produtos deste tipo de material.": {
   "src": [
-   "services/field_help.py:598"
+   "services/field_help.py:602"
   ],
   "help": true
  },
  "Mostra só os saldos de um armazém.": {
   "src": [
-   "services/field_help.py:602"
+   "services/field_help.py:606"
   ],
   "help": true
  },
  "Mostra só os saldos de uma filial.": {
   "src": [
-   "services/field_help.py:601"
+   "services/field_help.py:605"
+  ],
+  "help": true
+ },
+ "Mostra só os saldos sem endereço de uma filial.": {
+  "src": [
+   "services/field_help.py:597"
   ],
   "help": true
  },
@@ -15597,7 +15652,7 @@
  },
  "Máximo de 20 caracteres por segmento.": {
   "src": [
-   "services/map_edit.py:377"
+   "services/map_edit.py:437"
   ]
  },
  "Máximo de 20 caracteres.": {
@@ -15825,9 +15880,9 @@
  },
  "Nada mudou.": {
   "src": [
-   "services/map_edit.py:273",
-   "services/map_edit.py:307",
-   "services/map_edit.py:379"
+   "services/map_edit.py:299",
+   "services/map_edit.py:333",
+   "services/map_edit.py:439"
   ]
  },
  "Nada para desfazer": {
@@ -15838,7 +15893,7 @@
  },
  "Nada para desfazer.": {
   "src": [
-   "services/map_edit.py:155"
+   "services/map_edit.py:177"
   ]
  },
  "Nada é gravado até você aplicar.": {
@@ -15948,7 +16003,7 @@
  },
  "Nenhum endereço cadastrado. <a href=\"/locations/batch\">Gerar em lote</a>": {
   "src": [
-   "templates/dashboard.html:92"
+   "templates/dashboard.html:93"
   ],
   "html": true
  },
@@ -15996,7 +16051,7 @@
    "routers/locations.py:383",
    "routers/locations.py:597",
    "routers/optimization.py:573",
-   "services/map_edit.py:496"
+   "services/map_edit.py:558"
   ]
  },
  "Nenhum histórico para a filial selecionada.": {
@@ -16137,7 +16192,12 @@
  },
  "Nenhum saldo encontrado.": {
   "src": [
-   "templates/stock/list.html:67"
+   "templates/stock/list.html:68"
+  ]
+ },
+ "Nenhum saldo sem endereço.": {
+  "src": [
+   "templates/stock/pending.html:44"
   ]
  },
  "Nenhum tipo cadastrado.": {
@@ -16453,19 +16513,19 @@
  },
  "Nome completo da filial, como aparece nas listas e nos filtros.": {
   "src": [
-   "services/field_help.py:608"
+   "services/field_help.py:612"
   ],
   "help": true
  },
  "Nome completo do armazém, como aparece nas listas e nos filtros.": {
   "src": [
-   "services/field_help.py:613"
+   "services/field_help.py:617"
   ],
   "help": true
  },
  "Nome da filial": {
   "src": [
-   "services/field_help.py:608"
+   "services/field_help.py:612"
   ],
   "help": true
  },
@@ -16520,7 +16580,7 @@
  "Nome do armazém": {
   "src": [
    "services/field_help.py:262",
-   "services/field_help.py:613",
+   "services/field_help.py:617",
    "templates/site/project.html:508"
   ],
   "help": true
@@ -16767,7 +16827,7 @@
  },
  "Numérica: 2, 3, 10. Alfabética: 10, 2, 3. A ordem física dos níveis é sempre numérica.": {
   "src": [
-   "services/field_help.py:619"
+   "services/field_help.py:623"
   ],
   "help": true
  },
@@ -16908,6 +16968,11 @@
    "routers/site.py:824"
   ]
  },
+ "Não foi possível levar {n} bin(s) {code} para {w}: não cabe(m) (capacidade do nível cheia). Nada foi alterado.": {
+  "src": [
+   "services/map_edit.py:362"
+  ]
+ },
  "Não foi possível montar um plano com essas restrições (confira as quantidades fixas/mínimas e o tamanho do imóvel).": {
   "src": [
    "services/site_planner.py:1559"
@@ -16921,19 +16986,19 @@
  },
  "Não foi possível salvar: {e}": {
   "src": [
-   "templates/layout/index.html:592"
+   "templates/layout/index.html:593"
   ],
   "js": true
  },
  "Não há nível abaixo": {
   "src": [
-   "templates/layout/index.html:633"
+   "templates/layout/index.html:638"
   ],
   "js": true
  },
  "Não há nível acima": {
   "src": [
-   "templates/layout/index.html:632"
+   "templates/layout/index.html:637"
   ],
   "js": true
  },
@@ -17112,7 +17177,7 @@
    "services/field_help.py:458",
    "services/field_help.py:32",
    "services/level_service.py:331",
-   "services/map_edit.py:371"
+   "services/map_edit.py:431"
   ],
   "lazy": true,
   "help": true,
@@ -17203,13 +17268,13 @@
  "Nível não encontrado.": {
   "src": [
    "routers/levels.py:276",
-   "services/map_edit.py:423",
-   "services/map_edit.py:459"
+   "services/map_edit.py:485",
+   "services/map_edit.py:521"
   ]
  },
  "Nível onde as bins ficam": {
   "src": [
-   "templates/layout/index.html:642"
+   "templates/layout/index.html:647"
   ],
   "js": true
  },
@@ -17257,12 +17322,12 @@
  },
  "Nível {code} excluído.": {
   "src": [
-   "services/map_edit.py:479"
+   "services/map_edit.py:541"
   ]
  },
  "Nível {code} salvo.": {
   "src": [
-   "services/map_edit.py:445"
+   "services/map_edit.py:507"
   ]
  },
  "Nível {code} tem bins de tipo sem capacidade cadastrada ({v}).": {
@@ -17278,8 +17343,8 @@
  },
  "Nível {n}": {
   "src": [
-   "templates/layout/index.html:678",
-   "templates/layout/index.html:687"
+   "templates/layout/index.html:687",
+   "templates/layout/index.html:696"
   ],
   "js": true
  },
@@ -17419,12 +17484,22 @@
  },
  "O endereço {address} não tem {n} bin(s) {code} nesse nível.": {
   "src": [
-   "services/map_edit.py:314"
+   "services/map_edit.py:344"
+  ]
+ },
+ "O endereço {address} tem saldo ou é o endereço padrão de algum produto. Excluir mesmo assim? O saldo vai para Saldos sem endereço (Pendências de cadastro) e os produtos ficam sem endereço padrão.": {
+  "src": [
+   "services/map_edit.py:395"
+  ]
+ },
+ "O endereço {address} tem saldo. Mudar o código mesmo assim? Só o código muda: o saldo, as bins e o conteúdo continuam neste endereço (confira se a etiqueta física e outros sistemas acompanham).": {
+  "src": [
+   "services/map_edit.py:441"
   ]
  },
  "O endereço {a} não tem bins no próprio nível para levar.": {
   "src": [
-   "templates/layout/index.html:742"
+   "templates/layout/index.html:751"
   ],
   "js": true
  },
@@ -17571,12 +17646,12 @@
  "O nível {code} guarda bins de outros endereços ({n_bins} linha(s)). Mova-as antes de excluir.": {
   "src": [
    "routers/levels.py:279",
-   "services/map_edit.py:462"
+   "services/map_edit.py:524"
   ]
  },
  "O nível {code} não existe na estante {aisle}-{bay}.": {
   "src": [
-   "services/map_edit.py:213"
+   "services/map_edit.py:239"
   ]
  },
  "O objetivo de caminhada/zona de ouro usa o histórico de saídas da filial: envie a aba Pedidos (ou a coluna Saída) na etapa Posição pela saída.": {
@@ -17802,6 +17877,11 @@
    "templates/stock/form.html:37"
   ]
  },
+ "O saldo que ficou sem endereço já foi endereçado ou descartado: não dá para desfazer.": {
+  "src": [
+   "services/map_edit.py:87"
+  ]
+ },
  "O saldo é o \"antes\": a otimização compara as bins de hoje com a proposta para essas quantidades.": {
   "src": [
    "services/onboarding.py:268"
@@ -17988,7 +18068,7 @@
    "services/site_report.py:350",
    "services/site_report.py:604",
    "services/structure_importer.py:65",
-   "templates/layout/index.html:694"
+   "templates/layout/index.html:703"
   ],
   "lazy": true,
   "js": true
@@ -18105,7 +18185,7 @@
  },
  "Ocultar as medidas, mostrar só o tamanho do imóvel ou as cotas completas ao longo da planta.": {
   "src": [
-   "services/field_help.py:625"
+   "services/field_help.py:629"
   ],
   "help": true
  },
@@ -18131,7 +18211,7 @@
    "templates/_macros.html:79",
    "templates/layout/index.html:500",
    "templates/layout/index.html:537",
-   "templates/layout/index.html:638"
+   "templates/layout/index.html:643"
   ],
   "js": true
  },
@@ -18143,12 +18223,7 @@
  },
  "Ocupados": {
   "src": [
-   "templates/dashboard.html:82"
-  ]
- },
- "Ocupados (ficaram): {list}.": {
-  "src": [
-   "services/map_edit.py:514"
+   "templates/dashboard.html:83"
   ]
  },
  "Ocupar níveis ganhos": {
@@ -18165,7 +18240,7 @@
  },
  "Ocupação": {
   "src": [
-   "templates/dashboard.html:82",
+   "templates/dashboard.html:83",
    "templates/layout/index.html:78",
    "templates/locations/form.html:100",
    "templates/locations/list.html:65",
@@ -18272,7 +18347,7 @@
  },
  "Ocupação por filial / armazém": {
   "src": [
-   "templates/dashboard.html:79"
+   "templates/dashboard.html:80"
   ]
  },
  "Ocupação: todas": {
@@ -18466,7 +18541,7 @@
  },
  "Ordenação dos números": {
   "src": [
-   "services/field_help.py:619",
+   "services/field_help.py:623",
    "templates/settings.html:8"
   ],
   "help": true
@@ -18597,7 +18672,7 @@
  },
  "Os registros ligados aos itens (endereços, saldos, níveis…) saem junto. Sem isso, itens com relacionados ficam de fora.": {
   "src": [
-   "services/field_help.py:621"
+   "services/field_help.py:625"
   ],
   "help": true
  },
@@ -18950,7 +19025,7 @@
  },
  "Para levar bins a outra estante, solte sobre um endereço dela (as bins de um endereço só vão para níveis da estante dele).": {
   "src": [
-   "templates/layout/index.html:817"
+   "templates/layout/index.html:826"
   ],
   "js": true
  },
@@ -20255,9 +20330,9 @@
   "src": [
    "services/batch_generator.py:54",
    "services/field_help.py:33",
-   "services/map_edit.py:371",
+   "services/map_edit.py:431",
    "services/master_importer.py:93",
-   "templates/layout/index.html:646",
+   "templates/layout/index.html:651",
    "templates/locations/form.html:31"
   ],
   "lazy": true,
@@ -20299,7 +20374,7 @@
  },
  "Posição das cotas": {
   "src": [
-   "services/field_help.py:624"
+   "services/field_help.py:628"
   ],
   "help": true
  },
@@ -20491,7 +20566,7 @@
  },
  "Procura pelo código do endereço onde o saldo está.": {
   "src": [
-   "services/field_help.py:595"
+   "services/field_help.py:599"
   ],
   "help": true
  },
@@ -20503,7 +20578,7 @@
  },
  "Procura pelo código ou nome da filial.": {
   "src": [
-   "services/field_help.py:611"
+   "services/field_help.py:615"
   ],
   "help": true
  },
@@ -20515,7 +20590,7 @@
  },
  "Procura pelo código ou nome do armazém.": {
   "src": [
-   "services/field_help.py:616"
+   "services/field_help.py:620"
   ],
   "help": true
  },
@@ -20539,7 +20614,7 @@
  },
  "Procura por produto. Aceita 10*, *10, =10.": {
   "src": [
-   "services/field_help.py:631"
+   "services/field_help.py:635"
   ],
   "help": true
  },
@@ -20567,7 +20642,7 @@
  },
  "Produto a que o saldo pertence. Aceita 10*, *10 e =10 na busca.": {
   "src": [
-   "services/field_help.py:597"
+   "services/field_help.py:601"
   ],
   "help": true
  },
@@ -21087,19 +21162,19 @@
  },
  "Pôr": {
   "src": [
-   "templates/layout/index.html:644"
+   "templates/layout/index.html:649"
   ],
   "js": true
  },
  "Pôr N bins do tipo em cada um": {
   "src": [
-   "templates/layout/index.html:719"
+   "templates/layout/index.html:728"
   ],
   "js": true
  },
  "Pôr bins": {
   "src": [
-   "templates/layout/index.html:640"
+   "templates/layout/index.html:645"
   ],
   "js": true
  },
@@ -21111,7 +21186,7 @@
  },
  "Pôr mais 1 bin": {
   "src": [
-   "templates/layout/index.html:631"
+   "templates/layout/index.html:636"
   ],
   "js": true
  },
@@ -21334,7 +21409,7 @@
    "routers/packagings_bulk.py:129",
    "routers/product_packagings.py:56",
    "routers/site.py:193",
-   "routers/stock.py:120"
+   "routers/stock.py:138"
   ],
   "lazy": true,
   "help": true
@@ -21349,6 +21424,12 @@
    "templates/imports/result.html:20"
   ],
   "html": true
+ },
+ "Quantidade a endereçar": {
+  "src": [
+   "services/field_help.py:596"
+  ],
+  "help": true
  },
  "Quantidade considerada": {
   "src": [
@@ -21442,6 +21523,11 @@
    "services/site_planner.py:1452"
   ]
  },
+ "Quantidade inválida (de 0 a {max}).": {
+  "src": [
+   "routers/stock.py:142"
+  ]
+ },
  "Quantidade inválida na coluna {v}: {raw}": {
   "src": [
    "services/stock_importer.py:106"
@@ -21449,7 +21535,7 @@
  },
  "Quantidade inválida.": {
   "src": [
-   "services/map_edit.py:299"
+   "services/map_edit.py:325"
   ]
  },
  "Quantidade máxima do produto na filial.": {
@@ -21498,8 +21584,8 @@
  },
  "Quantidade é obrigatória.": {
   "src": [
-   "routers/stock.py:123",
-   "routers/stock.py:153"
+   "routers/stock.py:192",
+   "routers/stock.py:222"
   ]
  },
  "Quantidade: quantas unidades vão no modelo, ou quantas embalagens de dentro com Feita de = o código de outro modelo do mesmo produto (em linha anterior ou já cadastrado): display de 6 un. → caixa com 4 displays → master com 2 caixas. Vazia = calculada pelas medidas.": {
@@ -21531,6 +21617,12 @@
    "services/onboarding.py:43"
   ],
   "lazy": true
+ },
+ "Quanto deste saldo vai para o endereço. Vazio = tudo; o que sobrar continua na lista.": {
+  "src": [
+   "services/field_help.py:596"
+  ],
+  "help": true
  },
  "Quanto do comprimento do imóvel a zona ocupa.": {
   "src": [
@@ -21823,7 +21915,7 @@
  },
  "Registro de saldo excluído.": {
   "src": [
-   "routers/stock.py:177"
+   "routers/stock.py:246"
   ]
  },
  "Registros que já existem são atualizados com os dados do arquivo.": {
@@ -22020,7 +22112,7 @@
  },
  "Renomear": {
   "src": [
-   "templates/layout/index.html:648"
+   "templates/layout/index.html:653"
   ],
   "js": true
  },
@@ -22389,12 +22481,12 @@
  },
  "SKU não encontrado.": {
   "src": [
-   "routers/stock.py:116"
+   "routers/stock.py:185"
   ]
  },
  "SKU ou nome": {
   "src": [
-   "templates/stock/list.html:17"
+   "templates/stock/list.html:18"
   ]
  },
  "SKU ou nome do produto": {
@@ -22408,8 +22500,8 @@
    "services/field_help.py:229",
    "services/field_help.py:316",
    "services/field_help.py:432",
-   "services/field_help.py:597",
-   "services/field_help.py:631"
+   "services/field_help.py:601",
+   "services/field_help.py:635"
   ],
   "help": true
  },
@@ -22636,19 +22728,24 @@
   ],
   "lazy": true
  },
+ "Saldo de endereços excluídos com o saldo dentro (confirmado no mapa do estoque). Enderece cada um de novo — o saldo soma no endereço informado — ou descarte.": {
+  "src": [
+   "templates/stock/pending.html:7"
+  ]
+ },
  "Saldo de {sku} em {address} atualizado.": {
   "src": [
-   "routers/stock.py:162"
+   "routers/stock.py:231"
   ]
  },
  "Saldo de {sku} em {address} registrado.": {
   "src": [
-   "routers/stock.py:134"
+   "routers/stock.py:203"
   ]
  },
  "Saldo físico do produto neste endereço.": {
   "src": [
-   "services/field_help.py:599"
+   "services/field_help.py:603"
   ],
   "help": true
  },
@@ -22664,9 +22761,20 @@
  },
  "Saldo não encontrado.": {
   "src": [
-   "routers/stock.py:141",
-   "routers/stock.py:149",
-   "routers/stock.py:169"
+   "routers/stock.py:210",
+   "routers/stock.py:218",
+   "routers/stock.py:238"
+  ]
+ },
+ "Saldo pendente de {sku} ({q} un., antes em {a}) descartado.": {
+  "src": [
+   "routers/stock.py:167"
+  ]
+ },
+ "Saldo pendente não encontrado.": {
+  "src": [
+   "routers/stock.py:130",
+   "routers/stock.py:166"
   ]
  },
  "Saldo total": {
@@ -22681,7 +22789,8 @@
    "services/onboarding.py:42",
    "services/onboarding.py:343",
    "templates/base.html:205",
-   "templates/stock/list.html:3"
+   "templates/stock/list.html:3",
+   "templates/stock/pending.html:9"
   ],
   "lazy": true
  },
@@ -22706,6 +22815,18 @@
    "services/field_help.py:390"
   ],
   "help": true
+ },
+ "Saldos sem endereço": {
+  "src": [
+   "templates/stock/pending.html:2",
+   "templates/stock/pending.html:6"
+  ]
+ },
+ "Saldos sem endereço ({n})": {
+  "src": [
+   "templates/stock/list.html:8"
+  ],
+  "html": true
  },
  "Saldos zerados (ausentes)": {
   "src": [
@@ -22757,7 +22878,7 @@
  },
  "Salvar nível": {
   "src": [
-   "templates/layout/index.html:696"
+   "templates/layout/index.html:705"
   ],
   "js": true
  },
@@ -22885,7 +23006,7 @@
  },
  "Selecionar e mover o que já existe ou desenhar com o mouse uma zona, um obstáculo ou um setor.": {
   "src": [
-   "services/field_help.py:626"
+   "services/field_help.py:630"
   ],
   "help": true
  },
@@ -22898,7 +23019,7 @@
  "Selecionar linha": {
   "src": [
    "services/field_help.py:372",
-   "services/field_help.py:637"
+   "services/field_help.py:641"
   ],
   "help": true
  },
@@ -22916,7 +23037,7 @@
  },
  "Selecionar saldo": {
   "src": [
-   "services/field_help.py:603"
+   "services/field_help.py:607"
   ],
   "help": true
  },
@@ -22934,7 +23055,7 @@
    "templates/levels/index.html:169",
    "templates/packagings/list.html:31",
    "templates/products/list.html:30",
-   "templates/stock/list.html:42"
+   "templates/stock/list.html:43"
   ]
  },
  "Selecionar/mover": {
@@ -23010,7 +23131,7 @@
  },
  "Selecione um endereço válido.": {
   "src": [
-   "routers/stock.py:119"
+   "routers/stock.py:188"
   ]
  },
  "Selecione...": {
@@ -23061,7 +23182,7 @@
  },
  "Sem bins.": {
   "src": [
-   "templates/layout/index.html:639"
+   "templates/layout/index.html:644"
   ],
   "js": true
  },
@@ -23562,7 +23683,7 @@
  },
  "Shift + clique soma ou tira um endereço; Shift + arrastar seleciona uma área; Esc limpa.": {
   "src": [
-   "templates/layout/index.html:725"
+   "templates/layout/index.html:734"
   ],
   "js": true
  },
@@ -23819,7 +23940,7 @@
  },
  "Somente com saldo": {
   "src": [
-   "templates/stock/list.html:32"
+   "templates/stock/list.html:33"
   ]
  },
  "Somente livres": {
@@ -24028,7 +24149,7 @@
  },
  "Só com saldo": {
   "src": [
-   "services/field_help.py:596"
+   "services/field_help.py:600"
   ],
   "help": true
  },
@@ -24617,7 +24738,7 @@
    "services/field_help.py:501",
    "services/site_import.py:316",
    "services/site_import.py:1233",
-   "templates/layout/index.html:689",
+   "templates/layout/index.html:698",
    "templates/optimization/page.html:655"
   ],
   "help": true,
@@ -24701,8 +24822,8 @@
    "routers/bin_types.py:167",
    "routers/bin_types.py:187",
    "routers/bin_types.py:211",
-   "services/map_edit.py:263",
-   "services/map_edit.py:296",
+   "services/map_edit.py:289",
+   "services/map_edit.py:322",
    "templates/packing/view3d.html:12"
   ]
  },
@@ -24940,13 +25061,13 @@
  },
  "Tirar 1 bin": {
   "src": [
-   "templates/layout/index.html:630"
+   "templates/layout/index.html:635"
   ],
   "js": true
  },
  "Tirar N bins do tipo de cada um": {
   "src": [
-   "templates/layout/index.html:720"
+   "templates/layout/index.html:729"
   ],
   "js": true
  },
@@ -24962,13 +25083,13 @@
  },
  "Tirar todas as bins": {
   "src": [
-   "templates/layout/index.html:722"
+   "templates/layout/index.html:731"
   ],
   "js": true
  },
  "Tirar todas as bins de {n} endereço(s)? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:728"
+   "templates/layout/index.html:737"
   ],
   "js": true
  },
@@ -25027,7 +25148,8 @@
    "templates/locations/list.html:22",
    "templates/packagings/list.html:20",
    "templates/site/project.html:281",
-   "templates/stock/list.html:21",
+   "templates/stock/list.html:22",
+   "templates/stock/pending.html:14",
    "templates/warehouses/list.html:18"
   ]
  },
@@ -25052,7 +25174,7 @@
    "templates/insights/branch.html:21",
    "templates/locations/list.html:28",
    "templates/occupancy/plan.html:24",
-   "templates/stock/list.html:26"
+   "templates/stock/list.html:27"
   ]
  },
  "Todos os endereços do filtro atual": {
@@ -25119,7 +25241,7 @@
  },
  "Total filtrado": {
   "src": [
-   "templates/stock/list.html:71"
+   "templates/stock/list.html:72"
   ]
  },
  "Tour desta tela": {
@@ -25653,7 +25775,7 @@
  },
  "Unitização na filial": {
   "src": [
-   "services/field_help.py:609"
+   "services/field_help.py:613"
   ],
   "help": true
  },
@@ -25829,7 +25951,7 @@
  },
  "Uso: <b>{p}</b> da capacidade": {
   "src": [
-   "templates/layout/index.html:688"
+   "templates/layout/index.html:697"
   ],
   "js": true
  },
@@ -25983,6 +26105,11 @@
    "templates/bin_types/form.html:140"
   ],
   "js": true
+ },
+ "Vazio = tudo": {
+  "src": [
+   "templates/stock/pending.html:34"
+  ]
  },
  "Vazios = calculados pelas medidas de cada SKU (o mais comum: só escolher o palete).": {
   "src": [
@@ -26331,7 +26458,7 @@
   "src": [
    "services/master_importer.py:107",
    "services/site_report.py:333",
-   "templates/layout/index.html:692"
+   "templates/layout/index.html:701"
   ],
   "lazy": true,
   "js": true
@@ -26584,7 +26711,7 @@
  },
  "Zeros à esquerda não diferenciam": {
   "src": [
-   "services/field_help.py:620"
+   "services/field_help.py:624"
   ],
   "help": true
  },
@@ -27216,7 +27343,7 @@
  },
  "bins": {
   "src": [
-   "templates/layout/index.html:691"
+   "templates/layout/index.html:700"
   ],
   "js": true
  },
@@ -27252,7 +27379,7 @@
  },
  "bins tiradas de {n} endereço(s)": {
   "src": [
-   "services/map_edit.py:542"
+   "services/map_edit.py:611"
   ]
  },
  "bloqueia por 5 min": {
@@ -27729,6 +27856,11 @@
    "templates/optimization/page.html:315"
   ]
  },
+ "endereço excluído no mapa do estoque": {
+  "src": [
+   "services/map_edit.py:377"
+  ]
+ },
  "endereço {address}": {
   "src": [
    "routers/locations.py:661",
@@ -27737,12 +27869,12 @@
  },
  "endereço {address} excluído": {
   "src": [
-   "services/map_edit.py:346"
+   "services/map_edit.py:403"
   ]
  },
  "endereço {old} renomeado para {new}": {
   "src": [
-   "services/map_edit.py:403"
+   "services/map_edit.py:465"
   ]
  },
  "endereços": {
@@ -28874,17 +29006,17 @@
  },
  "nível {code} alterado": {
   "src": [
-   "services/map_edit.py:444"
+   "services/map_edit.py:506"
   ]
  },
  "nível {code} excluído": {
   "src": [
-   "services/map_edit.py:475"
+   "services/map_edit.py:537"
   ]
  },
  "nível {l}": {
   "src": [
-   "templates/layout/index.html:629"
+   "templates/layout/index.html:634"
   ],
   "js": true
  },
@@ -28912,7 +29044,7 @@
  },
  "o endereço {a} (no nível dele)": {
   "src": [
-   "templates/layout/index.html:744"
+   "templates/layout/index.html:753"
   ],
   "js": true
  },
@@ -28934,9 +29066,14 @@
   ],
   "js": true
  },
+ "o nível {l}": {
+  "src": [
+   "services/map_edit.py:361"
+  ]
+ },
  "o nível {l} da estante": {
   "src": [
-   "templates/layout/index.html:744"
+   "templates/layout/index.html:753"
   ],
   "js": true
  },
@@ -29799,7 +29936,7 @@
  },
  "sem saldo": {
   "src": [
-   "templates/layout/index.html:635",
+   "templates/layout/index.html:640",
    "templates/optimization/page.html:717",
    "templates/optimization/pool.html:212"
   ],
@@ -29969,7 +30106,7 @@
  },
  "tem {n}": {
   "src": [
-   "templates/layout/index.html:747"
+   "templates/layout/index.html:756"
   ],
   "js": true
  },
@@ -30220,7 +30357,7 @@
  },
  "usa {n}": {
   "src": [
-   "templates/layout/index.html:684"
+   "templates/layout/index.html:693"
   ],
   "js": true
  },
@@ -30591,7 +30728,7 @@
  },
  "{cur} exige {prev} preenchido (hierarquia estrita).": {
   "src": [
-   "services/map_edit.py:375"
+   "services/map_edit.py:435"
   ]
  },
  "{c} de {t} níveis com capacidade": {
@@ -30629,7 +30766,7 @@
  },
  "{d} bin(s) {code} a menos em {n} endereço(s)": {
   "src": [
-   "services/map_edit.py:527"
+   "services/map_edit.py:596"
   ]
  },
  "{esc} · {placed} bins · ocupação {fmt}%": {
@@ -31199,6 +31336,11 @@
    "services/branch_insights.py:327"
   ]
  },
+ "{n} SKU(s) com saldo ficaram em Saldos sem endereço.": {
+  "src": [
+   "services/map_edit.py:408"
+  ]
+ },
  "{n} SKU(s) com saldo não saíram no período do histórico (sem giro): candidatos a níveis altos ou ao fundo.": {
   "src": [
    "services/branch_insights.py:342"
@@ -31226,7 +31368,7 @@
  },
  "{n} SKU(s) no endereço": {
   "src": [
-   "templates/layout/index.html:635"
+   "templates/layout/index.html:640"
   ],
   "js": true
  },
@@ -31248,27 +31390,27 @@
  },
  "{n} bin(s) que estavam em outros níveis da estante antiga voltaram para o nível do endereço.": {
   "src": [
-   "services/map_edit.py:406"
+   "services/map_edit.py:468"
   ]
  },
  "{n} bin(s) {code} a mais em {address}": {
   "src": [
-   "services/map_edit.py:276"
+   "services/map_edit.py:302"
   ]
  },
  "{n} bin(s) {code} a menos em {address}": {
   "src": [
-   "services/map_edit.py:277"
+   "services/map_edit.py:303"
   ]
  },
  "{n} bin(s) {code} de {address} para o nível {level}": {
   "src": [
-   "services/map_edit.py:320"
+   "services/map_edit.py:350"
   ]
  },
  "{n} bin(s) {code} de {src} para {dst}": {
   "src": [
-   "services/map_edit.py:326"
+   "services/map_edit.py:356"
   ]
  },
  "{n} bins": {
@@ -31333,6 +31475,11 @@
   ],
   "html": true
  },
+ "{n} dos endereços têm saldo ou são endereço padrão de produtos ({list}). Excluir todos mesmo assim? O saldo vai para Saldos sem endereço (Pendências de cadastro).": {
+  "src": [
+   "services/map_edit.py:571"
+  ]
+ },
  "{n} em endereços sem saldo": {
   "src": [
    "templates/insights/branch.html:47"
@@ -31360,12 +31507,12 @@
  },
  "{n} endereço(s) excluído(s)": {
   "src": [
-   "services/map_edit.py:511"
+   "services/map_edit.py:581"
   ]
  },
  "{n} endereço(s) selecionado(s)": {
   "src": [
-   "templates/layout/index.html:714"
+   "templates/layout/index.html:723"
   ],
   "js": true
  },
@@ -31381,7 +31528,7 @@
  },
  "{n} endereço(s) só com {q} bin(s) {code}": {
   "src": [
-   "services/map_edit.py:541"
+   "services/map_edit.py:610"
   ]
  },
  "{n} endereço(s) usam menos de {p}% do volume das bins: candidatos a bins menores ou a juntar com outros.": {
@@ -31453,7 +31600,7 @@
  },
  "{n} grupo(s) de bins de outros endereços": {
   "src": [
-   "templates/layout/index.html:688"
+   "templates/layout/index.html:697"
   ],
   "js": true
  },
@@ -31531,6 +31678,11 @@
  "{n} resultado(s) excluído(s).": {
   "src": [
    "routers/runs.py:59"
+  ]
+ },
+ "{n} saldo(s) ficaram em Saldos sem endereço.": {
+  "src": [
+   "services/map_edit.py:584"
   ]
  },
  "{n} sem níveis": {
@@ -31723,7 +31875,12 @@
  },
  "{q} bin(s) {code} a mais em {n} endereço(s)": {
   "src": [
-   "services/map_edit.py:540"
+   "services/map_edit.py:609"
+  ]
+ },
+ "{q} un. de {sku} endereçada(s) em {a}.": {
+  "src": [
+   "routers/stock.py:157"
   ]
  },
  "{rows} fileira(s), {aisles} corredor(es), {fmt} m de fileira disponíveis.": {

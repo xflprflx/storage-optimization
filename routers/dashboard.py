@@ -15,6 +15,12 @@ from services.i18n import N_
 router = APIRouter(tags=[N_("Painel")])
 
 
+def _count_unaddressed(db: Session) -> int:
+    from models import UnaddressedStock
+
+    return db.scalar(select(func.count()).select_from(UnaddressedStock)) or 0
+
+
 @router.get("/")
 def dashboard(request: Request, db: Session = Depends(get_db)):
     count = lambda model: db.scalar(select(func.count()).select_from(model)) or 0  # noqa: E731
@@ -33,6 +39,7 @@ def dashboard(request: Request, db: Session = Depends(get_db)):
         "with_bins": with_bins,
         "without_bins": total_locations - with_bins,
         "stock_qty": db.scalar(select(func.coalesce(func.sum(StockItem.quantity), Decimal("0")))) or Decimal("0"),
+        "unaddressed": _count_unaddressed(db),
         "products_without_location": db.scalar(
             select(func.count()).where(~Product.id.in_(select(StockPolicy.product_id)
                                                        .where(StockPolicy.default_location_id.is_not(None))),

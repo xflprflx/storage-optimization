@@ -584,12 +584,17 @@
     document.querySelectorAll('.nk-aisle').forEach((e, i) => { if (sx[i] != null) e.scrollLeft = sx[i]; });
     if (panelOpen) reopen();
   }
-  async function api(path, body) {
+  // confirmKey: o servidor pode pedir confirmação (endereço com saldo); com o "sim", reenvia com essa chave = true
+  async function api(path, body, confirmKey) {
     let j = {};
     try {
       const r = await fetch('/layout/edit' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
       j = await r.json();
     } catch (e) { j = { msg: _t('Não foi possível salvar: {e}', { e: e.message }), level: 'danger' }; }
+    if (j.confirm) {
+      if (confirmKey && confirm(j.msg)) return api(path, { ...body, [confirmKey]: true });
+      return j;
+    }
     toast(j.msg || _t('Erro'), j.level || 'danger');
     setUndo(j.undo);
     if (j.ok !== false) await reload();
@@ -643,12 +648,12 @@
            <input class="form-control form-control-sm text-end" style="max-width:60px" id="nkAddQty" type="number" min="1" value="1">
            <button class="btn btn-sm btn-accent" id="nkAddBtn">${_t('Pôr')}</button></div></div>
        <div class="border rounded p-2 mb-2"><div class="fw-semibold mb-1">${_t('Código do endereço')}</div>
-         <div class="d-flex gap-1">${['aisle', 'bay', 'level', 'position', 'compartment'].map((k, i) => `<input class="form-control form-control-sm mono text-uppercase px-1 nk-seg" id="nkSeg_${k}" data-k="${k}" maxlength="20" value="${esc((lf.raw || [])[i] || '')}" title="${[_t('Corredor'), _t('Estante'), _t('Nível'), _t('Posição'), _t('Compartimento')][i]}" placeholder="${[_t('Corredor'), _t('Estante'), _t('Nível'), _t('Posição'), _t('Compartimento')][i].slice(0, 4)}" ${stocked ? 'disabled' : ''}>`).join('')}</div>
+         <div class="d-flex gap-1">${['aisle', 'bay', 'level', 'position', 'compartment'].map((k, i) => `<input class="form-control form-control-sm mono text-uppercase px-1 nk-seg" id="nkSeg_${k}" data-k="${k}" maxlength="20" value="${esc((lf.raw || [])[i] || '')}" title="${[_t('Corredor'), _t('Estante'), _t('Nível'), _t('Posição'), _t('Compartimento')][i]}" placeholder="${[_t('Corredor'), _t('Estante'), _t('Nível'), _t('Posição'), _t('Compartimento')][i].slice(0, 4)}">`).join('')}</div>
          <div class="d-flex align-items-center gap-2 mt-1"><span class="text-muted">→ <b class="mono" id="nkSegPrev">${esc(lf.address)}</b></span>
            <button class="btn btn-sm btn-outline-primary ms-auto" id="nkRename" disabled><i class="bi bi-pencil"></i> ${_t('Renomear')}</button></div>
-         ${stocked ? `<div class="text-muted mt-1" style="font-size:.72rem">${_t('Endereço com saldo: o código só muda depois de transferir o saldo (mesma regra do cadastro).')}</div>` : ''}</div>
+         ${stocked ? `<div class="text-muted mt-1" style="font-size:.72rem">${_t('Endereço com saldo: ao renomear, o sistema pede confirmação; o saldo continua neste endereço.')}</div>` : ''}</div>
        <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/locations/${lf.id}/edit" target="_blank"><i class="bi bi-box-arrow-up-right"></i> ${_t('Abrir cadastro')}</a>
-         <button class="btn btn-sm btn-outline-danger ms-auto" id="nkDelLoc" ${lf.occupied ? 'disabled title="' + _t('Endereço ocupado: não pode ser excluído') + '"' : ''}><i class="bi bi-trash"></i> ${_t('Excluir endereço')}</button></div>
+         <button class="btn btn-sm btn-outline-danger ms-auto" id="nkDelLoc" ${lf.occupied ? 'title="' + _t('Endereço ocupado: o sistema pede confirmação e o saldo vai para Saldos sem endereço') + '"' : ''}><i class="bi bi-trash"></i> ${_t('Excluir endereço')}</button></div>
        <div class="text-muted mt-2" style="font-size:.72rem">${_t('Dica: arraste o endereço (ou as bins dele em outro nível) para outro nível da estante ou para outro endereço.')}</div>`);
     const lvlParam = l => (l === own ? '' : l);
     $('nkPanelBody').querySelectorAll('.nk-b').forEach(btn => btn.addEventListener('click', () => {
@@ -664,9 +669,13 @@
       $('nkSegPrev').textContent = addr || '—';
       $('nkRename').disabled = !addr || addr === lf.address && parts.join('|') === (lf.raw || []).filter(Boolean).join('|');
     }));
-    $('nkRename').addEventListener('click', () => api('/location/rename', { location_id: lf.id, ...segs() }));
+    $('nkRename').addEventListener('click', () => api('/location/rename', { location_id: lf.id, ...segs() }, 'confirm_stock'));
     $('nkAddBtn').addEventListener('click', () => api('/bins', { location_id: lf.id, type_id: $('nkAddType').value, level: lvlParam($('nkAddLvl').value), delta: Math.max(1, +$('nkAddQty').value || 1) }));
-    $('nkDelLoc').addEventListener('click', () => { if (confirm(_t('Excluir o endereço {a}? Dá para desfazer.', { a: lf.address }))) { closePanel(); state.sel.delete(String(lf.id)); api('/location/delete', { location_id: lf.id }); } });
+    $('nkDelLoc').addEventListener('click', () => {
+      // ocupado: a pergunta vem do servidor (com o que acontece com o saldo)
+      if (!lf.occupied && !confirm(_t('Excluir o endereço {a}? Dá para desfazer.', { a: lf.address }))) return;
+      api('/location/delete', { location_id: lf.id }, 'keep_items').then(j => { if (j.ok) { state.sel.delete(String(lf.id)); closePanel(); } });
+    });
   }
 
   function openLevel(bay, code) {
@@ -720,7 +729,7 @@
          <button class="btn btn-sm btn-outline-primary nk-bt" data-a="remove"><i class="bi bi-dash-lg"></i> ${_t('Tirar N bins do tipo de cada um')}</button>
          <button class="btn btn-sm btn-outline-primary nk-bt" data-a="set"><i class="bi bi-arrow-repeat"></i> ${_t('Deixar cada um só com N bins do tipo')}</button>
          <button class="btn btn-sm btn-outline-secondary nk-bt" data-a="clear"><i class="bi bi-eraser"></i> ${_t('Tirar todas as bins')}</button>
-         <button class="btn btn-sm btn-outline-danger nk-bt" data-a="delete"><i class="bi bi-trash"></i> ${_t('Excluir os endereços')}${occ ? ' ' + _t('({n} ocupado(s) ficam)', { n: occ }) : ''}</button>
+         <button class="btn btn-sm btn-outline-danger nk-bt" data-a="delete"><i class="bi bi-trash"></i> ${_t('Excluir os endereços')}${occ ? ' ' + _t('({n} com saldo: pede confirmação)', { n: occ }) : ''}</button>
          <button class="btn btn-sm btn-link" id="nkSelClear">${_t('Limpar a seleção')}</button></div>
        <div class="text-muted mt-2" style="font-size:.72rem">${_t('Shift + clique soma ou tira um endereço; Shift + arrastar seleciona uma área; Esc limpa.')}</div>`);
     $('nkPanelBody').querySelectorAll('.nk-bt').forEach(b => b.addEventListener('click', () => {
@@ -728,7 +737,7 @@
       if ((a === 'delete' || a === 'clear') && !confirm(a === 'delete' ? _t('Excluir {n} endereço(s)? Dá para desfazer.', { n: lfs.length }) : _t('Tirar todas as bins de {n} endereço(s)? Dá para desfazer.', { n: lfs.length }))) return;
       const sel = ids.slice();
       if (a === 'delete') state.sel.clear();
-      api('/batch', { ids: sel, action: a, type_id: $('nkBType').value, qty: Math.max(1, +$('nkBQty').value || 1) });
+      api('/batch', { ids: sel, action: a, type_id: $('nkBType').value, qty: Math.max(1, +$('nkBQty').value || 1) }, 'keep_items');
     }));
     $('nkSelClear').addEventListener('click', () => { state.sel.clear(); render(); closePanel(); });
   }
@@ -739,7 +748,7 @@
     panelOpen = null;
     const own = leafLevel[src.owner] || '';
     const pool = src.kind === 'extra' ? [{ type: src.type, qty: src.qty, level: src.level }] : lf.bins.map(b => ({ type: b.type, qty: b.qty, level: own }));
-    if (!pool.length) { toast(_t('O endereço {a} não tem bins no próprio nível para levar.', { a: lf.address }), 'warning'); return; }
+    if (!pool.length) { toast(_t('O endereço {a} não tem bins no próprio nível para levar.', { a: lf.address }), 'danger'); return; }
     const dl = dst.kind === 'leaf' ? leafIndexAll[dst.id] : null;
     const where = dl ? _t('o endereço {a} (no nível dele)', { a: dl.address }) : _t('o nível {l} da estante', { l: dst.level });
     openPanel(`<i class="bi bi-arrows-move"></i> ${_t('Levar bins')}`,
@@ -814,7 +823,7 @@
     if (d.moving && d.src) {  // soltou: destino
       const t = targetAt(e.clientX, e.clientY);
       if (!t || (t.kind === 'leaf' && t.id === d.src.owner)) return;
-      if (t.kind === 'level' && t.bay !== d.src.bay) { toast(_t('Para levar bins a outra estante, solte sobre um endereço dela (as bins de um endereço só vão para níveis da estante dele).'), 'warning'); return; }
+      if (t.kind === 'level' && t.bay !== d.src.bay) { toast(_t('Para levar bins a outra estante, solte sobre um endereço dela (as bins de um endereço só vão para níveis da estante dele).'), 'danger'); return; }
       if (t.kind === 'level' && d.src.kind === 'extra' && t.level === d.src.level) return;
       openMove(d.src, t);
       return;

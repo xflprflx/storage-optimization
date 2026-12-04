@@ -50,8 +50,10 @@ def snapshot(db: Session, bays) -> dict:
     """Foto das estantes: endereços, bins, conteúdo das bins, níveis, capacidades e a estrutura."""
     from models import BayStructure, BinContent, LevelCapacity, LocationBin, ShelfLevel, StorageLocation
 
+    from models import StockItem, StockPolicy
+
     out = {"bays": [list(b) for b in sorted(set(bays), key=str)], "locs": [], "bins": [], "contents": [], "levels": [],
-           "caps": [], "structs": []}
+           "caps": [], "structs": [], "stock": [], "policies": [], "pending_ids": []}
     for b, w, a, bay in set(bays):
         locs = list(db.scalars(_bay_filter(StorageLocation, b, w, a, bay)))
         ids = [x.id for x in locs]
@@ -59,6 +61,9 @@ def snapshot(db: Session, bays) -> dict:
         if ids:
             out["bins"] += [_cols(x) for x in db.scalars(select(LocationBin).where(LocationBin.location_id.in_(ids)))]
             out["contents"] += [_cols(x) for x in db.scalars(select(BinContent).where(BinContent.location_id.in_(ids)))]
+            out["stock"] += [_cols(x) for x in db.scalars(select(StockItem).where(StockItem.location_id.in_(ids)))]
+            out["policies"] += [[x.id, x.default_location_id] for x in db.scalars(
+                select(StockPolicy).where(StockPolicy.default_location_id.in_(ids)))]
         lvls = list(db.scalars(_bay_filter(ShelfLevel, b, w, a, bay)))
         out["levels"] += [_cols(x) for x in lvls]
         if lvls:
@@ -73,6 +78,15 @@ def restore(db: Session, snap: dict) -> None:
     from models import BayStructure, BinContent, LevelCapacity, LocationBin, ShelfLevel, StorageLocation
     from services.stock_service import refresh_occupancy
 
+    from models import StockItem, StockPolicy, UnaddressedStock
+
+    # saldos que a ação deixou sem endereço: precisam continuar pendentes (senão já foram endereçados ou descartados
+    # e voltar o saldo ao endereço o duplicaria)
+    pend = [db.get(UnaddressedStock, i) for i in snap.get("pending_ids") or []]
+    if any(x is None for x in pend):
+        raise ValueError(_("O saldo que ficou sem endereço já foi endereçado ou descartado: não dá para desfazer."))
+    for x in pend:
+        db.delete(x)
     bays = [tuple(x) for x in snap["bays"]]
     cur_locs, cur_lvls, cur_structs = [], [], []
     for b, w, a, bay in bays:
@@ -84,6 +98,8 @@ def restore(db: Session, snap: dict) -> None:
     if loc_ids:
         db.execute(delete(LocationBin).where(LocationBin.location_id.in_(loc_ids)))
         db.execute(delete(BinContent).where(BinContent.location_id.in_(loc_ids)))
+        if "stock" in snap:
+            db.execute(delete(StockItem).where(StockItem.location_id.in_(loc_ids)))
     # 2) níveis: os criados depois da foto saem; os da foto voltam com o mesmo id, vão, notas e capacidades
     snap_lvl = {r["id"]: r for r in snap["levels"]}
     cur_lvl_ids = {x.id for x in cur_lvls}
@@ -117,6 +133,12 @@ def restore(db: Session, snap: dict) -> None:
         db.execute(insert(LocationBin), snap["bins"])
     if snap["contents"]:
         db.execute(insert(BinContent), snap["contents"])
+    if snap.get("stock"):
+        db.execute(insert(StockItem), snap["stock"])
+    for pid, lid in snap.get("policies") or []:
+        pol = db.get(StockPolicy, pid)
+        if pol is not None:
+            pol.default_location_id = lid
     # 4) estrutura da estante
     snap_st = {r["id"]: r for r in snap["structs"]}
     for x in cur_structs:
@@ -153,7 +175,11 @@ def undo(db: Session) -> tuple[str, str]:
         item = st.pop() if st else None
     if item is None:
         return _("Nada para desfazer."), "warning"
-    restore(db, item["snap"])
+    try:
+        restore(db, item["snap"])
+    except ValueError as exc:
+        db.rollback()
+        return str(exc), "danger"
     db.commit()
     return _("Desfeito: {label}.", label=item["label"]), "secondary"
 
@@ -305,6 +331,10 @@ def move_bins(db: Session, loc_id, type_id, from_level: str, to_loc_id, to_level
         return err, "danger"
     if dst.id == src.id and s_sl == d_sl:
         return _("Nada mudou."), "info"
+
+    def at_dest() -> int:  # bins do tipo do endereço de destino no nível de destino
+        return next((r[1] for r in _rows(db, dst.id) if r[0] == bt.id and r[2] == d_sl), 0)
+    before_dest = at_dest()
     snap = snapshot(db, {bay_of(src), bay_of(dst)})
     keys = _keys_of(db, src) | _keys_of(db, dst)
     rows = _rows(db, src.id)
@@ -326,36 +356,66 @@ def move_bins(db: Session, loc_id, type_id, from_level: str, to_loc_id, to_level
         lbl = _("{n} bin(s) {code} de {src} para {dst}", n=qty, code=bt.code, src=src.address, dst=dst.address)
     keys |= _keys_of(db, src) | _keys_of(db, dst)
     res = _finish(db, keys, lbl + ".")
+    if at_dest() < before_dest + qty:  # a regra do excedente tirou as bins do destino: o nível não comporta
+        db.rollback()
+        where = _("o nível {l}", l=to_level or dst.level) if dst.id == src.id else dst.address
+        return _("Não foi possível levar {n} bin(s) {code} para {w}: não cabe(m) (capacidade do nível cheia). "
+                 "Nada foi alterado.", n=qty, code=bt.code, w=where), "danger"
     _push(lbl, snap)
     db.commit()
     return res
 
 
-def delete_location(db: Session, loc_id) -> tuple[str, str]:
+def _unaddress(db: Session, loc) -> tuple[list[int], int]:
+    """Leva o saldo do endereço para Saldos sem endereço (antes de excluí-lo). Retorna (ids criados, nº de SKUs)."""
+    from models import StockItem, UnaddressedStock
+
+    ids = []
+    for si in db.scalars(select(StockItem).where(StockItem.location_id == loc.id, StockItem.quantity > 0)):
+        u = UnaddressedStock(branch_id=loc.branch_id, warehouse_id=loc.warehouse_id, product_id=si.product_id,
+                             quantity=si.quantity, former_address=loc.address,
+                             note=_("endereço excluído no mapa do estoque"))
+        db.add(u)
+        db.flush()
+        ids.append(u.id)
+    return ids, len(ids)
+
+
+def delete_location(db: Session, loc_id, keep_items: bool = False) -> tuple[str, str]:
+    """Exclui o endereço. Ocupado (saldo ou produto com ele como endereço padrão): pede confirmação; confirmado, o
+    saldo vai para Saldos sem endereço (com o código antigo) e os produtos ficam sem endereço padrão."""
     from models import StorageLocation
     from services.stock_service import location_has_items
 
     loc = _loc(db, loc_id)
     if loc is None:
         return _("Endereço não encontrado."), "danger"
-    if loc.is_occupied or location_has_items(db, loc.id):
-        return _("Endereço {address} está ocupado (tem item atrelado) e não pode ser excluído.", address=loc.address), "danger"
+    busy = loc.is_occupied or location_has_items(db, loc.id)
+    if busy and not keep_items:
+        return _("O endereço {address} tem saldo ou é o endereço padrão de algum produto. Excluir mesmo assim? O saldo "
+                 "vai para Saldos sem endereço (Pendências de cadastro) e os produtos ficam sem endereço padrão.",
+                 address=loc.address), "confirm"
     snap = snapshot(db, {bay_of(loc)})
     address = loc.address
+    pend, n = _unaddress(db, loc) if busy else ([], 0)
+    snap["pending_ids"] = pend
     db.execute(delete(StorageLocation).where(StorageLocation.id == loc.id))
     lbl = _("endereço {address} excluído", address=address)
     _push(lbl, snap)
     db.commit()
-    return _("Endereço {address} excluído.", address=address), "success"
+    msg = _("Endereço {address} excluído.", address=address)
+    if n:
+        msg += " " + _("{n} SKU(s) com saldo ficaram em Saldos sem endereço.", n=n)
+    return msg, ("warning" if n else "success")
 
 
 SEG_KEYS = ("aisle", "bay", "level", "position", "compartment")
 
 
-def rename_location(db: Session, loc_id, fields: dict) -> tuple[str, str]:
+def rename_location(db: Session, loc_id, fields: dict, confirm_stock: bool = False) -> tuple[str, str]:
     """Muda o código do endereço (corredor, estante, nível, posição, compartimento), com as regras do cadastro:
-    hierarquia (um segmento só com o anterior preenchido), até 20 caracteres, sem conflito com outro endereço e sem
-    saldo no endereço. O endereço continua o mesmo registro (bins, conteúdo e política de estoque vão junto). Mudou de
+    hierarquia (um segmento só com o anterior preenchido), até 20 caracteres e sem conflito com outro endereço; com
+    saldo, só com `confirm_stock` (o saldo continua no endereço). O endereço continua o mesmo registro (bins, conteúdo e política de estoque vão junto). Mudou de
     estante: as bins que ele tinha em outros níveis da estante antiga voltam para o nível dele."""
     from sqlalchemy import exists
 
@@ -377,8 +437,10 @@ def rename_location(db: Session, loc_id, fields: dict) -> tuple[str, str]:
         return _("Máximo de 20 caracteres por segmento."), "danger"
     if all(new[k] == (getattr(loc, k) or "") for k in SEG_KEYS):
         return _("Nada mudou."), "info"
-    if db.scalar(select(exists().where(StockItem.location_id == loc.id, StockItem.quantity > 0))):
-        return _("Endereço com saldo não pode ter o código alterado. Transfira o saldo antes."), "danger"
+    if not confirm_stock and db.scalar(select(exists().where(StockItem.location_id == loc.id, StockItem.quantity > 0))):
+        return _("O endereço {address} tem saldo. Mudar o código mesmo assim? Só o código muda: o saldo, as bins e o "
+                 "conteúdo continuam neste endereço (confira se a etiqueta física e outros sistemas acompanham).",
+                 address=loc.address), "confirm"
     conflict = check_location_conflict(db, loc.branch_id, loc.warehouse_id, tuple(new[k] for k in SEG_KEYS),
                                        exclude_id=loc.id)
     if conflict:
@@ -482,9 +544,9 @@ def delete_level(db: Session, sl_id) -> tuple[str, str]:
 BATCH_ACTIONS = ("add", "remove", "set", "clear", "delete")
 
 
-def batch(db: Session, ids: list, action: str, type_id=None, qty: int = 1) -> tuple[str, str]:
+def batch(db: Session, ids: list, action: str, type_id=None, qty: int = 1, keep_items: bool = False) -> tuple[str, str]:
     """Ação em vários endereços: + bins de um tipo, − bins de um tipo, deixar só N bins do tipo, tirar todas as bins
-    ou excluir os endereços (os ocupados ficam e são listados)."""
+    ou excluir os endereços (com ocupados, pede confirmação; confirmado, o saldo vai para Saldos sem endereço)."""
     from models import BinType, StorageLocation
     from services.bin_service import bulk_assign
     from services.stock_service import location_has_items, refresh_occupancy
@@ -505,17 +567,24 @@ def batch(db: Session, ids: list, action: str, type_id=None, qty: int = 1) -> tu
     n = len(locs)
     if action == "delete":
         busy = [x.address for x in locs if x.is_occupied or location_has_items(db, x.id)]
-        free = [x for x in locs if x.address not in busy]
-        for x in free:
+        if busy and not keep_items:
+            return _("{n} dos endereços têm saldo ou são endereço padrão de produtos ({list}). Excluir todos mesmo assim? "
+                     "O saldo vai para Saldos sem endereço (Pendências de cadastro).", n=len(busy),
+                     list=", ".join(busy[:10]) + ("…" if len(busy) > 10 else "")), "confirm"
+        n_pend = 0
+        for x in locs:
+            if x.address in busy:
+                pend, k = _unaddress(db, x)
+                snap["pending_ids"] += pend
+                n_pend += k
             db.execute(delete(StorageLocation).where(StorageLocation.id == x.id))
-        lbl = _("{n} endereço(s) excluído(s)", n=len(free))
+        lbl = _("{n} endereço(s) excluído(s)", n=len(locs))
         msg = lbl + "."
-        if busy:
-            msg += " " + _("Ocupados (ficaram): {list}.", list=", ".join(busy[:10]) + ("…" if len(busy) > 10 else ""))
-        if free:
-            _push(lbl, snap)
+        if n_pend:
+            msg += " " + _("{n} saldo(s) ficaram em Saldos sem endereço.", n=n_pend)
+        _push(lbl, snap)
         db.commit()
-        return msg, ("warning" if busy else "success")
+        return msg, ("warning" if n_pend else "success")
     if action == "remove":  # tira até qty bins do tipo de cada endereço (no nível do próprio endereço)
         done = 0
         for x in locs:

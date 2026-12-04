@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Saldos sem endereço") }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-inbox"></i> {{ _("Saldos sem endereço") }}</h1>
+    <div class="small text-muted">{{ _("Saldo de endereços excluídos com o saldo dentro (confirmado no mapa do estoque). Enderece cada um de novo — o saldo soma no endereço informado — ou descarte.") }}</div>
+  </div>
+  <a href="/stock" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Saldos") }}</a>
+</div>
+<div class="card">
+  <div class="card-body border-bottom">
+    <form class="row g-2" method="get" data-autofilter>
+      <div class="col-md-3"><select class="form-select" name="branch_id"><option value="">{{ _("Todas as filiais") }}</option>
+        {% for b in branches %}<option value="{{ b.id }}" {% if branch_id == b.id %}selected{% endif %}>{{ b.code }} - {{ b.name }}</option>{% endfor %}
+      </select></div>
+    </form>
+  </div>
+  <div class="table-responsive"><table class="table table-sm table-hover align-middle mb-0">
+    <thead class="table-light"><tr><th>SKU</th><th>{{ _("Filial / armazém") }}</th><th>{{ _("Endereço antigo") }}</th>
+      <th class="text-end">{{ _("Quantidade") }}</th><th>{{ _("Desde") }}</th><th style="width:38%">{{ _("Endereçar") }}</th></tr></thead>
+    <tbody>
+    {% for u in rows %}
+      <tr>
+        <td><span class="mono">{{ u.product.sku }}</span><div class="small text-muted text-truncate" style="max-width:220px">{{ u.product.name }}</div></td>
+        <td class="small">{{ u.branch.code }}{% if u.warehouse %} / {{ u.warehouse.code }}{% endif %}</td>
+        <td class="mono small">{{ u.former_address }}</td>
+        <td class="text-end">{{ u.quantity|dec }}</td>
+        <td class="small text-muted">{{ fmt_datetime(u.created_at) }}</td>
+        <td>
+          <div class="d-flex gap-1">
+            <form method="post" action="/stock/pending/{{ u.id }}/assign" class="d-flex gap-1 flex-grow-1 m-0">
+              <input class="form-control form-control-sm mono text-uppercase" name="address" placeholder="{{ _("Endereço") }}" value="{{ u.former_address }}" required>
+              <input class="form-control form-control-sm text-end" name="quantity" inputmode="decimal" style="max-width:90px" placeholder="{{ u.quantity|dec }}" title="{{ _("Vazio = tudo") }}">
+              <button class="btn btn-sm btn-accent text-nowrap"><i class="bi bi-geo-alt"></i> {{ _("Endereçar") }}</button>
+            </form>
+            <form method="post" action="/stock/pending/{{ u.id }}/discard" class="m-0" onsubmit="return confirm(_t('Descartar este saldo? Ele deixa de existir no sistema.'))">
+              <button class="btn btn-sm btn-outline-danger" title="{{ _("Descartar") }}"><i class="bi bi-trash"></i></button>
+            </form>
+          </div>
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="text-center text-muted py-4">{{ _("Nenhum saldo sem endereço.") }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{% endblock %}

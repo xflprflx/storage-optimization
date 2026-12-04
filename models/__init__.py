@@ -21,6 +21,7 @@ from models.entities import (  # noqa: F401
     ShelfLevel,
     SiteProject,
     StockItem,
+    UnaddressedStock,
     StockPolicy,
     StorageLocation,
     StructureKind,

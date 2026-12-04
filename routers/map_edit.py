@@ -22,9 +22,11 @@ async def _body(request: Request) -> dict:
 
 
 def _out(res: tuple[str, str]) -> JSONResponse:
+    """level "confirm": nada foi feito; a tela pergunta e reenvia com a confirmação (409)."""
     msg, level = res
-    return JSONResponse({"msg": msg, "level": level, "ok": level != "danger", "undo": map_edit.undo_info()},
-                        status_code=400 if level == "danger" else 200)
+    status = 400 if level == "danger" else 409 if level == "confirm" else 200
+    return JSONResponse({"msg": msg, "level": level, "ok": level not in ("danger", "confirm"),
+                         "confirm": level == "confirm", "undo": map_edit.undo_info()}, status_code=status)
 
 
 @router.post("/bins")
@@ -44,14 +46,14 @@ async def edit_move(request: Request, db: Session = Depends(get_db)):
 @router.post("/location/delete")
 async def edit_location_delete(request: Request, db: Session = Depends(get_db)):
     d = await _body(request)
-    return _out(map_edit.delete_location(db, d.get("location_id")))
+    return _out(map_edit.delete_location(db, d.get("location_id"), bool(d.get("keep_items"))))
 
 
 @router.post("/location/rename")
 async def edit_location_rename(request: Request, db: Session = Depends(get_db)):
     d = await _body(request)
     fields = {k: d.get(k) for k in map_edit.SEG_KEYS if k in d}
-    return _out(map_edit.rename_location(db, d.get("location_id"), fields))
+    return _out(map_edit.rename_location(db, d.get("location_id"), fields, bool(d.get("confirm_stock"))))
 
 
 @router.post("/level")
@@ -71,7 +73,8 @@ async def edit_level_delete(request: Request, db: Session = Depends(get_db)):
 async def edit_batch(request: Request, db: Session = Depends(get_db)):
     d = await _body(request)
     ids = d.get("ids") if isinstance(d.get("ids"), list) else []
-    return _out(map_edit.batch(db, ids, str(d.get("action") or ""), d.get("type_id"), int(d.get("qty") or 1)))
+    return _out(map_edit.batch(db, ids, str(d.get("action") or ""), d.get("type_id"), int(d.get("qty") or 1),
+                               bool(d.get("keep_items"))))
 
 
 @router.post("/undo")

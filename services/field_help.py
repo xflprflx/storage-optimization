@@ -591,6 +591,10 @@ R(PPR, "ids|#row-check", "Selecionar produto", "Marque os produtos para alterar 
 R(PPR, "#check-all", "Marcar todos", "Marca todos os produtos da página.", "find:all")
 
 # =========================================================================== saldos
+PPEND = r"/stock/pending"
+R(PPEND, "address", "Endereço de destino", "Endereço (da mesma filial e armazém) que recebe o saldo; ele soma ao saldo que já estiver lá.", "addr:all")
+R(PPEND, "quantity", "Quantidade a endereçar", "Quanto deste saldo vai para o endereço. Vazio = tudo; o que sobrar continua na lista.", "stock:qty")
+R(PPEND, "branch_id", "Filial", "Mostra só os saldos sem endereço de uma filial.", "scope:branch")
 PSTK = r"/stock"
 R(PSTK, "address", "Endereço", "Procura pelo código do endereço onde o saldo está.", "addr:all")
 R(PSTK, "only_positive", "Só com saldo", "Esconde os registros com quantidade zero (atribuições sem saldo).", "stock:qty")

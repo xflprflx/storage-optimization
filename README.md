@@ -567,6 +567,12 @@ rotas `/layout/edit/*`):
   - **Travas**: posição fixa e não recompor, com o motivo (grava exatamente o que está marcado);
   - **Nível novo (reservado)**: código vazio = o próximo acima do último; vão vazio = o do modelo naquela posição (ou o
     do nível de baixo);
+  - **Salvar como novo modelo** (só em estante com modelo): cria um modelo de estrutura com a estante como ela está —
+    nº de níveis, vão de cada nível e altura do 1º nível atuais (a altura total sobe se 1º nível + vãos passarem da do
+    modelo de origem) —, copiando frente, profundidade, tipo, carga, custo, zona de ouro e aparência do modelo de
+    origem; a estante passa a usar o modelo novo. O selo **difere do modelo** aparece quando a estante saiu do modelo
+    (níveis, vãos ou 1º nível). Desfazer volta ao modelo de origem e apaga o modelo criado (se nenhuma outra estante o
+    usa). Fora isso, ajustar uma estante nunca altera nem cria modelo: as diferenças ficam gravadas só nela;
   - **Selecionar os endereços** da estante e link para *Capacidade dos níveis* já filtrada nela;
   - **Shift + clique no nome da estante** soma (ou tira) os endereços dela da seleção; o painel de seleção ganha
     **Modelo de estrutura** e **Travas** para todas as estantes da seleção (rotas `/layout/edit/bay*`);

@@ -116,6 +116,15 @@ async def edit_bay_level(request: Request, db: Session = Depends(get_db)):
     return _out(map_edit.add_level(db, bays[0], str(d.get("code") or ""), d.get("height"), str(d.get("notes") or "")))
 
 
+@router.post("/bay/save-model")
+async def edit_bay_save_model(request: Request, db: Session = Depends(get_db)):
+    d = await _body(request)
+    bays = _bays(db, d)
+    if not bays:
+        return _out((_("Estante não encontrada."), "danger"))
+    return _out(map_edit.save_as_structure(db, bays[0], str(d.get("code") or ""), str(d.get("name") or "")))
+
+
 @router.post("/undo")
 async def edit_undo(db: Session = Depends(get_db)):
     return _out(map_edit.undo(db))

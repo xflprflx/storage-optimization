@@ -182,6 +182,7 @@ R(PMAP, "#nkCl", "Criar os níveis que faltam", "Cria os níveis 1..N do modelo 
 R(PMAP, "#nkCm", "Apagar os limites manuais", "Apaga os limites manuais de capacidade dessas estantes: vale só a capacidade calculada pelo modelo.", "rack:cap")
 R(PMAP, "#nk(Fx|Nr|Rs)", "Travas da estante", "Posição fixa: a estante não sai do lugar no rearranjo, no editor da planta nem na planta gerada. Não recompor: a recomposição das estruturas não mexe nos níveis nem na estrutura. Salvar grava exatamente o que está marcado, com o motivo.", "rack:levels")
 R(PMAP, "#nkNl(Code|H)", "Nível novo (reservado)", "Cria um nível sem endereços na estante, para receber bins de endereços de outros níveis. Código vazio = o próximo acima do último; vão vazio = o do modelo de estrutura naquela posição (ou o do nível de baixo).", "rack:extra")
+R(PMAP, "#nkNm(Code|Name)", "Salvar como novo modelo", "Código e nome do modelo de estrutura criado a partir da estante como ela está: nº de níveis, vão de cada nível e altura do 1º nível atuais; frente, profundidade, tipo e aparência do modelo de origem. A estante passa a usar o modelo novo (dá para desfazer).", "rack:top")
 R(PMAP, "#nk(BType|BQty)", "Ação em lote", "Tipo de bin e quantidade das ações nos endereços selecionados.", "bin:h")
 R(PMAP, "#nk(MvType|MvQty)", "Levar bins", "Tipo e quantidade de bins que vão para o nível ou endereço onde você soltou.", "bin:h")
 R(PMAP, "#highlight", "Destacar endereço ou SKU", "Digite um endereço ou SKU: as posições que combinam ficam em destaque no mapa.", "find:text")

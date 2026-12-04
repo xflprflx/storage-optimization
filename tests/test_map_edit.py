@@ -447,3 +447,33 @@ def test_bay_locks_and_new_level(client, db, bay, stype):
     # estante inexistente
     st, r = _post(client, "/bay/locks", **{**_bay_body(bay), "bay": "99", "fixed": True})
     assert st == 400
+
+
+def test_save_bay_as_new_structure_model(client, db, bay, stype):
+    """Estante ajustada (nível 2 com vão 55 e um nível 4 a mais) vira um modelo novo; desfazer volta ao modelo de
+    origem e apaga o modelo criado."""
+    from models import BayStructure, StructureType
+
+    st, r = _post(client, "/bay/save-model", **_bay_body(bay, code="ME-NOVO", name="Novo"))
+    assert st == 400 and "aplique um modelo" in r["msg"]
+    _post(client, "/bay/structure", **_bay_body(bay, structure_id=stype["st"]))
+    info = client.get(f"/layout/edit/bay?branch_id={bay['b']}&warehouse_id=none&aisle=M&bay=01").json()
+    assert info["differs"] is False
+    _post(client, "/level", sl_id=bay["lv"]["2"], caps={}, height=55)
+    _post(client, "/bay/level", **_bay_body(bay))
+    info = client.get(f"/layout/edit/bay?branch_id={bay['b']}&warehouse_id=none&aisle=M&bay=01").json()
+    assert info["differs"] is True and [lv["height"] for lv in info["levels"]] == [40, 55, 40, 40]
+    st, r = _post(client, "/bay/save-model", **_bay_body(bay, code="ME-S", name="Repetido"))
+    assert st == 400 and "Já existe" in r["msg"]
+    st, r = _post(client, "/bay/save-model", **_bay_body(bay, code="me-novo", name="Estante ME ajustada"))
+    assert st == 200 and "ME-NOVO" in r["msg"], r
+    db.expire_all()
+    new = db.query(StructureType).filter_by(code="ME-NOVO").one()
+    assert new.levels == 4 and new.vaos() == [40, 55, 40, 40] and float(new.width) == 100 and float(new.depth) == 50
+    assert db.query(BayStructure).filter_by(branch_id=bay["b"]).one().structure_type_id == new.id
+    info = client.get(f"/layout/edit/bay?branch_id={bay['b']}&warehouse_id=none&aisle=M&bay=01").json()
+    assert info["differs"] is False
+    _post(client, "/undo")
+    db.expire_all()
+    assert db.query(BayStructure).filter_by(branch_id=bay["b"]).one().structure_type_id == stype["st"]
+    assert db.query(StructureType).filter_by(code="ME-NOVO").count() == 0

@@ -154,6 +154,16 @@ def restore(db: Session, snap: dict) -> None:
             for k, v in r.items():
                 setattr(st, k, v)
     db.flush()
+    # modelos de estrutura criados pela ação ("salvar como novo modelo"): saem se nenhuma estante os usa
+    if snap.get("new_types"):
+        from sqlalchemy import func
+
+        from models import StructureType
+
+        for tid in snap["new_types"]:
+            if not db.scalar(select(func.count()).select_from(BayStructure).where(BayStructure.structure_type_id == tid)):
+                db.execute(delete(StructureType).where(StructureType.id == tid))
+        db.flush()
     # 5) travas da estante (fotos antigas, sem a chave, não mexem nelas)
     if "locks" in snap:
         from models import BayLock
@@ -681,8 +691,8 @@ def _bay_label(bays: list[tuple]) -> str:
 def bay_info(db: Session, bk: tuple) -> dict:
     """Para o painel da estante: estrutura, folga, 1º nível, travas, níveis e as listas (modelos e motivos)."""
     from models import BayLock, BayStructure, LockReason, StructureType
-    from services.layout_service import natural_key
-    from services.level_service import bay_levels
+    from services.layout_service import level_order_key, natural_key
+    from services.level_service import bay_levels, get_level
 
     b, w, a, bay = bk
     link = db.scalar(_bay_filter(BayStructure, b, w, a, bay))
@@ -696,7 +706,10 @@ def bay_info(db: Session, bk: tuple) -> dict:
         "top_gap": float((link.cap_params or {}).get("top_gap", 5)) if link else 5.0,
         "fixed": bool(lk and lk.fixed_position), "no_recompose": bool(lk and lk.no_recompose),
         "reason_id": lk.reason_id if lk else None,
-        "levels": [{"code": lv["level"], "reserved": not lv["has_locations"]} for lv in levels],
+        "levels": [{"code": lv["level"], "reserved": not lv["has_locations"],
+                    "height": f(sl.height_cm) if (sl := get_level(db, lv["key"])) is not None else None}
+                   for lv in sorted(levels, key=lambda lv: level_order_key(lv["level"]))],
+        "differs": _differs(db, bk, link),
         "structures": [{"id": st.id, "code": st.code, "name": st.name, "levels": st.levels,
                         "level_h": float(st.level_height), "width": float(st.width), "depth": float(st.depth)}
                        for st in sorted(db.scalars(select(StructureType)), key=lambda x: natural_key(x.code))],
@@ -845,3 +858,87 @@ def add_level(db: Session, bk: tuple, code: str = "", height=None, notes: str = 
     db.commit()
     return _("Nível {code} criado (reservado, sem endereços){h}.", code=sl.code,
              h=_(", vão {v} cm", v=f"{float(h):g}") if h is not None else ""), "success"
+
+
+def _bay_vaos(db: Session, bk: tuple, st) -> list[float]:
+    """Vão atual de cada nível da estante, de baixo para cima (nível sem vão gravado: o do modelo naquela posição)."""
+    from services.layout_service import level_order_key
+    from services.level_service import bay_levels, get_level
+
+    levels = sorted(bay_levels(db, *bk), key=lambda lv: level_order_key(lv["level"]))
+    mv = st.vaos() if st is not None else []
+    out = []
+    for i, lv in enumerate(levels):
+        sl = get_level(db, lv["key"])
+        if sl is not None and sl.height_cm is not None:
+            out.append(float(sl.height_cm))
+        elif mv:
+            out.append(mv[min(i, len(mv) - 1)])
+    return out
+
+
+def _differs(db: Session, bk: tuple, link) -> bool:
+    """A estante saiu do modelo (nº de níveis, vão de algum nível ou altura do 1º nível)?"""
+    from models import StructureType
+
+    st = db.get(StructureType, link.structure_type_id) if link else None
+    if st is None:
+        return False
+    mine, model = _bay_vaos(db, bk, st), st.vaos()
+    return (len(mine) != len(model) or any(abs(x - y) > 0.01 for x, y in zip(mine, model))
+            or link.first_level_cm is not None and float(link.first_level_cm) != float(st.first_level_cm or 0))
+
+
+def save_as_structure(db: Session, bk: tuple, code: str, name: str) -> tuple[str, str]:
+    """Novo modelo de estrutura a partir da estante como ela está: nº de níveis e vão de cada nível atuais, altura do
+    1º nível da estante; frente, profundidade, tipo, carga, custo, zona de ouro e aparência do modelo de origem. A
+    estante passa a usar o modelo novo (as capacidades não mudam: os vãos são os mesmos)."""
+    from collections import Counter
+    from decimal import Decimal
+
+    from models import BayStructure, StructureType
+    from services.structure_service import recalc_capacities
+
+    b, w, a, bay = bk
+    link = db.scalar(_bay_filter(BayStructure, b, w, a, bay))
+    src = db.get(StructureType, link.structure_type_id) if link else None
+    if src is None:
+        return _("A estante {aisle}-{bay} não tem modelo de estrutura: aplique um modelo antes (ele dá a frente e a "
+                 "profundidade do módulo).", aisle=a, bay=bay), "danger"
+    code = (code or "").strip().upper()
+    name = (name or "").strip()
+    if not code or not name:
+        return _("Informe o código e o nome do modelo novo."), "danger"
+    if len(code) > 30 or len(name) > 150:
+        return _("Código com até 30 caracteres e nome com até 150."), "danger"
+    if db.scalar(select(StructureType.id).where(StructureType.code == code)):
+        return _("Já existe um modelo de estrutura com o código {code}.", code=code), "danger"
+    vaos = _bay_vaos(db, bk, src)
+    if not vaos:
+        return _("A estante {aisle}-{bay} não tem níveis.", aisle=a, bay=bay), "danger"
+    base = float(link.first_level_cm if link.first_level_cm is not None else (src.first_level_cm or 0))
+    common = Counter(round(v, 2) for v in vaos).most_common(1)[0][0]
+    total = base + sum(vaos)
+    snap = snapshot(db, {bk})
+    keep = {c: getattr(src, c) for c in ("kind", "kind_id", "width", "depth", "max_load", "cost", "golden_from",
+                                         "golden_to", "look_model", "appearance")}
+    D = lambda v: Decimal(str(v))  # noqa: E731
+    st = StructureType(code=code, name=name, **keep, levels=len(vaos), level_height=D(common),
+                       level_heights=None if all(abs(v - common) < 0.01 for v in vaos) else vaos,
+                       height=max(src.height, D(round(total, 2))), first_level_cm=D(base) if base else None,
+                       notes=_("Criado a partir da estante {aisle}-{bay} (modelo {src}).", aisle=a, bay=bay,
+                               src=src.code)[:200])
+    db.add(st)
+    db.flush()
+    link.structure_type_id = st.id
+    link.first_level_cm = None  # agora faz parte do modelo
+    db.flush()
+    recalc_capacities(db, [bk])
+    snap["new_types"] = [st.id]
+    _push(_("modelo {code} criado da estante {aisle}-{bay}", code=code, aisle=a, bay=bay), snap)
+    db.commit()
+    msg = _("Modelo {code} criado a partir da estante {aisle}-{bay} ({n} níveis: {v} cm) e aplicado a ela.",
+            code=code, aisle=a, bay=bay, n=len(vaos), v=" · ".join(f"{v:g}" for v in reversed(vaos)))
+    if total > float(src.height) + 0.01:
+        msg += " " + _("Altura total ajustada para {h} cm (1º nível + vãos).", h=f"{total:g}")
+    return msg, "success"

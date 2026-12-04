@@ -205,3 +205,37 @@ def test_batch_actions(client, db, bay):
     assert _bins(db, bay["l1"]) == [(bay["bt"], 1, None)] and _bins(db, bay["l2"]) == [(bay["bt"], 1, None)]
     st, r = _post(client, "/undo")
     assert r["level"] == "warning"  # nada mais para desfazer
+
+
+def test_rename_location_code(client, db, bay):
+    from models import StorageLocation
+
+    def addr(lid):
+        db.expire_all()
+        return db.get(StorageLocation, lid).address
+
+    st, r = _post(client, "/location/rename", location_id=bay["l2"], position="2")
+    assert st == 200 and "M-01-2-2" in r["msg"], r
+    assert addr(bay["l2"]) == "M-01-2-2" and _bins(db, bay["l2"]) == [(bay["bt"], 1, None)]  # bins vão junto
+    _post(client, "/undo")
+    assert addr(bay["l2"]) == "M-01-2-1"
+    # com saldo: recusa (regra do cadastro)
+    st, r = _post(client, "/location/rename", location_id=bay["l1"], position="9")
+    assert st == 400 and "saldo" in r["msg"]
+    # conflito com outro endereço
+    st, r = _post(client, "/location/rename", location_id=bay["l2"], level="1")
+    assert st == 400 and addr(bay["l2"]) == "M-01-2-1"
+    # hierarquia estrita
+    st, r = _post(client, "/location/rename", location_id=bay["l2"], position="", compartment="X")
+    assert st == 400 and "hierarquia" in r["msg"]
+    # muda de estante: as bins em outro nível da estante antiga voltam para o nível do endereço
+    _post(client, "/move", location_id=bay["l2"], type_id=bay["bt"], from_level="", to_location_id=bay["l2"],
+          to_level="3", qty=1)
+    st, r = _post(client, "/location/rename", location_id=bay["l2"], bay="02")
+    assert st == 200 and "voltaram" in r["msg"], r
+    assert addr(bay["l2"]) == "M-02-2-1" and _bins(db, bay["l2"]) == [(bay["bt"], 1, None)]
+    _post(client, "/undo")
+    assert addr(bay["l2"]) == "M-01-2-1" and _bins(db, bay["l2"]) == [(bay["bt"], 1, bay["lv"]["3"])]
+    data = client.get(f"/layout/data?branch_id={bay['b']}&warehouse_id=none").json()
+    leaf = next(lv for lv in data["aisles"][0]["children"][0]["children"] if lv["code"] == "2")["children"][0]["leaf"]
+    assert leaf["raw"] == ["M", "01", "2", "1", ""]  # segmentos do cadastro para o painel

@@ -551,8 +551,10 @@ cadastro do endereço e da capacidade dos níveis, direto no desenho, gravadas n
 rotas `/layout/edit/*`):
 
 - **Clique num endereço**: painel ao lado com as bins por tipo e por nível — **+ / −**, **↑ / ↓** (leva 1 bin para o
-  nível de cima ou de baixo da estante), **Pôr bins** (tipo, nível e quantidade), **Excluir endereço** (só sem saldo)
-  e o link para o cadastro;
+  nível de cima ou de baixo da estante), **Pôr bins** (tipo, nível e quantidade), **Código do endereço** (corredor,
+  estante, nível, posição e compartimento — **Renomear** com as regras do cadastro: hierarquia, até 20 caracteres, sem
+  conflito e sem saldo; mudando de estante, as bins que estavam em outros níveis da estante antiga voltam para o nível
+  do endereço), **Excluir endereço** (só sem saldo) e o link para o cadastro;
 - **Clique num nível** (área vazia do nível): uso, capacidade por tipo (limite manual; vazio volta à calculada pela
   estrutura), vão, observação, **Excluir nível** (só sem bins de outros endereços);
 - **Arrastar** um endereço (as bins do nível dele) ou um bloco de bins em outro nível para **outro nível da mesma

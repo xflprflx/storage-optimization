@@ -109,6 +109,7 @@ class LeafData:
     items: list = field(default_factory=list)  # [(sku, name, qty, uvol_l, uweight)]
     mark: str = ""  # pré-visualização do lote: "new" ou o motivo do conflito
     generic: bool = False  # endereço genérico: as bins não ficam no próprio nível
+    raw: tuple = ()  # (corredor, estante, nível, posição, compartimento) como estão no cadastro (edição do código)
 
 
 # Pré-visualizações do cadastro em lote (em memória): token -> dados do lote
@@ -168,7 +169,8 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
         if preview and r.id in preview["removed"]:
             continue
         leaves[r.id] = LeafData(r.id, r.address, segments((r.aisle, r.bay, r.level, r.position, r.compartment)),
-                                bool(r.is_occupied), generic=bool(r.is_generic))
+                                bool(r.is_occupied), generic=bool(r.is_generic),
+                                raw=(r.aisle, r.bay or "", r.level or "", r.position or "", r.compartment or ""))
     ids = list(leaves)
 
     # Tipos de bin (todos, para legenda e cores estáveis)
@@ -385,7 +387,7 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
             "fill_vol": None if fill_vol is None else round(fill_vol, 1),
             "fill_w": None if fill_w is None else round(fill_w, 1),
             "fill_partial": not (vol_complete and w_complete),
-            "cap_vol": round(cap_vol, 2), "used_vol": round(used_vol, 2), "mark": leaf.mark,
+            "cap_vol": round(cap_vol, 2), "used_vol": round(used_vol, 2), "mark": leaf.mark, "raw": list(leaf.raw),
         }
 
     def level_json(key: tuple, reserved: bool) -> dict:

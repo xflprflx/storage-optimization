@@ -349,6 +349,67 @@ def delete_location(db: Session, loc_id) -> tuple[str, str]:
     return _("Endereço {address} excluído.", address=address), "success"
 
 
+SEG_KEYS = ("aisle", "bay", "level", "position", "compartment")
+
+
+def rename_location(db: Session, loc_id, fields: dict) -> tuple[str, str]:
+    """Muda o código do endereço (corredor, estante, nível, posição, compartimento), com as regras do cadastro:
+    hierarquia (um segmento só com o anterior preenchido), até 20 caracteres, sem conflito com outro endereço e sem
+    saldo no endereço. O endereço continua o mesmo registro (bins, conteúdo e política de estoque vão junto). Mudou de
+    estante: as bins que ele tinha em outros níveis da estante antiga voltam para o nível dele."""
+    from sqlalchemy import exists
+
+    from models import LocationBin, StockItem
+    from services.addressing import build_address, check_location_conflict, normalize_code
+
+    loc = _loc(db, loc_id)
+    if loc is None:
+        return _("Endereço não encontrado."), "danger"
+    new = {k: normalize_code((fields or {}).get(k, getattr(loc, k) or "")) for k in SEG_KEYS}
+    if not new["aisle"]:
+        return _("Corredor é obrigatório."), "danger"
+    names = {"aisle": _("Corredor"), "bay": _("Estante"), "level": _("Nível"), "position": _("Posição"),
+             "compartment": _("Compartimento")}
+    for prev, cur in zip(SEG_KEYS, SEG_KEYS[1:]):
+        if new[cur] and not new[prev]:
+            return _("{cur} exige {prev} preenchido (hierarquia estrita).", cur=names[cur], prev=names[prev]), "danger"
+    if any(len(v) > 20 for v in new.values()):
+        return _("Máximo de 20 caracteres por segmento."), "danger"
+    if all(new[k] == (getattr(loc, k) or "") for k in SEG_KEYS):
+        return _("Nada mudou."), "info"
+    if db.scalar(select(exists().where(StockItem.location_id == loc.id, StockItem.quantity > 0))):
+        return _("Endereço com saldo não pode ter o código alterado. Transfira o saldo antes."), "danger"
+    conflict = check_location_conflict(db, loc.branch_id, loc.warehouse_id, tuple(new[k] for k in SEG_KEYS),
+                                       exclude_id=loc.id)
+    if conflict:
+        return conflict, "danger"
+    old_bay, old_addr = bay_of(loc), loc.address
+    new_bay = (loc.branch_id, loc.warehouse_id, new["aisle"], new["bay"])
+    snap = snapshot(db, {old_bay, new_bay})
+    keys = _keys_of(db, loc)
+    back = 0
+    if new_bay != old_bay:  # bins em outros níveis da estante antiga: voltam para o nível do endereço
+        for lb in db.scalars(select(LocationBin).where(LocationBin.location_id == loc.id,
+                                                       LocationBin.shelf_level_id.is_not(None))):
+            lb.shelf_level_id = None
+            back += lb.quantity
+    for k in SEG_KEYS:
+        setattr(loc, k, new[k])
+    loc.address = build_address(*(new[k] for k in SEG_KEYS))
+    db.flush()
+    if back:  # juntou linhas do mesmo tipo no próprio nível: regrava as bins
+        _set_bins(db, loc, _rows(db, loc.id))
+    keys |= _keys_of(db, loc)
+    lbl = _("endereço {old} renomeado para {new}", old=old_addr, new=loc.address)
+    msg = _("Endereço {old} agora é {new}.", old=old_addr, new=loc.address)
+    if back:
+        msg += " " + _("{n} bin(s) que estavam em outros níveis da estante antiga voltaram para o nível do endereço.", n=back)
+    res = _finish(db, keys, msg)
+    _push(lbl, snap)
+    db.commit()
+    return res
+
+
 def update_level(db: Session, sl_id, caps: dict, height, notes: Optional[str]) -> tuple[str, str]:
     """Capacidade por tipo (limite manual; vazio/0 = sem limite manual), vão e observação de um nível."""
     from decimal import Decimal

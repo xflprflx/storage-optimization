@@ -47,6 +47,13 @@ async def edit_location_delete(request: Request, db: Session = Depends(get_db)):
     return _out(map_edit.delete_location(db, d.get("location_id")))
 
 
+@router.post("/location/rename")
+async def edit_location_rename(request: Request, db: Session = Depends(get_db)):
+    d = await _body(request)
+    fields = {k: d.get(k) for k in map_edit.SEG_KEYS if k in d}
+    return _out(map_edit.rename_location(db, d.get("location_id"), fields))
+
+
 @router.post("/level")
 async def edit_level(request: Request, db: Session = Depends(get_db)):
     d = await _body(request)

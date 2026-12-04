@@ -633,6 +633,7 @@
           <button class="btn btn-sm btn-outline-primary py-0 px-1 nk-b" data-act="down" ${dn ? '' : 'disabled'} title="${dn ? _t('Levar 1 bin para o nível {l}', { l: esc(dn) }) : _t('Não há nível abaixo')}"><i class="bi bi-arrow-down"></i></button></td></tr>`;
     }).join('');
     const items = lf.items.length ? _t('{n} SKU(s) no endereço', { n: lf.n_items || lf.items.length }) : _t('sem saldo');
+    const stocked = lf.items.some(it => it.qty != null && it.qty > 0);
     openPanel(`<i class="bi bi-box-seam"></i> <span class="mono">${esc(lf.address)}</span>`,
       `<div class="mb-2"><span class="badge ${lf.occupied ? 'text-bg-warning' : 'text-bg-light border'}">${lf.occupied ? _t('Ocupado') : _t('Livre')}</span> <span class="text-muted">${items}</span></div>
        <table class="table table-sm mb-2"><tbody>${body || `<tr><td class="text-muted">${_t('Sem bins.')}</td></tr>`}</tbody></table>
@@ -641,6 +642,11 @@
            <select class="form-select form-select-sm" style="max-width:90px" id="nkAddLvl" title="${_t('Nível onde as bins ficam')}">${codes.map(c => `<option ${c === own ? 'selected' : ''}>${esc(c)}</option>`).join('') || `<option>${esc(own)}</option>`}</select>
            <input class="form-control form-control-sm text-end" style="max-width:60px" id="nkAddQty" type="number" min="1" value="1">
            <button class="btn btn-sm btn-accent" id="nkAddBtn">${_t('Pôr')}</button></div></div>
+       <div class="border rounded p-2 mb-2"><div class="fw-semibold mb-1">${_t('Código do endereço')}</div>
+         <div class="d-flex gap-1">${['aisle', 'bay', 'level', 'position', 'compartment'].map((k, i) => `<input class="form-control form-control-sm mono text-uppercase px-1 nk-seg" id="nkSeg_${k}" data-k="${k}" maxlength="20" value="${esc((lf.raw || [])[i] || '')}" title="${[_t('Corredor'), _t('Estante'), _t('Nível'), _t('Posição'), _t('Compartimento')][i]}" placeholder="${[_t('Corredor'), _t('Estante'), _t('Nível'), _t('Posição'), _t('Compartimento')][i].slice(0, 4)}" ${stocked ? 'disabled' : ''}>`).join('')}</div>
+         <div class="d-flex align-items-center gap-2 mt-1"><span class="text-muted">→ <b class="mono" id="nkSegPrev">${esc(lf.address)}</b></span>
+           <button class="btn btn-sm btn-outline-primary ms-auto" id="nkRename" disabled><i class="bi bi-pencil"></i> ${_t('Renomear')}</button></div>
+         ${stocked ? `<div class="text-muted mt-1" style="font-size:.72rem">${_t('Endereço com saldo: o código só muda depois de transferir o saldo (mesma regra do cadastro).')}</div>` : ''}</div>
        <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/locations/${lf.id}/edit" target="_blank"><i class="bi bi-box-arrow-up-right"></i> ${_t('Abrir cadastro')}</a>
          <button class="btn btn-sm btn-outline-danger ms-auto" id="nkDelLoc" ${lf.occupied ? 'disabled title="' + _t('Endereço ocupado: não pode ser excluído') + '"' : ''}><i class="bi bi-trash"></i> ${_t('Excluir endereço')}</button></div>
        <div class="text-muted mt-2" style="font-size:.72rem">${_t('Dica: arraste o endereço (ou as bins dele em outro nível) para outro nível da estante ou para outro endereço.')}</div>`);
@@ -650,6 +656,15 @@
       if (act === 'plus' || act === 'minus') api('/bins', { location_id: lf.id, type_id: r.type, level: lvlParam(r.level), delta: act === 'plus' ? 1 : -1 });
       else api('/move', { location_id: lf.id, type_id: r.type, from_level: lvlParam(r.level), to_location_id: lf.id, to_level: step(r.level, act === 'up' ? 1 : -1), qty: 1 });
     }));
+    const segs = () => Object.fromEntries([...$('nkPanelBody').querySelectorAll('.nk-seg')].map(i => [i.dataset.k, i.value.trim().toUpperCase()]));
+    $('nkPanelBody').querySelectorAll('.nk-seg').forEach(inp => inp.addEventListener('input', () => {
+      const v = segs(), parts = ['aisle', 'bay', 'level', 'position', 'compartment'].map(k => v[k]);
+      while (parts.length && !parts[parts.length - 1]) parts.pop();
+      const addr = parts.join('-');
+      $('nkSegPrev').textContent = addr || '—';
+      $('nkRename').disabled = !addr || addr === lf.address && parts.join('|') === (lf.raw || []).filter(Boolean).join('|');
+    }));
+    $('nkRename').addEventListener('click', () => api('/location/rename', { location_id: lf.id, ...segs() }));
     $('nkAddBtn').addEventListener('click', () => api('/bins', { location_id: lf.id, type_id: $('nkAddType').value, level: lvlParam($('nkAddLvl').value), delta: Math.max(1, +$('nkAddQty').value || 1) }));
     $('nkDelLoc').addEventListener('click', () => { if (confirm(_t('Excluir o endereço {a}? Dá para desfazer.', { a: lf.address }))) { closePanel(); state.sel.delete(String(lf.id)); api('/location/delete', { location_id: lf.id }); } });
   }

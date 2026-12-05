@@ -32,6 +32,7 @@ from routers import (
     bin_types,
     branches,
     bulk,
+    companies,
     dashboard,
     imports,
     layout,
@@ -72,13 +73,15 @@ async def lifespan(_app: FastAPI):
     from database import SessionLocal as _SL
     from services.auth import ensure_admin
 
+    from services import tenancy
+
     with _SL() as db:  # primeiro uso: cria o administrador
         ensure_admin(db)
     try:  # projetos de exemplo antigos: pedidos com a data (simulação de um dia inteiro)
         from database import SessionLocal
         from services.site_examples import refresh_example_orders
 
-        with SessionLocal() as db:
+        with SessionLocal() as db, tenancy.system():  # todas as empresas
             names = refresh_example_orders(db)
         if names:
             log.info("Pedidos reimportados com data nos projetos de exemplo: %s", ", ".join(names))
@@ -180,6 +183,7 @@ class AuthMiddleware:
 
     PUBLIC = ("/login", "/static/", "/i18n/", "/lang/", "/units/", "/favicon.ico")
     FIRST_ALLOWED = ("/account", "/logout")
+    NO_COMPANY_ALLOWED = ("/account", "/logout", "/companies")
 
     def __init__(self, inner):
         self.inner = inner
@@ -221,10 +225,18 @@ class AuthMiddleware:
             return await RedirectResponse(target, status_code=303)(scope, receive, send)
         if user["must_change"] and not path.startswith(self.FIRST_ALLOWED):
             return await RedirectResponse("/account?first=1", status_code=303)(scope, receive, send)
+        if user["company_id"] is None and not path.startswith(self.NO_COMPANY_ALLOWED):
+            # sem acesso a nenhuma empresa ativa: só a conta (e, para o superadmin, o cadastro de empresas)
+            target = "/companies" if user["is_superadmin"] else "/account?nocompany=1"
+            return await RedirectResponse(target, status_code=303)(scope, receive, send)
+        from services import tenancy
+
         t = auth.set_current(user)
+        tc = tenancy.set_company(user["company_id"])  # filtro automático: só os dados da empresa da sessão
         try:
             return await self.inner(scope, receive, send)
         finally:
+            tenancy.reset(tc)
             auth.reset_current(t)
 
 
@@ -287,7 +299,7 @@ def field_help_catalog():
     rules = [{**r, "t": i18n.lookup(r["t"]), "d": i18n.units_in_text(i18n.lookup(r["d"]))} for r in RULES]
     return JSONResponse(rules, headers={"Cache-Control": "public, max-age=3600"})
 
-for r in (auth_routes, appearance, users, dashboard, onboarding, insights, occupancy, map_edit, layout, runs, site, optimization, packing, branches, warehouses, locations, levels, bin_types, structure_kinds, structures, lock_reasons, packaging_models, packagings_bulk, product_packagings, products, stock, imports, bulk, settings, simulator, api):
+for r in (auth_routes, appearance, users, companies, dashboard, onboarding, insights, occupancy, map_edit, layout, runs, site, optimization, packing, branches, warehouses, locations, levels, bin_types, structure_kinds, structures, lock_reasons, packaging_models, packagings_bulk, product_packagings, products, stock, imports, bulk, settings, simulator, api):
     app.include_router(r.router)
 
 

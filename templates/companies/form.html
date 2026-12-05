@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Empresa") }} {{ company.name }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-building"></i> {{ company.name }}</h1>
+  <a href="/companies" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar") }}</a>
+</div>
+<div class="card mb-3" style="max-width: 560px"><div class="card-body">
+  <form method="post" action="/companies/{{ company.id }}/edit" autocomplete="off">
+    <label class="form-label small mb-0" for="c_name">{{ _("Nome da empresa") }}</label>
+    <input class="form-control mb-2" name="name" id="c_name" value="{{ company.name }}" maxlength="150" required>
+    <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="active" value="1" id="c_active" {% if company.active %}checked{% endif %}>
+      <label class="form-check-label small" for="c_active">{{ _("Ativa (os usuários conseguem entrar nela)") }}</label></div>
+    <button class="btn btn-accent"><i class="bi bi-check-lg"></i> {{ _("Salvar") }}</button>
+  </form>
+</div></div>
+<h2 class="h5">{{ _("Usuários com acesso") }}</h2>
+<div class="card mb-3">
+  <div class="table-responsive">
+    <table class="table table-sm mb-0 align-middle" data-no-resize>
+      <thead><tr><th>{{ _("Usuário") }}</th><th>{{ _("Nome") }}</th><th>{{ _("Perfil nesta empresa") }}</th><th></th></tr></thead>
+      <tbody>
+      {% for u, m in members %}
+        <tr class="{{ 'text-muted' if not u.active }}">
+          <td class="mono">{{ u.username }}{% if u.is_superadmin %} <span class="badge text-bg-dark">{{ _("superadmin") }}</span>{% endif %}</td>
+          <td>{{ u.name }}</td>
+          <td><form method="post" action="/companies/{{ company.id }}/members/{{ u.id }}/admin" class="d-inline">
+            <input type="hidden" name="is_admin" value="{{ '' if m.is_admin else '1' }}">
+            {% if m.is_admin %}<span class="badge text-bg-primary">{{ _("administrador") }}</span>{% else %}{{ _("usuário") }}{% endif %}
+            <button class="btn btn-sm btn-link py-0">{{ _("tornar usuário") if m.is_admin else _("tornar administrador") }}</button></form></td>
+          <td class="text-end"><form method="post" action="/companies/{{ company.id }}/members/{{ u.id }}/remove" class="d-inline" onsubmit="return confirm(_t('Tirar o acesso deste usuário a esta empresa?'));">
+            <button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-lg"></i> {{ _("Tirar acesso") }}</button></form></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="text-muted small">{{ _("Nenhum usuário ainda.") }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% if others %}
+<div class="card" style="max-width: 560px"><div class="card-body">
+  <form method="post" action="/companies/{{ company.id }}/members" class="d-flex flex-wrap gap-2 align-items-end">
+    <div class="flex-grow-1">
+      <label class="form-label small mb-0" for="m_user">{{ _("Dar acesso a um usuário existente") }}</label>
+      <select class="form-select" name="user_id" id="m_user">{% for u in others %}<option value="{{ u.id }}">{{ u.username }}{% if u.name %} — {{ u.name }}{% endif %}</option>{% endfor %}</select>
+    </div>
+    <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_admin" value="1" id="m_admin">
+      <label class="form-check-label small" for="m_admin">{{ _("Administrador") }}</label></div>
+    <button class="btn btn-accent"><i class="bi bi-plus-lg"></i> {{ _("Dar acesso") }}</button>
+  </form>
+</div></div>
+{% endif %}
+<div class="form-text mt-2">{{ _("Para criar um usuário novo nesta empresa, troque para ela no menu do usuário e use a tela Usuários.") }}</div>
+{% endblock %}

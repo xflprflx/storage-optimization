@@ -12,18 +12,22 @@
     <label class="form-label small mb-0" for="u_username">{{ _("Usuário (login)") }}</label>
     <input class="form-control mb-2" name="username" id="u_username" value="{{ data.get('username', '') }}" maxlength="60" autocapitalize="none" required>
     {% endif %}
+    {% if owns %}
     <label class="form-label small mb-0" for="u_name">{{ _("Nome") }}</label>
     <input class="form-control mb-2" name="name" id="u_name" value="{{ data.get('name', '') }}" maxlength="150">
     <label class="form-label small mb-0" for="u_password">{{ _("Senha provisória") if user else _("Senha") }}</label>
     <input class="form-control mb-1" type="password" name="password" id="u_password" autocomplete="new-password" minlength="8" {% if not user %}required{% endif %}>
     <div class="form-text mb-2">{{ _("Deixe em branco para manter a senha atual. A senha redefinida é provisória: o usuário troca no próximo acesso.") if user else _("Pelo menos 8 caracteres.") }}</div>
+    {% else %}
+    <div class="alert alert-light border small"><i class="bi bi-info-circle"></i> {{ _("Este usuário também acessa outras empresas: nome, senha e situação só podem ser alterados pelo superadmin. Aqui você define se ele administra esta empresa.") }}</div>
+    {% endif %}
     {% if not user %}
     <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="must_change" value="1" id="u_must" checked>
       <label class="form-check-label small" for="u_must">{{ _("Pedir para trocar a senha no primeiro acesso") }}</label></div>
     {% endif %}
     <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_admin" value="1" id="u_admin" {% if data.get('is_admin') %}checked{% endif %}>
-      <label class="form-check-label small" for="u_admin">{{ _("Administrador (gerencia usuários)") }}</label></div>
-    {% if user %}
+      <label class="form-check-label small" for="u_admin">{{ _("Administrador desta empresa (gerencia usuários e configurações)") }}</label></div>
+    {% if user and owns %}
     <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="active" value="1" id="u_active" {% if data.get('active') %}checked{% endif %}>
       <label class="form-check-label small" for="u_active">{{ _("Ativo (pode entrar no sistema)") }}</label></div>
     {% endif %}

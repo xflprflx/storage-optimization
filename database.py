@@ -308,21 +308,23 @@ def _new_id(res):
     return res.lastrowid if IS_SQLITE else res.scalar()
 
 
-def _auto_model(conn, h, w, ln) -> Optional[int]:
+def _auto_model(conn, h, w, ln, cid=None) -> Optional[int]:
     """Modelo de embalagem com essas medidas (valores gravados, escala 10⁴): o existente ou um novo "EMB-AxLxC"."""
     from sqlalchemy import text
 
     if not (h and w and ln):
         return None
-    row = conn.execute(text("SELECT id FROM packaging_models WHERE height = :h AND width = :w AND length = :l "
-                            "ORDER BY id LIMIT 1"), {"h": h, "w": w, "l": ln}).first()
+    same = " AND company_id = :c" if cid is not None else ""  # banco já multiempresa: modelos da mesma empresa
+    row = conn.execute(text("SELECT id FROM packaging_models WHERE height = :h AND width = :w AND length = :l"
+                            + same + " ORDER BY id LIMIT 1"), {"h": h, "w": w, "l": ln, "c": cid}).first()
     if row:
         return row[0]
     fmt = lambda v: f"{v / 10000:g}".replace(".", ",")  # noqa: E731
     code = f"EMB-{fmt(h)}X{fmt(w)}X{fmt(ln)}"[:30]
-    res = conn.execute(text("INSERT INTO packaging_models (code, name, height, width, length, notes, created_at, "
-                            "updated_at) VALUES (:c, :n, :h, :w, :l, '', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)" + _RETURNING),
-                       {"c": code, "n": f"Caixa {fmt(h)} × {fmt(w)} × {fmt(ln)}", "h": h, "w": w, "l": ln})
+    cc, cv = (", company_id", ", :cid") if cid is not None else ("", "")
+    res = conn.execute(text(f"INSERT INTO packaging_models (code, name, height, width, length, notes{cc}, created_at, "
+                            f"updated_at) VALUES (:c, :n, :h, :w, :l, ''{cv}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)" + _RETURNING),
+                       {"c": code, "n": f"Caixa {fmt(h)} × {fmt(w)} × {fmt(ln)}", "h": h, "w": w, "l": ln, "cid": cid})
     return _new_id(res)
 
 
@@ -335,47 +337,147 @@ def _migrate_product_cases(conn) -> None:
     from sqlalchemy import inspect, text
 
     insp = inspect(conn)
-    branches = [r[0] for r in conn.execute(text("SELECT id FROM branches"))]
+    multi = "company_id" in {c["name"] for c in insp.get_columns("products")}  # banco já multiempresa
+    branches = conn.execute(text("SELECT id, " + ("company_id" if multi else "NULL") + " FROM branches")).all()
 
-    def enable_all(kid):
-        for bid in branches:
+    def enable_all(kid, cid=None):
+        for bid, bc in branches:
+            if bc != cid:
+                continue
             conn.execute(text(("INSERT OR IGNORE INTO packaging_branches (packaging_id, branch_id) VALUES (:k, :b)" if IS_SQLITE else
                                "INSERT INTO packaging_branches (packaging_id, branch_id) VALUES (:k, :b) ON CONFLICT DO NOTHING")),
                          {"k": kid, "b": bid})
     pcols = {c["name"] for c in insp.get_columns("products")}
     if "case_qty" in pcols:
         rows = conn.execute(text(
-            "SELECT p.id, p.case_qty, p.case_model_id, p.case_height, p.case_width, p.case_length, p.case_weight, "
+            "SELECT " + ("p.company_id" if multi else "NULL") + ", p.id, p.case_qty, p.case_model_id, p.case_height, p.case_width, p.case_length, p.case_weight, "
             "p.pallet_type_id, p.pallet_layer, p.pallet_layers FROM products p WHERE p.case_qty IS NOT NULL AND NOT "
             "EXISTS (SELECT 1 FROM product_packagings k WHERE k.product_id = p.id)")).all()
-        for pid, qty, mid, h, w, ln, wt, pal, lay, lays in rows:
-            mid = mid or _auto_model(conn, h, w, ln)
+        cc, cv = (", company_id", ", :cid") if multi else ("", "")
+        for cid, pid, qty, mid, h, w, ln, wt, pal, lay, lays in rows:
+            mid = mid or _auto_model(conn, h, w, ln, cid)
             code = conn.execute(text("SELECT code FROM packaging_models WHERE id = :m"), {"m": mid}).scalar() if mid else ""
             res = conn.execute(text(
-                "INSERT INTO product_packagings (product_id, name, inner_qty, model_id, weight, sort, created_at, "
-                "updated_at) VALUES (:p, :n, :q, :m, :wt, 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)" + _RETURNING),
-                {"p": pid, "n": (code or "Caixa")[:40], "q": qty, "m": mid, "wt": wt})
+                f"INSERT INTO product_packagings (product_id, name, inner_qty, model_id, weight, sort{cc}, created_at, "
+                f"updated_at) VALUES (:p, :n, :q, :m, :wt, 1{cv}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)" + _RETURNING),
+                {"p": pid, "n": (code or "Caixa")[:40], "q": qty, "m": mid, "wt": wt, "cid": cid})
             kid = _new_id(res)
-            enable_all(kid)
+            enable_all(kid, cid)
             if pal:
                 conn.execute(text(
-                    "INSERT INTO packaging_pallets (packaging_id, pallet_type_id, layer, layers, created_at, updated_at) "
-                    "VALUES (:k, :t, :a, :b, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"),
-                    {"k": kid, "t": pal, "a": lay, "b": lays})
+                    f"INSERT INTO packaging_pallets (packaging_id, pallet_type_id, layer, layers{cc}, created_at, "
+                    f"updated_at) VALUES (:k, :t, :a, :b{cv}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)"),
+                    {"k": kid, "t": pal, "a": lay, "b": lays, "cid": cid})
             conn.execute(text("UPDATE products SET case_qty = NULL WHERE id = :p"), {"p": pid})
     kcols = {c["name"] for c in insp.get_columns("product_packagings")}
     if "height" in kcols:
-        for kid, mid, h, w, ln in conn.execute(text(
-                "SELECT id, model_id, height, width, length FROM product_packagings")).all():
+        for kid, mid, h, w, ln, cid in conn.execute(text(
+                "SELECT id, model_id, height, width, length, " + ("company_id" if multi else "NULL")
+                + " FROM product_packagings")).all():
             if not mid:
                 conn.execute(text("UPDATE product_packagings SET model_id = :m WHERE id = :k"),
-                             {"m": _auto_model(conn, h, w, ln), "k": kid})
+                             {"m": _auto_model(conn, h, w, ln, cid), "k": kid})
     if "enabled" in kcols:
-        for (kid,) in conn.execute(text("SELECT id FROM product_packagings WHERE enabled = TRUE")).all():
-            enable_all(kid)
+        for kid, cid in conn.execute(text("SELECT id, " + ("company_id" if multi else "NULL")
+                                          + " FROM product_packagings WHERE enabled = TRUE")).all():
+            enable_all(kid, cid)
     for col in ("height", "width", "length", "enabled", "is_default"):
         if col in kcols:
             conn.execute(text(f"ALTER TABLE product_packagings DROP COLUMN {col}"))
+
+
+DEFAULT_COMPANY = "Minha empresa"
+# códigos únicos por empresa (versões anteriores: únicos no sistema todo)
+_PER_COMPANY_UNIQUE = {"branches": "code", "warehouses": "code", "bin_types": "code", "packaging_models": "code",
+                       "products": "sku", "structure_pieces": "code", "structure_types": "code",
+                       "structure_kinds": "name", "lock_reasons": "name"}
+
+
+def _sqlite_rebuild(table) -> None:
+    """SQLite não remove restrição UNIQUE nem troca a chave primária: recria a tabela no formato atual copiando os
+    dados (com as chaves estrangeiras desligadas, como manda a documentação do SQLite)."""
+    import re as _re
+
+    from sqlalchemy import inspect
+    from sqlalchemy.schema import CreateTable
+
+    name, tmp = table.name, f"{table.name}__mc"
+    with engine.connect() as conn:
+        conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        conn.commit()
+        old = {c["name"] for c in inspect(conn).get_columns(name)}
+        cols = ", ".join(f'"{c.name}"' for c in table.columns if c.name in old)
+        ddl = str(CreateTable(table).compile(engine))  # o formato atual, com outro nome
+        conn.exec_driver_sql(_re.sub(r'^\s*CREATE TABLE "?' + name + r'"? \(', f'CREATE TABLE "{tmp}" (', ddl, count=1))
+        conn.exec_driver_sql(f'INSERT INTO "{tmp}" ({cols}) SELECT {cols} FROM "{name}"')
+        conn.exec_driver_sql(f'DROP TABLE "{name}"')
+        conn.exec_driver_sql(f'ALTER TABLE "{tmp}" RENAME TO "{name}"')
+        conn.commit()
+        conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+        conn.commit()
+
+
+def _migrate_multicompany() -> None:
+    """Multiempresa. Banco de versão anterior: os dados ficam na primeira empresa ("Minha empresa"), os códigos
+    passam a ser únicos por empresa e cada usuário ganha acesso a ela (os administradores viram superadmin, que
+    cria empresas). Banco novo: só cria a primeira empresa."""
+    from sqlalchemy import inspect, text
+
+    from models import TenantMixin
+    from services.tenancy import _tenant_tables
+
+    tenant = sorted(_tenant_tables(TenantMixin), key=lambda t: t.name)
+    with engine.begin() as conn:
+        first = conn.execute(text("SELECT MIN(id) FROM companies")).scalar()
+        if first is None:
+            first = _new_id(conn.execute(text(
+                "INSERT INTO companies (name, active, created_at, updated_at) "
+                "VALUES (:n, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)" + _RETURNING), {"n": DEFAULT_COMPANY}))
+        insp = inspect(conn)
+        fk = "" if IS_SQLITE else " REFERENCES companies(id) ON DELETE CASCADE"
+        for t in tenant:
+            if "company_id" not in {c["name"] for c in insp.get_columns(t.name)}:
+                conn.execute(text(f'ALTER TABLE "{t.name}" ADD COLUMN company_id INTEGER NOT NULL DEFAULT {int(first)}{fk}'))
+                if not IS_SQLITE:  # daqui em diante a empresa vem sempre do sistema
+                    conn.execute(text(f'ALTER TABLE "{t.name}" ALTER COLUMN company_id DROP DEFAULT'))
+        ucols = {c["name"] for c in insp.get_columns("users")}
+        if "is_superadmin" not in ucols:
+            conn.execute(text("ALTER TABLE users ADD COLUMN is_superadmin BOOLEAN NOT NULL DEFAULT FALSE"))
+            conn.execute(text("UPDATE users SET is_superadmin = is_admin"))
+        if "company_id" not in {c["name"] for c in insp.get_columns("user_sessions")}:
+            conn.execute(text("ALTER TABLE user_sessions ADD COLUMN company_id INTEGER"
+                              + ("" if IS_SQLITE else " REFERENCES companies(id) ON DELETE SET NULL")))
+        # usuários sem empresa (versão anterior): acesso à primeira; administrador do sistema = administrador dela
+        conn.execute(text("INSERT INTO user_companies (user_id, company_id, is_admin, created_at, updated_at) "
+                          "SELECT id, :c, is_admin, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP FROM users u WHERE NOT EXISTS "
+                          "(SELECT 1 FROM user_companies x WHERE x.user_id = u.id)"), {"c": first})
+        # unicidade antiga (no sistema todo) sai; a por empresa entra abaixo
+        rebuild = []
+        for t, col in _PER_COMPANY_UNIQUE.items():
+            for idx in insp.get_indexes(t):  # (no PostgreSQL, o índice de uma restrição sai com a restrição)
+                if idx.get("unique") and idx.get("column_names") == [col] and not idx.get("duplicates_constraint"):
+                    conn.execute(text(f'DROP INDEX IF EXISTS "{idx["name"]}"'))
+            for uc in insp.get_unique_constraints(t):
+                if uc.get("column_names") == [col]:
+                    if IS_SQLITE:
+                        rebuild.append(t)
+                    else:
+                        conn.execute(text(f'ALTER TABLE "{t}" DROP CONSTRAINT "{uc["name"]}"'))
+        pk = insp.get_pk_constraint("app_settings")
+        if "company_id" not in (pk.get("constrained_columns") or []):
+            if IS_SQLITE:
+                rebuild.append("app_settings")
+            else:
+                conn.execute(text(f'ALTER TABLE app_settings DROP CONSTRAINT "{pk["name"]}"'))
+                conn.execute(text("ALTER TABLE app_settings ADD PRIMARY KEY (company_id, key)"))
+    for name in dict.fromkeys(rebuild):
+        _sqlite_rebuild(Base.metadata.tables[name])
+    from sqlalchemy.schema import CreateIndex
+
+    with engine.begin() as conn:
+        for t in Base.metadata.sorted_tables:  # índices novos (create_all só cria os das tabelas novas)
+            for idx in t.indexes:
+                conn.execute(CreateIndex(idx, if_not_exists=True))
 
 
 def init_db() -> None:
@@ -395,18 +497,32 @@ def init_db() -> None:
     # O conceito de Vínculo Operacional foi removido: descarta a tabela de versões anteriores.
     with engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS product_warehouse_locations"))
-    # Garante a regra de ocupação também para dados gravados por versões anteriores.
-    from services.stock_service import refresh_occupancy
-
     with engine.begin() as conn:
         _migrate_stock_policies(conn)
-    with SessionLocal() as db:
+    _migrate_multicompany()
+    from sqlalchemy import select
+
+    from models import Company
+    from services import tenancy
+
+    with SessionLocal() as db, tenancy.system():
+        companies = db.scalars(select(Company.id).order_by(Company.id)).all()
+    for cid in companies:  # manutenção dos dados, empresa por empresa
+        with tenancy.use(cid):
+            init_company(db_session=None)
+
+
+def init_company(db_session=None) -> None:
+    """Rotinas de manutenção dos dados da empresa ativa (inicialização e empresa nova)."""
+    with (db_session or SessionLocal()) as db:
         from services.app_settings import load as load_settings
 
         load_settings(db)  # configurações (ordenação e equivalência dos endereços) antes de qualquer cálculo
         from services.structure_kinds import ensure_kinds
 
         ensure_kinds(db)  # tipos de estrutura e peças padrão; estruturas antigas ligadas ao tipo pelo nome
+        from services.stock_service import refresh_occupancy
+
         refresh_occupancy(db, None)
         from services.stock_service import sync_default_locations
 

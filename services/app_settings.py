@@ -34,33 +34,64 @@ SIM_CAMERAS = ("follow", "fp", "top", "free")
 # limites de cada valor da simulação (mínimo, máximo)
 SIM_LIMITS = {"sim_v": (0.2, 3.0), "sim_stop": (0.0, 600.0), "sim_piece": (0.0, 600.0), "sim_gold": (0.0, 600.0),
               "sim_gold_piece": (0.0, 600.0), "sim_batch": (2, 20), "sim_bwait": (0, 240)}
-_cache: dict[str, Any] = dict(DEFAULTS)
+_caches: dict[Any, dict[str, Any]] = {}  # por empresa (cada empresa tem as próprias configurações)
 _DIGITS = re.compile(r"\d+")
 
 
-def load(db) -> None:
+def _read(db) -> dict[str, Any]:
     from sqlalchemy import select
 
     from models import AppSetting
 
-    _cache.clear()
-    _cache.update(DEFAULTS)
+    out = dict(DEFAULTS)
     for s in db.scalars(select(AppSetting)):
         if s.key in DEFAULTS:
-            _cache[s.key] = (s.value or {}).get("v", DEFAULTS[s.key])
+            out[s.key] = (s.value or {}).get("v", DEFAULTS[s.key])
+    return out
+
+
+def _cfg() -> dict[str, Any]:
+    """Configurações da empresa ativa (lidas do banco na primeira vez; sem empresa: os padrões)."""
+    from services import tenancy
+
+    cid = tenancy.current()
+    c = _caches.get(cid)
+    if c is None:
+        if cid is None:
+            return DEFAULTS
+        from database import SessionLocal
+
+        with SessionLocal() as db:
+            c = _caches[cid] = _read(db)
+    return c
+
+
+def load(db) -> None:
+    """Relê as configurações da empresa ativa."""
+    from services import tenancy
+
+    cid = tenancy.current()
+    if cid is not None:
+        _caches[cid] = _read(db)
+
+
+def forget(company_id) -> None:
+    _caches.pop(company_id, None)
 
 
 def get(key: str) -> Any:
-    return _cache.get(key, DEFAULTS.get(key))
+    return _cfg().get(key, DEFAULTS.get(key))
 
 
 def save(db, values: dict) -> None:
+    from sqlalchemy import select
+
     from models import AppSetting
 
     for k, v in values.items():
         if k not in DEFAULTS:
             continue
-        row = db.get(AppSetting, k) or AppSetting(key=k)
+        row = db.scalar(select(AppSetting).where(AppSetting.key == k)) or AppSetting(key=k)
         row.value = {"v": v}
         db.add(row)
     db.commit()
@@ -90,7 +121,7 @@ def canon(code: str) -> str:
     """Código de um segmento (ou endereço) para comparar: maiúsculas e, com addr_zero_eq, os números sem zeros à
     esquerda ("07" -> "7", "C01" -> "C1")."""
     v = (code or "").strip().upper()
-    if _cache.get("addr_zero_eq"):
+    if _cfg().get("addr_zero_eq"):
         v = _DIGITS.sub(lambda m: str(int(m.group())), v)
     return v
 

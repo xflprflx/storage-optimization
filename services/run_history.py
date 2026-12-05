@@ -48,6 +48,7 @@ def data_fingerprint(db: Session) -> tuple:
 
     from database import sql_total as T
     from database import try_sql
+    from services import tenancy
 
     out = []
     for t, extra in (("stock_items", T("quantity")), ("location_bins", T("quantity")),
@@ -55,7 +56,7 @@ def data_fingerprint(db: Session) -> tuple:
                      ("level_capacities", T("max_bins")), ("shelf_levels", T("height_cm")),
                      ("storage_locations", "COUNT(*)"), ("stock_policies", f"{T('min_level')} + {T('max_level')}"),
                      ("pick_histories", T("LENGTH(data)"))):
-        res = try_sql(db, text(f"SELECT COUNT(*), {extra} FROM {t}"))
+        res = try_sql(db, text(f"SELECT COUNT(*), {extra} FROM {t} WHERE company_id = :c"), {"c": tenancy.current()})
         out.append(tuple(res.one()) if res is not None else ())
     return tuple(out)
 

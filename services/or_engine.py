@@ -838,14 +838,17 @@ def _fingerprint(db) -> tuple:
     from database import sql_total as T
     from database import try_sql
 
-    out = []
+    from services import tenancy
+
+    out = [tenancy.current()]
     for t, extra in (("stock_items", T("quantity")), ("location_bins", T("quantity")),
                      ("bin_contents", T("quantity")), ("bin_types", "COUNT(*)"), ("products", "COUNT(*)"),
                      ("level_capacities", T("max_bins")), ("shelf_levels", T("height_cm")),
                      ("storage_locations", "COUNT(*)")):
-        res = try_sql(db, text(f"SELECT COUNT(*), MAX(updated_at), {extra} FROM {t}"))
+        c = {"c": tenancy.current()}  # SQL textual: o filtro por empresa é explícito
+        res = try_sql(db, text(f"SELECT COUNT(*), MAX(updated_at), {extra} FROM {t} WHERE company_id = :c"), c)
         if res is None:
-            res = db.execute(text(f"SELECT COUNT(*), {extra} FROM {t}"))
+            res = db.execute(text(f"SELECT COUNT(*), {extra} FROM {t} WHERE company_id = :c"), c)
         out.append(tuple(res.one()))
     return tuple(out)
 

@@ -52,8 +52,14 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
   - `services/bay_locks.py`: set_locks.
   - `routers/levels.py`: tela "Capacidade dos níveis", equivalente em formulário.
 - Otimização: `services/recompose.py` (recomposição + undo via RecompositionLog), `services/pool_optimizer.py`, `services/slotting.py`, `services/run_store.py` (rodadas guardadas para Aplicar), `services/work_plan.py`, `services/rearrange.py`.
+- Multiempresa:
+  - `services/tenancy.py`: empresa ativa (ContextVar), filtro automático, `use()` e `system()`;
+  - `models/entities.py`: `TenantMixin`, `Company`, `UserCompany`;
+  - `routers/companies.py`: tela Empresas (superadmin) e `/company/switch` (o seletor do menu);
+  - `services/auth.py`: `companies_of`, `switch_company`, `company_admins`, `owns_account`;
+  - `database.py`: `_migrate_multicompany` e `init_company` (rotinas de manutenção, empresa por empresa).
 - `scripts/i18n_extract.py`: extrai as chaves para `locales/messages.json`; `--check` falha se faltar tradução.
-- `tests/`: pytest, 195 testes. `conftest.py` tem a fixture `client` logada como admin. `tests/test_map_edit.py` tem as fixtures `bay` e `stype`.
+- `tests/`: pytest, 208 testes. `conftest.py` tem a fixture `client` logada como admin, e os testes rodam como a empresa 1. `tests/test_map_edit.py` tem as fixtures `bay` e `stype`.
 
 ## 4. Comandos
 - Instalar/rodar: `./start.sh` (cria .venv; porta 8000) ou `python -m uvicorn main:app --port 8000`.
@@ -75,15 +81,17 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
   - Os scripts/DB usados ficavam no scratchpad da sessão, que pode ter sido apagado.
 
 ## 5. Estado atual
-- Branch `claude/exciting-goldberg-1jbtgb`. Última entrega: suporte opcional a PostgreSQL, com o SQLite ainda como padrão.
-- Docker: imagem testada com compose + Postgres (login, cookie `secure` atrás de proxy, telas, persistência após restart). A fonte CJK (apt) não foi testada aqui.
+- Branch `claude/exciting-goldberg-1jbtgb`. Os PRs xflprflx/storage-optimization#1 (Postgres, Docker e deploy) e xflprflx/storage-optimization#2 (segurança) já foram mesclados na `develop`, e o site está no ar em https://189-12-102-239.sslip.io.
+- Última entrega: **multiempresa** (opção B: uma instalação, várias empresas isoladas). Commitada na branch; ainda falta o PR para a `develop`.
 - Verificado:
-  - 195 testes passando no SQLite e no Postgres 16.
-  - Cenário com 192 endereços e 150 SKUs: 11 telas de resultado idênticas byte a byte nos dois bancos (Por endereço, Pool, slotting, rotas, busca, mapa e níveis).
-  - Modelo CP-SAT idêntico nos dois bancos com `PYTHONHASHSEED` fixo. A saída do motor OR já variava entre rodadas no próprio SQLite (multithread + limite de tempo).
-  - `nk_canon`/`nk_fold` comparados com o Python em 3 mil strings: só divergem em Unicode raro (ß, ligaduras, dígitos arábicos, ø/æ).
-- Não verificado: concorrência real com vários usuários no Postgres; migração de dados do `slotta.db` (o usuário disse que os dados não importam agora).
-- Não verificado (de antes): desfazer com vários usuários simultâneos editando a mesma estante.
+  - 208 testes passando no SQLite e no Postgres 16, incluindo `tests/test_multicompany.py`. Esse teste abre 24 telas como a outra empresa e confere que o marcador da empresa 1 não aparece; cobre também ids de outra empresa, o mesmo SKU nas duas, configurações por empresa, o seletor e o administrador de empresa sem acesso à conta de quem está em várias.
+  - Migração de um banco da versão anterior (criado com o código do commit cae3cb7), no SQLite e no Postgres:
+    - os dados ficam na "Minha empresa" e os usuários ganham acesso a ela;
+    - a unicidade passa a ser por empresa (o mesmo código numa 2ª empresa entra, o repetido na mesma empresa é recusado);
+    - o `foreign_key_check` do SQLite fica limpo;
+    - rodar duas vezes não muda nada.
+- Antes (PRs #1 e #2): Postgres equivalente ao SQLite (telas idênticas, modelo CP-SAT idêntico com `PYTHONHASHSEED` fixo), Docker testado com compose e Postgres.
+- Não verificado: concorrência real com vários usuários no Postgres; desfazer com vários usuários simultâneos editando a mesma estante.
 
 ## 6. Tarefa em andamento
 Nenhuma em aberto. Próximos passos possíveis na seção 10.
@@ -108,6 +116,21 @@ Nenhuma em aberto. Próximos passos possíveis na seção 10.
   - Validação: planos e protos do modelo OR comparados em 30–60 cenários contra versões antigas.
 
 - **Postgres opcional, sem mudar o SQLite**: no SQLite o SQL continua o mesmo de antes (`TOTAL`, `INSERT OR IGNORE`, `lastrowid`), para não mudar fingerprints de rodadas nem exigir SQLite ≥3.35. O banco Postgres nasce vazio pelo `create_all`; as migrações legadas não fazem nada nele.
+
+- **Multiempresa (05/12/2026)**, opção B: uma instalação e um banco, com `company_id` em todas as tabelas de dados.
+  - O filtro é automático e "falha fechada": o listener `do_orm_execute` (`services/tenancy.py`) reescreve cada SELECT, inclusive subconsultas, EXISTS e contagens com `select_from`, e o UPDATE/DELETE, com `company_id = empresa ativa` na tabela base do FROM. Sem empresa ativa, a consulta dá `NoCompanyError`.
+  - Descartado: o `with_loader_criteria` sozinho. Ele não filtra `select(func.count()).select_from(Model)` nem subconsultas (testado), e havia ~30 desses no código.
+  - Joins não recebem filtro, porque entram pela chave estrangeira de uma linha já filtrada (ids nunca cruzam empresas).
+  - Inserções pegam a empresa ativa pelo default da coluna (`tenancy.for_insert`).
+  - Unicidade por empresa: índices únicos `uq_<tabela>_company_<col>`. `app_settings` tem PK (company_id, key). `users.username` continua único no sistema todo.
+  - A empresa ativa fica na sessão de login (`user_sessions.company_id`). O AuthMiddleware põe a empresa no ContextVar, e as threads de jobs copiam o contexto.
+  - Papéis: `users.is_superadmin` cria empresas e acessa todas. `user_companies.is_admin` é o administrador daquela empresa. A coluna antiga `users.is_admin` ficou só para a migração.
+  - Por empresa também: o cache das configurações (`app_settings._caches`), o desfazer do mapa (chave usuário@empresa) e a impressão digital das rodadas (SQL textual com `WHERE company_id`).
+  - O administrador de empresa não troca senha, nome ou situação de quem acessa outras empresas; senão, trocando a senha, entraria nelas.
+  - Migração automática no `init_db` (`_migrate_multicompany`):
+    - ADD COLUMN com DEFAULT da 1ª empresa (no Postgres o DEFAULT é retirado depois);
+    - remove a unicidade antiga;
+    - no SQLite, reconstrói `structure_kinds`, `lock_reasons` e `app_settings` com as chaves estrangeiras desligadas.
 
 - **Segurança (revisão de 05/12/2026)**:
   - CSRF: `SameOriginMiddleware` (main.py) recusa POST/PUT/PATCH/DELETE com Origin/Referer de outro host (403); sem os dois cabeçalhos, a requisição passa. O `SameSite=lax` sozinho não bastava no `sslip.io`, que é um domínio compartilhado.
@@ -135,6 +158,11 @@ Nenhuma em aberto. Próximos passos possíveis na seção 10.
 - `fmt_dec` precisa tolerar None/Undefined no Jinja (antes dava 500 no Pool ilimitado).
 - Já saiu um commit com teste falhando; rode a suíte inteira antes de commitar.
 - O modelo CP-SAT muda entre processos por causa da ordem de `set` (hash aleatório). Para comparar modelos, fixe `PYTHONHASHSEED`.
+- Multiempresa:
+  - Script, rotina de inicialização ou teste que usa o banco fora de uma requisição precisa de `tenancy.use(id)` ou `tenancy.system()`. Os testes rodam como a empresa 1 (`conftest.py`).
+  - SQL com `text()` não é filtrado.
+  - Consulta sem ORDER BY pode mudar de ordem no Postgres com o filtro: a recomposição escolhia entre modelos equivalentes pela ordem das linhas (corrigido com `order_by(StructureType.id)`). Teste com `PYTHONHASHSEED` 1 e 7.
+  - `CreateIndex(if_not_exists=True)` em vez de `checkfirst`: o SQLite não reflete índices de expressão (`coalesce`).
 - Postgres: `LIKE` diferencia maiúsculas e minúsculas (as buscas usam `nk_fold`, então estão cobertas), e `+` entre textos não funciona como no SQLite.
 
 ## 9. Preferências do usuário
@@ -152,11 +180,14 @@ Nenhuma em aberto. Próximos passos possíveis na seção 10.
 - Explicações curtas e diretas sobre esforço e viabilidade.
 
 ## 10. Pendências (prioridade)
-1. Deploy: a branch `develop` já existe (criada a partir da `main`, 8e18180), e o PR xflprflx/storage-optimization#1 aponta para ela. O merge dispara o primeiro deploy. Antes disso: secrets e VPS (Ubuntu + Docker, portas 22/80/443). A `main` fica preservada.
+1. Deploy: feito. Cada push na `develop` publica em https://189-12-102-239.sslip.io; a `main` fica preservada. Ao publicar a multiempresa, o banco de produção migra sozinho para "Minha empresa".
 2. Neokioski: o PR xflprflx/neokioski#38 e a branch `claude/exciting-goldberg-1jbtgb` de lá foram criados por engano. Fechar o PR e apagar a branch cabe ao usuário (a tentativa daqui foi bloqueada). Não mexer no neokioski.
 3. Oferecidos e não pedidos:
    - renomear estante inteira pelo mapa, atualizando `BranchLayout` rows/bays;
    - "aplicar o modelo novo às estantes iguais".
-4. Discutidos sem implementação: auth/roles, multitenancy e chat de ajuda com IA (opção gratuita discutida). Nenhuma decisão tomada.
+4. Multiempresa implementada nesta branch, falta o PR para a `develop`. Discutido sem implementação: chat de ajuda com IA (opção gratuita discutida). Possíveis complementos:
+   - excluir empresa (hoje só desativa);
+   - restringir Configurações aos administradores (hoje qualquer usuário da empresa altera);
+   - criar usuário novo direto na tela Empresas.
 5. Vários processos ou réplicas exigem tirar o desfazer do mapa (`_UNDO`) e as rodadas guardadas (`run_store`) da memória.
 6. Dúvida em aberto: o desfazer em memória se perde ao reiniciar o servidor. O usuário não pediu persistência.

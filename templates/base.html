@@ -172,11 +172,17 @@
       </div>
       {% set me = current_user() %}{% if me %}
       <div class="nav-item dropdown">
-        <a class="nav-link dropdown-toggle text-white px-2" href="#" data-bs-toggle="dropdown" id="nkUserMenu" title="{{ me.name }}"><i class="bi bi-person-circle"></i> <span class="d-none d-md-inline">{{ me.username }}</span></a>
+        <a class="nav-link dropdown-toggle text-white px-2" href="#" data-bs-toggle="dropdown" id="nkUserMenu" title="{{ me.name }}"><i class="bi bi-person-circle"></i> <span class="d-none d-md-inline">{{ me.username }}{% if me.companies|length > 1 %} · {{ me.company_name }}{% endif %}</span></a>
         <ul class="dropdown-menu dropdown-menu-end">
           <li><h6 class="dropdown-header">{{ me.name }}{% if me.is_admin %} · {{ _("administrador") }}{% endif %}</h6></li>
+          {% if me.companies|length > 1 %}
+          <li><h6 class="dropdown-header pt-0"><i class="bi bi-building"></i> {{ _("Empresa") }}</h6></li>
+          {% for c in me.companies %}<li><form method="post" action="/company/switch"><input type="hidden" name="company_id" value="{{ c.id }}"><button class="dropdown-item{% if c.id == me.company_id %} active{% endif %}" {% if c.id == me.company_id %}aria-current="true"{% endif %}>{{ c.name }}</button></form></li>{% endfor %}
+          <li><hr class="dropdown-divider"></li>
+          {% endif %}
           <li><a class="dropdown-item" href="/account"><i class="bi bi-key"></i> {{ _("Minha conta e senha") }}</a></li>
           {% if me.is_admin %}<li><a class="dropdown-item" href="/users"><i class="bi bi-people"></i> {{ _("Usuários") }}</a></li>{% endif %}
+          {% if me.is_superadmin %}<li><a class="dropdown-item" href="/companies"><i class="bi bi-buildings"></i> {{ _("Empresas") }}</a></li>{% endif %}
           <li><hr class="dropdown-divider"></li>
           <li><form method="post" action="/logout"><button class="dropdown-item"><i class="bi bi-box-arrow-right"></i> {{ _("Sair") }}</button></form></li>
         </ul>

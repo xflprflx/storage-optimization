@@ -24,6 +24,12 @@ os.environ["SLOTTA_ADMIN_PASSWORD"] = ADMIN_PASSWORD = "senha-de-teste-123"  # a
 import pytest  # noqa: E402
 
 
+from services import tenancy  # noqa: E402
+
+# os testes usam direto os serviços e o banco como a primeira empresa (a do administrador)
+tenancy.set_company(1)
+
+
 @pytest.fixture(scope="session")
 def client():
     from fastapi.testclient import TestClient

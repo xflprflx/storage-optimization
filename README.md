@@ -103,7 +103,28 @@ Todas as telas exigem login. No primeiro uso (banco sem usuários) o sistema cri
 - para outra senha inicial, defina a variável `SLOTTA_ADMIN_PASSWORD` antes do primeiro início.
 
 Administradores criam usuários em **menu do usuário → Usuários** (senha provisória, perfil, ativar/desativar). Cada
-pessoa troca a própria senha em **Minha conta**. Detalhes:
+pessoa troca a própria senha em **Minha conta**.
+
+### Empresas (multiempresa)
+
+Cada **empresa** tem os próprios cadastros e nenhuma vê os da outra: filiais, armazéns, endereços, produtos, saldos,
+tipos de bin, estruturas, plantas, projetos, resultados de otimização e configurações. O mesmo código (SKU, filial,
+armazém...) pode existir em empresas diferentes.
+
+- **Superadmin** (o `admin` criado no primeiro uso): cria, renomeia e desativa empresas em **menu do usuário →
+  Empresas** e dá acesso aos usuários. Ele acessa todas as empresas.
+- **Administrador da empresa**: gerencia os usuários *dela* em **Usuários** (o perfil de administrador é por empresa).
+  Ele não altera nome, senha ou situação de quem também acessa outras empresas; isso fica com o superadmin.
+- **Usuário com várias empresas**: troca a empresa ativa no **menu do usuário** (o nome da empresa aparece ao lado do
+  usuário). A escolha vale para a sessão.
+- Banco de versão anterior: na primeira inicialização, os dados viram a empresa **"Minha empresa"**, os usuários
+  ganham acesso a ela e os administradores viram superadmin.
+- Para desenvolvedores: todo modelo com `TenantMixin` recebe `company_id` da empresa ativa e toda consulta ORM é
+  filtrada por ela, inclusive as subconsultas (`services/tenancy.py`). Sem empresa ativa, a consulta falha (nunca mostra
+  tudo). Manutenção sem filtro: `with tenancy.system():`; como uma empresa: `with tenancy.use(id):`. SQL textual
+  (`text()`) não é filtrado: inclua `WHERE company_id = :c`.
+
+Detalhes do login:
 
 - senhas guardadas só como hash PBKDF2-SHA256 (600 mil iterações); sessões no banco, cookie `HttpOnly`/`SameSite=Lax`,
   válidas por 14 dias com uso;
@@ -750,9 +771,9 @@ Obstáculos aparecem na planta e no 3D e **desviam o trajeto**. Remover a planta
   some; nível com endereços perde só as capacidades cadastradas (os endereços continuam) — numa estante com
   estrutura, ele volta só com a capacidade calculada. Nível que guarda bins de outros endereços não é excluído: mova
   as bins antes.
-- **Usuários** (só administradores): *Excluir selecionados* remove os usuários e as sessões deles. Você mesmo e o
-  último administrador ativo nunca são excluídos (aparecem em vermelho na prévia, com o motivo). Para manter o
-  histórico de acesso, prefira desativar.
+- **Usuários** (só administradores): *Excluir selecionados* tira os usuários da empresa ativa; quem não acessa outra
+  empresa é removido de vez, com as sessões. Você mesmo e o último administrador ativo da empresa nunca são excluídos
+  (aparecem em vermelho na prévia, com o motivo). Para manter o histórico de acesso, prefira desativar.
 
 ## 6.0.5 Configurações de endereço e níveis extras
 

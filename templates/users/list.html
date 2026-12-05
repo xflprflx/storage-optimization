@@ -3,7 +3,7 @@
 {% block title %}{{ _("Usuários") }}{% endblock %}
 {% block content %}
 <div class="page-header">
-  <h1><i class="bi bi-people"></i> {{ _("Usuários") }}</h1>
+  <h1><i class="bi bi-people"></i> {{ _("Usuários") }} <span class="text-muted fs-6">· {{ me.company_name }}</span></h1>
   <a class="btn btn-accent" href="/users/new"><i class="bi bi-plus-lg"></i> {{ _("Novo usuário") }}</a>
 </div>
 <div class="card">
@@ -17,7 +17,7 @@
           <td>{% if u.id != me.id %}<input type="checkbox" class="form-check-input bulk-users" value="{{ u.id }}">{% endif %}</td>
           <td class="mono">{{ u.username }}{% if u.id == me.id %} <span class="badge text-bg-light border">{{ _("você") }}</span>{% endif %}</td>
           <td>{{ u.name }}</td>
-          <td>{% if u.is_admin %}<span class="badge text-bg-primary">{{ _("administrador") }}</span>{% else %}{{ _("usuário") }}{% endif %}</td>
+          <td>{% if u.is_admin %}<span class="badge text-bg-primary">{{ _("administrador") }}</span>{% else %}{{ _("usuário") }}{% endif %}{% if u.is_superadmin %} <span class="badge text-bg-dark">{{ _("superadmin") }}</span>{% endif %}</td>
           <td>{% if not u.active %}<span class="badge text-bg-secondary">{{ _("inativo") }}</span>{% elif u.must_change_password %}<span class="badge text-bg-warning">{{ _("senha provisória") }}</span>{% else %}<span class="badge text-bg-success">{{ _("ativo") }}</span>{% endif %}</td>
           <td class="small">{{ fmt_datetime(u.last_login_at) if u.last_login_at else '—' }}</td>
           <td class="small">{{ _("{n} tour(s) vistos", n=(u.tour_seen or {})|length) }}
@@ -30,5 +30,5 @@
     </table>
   </div>
 </div>
-<div class="form-text mt-2">{{ _("Excluir remove o usuário de vez (você e o último administrador ativo não podem ser excluídos).") }} {{ _("Desativar um usuário encerra as sessões dele e bloqueia novos acessos; o histórico continua. Uma senha redefinida aqui é provisória: o usuário define a dele no próximo acesso.") }}</div>
+<div class="form-text mt-2">{{ _("Excluir tira o usuário desta empresa; quem não acessa outra empresa é removido de vez (você e o último administrador ativo não podem ser excluídos).") }} {{ _("Desativar um usuário encerra as sessões dele e bloqueia novos acessos; o histórico continua. Uma senha redefinida aqui é provisória: o usuário define a dele no próximo acesso.") }}</div>
 {% endblock %}

@@ -64,7 +64,8 @@ class _Ctx:
         for bt in self.types.values():
             if bt.height is not None and bt.width is not None and bt.length is not None:
                 self.spec[bt.id] = BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length))
-        self.structs = list(db.scalars(select(StructureType)))
+        # ordem fixa: no empate entre modelos equivalentes, vale o cadastrado antes (independe do banco)
+        self.structs = list(db.scalars(select(StructureType).order_by(StructureType.id)))
         self.kind = {st.id: kind_of(db, st) for st in self.structs}
         self.comp = {st.id: composition(self.kind[st.id]) for st in self.structs}
 

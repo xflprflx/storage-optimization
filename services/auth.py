@@ -68,15 +68,34 @@ def _token_hash(token: str) -> str:
 
 
 def ensure_admin(db: Session) -> None:
-    """Sem nenhum usuário (instalação nova ou banco de versão anterior), cria o administrador."""
-    from models import User
+    """Sem nenhum usuário (instalação nova), cria o administrador: superadmin (cria empresas) e administrador da
+    primeira empresa."""
+    from models import Company, User, UserCompany
 
     if db.scalar(select(func.count()).select_from(User)):
         return
     env = os.getenv("SLOTTA_ADMIN_PASSWORD") or os.getenv("NEOKIOSKI_ADMIN_PASSWORD")  # nome antigo também vale
-    db.add(User(username=ADMIN_USERNAME, name="Administrador", is_admin=True, active=True,
-                password_hash=hash_password(env) if env else INSTALL_ADMIN_HASH, must_change_password=not env))
+    admin = User(username=ADMIN_USERNAME, name="Administrador", is_admin=True, is_superadmin=True, active=True,
+                 password_hash=hash_password(env) if env else INSTALL_ADMIN_HASH, must_change_password=not env)
+    db.add(admin)
+    db.flush()
+    first = db.scalar(select(func.min(Company.id)))
+    if first is not None:
+        db.add(UserCompany(user_id=admin.id, company_id=first, is_admin=True))
     db.commit()
+
+
+def companies_of(db: Session, user) -> list[dict]:
+    """Empresas ativas que o usuário acessa (o superadmin acessa todas): [{id, name, is_admin}]."""
+    from models import Company, UserCompany
+
+    if user.is_superadmin:
+        return [{"id": c.id, "name": c.name, "is_admin": True}
+                for c in db.scalars(select(Company).where(Company.active.is_(True)).order_by(Company.name, Company.id))]
+    rows = db.execute(select(Company, UserCompany.is_admin).join(UserCompany, UserCompany.company_id == Company.id)
+                      .where(UserCompany.user_id == user.id, Company.active.is_(True))
+                      .order_by(Company.name, Company.id)).all()
+    return [{"id": c.id, "name": c.name, "is_admin": bool(adm)} for c, adm in rows]
 
 
 def locked_for(username: str) -> int:
@@ -154,8 +173,28 @@ def user_for_token(db: Session, token: Optional[str]) -> Optional[dict]:
         sess.last_seen_at = now
         sess.expires_at = now + timedelta(days=SESSION_DAYS)
         db.commit()
-    return {"id": user.id, "username": user.username, "name": user.name or user.username, "is_admin": user.is_admin,
-            "must_change": user.must_change_password}
+    companies = companies_of(db, user)
+    company = next((c for c in companies if c["id"] == sess.company_id), companies[0] if companies else None)
+    if company is not None and sess.company_id != company["id"]:  # empresa da sessão: a escolhida ou a primeira
+        sess.company_id = company["id"]
+        db.commit()
+    return {"id": user.id, "username": user.username, "name": user.name or user.username,
+            "is_admin": bool(company and company["is_admin"]), "is_superadmin": user.is_superadmin,
+            "must_change": user.must_change_password, "companies": companies,
+            "company_id": company["id"] if company else None, "company_name": company["name"] if company else ""}
+
+
+def switch_company(db: Session, token: Optional[str], company_id: int) -> bool:
+    """Troca a empresa da sessão (só para uma empresa que o usuário acessa)."""
+    from models import User, UserSession
+
+    row = db.execute(select(UserSession, User).join(User, User.id == UserSession.user_id)
+                     .where(UserSession.token_hash == _token_hash(token or ""))).first()
+    if row is None or company_id not in {c["id"] for c in companies_of(db, row[1])}:
+        return False
+    row[0].company_id = company_id
+    db.commit()
+    return True
 
 
 def current_user() -> Optional[dict]:
@@ -168,3 +207,31 @@ def set_current(user: Optional[dict]):
 
 def reset_current(token) -> None:
     _current.reset(token)
+
+
+# --------------------------------------------------------------------------- #
+# Usuários de uma empresa (a tela de usuários é por empresa)
+# --------------------------------------------------------------------------- #
+def company_admins(db: Session, company_id: int, exclude: Optional[list] = None) -> int:
+    """Administradores ativos da empresa (fora `exclude`)."""
+    from models import User, UserCompany
+
+    stmt = (select(func.count()).select_from(UserCompany).join(User, User.id == UserCompany.user_id)
+            .where(UserCompany.company_id == company_id, UserCompany.is_admin.is_(True), User.active.is_(True)))
+    if exclude:
+        stmt = stmt.where(UserCompany.user_id.not_in(exclude))
+    return db.scalar(stmt) or 0
+
+
+def owns_account(db: Session, me: dict, user) -> bool:
+    """Se `me` pode mexer na conta de `user` (nome, senha, ativo, excluir): o superadmin sempre; o administrador da
+    empresa só em quem é só desta empresa e não é superadmin (senão, ao trocar a senha, entraria nas outras)."""
+    from models import UserCompany
+
+    if me.get("is_superadmin"):
+        return True
+    if user.is_superadmin:
+        return False
+    others = db.scalar(select(func.count()).select_from(UserCompany).where(
+        UserCompany.user_id == user.id, UserCompany.company_id != me.get("company_id")))
+    return not others

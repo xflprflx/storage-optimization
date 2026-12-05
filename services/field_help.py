@@ -44,8 +44,12 @@ R(r"/users", "username", "Usuário (login)", "O nome usado para entrar, sem espa
 R(r"/users", "name", "Nome", "Nome da pessoa, mostrado no menu e na lista de usuários.", "user:name")
 R(r"/users", "password", "Senha", "Senha inicial ou provisória (pelo menos 8 caracteres). Em branco, na edição, mantém a atual.", "user:must")
 R(r"/users", "must_change", "Trocar no primeiro acesso", "Ligado, o usuário define a própria senha assim que entrar.", "user:must")
-R(r"/users", "is_admin", "Administrador", "Administradores gerenciam usuários; os demais usam todas as outras telas.", "user:admin")
+R(r"/users", "is_admin", "Administrador", "Administradores desta empresa gerenciam os usuários dela; os demais usam todas as outras telas.", "user:admin")
 R(r"/users", "active", "Ativo", "Desligado, o usuário não consegue entrar e as sessões dele são encerradas.", "user:active")
+R(r"/companies", "name", "Nome da empresa", "Como a empresa aparece no seletor do menu do usuário. Cada empresa tem os próprios cadastros.", "user:name")
+R(r"/companies", "active", "Ativa", "Desligada, ninguém entra nela (os dados continuam guardados).", "user:active")
+R(r"/companies", "user_id", "Usuário", "Usuário que passa a acessar esta empresa (além das que já acessa).", "user:user")
+R(r"/companies", "is_admin", "Administrador", "Administra esta empresa: gerencia os usuários dela.", "user:admin")
 
 # =========================================================================== 3D e caminhada
 P3D = r"/layout/plan/3d|/optimization/site/\d+/3d"

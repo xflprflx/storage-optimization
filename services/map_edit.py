@@ -29,8 +29,10 @@ _LOCK = threading.Lock()
 def _user_key() -> str:
     from services.auth import current_user
 
-    u = current_user() or {}
-    return str(u.get("id") or u.get("username") or "anon")
+    from services import tenancy
+
+    u = current_user() or {}  # desfazer por usuário e por empresa
+    return f'{u.get("id") or u.get("username") or "anon"}@{tenancy.current()}'
 
 
 def _cols(obj) -> dict:

@@ -440,6 +440,11 @@ class PackagingModel(TenantMixin, TimestampMixin, Base):
     width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     tare: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)  # peso da caixa vazia (kg)
+    # medidas internas (opcionais): o espaço para o conteúdo, usado para calcular quantas peças ou caixas cabem.
+    # Vazias = as externas (sem descontar a parede). A arrumação nas bins e nos paletes usa sempre as externas.
+    in_height: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    in_width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    in_length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
     # hierarquia entre modelos (independe dos produtos): a lista do que o modelo pode conter, na ordem de preferência
     # (ex.: o MASTER contém 4 CX-P ou 2 CX-M). Ao aplicar este modelo num produto, vale o 1º conteúdo que o produto já

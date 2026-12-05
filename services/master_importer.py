@@ -620,6 +620,9 @@ PACKAGING_MODEL_FIELDS = {
     "width": (N_("Largura (cm)"), False, ("largura", "larguracm", "width")),
     "length": (N_("Comprimento (cm)"), False, ("comprimento", "comprimentocm", "length")),
     "tare": (N_("Tara (kg)"), False, ("tara", "tarakg", "pesovazio", "tare")),
+    "in_height": (N_("Altura interna (cm)"), False, ("alturainterna", "alturainternacm")),
+    "in_width": (N_("Largura interna (cm)"), False, ("largurainterna", "largurainternacm")),
+    "in_length": (N_("Comprimento interno (cm)"), False, ("comprimentointerno", "comprimentointernocm")),
     "inner": (N_("Contém (modelos: CX-P:4, CX-M:2)"), False, ("contem", "contém", "feitade", "inner")),
     "inner_qty": (N_("Quantidade"), False, ("quantidade", "qtd", "qtde", "qty")),
     "notes": (N_("Observações"), False, ("observacoes", "obs", "notas", "notes")),
@@ -630,7 +633,7 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
     """Modelos de embalagem: código, nome, medidas, tara e a hierarquia (contém N de outro modelo — em linha anterior
     ou já cadastrado; quantidade vazia = quantas cabem pelas medidas)."""
     from models import PackagingModel
-    from services.packaging import fit_in_case
+    from services.packaging import fit_in_case, inside_of
 
     res = MasterResult(counters={N_("Modelos criados"): 0, N_("Modelos atualizados"): 0})
     models = {m.code: m for m in db.scalars(select(PackagingModel))}
@@ -650,7 +653,7 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
             raise ValueError(_("Código vazio"))
         if len(code) > 30:
             raise ValueError(_("Código com mais de 30 caracteres"))
-        vals = {k: num(row, k) for k in ("height", "width", "length", "tare")}
+        vals = {k: num(row, k) for k in ("height", "width", "length", "tare", "in_height", "in_width", "in_length")}
         m = models.get(code)
         if m is None and not all(vals[k] for k in ("height", "width", "length")):
             raise ValueError(_("Informe altura, largura e comprimento da caixa."))
@@ -690,8 +693,7 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
 
             have = {c.inner_model_id: c for c in m.contents}
             for inner, q in contents:
-                fit = fit_in_case((float(inner.height), float(inner.width), float(inner.length)), None,
-                                  (float(m.height), float(m.width), float(m.length)))
+                fit = fit_in_case((float(inner.height), float(inner.width), float(inner.length)), None, inside_of(m))
                 if not fit:
                     raise ValueError(_("O modelo {code} não cabe neste pelas medidas.", code=inner.code))
                 if q and q > fit:

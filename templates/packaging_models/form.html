@@ -27,6 +27,14 @@
         {{ field_error(errors, key) }}
       </div>
       {% endfor %}
+      <div class="col-12 mb-n2"><span class="small text-muted">{{ _("Medidas internas (opcional): o espaço para o conteúdo, usado para calcular quantas peças ou caixas cabem. Vazias = as externas.") }}</span></div>
+      {% for key, label in inside %}
+      <div class="col-md-3">
+        <label class="form-label">{{ _(label) }} <small class="text-muted">(cm)</small></label>
+        <input class="form-control text-end {{ invalid(errors, key) }}" name="{{ key }}" data-u="cm" inputmode="decimal" value="{{ data.get(key)|dec_input }}" placeholder="{{ _("vazio = externa") }}">
+        {{ field_error(errors, key) }}
+      </div>
+      {% endfor %}
       <div class="col-12">
         <label class="form-label">{{ _("Observações") }}</label>
         <input class="form-control" name="notes" maxlength="200" value="{{ data.get('notes') or '' }}" placeholder="{{ _("Fornecedor, material, empilhamento máximo…") }}">
@@ -59,7 +67,7 @@
       <button type="button" class="btn btn-sm btn-outline-primary" id="modelCalc"><i class="bi bi-calculator"></i> {{ _("Calcular") }}</button>
       <div class="small" id="modelInfo"></div>
     </div>
-    <div class="form-text mt-2">{{ _("Medidas externas da caixa. A tara (caixa vazia) entra no peso da caixa cheia quando o produto não informa o peso da caixa: unidades × peso da unidade + tara.") }}</div>
+    <div class="form-text mt-2">{{ _("Altura, largura e comprimento: medidas externas da caixa, usadas para arrumá-la nas bins e nos paletes. As medidas internas, se informadas, valem para calcular quantas peças ou caixas de dentro cabem. A tara (caixa vazia) entra no peso da caixa cheia quando o produto não informa o peso da caixa: unidades × peso da unidade + tara.") }}</div>
     <div class="mt-4">
       <button class="btn btn-accent" data-tour="form-save"><i class="bi bi-check-lg"></i> {{ _("Salvar") }}</button>
       <a href="/packaging-models" class="btn btn-link">{{ _("Cancelar") }}</a>

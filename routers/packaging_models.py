@@ -15,6 +15,8 @@ from services.i18n import N_, _
 
 router = APIRouter(prefix="/packaging-models", tags=[N_("Modelos de embalagem")])
 FIELDS = (("height", N_("Altura")), ("width", N_("Largura")), ("length", N_("Comprimento")), ("tare", N_("Tara")))
+INSIDE = (("in_height", N_("Altura interna")), ("in_width", N_("Largura interna")), ("in_length", N_("Comprimento interno")))
+SAVED = ("code", "name", "notes", "height", "width", "length", "tare", "in_height", "in_width", "in_length")
 
 
 def _usage(db: Session) -> dict[int, int]:
@@ -43,6 +45,17 @@ def _validate(db: Session, form: FormData, mid: int | None):
             errors.add(k, _("{label}: deve ser maior que zero.", label=_(label)))
     if not errors and not all(data[k] for k in ("height", "width", "length")):
         errors.add("height", _("Informe altura, largura e comprimento da caixa."))
+    for k, label in INSIDE:  # opcionais: as três ou nenhuma, sem passar das externas
+        data[k] = f_dec(form, k, errors, _(label))
+        if data[k] is not None and data[k] <= 0:
+            errors.add(k, _("{label}: deve ser maior que zero.", label=_(label)))
+    given = [data[k] for k, _l in INSIDE]
+    if not errors and any(given) and not all(given):
+        errors.add("in_height", _("Medidas internas: informe as três (altura, largura e comprimento) ou deixe todas vazias."))
+    elif not errors and all(given):
+        for (k, label), ext in zip(INSIDE, ("height", "width", "length")):
+            if data[k] > data[ext]:
+                errors.add(k, _("{label}: não pode passar da medida externa.", label=_(label)))
     # hierarquia (independe dos produtos): a lista do que o modelo pode conter, na ordem de preferência
     rows = []
     for i in form.getlist("cont_idx"):
@@ -63,8 +76,9 @@ def _validate(db: Session, form: FormData, mid: int | None):
             errors.add("contents", _("{label}: número inteiro maior que zero.", label=_("Quantidade")))
         rows.append(row)
     data["contents"] = rows
-    if not errors:  # quantidade vazia = quantas cabem; avisa o que não cabe
-        dims = (float(data["height"]), float(data["width"]), float(data["length"]))
+    if not errors:  # quantidade vazia = quantas cabem (no espaço interno); avisa o que não cabe
+        keys = ("in_height", "in_width", "in_length") if all(given) else ("height", "width", "length")
+        dims = tuple(float(data[k]) for k in keys)
         for r in rows:
             im = db.get(PackagingModel, r["inner_model_id"])
             fit = _fit(im, dims)
@@ -99,7 +113,7 @@ def _contains(db: Session, mid: int, target: int, _depth: int = 0) -> bool:
 def _save(db: Session, m: PackagingModel, data: dict) -> None:
     from models import PackagingModelContent
 
-    for k in ("code", "name", "notes", "height", "width", "length", "tare"):
+    for k in SAVED:
         setattr(m, k, data[k])
     m.contents[:] = [PackagingModelContent(inner_model_id=r["inner_model_id"], qty=r["qty"], sort=n)
                      for n, r in enumerate(data["contents"], start=1)]
@@ -117,10 +131,13 @@ def calc_model(form: FormData = Depends(form_data), db: Session = Depends(get_db
         except ValueError:
             return None
     dims = (num("height"), num("width"), num("length"))
+    inside = (num("in_height"), num("in_width"), num("in_length"))
     out = {"rows": {}, "info": [], "warnings": []}
     if not all(dims):
         out["warnings"].append(_("Informe altura, largura e comprimento da caixa."))
         return out
+    if all(inside):  # o conteúdo vai no espaço interno
+        dims = inside
     for i in form.getlist("cont_idx"):
         im = db.get(PackagingModel, to_int(form.get(f"cont_model_{i}")) or 0)
         if im is None or form.get(f"cont_del_{i}"):
@@ -150,7 +167,7 @@ def _form(request: Request, db: Session, m, data: dict, errors, status_code: int
     others = [x for x in db.scalars(select(PackagingModel).order_by(PackagingModel.code))
               if m is None or (x.id != m.id and not _contains(db, x.id, m.id))]
     return render(request, "packaging_models/form.html", status_code=status_code, item=m, data=data, errors=errors,
-                  fields=FIELDS, others=others)
+                  fields=FIELDS, inside=INSIDE, others=others)
 
 
 @router.get("/new")
@@ -177,7 +194,7 @@ def edit_model(mid: int, request: Request, db: Session = Depends(get_db)):
     m = db.get(PackagingModel, mid)
     if not m:
         return redirect("/packaging-models", _("Modelo de embalagem não encontrado."), "danger")
-    data = {k: getattr(m, k) for k in ("code", "name", "notes", "height", "width", "length", "tare")}
+    data = {k: getattr(m, k) for k in SAVED}
     data["contents"] = [{"idx": f"e{n}", "inner_model_id": c.inner_model_id, "qty": c.qty}
                         for n, c in enumerate(m.contents)]
     return _form(request, db, m, data, {})

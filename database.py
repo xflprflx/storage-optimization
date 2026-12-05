@@ -256,6 +256,10 @@ def _add_missing_columns(conn) -> None:
             conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN look_model VARCHAR(20) NOT NULL DEFAULT ''"))
         if tbl in tables and "appearance" not in cols:
             conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN appearance JSON"))
+    pmcols = {c["name"] for c in insp.get_columns("packaging_models")} if "packaging_models" in tables else set()
+    for col in ("in_height", "in_width", "in_length"):  # medidas internas do modelo de embalagem
+        if pmcols and col not in pmcols:
+            conn.execute(text(f"ALTER TABLE packaging_models ADD COLUMN {col} BIGINT"))
     if "products" in tables and "material_type" not in {c["name"] for c in insp.get_columns("products")}:
         conn.execute(text("ALTER TABLE products ADD COLUMN material_type VARCHAR(60) NOT NULL DEFAULT ''"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_products_material_type ON products (material_type)"))

@@ -146,6 +146,9 @@ PACKAGING_COLS = {
     "width": ["largura", "larguracm"],
     "length": ["comprimento", "comprimentocm"],
     "tare": ["tara", "tarakg", "pesovazio", "peso", "pesokg"],
+    "in_height": ["alturainterna", "alturainternacm"],
+    "in_width": ["largurainterna", "largurainternacm"],
+    "in_length": ["comprimentointerno", "comprimentointernocm"],
     "inner": ["contem", "contemmodelo", "feitade", "inner"],
     "inner_qty": ["quantidade", "qtd", "qtde", "qty"],
 }
@@ -343,7 +346,9 @@ FIELD_LABELS = {
                   "enabled": N_("Habilitada (sim/não)"), "sort": N_("Ordem"), "pallet": N_("Palete (tipo de bin)"),
                   "layer": N_("Caixas por camada"), "layers": N_("Camadas")},
     "packaging": {"code": N_("Código"), "name": N_("Nome"), "height": N_("Altura (cm)"), "width": N_("Largura (cm)"),
-                  "length": N_("Comprimento (cm)"), "tare": N_("Tara (kg)"), "inner": N_("Contém (modelos: CX-P:4, CX-M:2)"),
+                  "length": N_("Comprimento (cm)"), "tare": N_("Tara (kg)"), "in_height": N_("Altura interna (cm)"),
+                  "in_width": N_("Largura interna (cm)"), "in_length": N_("Comprimento interno (cm)"),
+                  "inner": N_("Contém (modelos: CX-P:4, CX-M:2)"),
                   "inner_qty": N_("Quantidade")},
     "zones": {"name": N_("Nome"), "length": N_("Comprimento em X (m)"), "orientation": N_("Orientação das fileiras"),
               "aisle": "Corredor (m)", "cross": N_("Corredores transversais"), "structures": N_("Estruturas permitidas (códigos)"),
@@ -710,7 +715,7 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
     # ---- Embalagens (modelos de caixa) ----
     if "packaging" in sheets and len(sheets["packaging"]) > 1:
         from models import PackagingModel, PackagingModelContent
-        from services.packaging import fit_in_case, parse_contents
+        from services.packaging import fit_in_case, inside_of, parse_contents
 
         hdr, *rows = sheets["packaging"]
         cm = cms["packaging"]
@@ -721,7 +726,8 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
             if not code:
                 continue
             e: list[str] = []
-            vals = {k: _dec(row, cm.get(k), k, e, i) for k in ("height", "width", "length", "tare")}
+            vals = {k: _dec(row, cm.get(k), k, e, i)
+                    for k in ("height", "width", "length", "tare", "in_height", "in_width", "in_length")}
             m = by_code.get(code)
             if e or (m is None and not all(vals[k] for k in ("height", "width", "length"))):
                 errs.append(_("Embalagens linha {i} ({code}): informe altura, largura e comprimento válidos.", i=i, code=code))
@@ -749,8 +755,7 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
                     c = PackagingModelContent(inner_model=im, sort=len(m.contents) + 1)
                     m.contents.append(c)
                 if not q and all(getattr(m, a_) for a_ in ("height", "width", "length")):
-                    q = fit_in_case((float(im.height), float(im.width), float(im.length)), None,
-                                    (float(m.height), float(m.width), float(m.length))) or None
+                    q = fit_in_case((float(im.height), float(im.width), float(im.length)), None, inside_of(m)) or None
                 c.qty = q
         db.flush()
         msgs.append(_("Embalagens: {created} modelo(s) cadastrado(s), {updated} atualizado(s).", created=created, updated=updated))
@@ -1239,9 +1244,11 @@ def template_xlsx(db: Session, cfg: dict) -> bytes:
 
     sheet(wb.create_sheet(_("Embalagens")),
           [_("Código"), _("Nome"), _("Altura (cm)"), _("Largura (cm)"), _("Comprimento (cm)"), _("Tara (kg)"),
-           _("Contém (modelos: CX-P:4, CX-M:2)"), _("Quantidade")],
+           _("Contém (modelos: CX-P:4, CX-M:2)"), _("Quantidade"), _("Altura interna (cm)"), _("Largura interna (cm)"),
+           _("Comprimento interno (cm)")],
           [(m.code, m.name, *(float(v) if v is not None else None for v in (m.height, m.width, m.length, m.tare)),
-            ", ".join(f"{c.inner_model.code}:{c.qty or ''}".rstrip(":") for c in m.contents) or None, None)
+            ", ".join(f"{c.inner_model.code}:{c.qty or ''}".rstrip(":") for c in m.contents) or None, None,
+            *(float(v) if v is not None else None for v in (m.in_height, m.in_width, m.in_length)))
            for m in db.scalars(select(PackagingModel).order_by(PackagingModel.code))], {2: 30})
     sheet(wb.create_sheet(N_("Bins")),
           [_("Código"), _("Nome"), _("Altura (cm)"), _("Largura (cm)"), _("Comprimento (cm)"), _("Peso máx. (kg)"), "Volume (L)",

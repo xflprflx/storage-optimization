@@ -1187,9 +1187,18 @@ cabe, quando o lastro não cabe na base ou quando a embalagem não tem medidas.
 **Modelos de embalagem** (Cadastros → Modelos de embalagem): caixas-padrão com medidas externas e tara, usadas por
 várias embalagens. Um modelo em uso não pode ser excluído.
 
+- **Medidas internas (opcionais):** altura, largura e comprimento do espaço para o conteúdo. Quando informadas (as
+  três, sem passar das externas), o cálculo de *quantas peças ou caixas cabem* usa esse espaço. Isso vale para a
+  quantidade vazia da embalagem do produto, o *Contém* do modelo, o botão Calcular e o aviso "não cabem pelas medidas".
+- Sem as internas, o cálculo usa as externas, sem descontar a parede: pode prometer mais peças do que cabem de verdade.
+- A arrumação da caixa nas bins e nos paletes usa sempre as medidas externas.
+- Quantidade informada vale sempre; as medidas só calculam a vazia e avisam o que não cabe.
+
 **Importações:**
 - **1. Filiais**: coluna opcional *Unitização* (desligada, só caixas, caixas e paletes);
-- **6.0 Modelos de embalagem** (`/imports/packaging_models`): código, nome, medidas, tara e *Contém* — um ou mais
+- **6.0 Modelos de embalagem** (`/imports/packaging_models`): código, nome, medidas, tara, medidas internas
+  (opcionais: *Altura interna*, *Largura interna*, *Comprimento interno*, também na aba Embalagens da planilha do
+  projeto) e *Contém* — um ou mais
   modelos com a quantidade (`CX-P:4, CX-M:2`; com um só, vale também a coluna *Quantidade*; vazia = quantas cabem);
 - **6.1 Embalagens do produto** (`/imports/packagings`): uma linha por produto × modelo de embalagem × palete — SKU,
   Modelo de embalagem, Quantidade, Feita de (outro modelo do produto), Peso cheia, Filiais habilitadas (todas, nenhuma

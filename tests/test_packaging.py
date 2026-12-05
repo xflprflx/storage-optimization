@@ -605,3 +605,40 @@ def test_sheet_packaging_inner_from_model_not_in_sku_list(db):
     db.delete(outer)
     db.delete(inner)
     db.commit()
+
+
+def test_inner_dimensions_decide_how_many_fit(client, db):
+    """Medidas internas (opcionais) do modelo: o cálculo de quantas peças ou caixas cabem usa o espaço interno; sem
+    elas, as externas. A arrumação nas bins continua pelas externas."""
+    from models import PackagingModel, Product, ProductPackaging
+    from services.packaging import dims_of, fill, space_of
+
+    db.add(PackagingModel(code="PKI-CUBO", name="cubo", height=Decimal(10), width=Decimal(10), length=Decimal(10)))
+    db.commit()
+    cubo = db.query(PackagingModel).filter_by(code="PKI-CUBO").one().id
+    base = {"code": "PKI-CX", "name": "Caixa", "height": "20", "width": "30", "length": "40", "cont_idx": "a",
+            "cont_model_a": str(cubo)}
+    # sem as internas: 2 × 3 × 4 = 24 cubos; com 18 × 28 × 38: 1 × 2 × 3 = 6
+    calc = client.post("/packaging-models/calc", data=base).json()
+    assert calc["rows"] == {"a": 24}
+    calc = client.post("/packaging-models/calc", data={**base, "in_height": "18", "in_width": "28",
+                                                       "in_length": "38"}).json()
+    assert calc["rows"] == {"a": 6}
+    # só uma interna, ou interna maior que a externa: recusado
+    assert client.post("/packaging-models/new", data={**base, "in_height": "18"}).status_code == 422
+    assert client.post("/packaging-models/new", data={**base, "in_height": "18", "in_width": "28",
+                                                      "in_length": "45"}).status_code == 422
+    r = client.post("/packaging-models/new", data={**base, "in_height": "18", "in_width": "28", "in_length": "38"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    m = db.query(PackagingModel).filter_by(code="PKI-CX").one()
+    assert (float(m.in_height), float(m.in_width), float(m.in_length)) == (18.0, 28.0, 38.0)
+    assert [c.qty for c in m.contents] == [6]
+    assert 'name="in_length"' in client.get(f"/packaging-models/{m.id}/edit").text
+    # embalagem do produto: a quantidade calculada usa o espaço interno; as medidas para as bins, as externas
+    pr = Product(sku="PKI-SKU", name="peça", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    k = ProductPackaging(product=pr, name="PKI-CX", model=m, inner_qty=None)
+    fill(k, pr)
+    assert k.inner_qty == 6
+    assert dims_of(k) == (20.0, 30.0, 40.0) and space_of(k) == (18.0, 28.0, 38.0)
+    db.rollback()

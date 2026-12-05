@@ -80,6 +80,26 @@ def dims_of(k) -> tuple:
     return own
 
 
+def inside_of(m) -> tuple:
+    """Espaço para o conteúdo de um modelo de embalagem: as medidas internas, se as três foram informadas; senão as
+    externas."""
+    inner = (_f(getattr(m, "in_height", None)), _f(getattr(m, "in_width", None)), _f(getattr(m, "in_length", None)))
+    if all(inner):
+        return inner
+    return (_f(m.height), _f(m.width), _f(m.length))
+
+
+def space_of(k) -> tuple:
+    """Espaço para o conteúdo da embalagem do produto: as medidas internas do modelo (se informadas) ou as externas."""
+    m = getattr(k, "model", None)
+    own = (_f(getattr(k, "height", None)), _f(getattr(k, "width", None)), _f(getattr(k, "length", None)))
+    if m is not None and not all(own):
+        sp = inside_of(m)
+        if all(sp):
+            return sp
+    return dims_of(k)
+
+
 def weight_of(k, product, _depth: int = 0) -> Optional[float]:
     """Peso da embalagem cheia: o informado, ou o conteúdo (unidades × peso, ou as embalagens de dentro) + a tara."""
     if k.weight is not None:
@@ -320,8 +340,8 @@ def fill(k, product) -> list[str]:
 
     notes = []
     case = dims_of(k)
-    if not k.inner_qty and all(case):
-        n = fit_in_case(inner_dims(k, product), None, case)
+    if not k.inner_qty and all(space_of(k)):
+        n = fit_in_case(inner_dims(k, product), None, space_of(k))
         if n:
             k.inner_qty = n
             notes.append(_("{name}: quantidade calculada pelas medidas: {n}.", name=k.name, n=n))
@@ -356,7 +376,7 @@ def check(k, product) -> list[str]:
                      name=k.name))
         return out
     if k.inner_qty:
-        fit = fit_in_case(inner_dims(k, product), None, case)
+        fit = fit_in_case(inner_dims(k, product), None, space_of(k))
         if fit and k.inner_qty > fit:
             out.append(_("{name}: {qty} não cabem pelas medidas; cabem até {fit}.", name=k.name, qty=k.inner_qty,
                          fit=fit))

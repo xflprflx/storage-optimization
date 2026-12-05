@@ -1,0 +1,36 @@
+# Slotta + PostgreSQL.  Uso:  cp .env.example .env  (preencha as senhas)  &&  docker compose up -d --build
+# O app escuta só em 127.0.0.1:8000 do servidor: publique pelo proxy reverso (Nginx/Traefik) com HTTPS.
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: slotta
+      POSTGRES_USER: slotta
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U slotta -d slotta"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    image: slotta:latest
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SLOTTA_DB_URL: postgresql://slotta:${POSTGRES_PASSWORD}@db:5432/slotta
+      SLOTTA_ADMIN_PASSWORD: ${SLOTTA_ADMIN_PASSWORD:?defina SLOTTA_ADMIN_PASSWORD no .env}
+    volumes:
+      - uploads:/app/uploads
+    ports:
+      - "127.0.0.1:${SLOTTA_PORT:-8000}:8000"
+
+volumes:
+  pgdata:
+  uploads:

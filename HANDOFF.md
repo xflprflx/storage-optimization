@@ -62,13 +62,15 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
   - No container: Postgres 16 já instalado. `initdb` precisa de pasta acessível ao usuário postgres (ex.: `/var/tmp/pgslotta`):
     `su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /var/tmp/pgslotta -U postgres -A trust && /usr/lib/postgresql/16/bin/pg_ctl -D /var/tmp/pgslotta -o '-p 5433 -k /tmp' -l /var/tmp/pgslotta/log start"`, depois `createdb`.
 - i18n: `python scripts/i18n_extract.py`, depois `python scripts/i18n_extract.py --check` (saída vazia + rc 0 = ok).
-- Build/deploy: não há. App local; deploy de produção apenas discutido, nada implementado.
+- Docker: `cp .env.example .env` e `docker compose up -d --build` (app + Postgres 16; app em 127.0.0.1:8000). Deploy na Hostinger em discussão: o usuário vai trazer o padrão de outro projeto dele.
+  - Neste container: `dockerd` precisa ser iniciado à mão, e o `deb.debian.org` é bloqueado. Para testar, use um Dockerfile de teste com CA/proxy, `--network host` e sem o `apt-get` da fonte CJK.
 - Checagem de UI (Playwright pré-instalado, `NODE_PATH=$(npm root -g) node script.js`):
   - Suba um servidor com `SLOTTA_DB_URL=sqlite:///<db de teste>` na porta 8767 e redirecione os arquivos do CDN para uma cópia local via `ctx.route`.
   - Os scripts/DB usados ficavam no scratchpad da sessão, que pode ter sido apagado.
 
 ## 5. Estado atual
 - Branch `claude/exciting-goldberg-1jbtgb`. Última entrega: suporte opcional a PostgreSQL, com o SQLite ainda como padrão.
+- Docker: imagem testada com compose + Postgres (login, cookie `secure` atrás de proxy, telas, persistência após restart). A fonte CJK (apt) não foi testada aqui.
 - Verificado:
   - 195 testes passando no SQLite e no Postgres 16.
   - Cenário com 192 endereços e 150 SKUs: 11 telas de resultado idênticas byte a byte nos dois bancos (Por endereço, Pool, slotting, rotas, busca, mapa e níveis).

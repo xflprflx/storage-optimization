@@ -54,6 +54,23 @@ codificada na URL (ex.: `@` → `%40`).
   Diferença conhecida só em letras raras na busca sem acentos (ex.: no PostgreSQL, "ø" e "æ" viram "o" e "ae").
 - O desfazer do mapa continua em memória, por processo: rode um único processo do app (sem `--workers`).
 
+### Docker (servidor)
+
+`Dockerfile` + `docker-compose.yml` sobem o app e um PostgreSQL 16:
+```bash
+cp .env.example .env    # preencha POSTGRES_PASSWORD e SLOTTA_ADMIN_PASSWORD (só letras e números)
+docker compose up -d --build
+```
+- O app fica em `127.0.0.1:8000` do servidor (`SLOTTA_PORT` muda). Publique pelo proxy reverso (Nginx, Traefik…) com
+  HTTPS, repassando `X-Forwarded-Proto`, com upload grande liberado (até 200 MB) e timeout longo (≥ 300 s: as
+  otimizações podem demorar).
+- **Uma réplica e um processo só** (sem `--workers` nem `scale`): desfazer, rodadas do "Aplicar" e jobs ficam na
+  memória do processo.
+- Dados: volume `pgdata` (banco) e `uploads` (planilhas enviadas, temporárias). Backup:
+  `docker compose exec db pg_dump -U slotta slotta > backup.sql`.
+- Atualizar: `git pull && docker compose up -d --build`. O banco se ajusta sozinho ao iniciar.
+- Sem `SLOTTA_DB_URL` (imagem rodada sozinha), usa SQLite em `/app/data/slotta.db`: monte um volume nessa pasta.
+
 ---
 
 ## 🔐 Acesso (login e usuários)

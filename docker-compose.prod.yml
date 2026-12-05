@@ -1,7 +1,8 @@
-# Produção (VPS): override do docker-compose.yml. Usa a imagem do GHCR, não publica porta no host e entra na rede
-# "edge", onde o nginx do neokioski alcança o app pelo nome "slotta-app". Exige Docker Compose ≥ 2.24 (!reset).
+# Produção (VPS própria): override do docker-compose.yml. App com a imagem do GHCR (sem porta no host); nginx
+# publica 80/443 com o certificado do Let's Encrypt (certbot ao lado). Exige Docker Compose >= 2.24 (!reset).
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
 # Rollback:  SLOTTA_TAG=<sha do commit> docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
+# Os sites do nginx (nginx-sites/) são gravados pelo deploy a partir de deploy/nginx/ (o https só depois do certificado).
 services:
   app:
     image: ghcr.io/xflprflx/storage-optimization:${SLOTTA_TAG:-latest}
@@ -9,16 +10,32 @@ services:
     ports: !reset []
     environment:
       TZ: America/Sao_Paulo
-    cpus: "1.5"        # protege o neokioski durante as otimizações (CP-SAT multithread); ajuste ao tamanho da VPS
-    mem_limit: 3g
     restart: unless-stopped
-    networks:
-      default:
-      edge:
-        aliases: [slotta-app]   # nome único na rede edge (o neokioski também tem um serviço "app")
+
   db:
     restart: unless-stopped
 
-networks:
-  edge:
-    external: true
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx-sites:/etc/nginx/conf.d:ro
+      - certbot_www:/var/www/certbot:ro
+      - certbot_conf:/etc/letsencrypt:ro
+    # recarrega a cada 6 h para pegar os certificados renovados pelo certbot
+    command: ["/bin/sh", "-c", "while :; do sleep 6h; nginx -s reload; done & exec nginx -g 'daemon off;'"]
+    restart: unless-stopped
+
+  certbot:
+    image: certbot/certbot:latest
+    volumes:
+      - certbot_www:/var/www/certbot
+      - certbot_conf:/etc/letsencrypt
+    entrypoint: ["/bin/sh", "-c", "trap exit TERM; while :; do certbot renew -q; sleep 12h & wait $${!}; done"]
+    restart: unless-stopped
+
+volumes:
+  certbot_www:
+  certbot_conf:

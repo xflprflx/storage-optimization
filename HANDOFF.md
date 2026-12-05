@@ -63,16 +63,12 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
     `su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /var/tmp/pgslotta -U postgres -A trust && /usr/lib/postgresql/16/bin/pg_ctl -D /var/tmp/pgslotta -o '-p 5433 -k /tmp' -l /var/tmp/pgslotta/log start"`, depois `createdb`.
 - i18n: `python scripts/i18n_extract.py`, depois `python scripts/i18n_extract.py --check` (saída vazia + rc 0 = ok).
 - Docker: `cp .env.example .env` e `docker compose up -d --build` (app + Postgres 16; app em 127.0.0.1:8000). Deploy na Hostinger em discussão: o usuário vai trazer o padrão de outro projeto dele.
-  - Produção (padrão do neokioski, VPS Hostinger): GitHub Actions (`.github/workflows/deploy.yml`, push na main) → GHCR → SSH → `compose -f docker-compose.yml -f docker-compose.prod.yml up -d`.
-    - O nginx/certbot do neokioski publica `slotta.neokioski.online`, alcançando o app como `slotta-app:8000` na rede externa `edge`.
-    - Backup: `deploy/backup.sh` no cron.
-    - O deploy configura a VPS sozinho: `.env`, rede `edge`, cron de backup, site no nginx do neokioski (`~/neokioski/nginx/sites/`) e certificado.
-    - Secrets: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` e `SLOTTA_ADMIN_PASSWORD`. Variable opcional `SLOTTA_DOMAIN`.
-    - Neokioski (repositório `xflprflx/neokioski`, branch `claude/exciting-goldberg-1jbtgb`):
-      - nginx na rede `edge` e `include /etc/nginx/sites/*.conf`;
-      - `proxy_pass http://neokioski_app:8080`: o nome `app` colidia com o Slotta na rede `edge` (confirmado em teste);
-      - o deploy dele passa a copiar o compose e o nginx para a VPS, com backup e restauração se o site não voltar.
-    - Testado numa VPS simulada: neokioski + Slotta no mesmo nginx; Slotta parado não derruba o nginx; redeploy idempotente; backup.
+  - Produção: VPS própria na Hostinger, sem nenhuma ligação com o neokioski. O usuário pediu explicitamente para NÃO mexer no repositório neokioski.
+    - GitHub Actions (push na `develop`; a `main` é preservada) → GHCR → scp para `~/slotta` → `deploy/deploy.sh`.
+    - `docker-compose.prod.yml`: app + Postgres + nginx (80/443) + certbot.
+    - `deploy.sh` faz `.env`, certificado, site https (só depois do certificado), cron de backup e health check.
+    - Sem domínio próprio por enquanto: `SLOTTA_DOMAIN` vazio usa `<ip>.sslip.io` (ou o `srvNNN.hstgr.cloud` da Hostinger).
+    - Testado numa VPS simulada: falha de certificado (mensagem clara), sucesso, login https com cookie secure, app parado → 502 com o nginx de pé, nginx recriado, redeploy, cron.
   - Neste container: `dockerd` precisa ser iniciado à mão, e o `deb.debian.org` é bloqueado. Para testar, use um Dockerfile de teste com CA/proxy, `--network host` e sem o `apt-get` da fonte CJK.
 - Checagem de UI (Playwright pré-instalado, `NODE_PATH=$(npm root -g) node script.js`):
   - Suba um servidor com `SLOTTA_DB_URL=sqlite:///<db de teste>` na porta 8767 e redirecione os arquivos do CDN para uma cópia local via `ctx.route`.
@@ -149,10 +145,11 @@ Nenhuma em aberto. Próximos passos possíveis na seção 10.
 - Explicações curtas e diretas sobre esforço e viabilidade.
 
 ## 10. Pendências (prioridade)
-1. Commitar o HANDOFF.md (se desejado).
-2. Oferecidos e não pedidos:
+1. Deploy: criar a branch `develop` (gatilho do deploy), apontar o PR xflprflx/storage-optimization#1 para ela, configurar os secrets e preparar a VPS (Ubuntu + Docker, portas 22/80/443). A `main` fica preservada.
+2. Neokioski: o PR xflprflx/neokioski#38 e a branch `claude/exciting-goldberg-1jbtgb` de lá foram criados por engano. Fechar o PR e apagar a branch cabe ao usuário (a tentativa daqui foi bloqueada). Não mexer no neokioski.
+3. Oferecidos e não pedidos:
    - renomear estante inteira pelo mapa, atualizando `BranchLayout` rows/bays;
    - "aplicar o modelo novo às estantes iguais".
-3. Discutidos sem implementação: deploy em produção (auth/roles, multitenancy) e chat de ajuda com IA (opção gratuita discutida). Nenhuma decisão tomada. O Postgres já funciona (ver seção 5).
-4. Postgres em produção: rodar com vários processos exige tirar o desfazer do mapa (`_UNDO`) e as rodadas guardadas (`run_store`) da memória.
-5. Dúvida em aberto: o desfazer em memória se perde ao reiniciar o servidor. O usuário não pediu persistência.
+4. Discutidos sem implementação: auth/roles, multitenancy e chat de ajuda com IA (opção gratuita discutida). Nenhuma decisão tomada.
+5. Vários processos ou réplicas exigem tirar o desfazer do mapa (`_UNDO`) e as rodadas guardadas (`run_store`) da memória.
+6. Dúvida em aberto: o desfazer em memória se perde ao reiniciar o servidor. O usuário não pediu persistência.

@@ -2,7 +2,7 @@ name: Build e Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [develop]   # a main fica preservada (sem deploy)
   workflow_dispatch:
 
 permissions:
@@ -46,71 +46,30 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository }}:latest
             ghcr.io/${{ github.repository }}:${{ github.sha }}
-      - name: Copiar compose, backup e nginx para a VPS
+      - name: Copiar compose e scripts de deploy para a VPS
         uses: appleboy/scp-action@v0.1.7
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           source: "docker-compose.yml,docker-compose.prod.yml,deploy"
-          target: /home/${{ secrets.VPS_USER }}/slotta
+          target: slotta   # ~/slotta do usuário da VPS
 
       - name: Deploy na VPS via SSH
         uses: appleboy/ssh-action@v1
         env:
           SLOTTA_ADMIN_PASSWORD: ${{ secrets.SLOTTA_ADMIN_PASSWORD }}
-          SLOTTA_DOMAIN: ${{ vars.SLOTTA_DOMAIN || 'slotta.neokioski.online' }}
+          SLOTTA_DOMAIN: ${{ vars.SLOTTA_DOMAIN }}
+          LETSENCRYPT_EMAIL: ${{ vars.LETSENCRYPT_EMAIL }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          envs: SLOTTA_ADMIN_PASSWORD,SLOTTA_DOMAIN
+          envs: SLOTTA_ADMIN_PASSWORD,SLOTTA_DOMAIN,LETSENCRYPT_EMAIL,VPS_HOST
+          command_timeout: 20m
           script: |
             set -e
-            H=/home/${{ secrets.VPS_USER }}
-            cd "$H/slotta"
-            chmod +x deploy/backup.sh
-            docker network create edge >/dev/null 2>&1 || true
-
-            # .env (só na VPS): criado na primeira vez; a senha do banco é gerada aqui e nunca sai da VPS
-            if [ ! -f .env ]; then
-              [ -n "$SLOTTA_ADMIN_PASSWORD" ] || { echo "Defina o secret SLOTTA_ADMIN_PASSWORD no GitHub."; exit 1; }
-              ( umask 077; printf 'POSTGRES_PASSWORD=%s\nSLOTTA_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 24)" "$SLOTTA_ADMIN_PASSWORD" > .env )
-            fi
-
+            cd ~/slotta
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            C="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
-            $C pull app
-            $C up -d --no-build
-
-            # backup diário do banco (cron idempotente)
-            mkdir -p "$H/backups"
-            ( crontab -l 2>/dev/null | grep -v 'slotta/deploy/backup.sh' || true
-              echo "0 3 * * * $H/slotta/deploy/backup.sh >> $H/backups/slotta.log 2>&1" ) | crontab -
-
-            # nginx do neokioski: site do Slotta (http, certificado, https). Nunca deixa o nginx com config inválida.
-            NGX=neokioski_nginx
-            SITES="$H/neokioski/nginx/sites"
-            if [ ! -d "$SITES" ] || ! docker network inspect edge -f '{{range .Containers}}{{.Name}} {{end}}' | grep -qw "$NGX"; then
-              echo "O nginx do neokioski ainda não está na rede edge: faça antes o deploy do neokioski com a rede edge."
-              exit 1
-            fi
-            reload() { docker exec "$NGX" nginx -t && docker exec "$NGX" nginx -s reload; }
-            put() {  # grava um site e recarrega; se o nginx recusar, tira o arquivo e volta ao estado anterior
-              sed "s/__DOMAIN__/$SLOTTA_DOMAIN/g" "deploy/nginx/$1" > "$SITES/$1"
-              reload || { rm -f "$SITES/$1"; reload; echo "nginx recusou $1"; exit 1; }
-            }
-            put slotta-http.conf
-            if ! docker exec "$NGX" test -f "/etc/letsencrypt/live/$SLOTTA_DOMAIN/fullchain.pem"; then
-              ( cd "$H/neokioski" && docker compose run --rm --entrypoint certbot certbot certonly --webroot \
-                  -w /var/www/certbot -d "$SLOTTA_DOMAIN" -n --agree-tos --register-unsafely-without-email ) || {
-                echo "Certificado não emitido: confira o registro A de $SLOTTA_DOMAIN apontando para o IP da VPS."; exit 1; }
-            fi
-            put slotta-https.conf
-
-            for i in $(seq 1 36); do
-              code=$(curl -ksS -o /dev/null -w '%{http_code}' --resolve "$SLOTTA_DOMAIN:443:127.0.0.1" "https://$SLOTTA_DOMAIN/login" || true)
-              [ "$code" = "200" ] && echo "OK: https://$SLOTTA_DOMAIN" && exit 0
-              echo "Tentativa $i: HTTP $code"; sleep 5
-            done
-            $C logs --tail 80 app; exit 1
+            sh deploy/deploy.sh

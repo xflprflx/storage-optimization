@@ -71,25 +71,23 @@ docker compose up -d --build
 - Atualizar: `git pull && docker compose up -d --build`. O banco se ajusta sozinho ao iniciar.
 - Sem `SLOTTA_DB_URL` (imagem rodada sozinha), usa SQLite em `/app/data/slotta.db`: monte um volume nessa pasta.
 
-**Produção (VPS Hostinger, junto do neokioski):**
-- **Deploy:** a cada push na `main`, `.github/workflows/deploy.yml` roda os testes, monta a imagem e manda para o GHCR.
-  Depois copia para `~/slotta` da VPS o `docker-compose.yml`, o `docker-compose.prod.yml` e a pasta `deploy/`, e sobe
-  o app.
-- **Na primeira vez, o próprio deploy:**
-  - cria o `.env`, com a senha do banco gerada na VPS;
-  - cria a rede `edge`;
-  - agenda o backup diário (`deploy/backup.sh`, 3h, 14 dias em `~/backups/slotta`);
-  - instala o site no nginx do neokioski (`~/neokioski/nginx/sites/`);
-  - emite o certificado Let's Encrypt.
-- **Nginx:** se o nginx recusar a configuração, o arquivo sai e o nginx volta ao estado anterior; o neokioski não cai.
-- **Rede:** `docker-compose.prod.yml` não publica porta e põe o app na rede `edge` com o nome `slotta-app`. Limite de
-  1,5 CPU / 3 GB, para não deixar o neokioski lento.
-- **Pré-requisitos:**
-  - Secrets do repositório: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (os mesmos do neokioski) e `SLOTTA_ADMIN_PASSWORD`
-    (senha do admin, usada só com o banco vazio).
-  - Registro DNS A do domínio para o IP da VPS. O domínio padrão é `slotta.neokioski.online`; para outro, crie a
-    *variable* `SLOTTA_DOMAIN` no GitHub.
-  - O neokioski precisa já ter feito deploy com o nginx na rede `edge` e a pasta `nginx/sites`.
+**Produção (VPS própria na Hostinger, com nginx e certbot próprios):**
+- **Deploy:** a cada push na branch `develop` (a `main` não dispara deploy), `.github/workflows/deploy.yml` roda os
+  testes, monta a imagem e manda para o GHCR. Depois copia o compose e a pasta `deploy/` para `~/slotta` da VPS e
+  roda `deploy/deploy.sh`.
+- **`docker-compose.prod.yml`:** o app (sem porta no host), o Postgres, o nginx (portas 80/443) e o certbot
+  (renovação automática).
+- **O `deploy.sh`:**
+  - cria o `.env` na primeira vez, com a senha do banco gerada na própria VPS;
+  - sobe tudo e emite o certificado Let's Encrypt;
+  - instala o site https e agenda o backup diário (`deploy/backup.sh`, 3h, 14 dias em `~/backups/slotta`);
+  - se o nginx recusar o site https, tira o arquivo e volta ao estado anterior.
+- **Domínio:** a *variable* `SLOTTA_DOMAIN` do GitHub, por exemplo o nome que a Hostinger dá à VPS
+  (`srvNNNNNN.hstgr.cloud`) ou um domínio próprio com registro A para o IP da VPS. Sem ela, o deploy usa
+  `<ip-da-vps>.sslip.io`, um nome gratuito que aponta para o próprio IP. Em todos os casos o certificado é válido.
+- **Pré-requisitos na VPS:** Ubuntu com Docker (Compose ≥ 2.24) e firewall com as portas 22, 80 e 443 abertas.
+- **Secrets do repositório:** `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` e `SLOTTA_ADMIN_PASSWORD` (senha do admin,
+  usada só com o banco vazio). *Variables* opcionais: `SLOTTA_DOMAIN` e `LETSENCRYPT_EMAIL`.
 - **Rollback:** `SLOTTA_TAG=<sha> docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build`.
 - **Deploy recria o processo:** o desfazer, as rodadas do "Aplicar" e os jobs em andamento se perdem. Evite fazer
   deploy durante otimizações.

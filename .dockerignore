@@ -19,3 +19,4 @@ data
 tests
 .vscode
 .idea
+nginx-sites

@@ -63,6 +63,10 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
     `su postgres -c "/usr/lib/postgresql/16/bin/initdb -D /var/tmp/pgslotta -U postgres -A trust && /usr/lib/postgresql/16/bin/pg_ctl -D /var/tmp/pgslotta -o '-p 5433 -k /tmp' -l /var/tmp/pgslotta/log start"`, depois `createdb`.
 - i18n: `python scripts/i18n_extract.py`, depois `python scripts/i18n_extract.py --check` (saída vazia + rc 0 = ok).
 - Docker: `cp .env.example .env` e `docker compose up -d --build` (app + Postgres 16; app em 127.0.0.1:8000). Deploy na Hostinger em discussão: o usuário vai trazer o padrão de outro projeto dele.
+  - Produção (padrão do neokioski, VPS Hostinger): GitHub Actions (`.github/workflows/deploy.yml`, push na main) → GHCR → SSH → `compose -f docker-compose.yml -f docker-compose.prod.yml up -d`.
+    - O nginx/certbot do neokioski publica `slotta.neokioski.online`, alcançando o app como `slotta-app:8000` na rede externa `edge`.
+    - Backup: `deploy/backup.sh` no cron.
+    - Lado do neokioski (nginx/default.conf e o compose dele na rede `edge`): fica a cargo do chat daquele projeto.
   - Neste container: `dockerd` precisa ser iniciado à mão, e o `deb.debian.org` é bloqueado. Para testar, use um Dockerfile de teste com CA/proxy, `--network host` e sem o `apt-get` da fonte CJK.
 - Checagem de UI (Playwright pré-instalado, `NODE_PATH=$(npm root -g) node script.js`):
   - Suba um servidor com `SLOTTA_DB_URL=sqlite:///<db de teste>` na porta 8767 e redirecione os arquivos do CDN para uma cópia local via `ctx.route`.

@@ -71,6 +71,23 @@ docker compose up -d --build
 - Atualizar: `git pull && docker compose up -d --build`. O banco se ajusta sozinho ao iniciar.
 - Sem `SLOTTA_DB_URL` (imagem rodada sozinha), usa SQLite em `/app/data/slotta.db`: monte um volume nessa pasta.
 
+**Produção (VPS Hostinger, junto do neokioski):**
+- **Deploy:** a cada push na `main`, `.github/workflows/deploy.yml` roda os testes, monta a imagem e manda para o GHCR
+  (`ghcr.io/xflprflx/storage-optimization`). Depois entra na VPS por SSH e sobe com
+  `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`.
+- **Rede e nginx:** `docker-compose.prod.yml` não publica porta e põe o app na rede externa `edge` com o nome
+  `slotta-app`. O nginx do neokioski faz o HTTPS e repassa para `slotta-app:8000`. Para não tirar o neokioski do
+  ar, o app tem limite de CPU e RAM (1,5 CPU / 3 GB).
+- **Primeira vez na VPS:**
+  - clone o repositório em `~/slotta`;
+  - crie o `.env` (`chmod 600`);
+  - rode `docker network create edge`.
+- **Secrets do GitHub:** `VPS_HOST`, `VPS_USER` e `VPS_SSH_KEY`.
+- **Backup:** `deploy/backup.sh` (cron diário; dumps de 14 dias em `~/backups/slotta`).
+- **Rollback:** `SLOTTA_TAG=<sha> docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build`.
+- **Deploy recria o processo:** o desfazer, as rodadas do "Aplicar" e os jobs em andamento se perdem. Evite fazer
+  deploy durante otimizações.
+
 ---
 
 ## 🔐 Acesso (login e usuários)

@@ -1,0 +1,24 @@
+# Produção (VPS): override do docker-compose.yml. Usa a imagem do GHCR, não publica porta no host e entra na rede
+# "edge", onde o nginx do neokioski alcança o app pelo nome "slotta-app". Exige Docker Compose ≥ 2.24 (!reset).
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
+# Rollback:  SLOTTA_TAG=<sha do commit> docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build
+services:
+  app:
+    image: ghcr.io/xflprflx/storage-optimization:${SLOTTA_TAG:-latest}
+    build: !reset null
+    ports: !reset []
+    environment:
+      TZ: America/Sao_Paulo
+    cpus: "1.5"        # protege o neokioski durante as otimizações (CP-SAT multithread); ajuste ao tamanho da VPS
+    mem_limit: 3g
+    restart: unless-stopped
+    networks:
+      default:
+      edge:
+        aliases: [slotta-app]   # nome único na rede edge (o neokioski também tem um serviço "app")
+  db:
+    restart: unless-stopped
+
+networks:
+  edge:
+    external: true

@@ -145,7 +145,7 @@ Nenhuma em aberto. Próximos passos possíveis na seção 10.
 - Explicações curtas e diretas sobre esforço e viabilidade.
 
 ## 10. Pendências (prioridade)
-1. Deploy: criar a branch `develop` (gatilho do deploy), apontar o PR xflprflx/storage-optimization#1 para ela, configurar os secrets e preparar a VPS (Ubuntu + Docker, portas 22/80/443). A `main` fica preservada.
+1. Deploy: a branch `develop` já existe (criada a partir da `main`, 8e18180), e o PR xflprflx/storage-optimization#1 aponta para ela. O merge dispara o primeiro deploy. Antes disso: secrets e VPS (Ubuntu + Docker, portas 22/80/443). A `main` fica preservada.
 2. Neokioski: o PR xflprflx/neokioski#38 e a branch `claude/exciting-goldberg-1jbtgb` de lá foram criados por engano. Fechar o PR e apagar a branch cabe ao usuário (a tentativa daqui foi bloqueada). Não mexer no neokioski.
 3. Oferecidos e não pedidos:
    - renomear estante inteira pelo mapa, atualizando `BranchLayout` rows/bays;

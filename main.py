@@ -147,6 +147,33 @@ def _imperial_html(send):
     return wrapped
 
 
+class SameOriginMiddleware:
+    """Proteção contra CSRF: POST/PUT/PATCH/DELETE vindos de outro site são recusados (403). Vale a origem que o
+    navegador informa (Origin; sem ele, Referer) contra o Host da requisição. Sem nenhum dos dois (clientes que não
+    são navegador) a requisição segue: o navegador sempre manda o Origin em envios de formulário e fetch."""
+
+    SAFE = ("GET", "HEAD", "OPTIONS")
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("method", "GET") in self.SAFE:
+            return await self.inner(scope, receive, send)
+        from urllib.parse import urlsplit
+
+        from starlette.responses import PlainTextResponse
+
+        headers = {k.decode("latin-1").lower(): v.decode("latin-1") for k, v in scope.get("headers") or []}
+        source = headers.get("origin") or headers.get("referer")
+        if source:
+            src = urlsplit(source).netloc.lower() if source != "null" else "null"
+            if src != headers.get("host", "").lower():
+                log.warning("Requisição recusada (origem %s, host %s): %s", src, headers.get("host"), scope.get("path"))
+                return await PlainTextResponse("Forbidden (cross-site request)", status_code=403)(scope, receive, send)
+        return await self.inner(scope, receive, send)
+
+
 class AuthMiddleware:
     """Exige login em todas as telas, menos as públicas (login, arquivos estáticos, idioma). Sem sessão: telas vão
     para /login (e voltam depois); JSON e API recebem 401. Senha provisória: só "Minha conta" até trocá-la."""
@@ -204,6 +231,7 @@ class AuthMiddleware:
 app.add_middleware(LanguageMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=2048)
 app.add_middleware(AuthMiddleware)
+app.add_middleware(SameOriginMiddleware)  # por último = roda primeiro
 
 
 @app.get("/lang/{code}", include_in_schema=False)

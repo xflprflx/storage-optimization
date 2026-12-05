@@ -109,6 +109,12 @@ Nenhuma em aberto. Próximos passos possíveis na seção 10.
 
 - **Postgres opcional, sem mudar o SQLite**: no SQLite o SQL continua o mesmo de antes (`TOTAL`, `INSERT OR IGNORE`, `lastrowid`), para não mudar fingerprints de rodadas nem exigir SQLite ≥3.35. O banco Postgres nasce vazio pelo `create_all`; as migrações legadas não fazem nada nele.
 
+- **Segurança (revisão de 05/12/2026)**:
+  - CSRF: `SameOriginMiddleware` (main.py) recusa POST/PUT/PATCH/DELETE com Origin/Referer de outro host (403); sem os dois cabeçalhos, a requisição passa. O `SameSite=lax` sozinho não bastava no `sslip.io`, que é um domínio compartilhado.
+  - XSS: os SVGs marcados `|safe` precisam escapar todo texto de cadastro com `html.escape` (packing.svg_mini e site_planner.floor_svg corrigidos; branch_layout já escapava). Para JSON dentro de `<script>`, troque `<` por `\u003c`.
+  - nginx de produção: HSTS, X-Frame-Options, nosniff, Referrer-Policy e `server_tokens off`.
+  - pip-audit sem vulnerabilidades conhecidas.
+
 ## 8. Armadilhas
 - `@router.get` decora a próxima função: inserir um helper entre o decorator e a rota gerou `FastAPIError: Invalid args for response field! ... Session`.
 - `LocationBin` tem unicidade (location, tipo, nível): ao mover/juntar linhas, some quantidades em vez de só trocar `shelf_level_id`. Foi a origem do erro `UNIQUE constraint failed: index 'uq_location_bin_type_level'` em rename_location.
@@ -124,6 +130,7 @@ Nenhuma em aberto. Próximos passos possíveis na seção 10.
   - Shift+mousedown sem fonte inicia o laço; o nome da estante é excluído explicitamente.
   - Os toasts no canto inferior esquerdo podem cobrir os nomes das estantes; em scripts Playwright, remova-os antes de clicar.
 - Fechamento tardio: closure em compreensão capturou `t` errado no ranking 4 do Pool; corrigido com a função `most_cap(t)`.
+- Texto de cadastro em SVG/HTML montado em Python (saída `|safe`): sempre `html.escape`. `tests/test_security.py` cobre os casos conhecidos.
 - `_` não pode ser reatribuído (ex.: `_ = LocationBin`), senão quebra a tradução.
 - `fmt_dec` precisa tolerar None/Undefined no Jinja (antes dava 500 no Pool ilimitado).
 - Já saiu um commit com teste falhando; rode a suíte inteira antes de commitar.

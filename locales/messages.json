@@ -33,7 +33,7 @@
  },
  " + {gh} de reserva": {
   "src": [
-   "services/packing.py:276"
+   "services/packing.py:277"
   ]
  },
  " / filial de referência": {
@@ -49,7 +49,7 @@
  },
  " As estruturas com quantidade fixa não cabem.": {
   "src": [
-   "services/site_planner.py:1396"
+   "services/site_planner.py:1397"
   ]
  },
  " Atenção: ainda não há endereços na estante {aisle}-{bay}.": {
@@ -106,7 +106,7 @@
  },
  " e não sobra nada para a zona sem comprimento.": {
   "src": [
-   "services/site_planner.py:802"
+   "services/site_planner.py:803"
   ]
  },
  " e {n} que dependem deles — iriam para bins de onde eles teriam de sair ({skus})": {
@@ -186,7 +186,7 @@
  },
  " · + espaço reservado para mais {reserved} un. do plano": {
   "src": [
-   "services/packing.py:70"
+   "services/packing.py:71"
   ]
  },
  " · avenidas de {fmt} m": {
@@ -196,7 +196,7 @@
  },
  " · cabeceira girada 90°, de frente para {faces}": {
   "src": [
-   "services/site_planner.py:2227"
+   "services/site_planner.py:2228"
   ]
  },
  " · endereço padrão": {
@@ -262,7 +262,7 @@
  },
  " · {overflow} un. não cabem": {
   "src": [
-   "services/packing.py:72"
+   "services/packing.py:73"
   ]
  },
  " ímp.": {
@@ -274,7 +274,7 @@
  },
  " — na posição dos SKUs": {
   "src": [
-   "services/site_planner.py:1283"
+   "services/site_planner.py:1284"
   ]
  },
  " — no nível extra {level}": {
@@ -321,7 +321,7 @@
  },
  "% das saídas": {
   "src": [
-   "services/site_planner.py:1284",
+   "services/site_planner.py:1285",
    "services/slotting.py:562",
    "templates/insights/branch.html:150"
   ]
@@ -1990,7 +1990,7 @@
  },
  "A planta não tem fileiras disponíveis.": {
   "src": [
-   "services/site_planner.py:1396"
+   "services/site_planner.py:1397"
   ]
  },
  "A posição dos SKUs pela saída está desligada no projeto, mas foi ligada em todas as variações para o trajeto ser comparável.": {
@@ -2146,7 +2146,7 @@
  },
  "A zona não comporta nenhuma fileira com corredor.": {
   "src": [
-   "services/site_planner.py:499"
+   "services/site_planner.py:500"
   ]
  },
  "A × L × C (cm)": {
@@ -2509,7 +2509,7 @@
  },
  "Alinhada à borda do trecho (a sobra fica entre a fileira e a cabeceira)": {
   "src": [
-   "services/site_planner.py:419"
+   "services/site_planner.py:420"
   ],
   "lazy": true
  },
@@ -2527,7 +2527,7 @@
  },
  "Alocado": {
   "src": [
-   "services/site_planner.py:74"
+   "services/site_planner.py:75"
   ],
   "lazy": true
  },
@@ -3760,7 +3760,7 @@
  },
  "As zonas com comprimento informado ({br} m) não cabem no comprimento útil para zonas ({br2} m, já descontadas paredes, faixas reservadas e avenidas)": {
   "src": [
-   "services/site_planner.py:801"
+   "services/site_planner.py:802"
   ]
  },
  "As zonas {v} e {v2} se sobrepõem.": {
@@ -3909,7 +3909,7 @@
  },
  "Automática (a que comporta mais)": {
   "src": [
-   "services/site_planner.py:72"
+   "services/site_planner.py:73"
   ],
   "lazy": true
  },
@@ -3933,7 +3933,7 @@
  },
  "Automático (onde perde menos espaço de armazenagem)": {
   "src": [
-   "services/site_planner.py:281"
+   "services/site_planner.py:282"
   ],
   "lazy": true
  },
@@ -3984,7 +3984,7 @@
  },
  "Avenida {v}": {
   "src": [
-   "services/site_planner.py:837"
+   "services/site_planner.py:838"
   ]
  },
  "Avisos": {
@@ -5076,7 +5076,7 @@
  },
  "Camada {n}: {cnt} un. de {sku}": {
   "src": [
-   "services/packing.py:275"
+   "services/packing.py:276"
   ]
  },
  "Camadas": {
@@ -6756,7 +6756,7 @@
  },
  "Corredor {code}": {
   "src": [
-   "services/site_planner.py:2072"
+   "services/site_planner.py:2073"
   ]
  },
  "Corredor {esc}": {
@@ -8392,7 +8392,7 @@
  },
  "Dividido em mais de uma posição.": {
   "src": [
-   "services/site_planner.py:1838"
+   "services/site_planner.py:1839"
   ]
  },
  "Divisão (largura/comprimento)": {
@@ -8481,9 +8481,9 @@
  },
  "Docas / expedição": {
   "src": [
-   "services/site_planner.py:595",
-   "services/site_planner.py:636",
-   "services/site_planner.py:805"
+   "services/site_planner.py:596",
+   "services/site_planner.py:637",
+   "services/site_planner.py:806"
   ]
  },
  "Docas · {m} m": {
@@ -9111,7 +9111,7 @@
  },
  "Encostada na fileira (a sobra fica do lado da área livre)": {
   "src": [
-   "services/site_planner.py:418"
+   "services/site_planner.py:419"
   ],
   "lazy": true
  },
@@ -10396,7 +10396,7 @@
  },
  "Estrutura {code} ({height} cm) é mais alta que o pé-direito útil ({v} cm): descartada.": {
   "src": [
-   "services/site_planner.py:1181"
+   "services/site_planner.py:1182"
   ]
  },
  "Estrutura {code} não cadastrada": {
@@ -10429,7 +10429,7 @@
  },
  "Estruturas com profundidades diferentes: as fileiras foram dimensionadas pela maior ({depth} cm).": {
   "src": [
-   "services/site_planner.py:608"
+   "services/site_planner.py:609"
   ]
  },
  "Estruturas criadas": {
@@ -11160,7 +11160,7 @@
  },
  "Faixas reservadas e corredores transversais ocupam todo o comprimento das fileiras.": {
   "src": [
-   "services/site_planner.py:540"
+   "services/site_planner.py:541"
   ]
  },
  "Falha ao calcular as fileiras.": {
@@ -11205,8 +11205,8 @@
  },
  "Falta de bins (guardar toda a demanda)": {
   "src": [
-   "services/site_planner.py:1569",
-   "services/site_planner.py:1538"
+   "services/site_planner.py:1570",
+   "services/site_planner.py:1539"
   ]
  },
  "Faltam bins no escopo para corrigir (bins existentes) — simule com recurso infinito.": {
@@ -11238,7 +11238,7 @@
  "Faltam dimensões": {
   "src": [
    "services/bin_optimizer.py:49",
-   "services/site_planner.py:74"
+   "services/site_planner.py:75"
   ],
   "lazy": true
  },
@@ -11249,7 +11249,7 @@
  },
  "Faltou espaço": {
   "src": [
-   "services/site_planner.py:75"
+   "services/site_planner.py:76"
   ],
   "lazy": true
  },
@@ -11397,20 +11397,20 @@
  },
  "Fileiras ao longo da largura": {
   "src": [
-   "services/site_planner.py:73"
+   "services/site_planner.py:74"
   ],
   "lazy": true
  },
  "Fileiras ao longo da largura (perpendiculares)": {
   "src": [
-   "services/site_planner.py:413"
+   "services/site_planner.py:414"
   ],
   "lazy": true
  },
  "Fileiras ao longo do comprimento": {
   "src": [
-   "services/site_planner.py:72",
-   "services/site_planner.py:413"
+   "services/site_planner.py:73",
+   "services/site_planner.py:414"
   ],
   "lazy": true
  },
@@ -13395,7 +13395,7 @@
  },
  "Junto às docas (frente)": {
   "src": [
-   "services/site_planner.py:282"
+   "services/site_planner.py:283"
   ],
   "lazy": true
  },
@@ -13980,7 +13980,7 @@
  },
  "Limitado a {cap} un. (redução da demanda).": {
   "src": [
-   "services/site_planner.py:1228"
+   "services/site_planner.py:1229"
   ]
  },
  "Limite (un.)": {
@@ -14345,7 +14345,7 @@
  },
  "Maior capacidade do imóvel (mais níveis de armazenagem, atendendo à demanda)": {
   "src": [
-   "services/site_planner.py:49"
+   "services/site_planner.py:50"
   ],
   "lazy": true
  },
@@ -14374,7 +14374,7 @@
  "Mais saídas na zona de ouro da pega": {
   "src": [
    "services/pool_optimizer.py:39",
-   "services/site_planner.py:47"
+   "services/site_planner.py:48"
   ],
   "lazy": true
  },
@@ -14829,7 +14829,7 @@
  },
  "Medidas ao longo da planta": {
   "src": [
-   "services/site_planner.py:2084"
+   "services/site_planner.py:2085"
   ],
   "lazy": true
  },
@@ -14914,14 +14914,14 @@
  },
  "Menor caminhada na separação (trajeto)": {
   "src": [
-   "services/site_planner.py:46"
+   "services/site_planner.py:47"
   ],
   "lazy": true
  },
  "Menor custo de bins": {
   "src": [
    "services/bin_optimizer.py:587",
-   "services/site_planner.py:43"
+   "services/site_planner.py:44"
   ],
   "lazy": true
  },
@@ -14934,13 +14934,13 @@
  },
  "Menor custo de estruturas": {
   "src": [
-   "services/site_planner.py:42"
+   "services/site_planner.py:43"
   ],
   "lazy": true
  },
  "Menor custo total (estruturas + bins)": {
   "src": [
-   "services/site_planner.py:40"
+   "services/site_planner.py:41"
   ],
   "lazy": true
  },
@@ -14977,7 +14977,7 @@
  "Menor tempo de separação (caminhada ÷ velocidade + pega fora da zona de ouro)": {
   "src": [
    "services/pool_optimizer.py:35",
-   "services/site_planner.py:48"
+   "services/site_planner.py:49"
   ],
   "lazy": true
  },
@@ -14986,19 +14986,19 @@
    "services/bin_optimizer.py:35",
    "services/bin_optimizer.py:586",
    "services/pool_optimizer.py:27",
-   "services/site_planner.py:44"
+   "services/site_planner.py:45"
   ],
   "lazy": true
  },
  "Menos metros de fileira (mais área livre)": {
   "src": [
-   "services/site_planner.py:41"
+   "services/site_planner.py:42"
   ],
   "lazy": true
  },
  "Menos módulos de estrutura": {
   "src": [
-   "services/site_planner.py:39"
+   "services/site_planner.py:40"
   ],
   "lazy": true
  },
@@ -15010,7 +15010,7 @@
  },
  "Menos níveis ocupados (mais níveis livres)": {
   "src": [
-   "services/site_planner.py:45"
+   "services/site_planner.py:46"
   ],
   "lazy": true
  },
@@ -15959,7 +15959,7 @@
  },
  "Mínimo de {code} ({min_qty}) maior que o que cabe ({hi}).": {
   "src": [
-   "services/site_planner.py:1457"
+   "services/site_planner.py:1458"
   ]
  },
  "Módulos de estrutura": {
@@ -16140,7 +16140,7 @@
  },
  "Nas laterais (paredes de cima/baixo)": {
   "src": [
-   "services/site_planner.py:282"
+   "services/site_planner.py:283"
   ],
   "lazy": true
  },
@@ -16436,12 +16436,12 @@
  },
  "Nenhum tipo de bin permitido (que caiba nas estruturas) comporta uma unidade.": {
   "src": [
-   "services/site_planner.py:1240"
+   "services/site_planner.py:1241"
   ]
  },
  "Nenhum tipo de bin permitido cabe nos níveis das estruturas ativas (confira altura/vão, profundidade e frente).": {
   "src": [
-   "services/site_planner.py:1218"
+   "services/site_planner.py:1219"
   ]
  },
  "Nenhum tipo de bin permitido.": {
@@ -16542,7 +16542,7 @@
  },
  "Nenhuma estrutura ativa que caiba no imóvel. Cadastre estruturas e marque ao menos uma como \"Otimizar quantidade\" ou \"Quantidade fixa\".": {
   "src": [
-   "services/site_planner.py:1184"
+   "services/site_planner.py:1185"
   ]
  },
  "Nenhuma estrutura cadastrada.": {
@@ -16638,7 +16638,7 @@
  },
  "No fundo": {
   "src": [
-   "services/site_planner.py:282"
+   "services/site_planner.py:283"
   ],
   "lazy": true
  },
@@ -17086,7 +17086,7 @@
  },
  "Não cabe em nenhuma bin/estrutura": {
   "src": [
-   "services/site_planner.py:74"
+   "services/site_planner.py:75"
   ],
   "lazy": true
  },
@@ -17189,7 +17189,7 @@
  },
  "Não foi possível montar um plano com essas restrições (confira as quantidades fixas/mínimas e o tamanho do imóvel).": {
   "src": [
-   "services/site_planner.py:1559"
+   "services/site_planner.py:1560"
   ]
  },
  "Não foi possível rodar o plano.": {
@@ -17264,7 +17264,7 @@
  "Não usar": {
   "src": [
    "services/site_import.py:1223",
-   "services/site_planner.py:71"
+   "services/site_planner.py:72"
   ],
   "lazy": true
  },
@@ -17806,8 +17806,8 @@
  },
  "O imóvel não comporta nenhuma fileira com corredor nessa orientação.": {
   "src": [
-   "services/site_planner.py:592",
-   "services/site_planner.py:590"
+   "services/site_planner.py:593",
+   "services/site_planner.py:591"
   ]
  },
  "O limite fica salvo no projeto (etapa Demanda mostra quantos SKUs têm limite e permite removê-los). Os demais SKUs mantêm a quantidade.": {
@@ -18198,7 +18198,7 @@
  },
  "O solver não encontrou nenhum plano no tempo limite. Aumente o tempo ou marque \"Sem limite de tempo\" (etapa Objetivo).": {
   "src": [
-   "services/site_planner.py:1556"
+   "services/site_planner.py:1557"
   ]
  },
  "O solver roda até comprovar a melhor solução. Pode demorar.": {
@@ -18267,7 +18267,7 @@
   "src": [
    "services/or_engine.py:147",
    "services/or_engine.py:608",
-   "services/site_planner.py:1402"
+   "services/site_planner.py:1403"
   ]
  },
  "Objetivo": {
@@ -18365,7 +18365,7 @@
  },
  "Obstáculo {name}: {cut} trecho(s) de fileira encurtado(s) ou removido(s).": {
   "src": [
-   "services/site_planner.py:573"
+   "services/site_planner.py:574"
   ]
  },
  "Obstáculo {n}": {
@@ -18441,7 +18441,7 @@
  },
  "Ocultar medidas": {
   "src": [
-   "services/site_planner.py:2084"
+   "services/site_planner.py:2085"
   ],
   "lazy": true
  },
@@ -18980,7 +18980,7 @@
  },
  "Otimizar quantidade": {
   "src": [
-   "services/site_planner.py:71"
+   "services/site_planner.py:72"
   ],
   "lazy": true
  },
@@ -20346,7 +20346,7 @@
  },
  "Ponto de referência: {label}": {
   "src": [
-   "services/site_planner.py:2246"
+   "services/site_planner.py:2247"
   ]
  },
  "Pool com posição pela saída": {
@@ -20431,7 +20431,7 @@
  },
  "Por dentro (em cada zona e obstáculo)": {
   "src": [
-   "services/site_planner.py:2114"
+   "services/site_planner.py:2115"
   ],
   "lazy": true
  },
@@ -20487,7 +20487,7 @@
  },
  "Por fora da planta": {
   "src": [
-   "services/site_planner.py:2114"
+   "services/site_planner.py:2115"
   ],
   "lazy": true
  },
@@ -20688,7 +20688,7 @@
  },
  "Posição fixa (X/Y)": {
   "src": [
-   "services/site_planner.py:283"
+   "services/site_planner.py:284"
   ],
   "lazy": true
  },
@@ -21775,7 +21775,7 @@
  "Quantidade fixa": {
   "src": [
    "services/field_help.py:232",
-   "services/site_planner.py:71"
+   "services/site_planner.py:72"
   ],
   "help": true,
   "lazy": true
@@ -21787,7 +21787,7 @@
  },
  "Quantidade fixa de {code} ({qty}) não cabe na planta (máximo {floor_cap}).": {
   "src": [
-   "services/site_planner.py:1452"
+   "services/site_planner.py:1453"
   ]
  },
  "Quantidade inválida (de 0 a {max}).": {
@@ -22554,7 +22554,7 @@
  },
  "Resumo (C × L)": {
   "src": [
-   "services/site_planner.py:2084"
+   "services/site_planner.py:2085"
   ],
   "lazy": true
  },
@@ -22703,12 +22703,12 @@
  },
  "Rua ": {
   "src": [
-   "services/site_planner.py:2071"
+   "services/site_planner.py:2072"
   ]
  },
  "Ruas ": {
   "src": [
-   "services/site_planner.py:2071"
+   "services/site_planner.py:2072"
   ]
  },
  "Ruas em serpentina": {
@@ -22793,7 +22793,7 @@
  },
  "SKU sem altura, largura ou comprimento.": {
   "src": [
-   "services/site_planner.py:1234"
+   "services/site_planner.py:1235"
   ]
  },
  "SKU sem dimensões: ": {
@@ -23704,7 +23704,7 @@
  },
  "Sem quantidade": {
   "src": [
-   "services/site_planner.py:75"
+   "services/site_planner.py:76"
   ],
   "lazy": true
  },
@@ -23940,14 +23940,14 @@
  },
  "Setor {name}": {
   "src": [
-   "services/site_planner.py:773",
+   "services/site_planner.py:774",
    "templates/site/project.html:403"
   ],
   "html": true
  },
  "Setor {name}: não coube ({br} m², lado mínimo {br2} m{v}).": {
   "src": [
-   "services/site_planner.py:752"
+   "services/site_planner.py:753"
   ]
  },
  "Setor {n}": {
@@ -25592,7 +25592,7 @@
  },
  "Trajeto/pega no objetivo: sem dados de saída (aba Pedidos ou coluna Saída), a posição dos SKUs não tem como priorizar os mais procurados; o trajeto vale só para a posição das estruturas.": {
   "src": [
-   "services/site_planner.py:1202"
+   "services/site_planner.py:1203"
   ]
  },
  "Transforme a planta baixa anexada (depósito/armazém) numa descrição para um software de armazém. Responda SOMENTE com um JSON, sem texto antes ou depois, neste formato:\n{{\"building\": {{\"length\": 60, \"width\": 35}},\n \"rows\": [{{\"aisle\": \"A\", \"bays\": \"odd\", \"x\": 4, \"y\": 2, \"direction\": \"horizontal\", \"length\": 20, \"depth\": 1.1, \"corridor_side\": \"below\", \"numbering_from\": \"start\"}}],\n \"obstacles\": [{{\"name\": \"Pilar\", \"x\": 10, \"y\": 10, \"length\": 0.4, \"width\": 0.4}}],\n \"reference\": {{\"x\": 1, \"y\": 17, \"label\": \"Expedição\"}}}}\n\nRegras:\n- Todas as medidas em METROS. Use as cotas da planta; sem cotas, estime pela escala ou pelas medidas das estantes abaixo.\n- Origem no canto de cima à esquerda do imóvel, como a planta aparece: x cresce para a direita, y para baixo. building.length = tamanho em x; building.width = tamanho em y.\n- rows: cada fileira de estantes encostadas lado a lado. x, y = canto de cima à esquerda do retângulo da fileira. direction \"horizontal\" (a fileira corre ao longo de x: length em x, depth em y) ou \"vertical\" (length em y, depth em x).\n- corridor_side = de que lado fica o corredor de onde se pegam os produtos: \"above\" ou \"below\" nas fileiras horizontais, \"left\" ou \"right\" nas verticais. Duas fileiras costas com costas são DUAS rows, cada uma com o seu lado de corredor.\n- aisle = o código do corredor (lista abaixo). bays = \"odd\" (estantes ímpares), \"even\" (pares), \"all\" (todas do corredor) ou a lista dos códigos das estantes daquela fileira, ex.: [\"01\", \"03\", \"05\"]. Normalmente as ímpares ficam de um lado do corredor e as pares do outro.\n- numbering_from = \"start\" se os números das estantes crescem com x (horizontal) ou com y (vertical); \"end\" se crescem no sentido contrário.\n- obstacles: pilares, paredes internas, escritórios, rampas, docas, áreas sem estantes (retângulos: x, y do canto de cima à esquerda, length em x, width em y).\n- reference: o ponto de onde a separação sai e para onde volta (expedição, doca, mesa de conferência).\n- Use só os corredores da lista. Se a planta não mostrar os códigos dos corredores, use \"aisle\": \"?\" e liste as fileiras na ordem da leitura (de cima para baixo, da esquerda para a direita): o software pede para o usuário escolher o corredor de cada uma. Não invente códigos.\n- Se a planta não tiver estantes, devolva \"rows\": [] com o imóvel, os obstáculos e a referência.\n\nCorredores e estantes cadastrados:\n{aisles}": {
@@ -25881,7 +25881,7 @@
  },
  "Uma letra por corredor (as duas fileiras de frente têm a mesma letra; estantes ímpares de um lado, pares do outro)": {
   "src": [
-   "services/site_planner.py:414"
+   "services/site_planner.py:415"
   ],
   "lazy": true
  },
@@ -25909,7 +25909,7 @@
  },
  "Uma letra por rua/fileira (fileiras de frente uma para a outra têm letras diferentes; estantes 01, 02, 03… ao longo da fileira)": {
   "src": [
-   "services/site_planner.py:416"
+   "services/site_planner.py:417"
   ],
   "lazy": true
  },
@@ -27089,7 +27089,7 @@
  },
  "Zona de ouro da caminhada: até {m} m da referência": {
   "src": [
-   "services/site_planner.py:2244"
+   "services/site_planner.py:2245"
   ]
  },
  "Zona de ouro da pega": {
@@ -27197,8 +27197,8 @@
  "Zona {v}": {
   "src": [
    "services/site_import.py:857",
-   "services/site_planner.py:670",
-   "services/site_planner.py:825",
+   "services/site_planner.py:671",
+   "services/site_planner.py:826",
    "templates/site/project.html:128"
   ]
  },
@@ -27285,22 +27285,22 @@
  },
  "a avenida {i}": {
   "src": [
-   "services/site_planner.py:814"
+   "services/site_planner.py:815"
   ]
  },
  "a avenida {v}": {
   "src": [
-   "services/site_planner.py:815"
+   "services/site_planner.py:816"
   ]
  },
  "a circulação": {
   "src": [
-   "services/site_planner.py:655"
+   "services/site_planner.py:656"
   ]
  },
  "a circulação junto à parede": {
   "src": [
-   "services/site_planner.py:817"
+   "services/site_planner.py:818"
   ]
  },
  "a criar": {
@@ -27322,16 +27322,16 @@
  },
  "a faixa da frente (docas)": {
   "src": [
-   "services/site_planner.py:652",
-   "services/site_planner.py:814",
-   "services/site_planner.py:585"
+   "services/site_planner.py:653",
+   "services/site_planner.py:815",
+   "services/site_planner.py:586"
   ]
  },
  "a faixa do fundo": {
   "src": [
-   "services/site_planner.py:654",
-   "services/site_planner.py:815",
-   "services/site_planner.py:586"
+   "services/site_planner.py:655",
+   "services/site_planner.py:816",
+   "services/site_planner.py:587"
   ]
  },
  "a fileira {aisle}": {
@@ -27725,7 +27725,7 @@
  },
  "borda da bin: a carga passa {v} cm acima": {
   "src": [
-   "services/packing.py:220"
+   "services/packing.py:221"
   ]
  },
  "cabe pelas": {
@@ -28063,7 +28063,7 @@
  },
  "docas (centro da faixa da frente)": {
   "src": [
-   "services/site_planner.py:1873"
+   "services/site_planner.py:1874"
   ]
  },
  "dupla": {
@@ -28414,7 +28414,7 @@
  },
  "fileiras ao longo do {v}": {
   "src": [
-   "services/site_planner.py:2295",
+   "services/site_planner.py:2296",
    "services/site_report.py:425"
   ]
  },
@@ -28503,7 +28503,7 @@
  },
  "frente do imóvel (meio da parede das docas)": {
   "src": [
-   "services/site_planner.py:1874"
+   "services/site_planner.py:1875"
   ]
  },
  "frente livre": {
@@ -28668,7 +28668,7 @@
  },
  "indisponível": {
   "src": [
-   "services/site_planner.py:1401"
+   "services/site_planner.py:1402"
   ]
  },
  "informado": {
@@ -28684,10 +28684,10 @@
  },
  "inviável": {
   "src": [
-   "services/site_planner.py:1395",
-   "services/site_planner.py:1451",
-   "services/site_planner.py:1558",
-   "services/site_planner.py:1456"
+   "services/site_planner.py:1396",
+   "services/site_planner.py:1452",
+   "services/site_planner.py:1559",
+   "services/site_planner.py:1457"
   ]
  },
  "início da faixa": {
@@ -28880,7 +28880,7 @@
  },
  "m por saída": {
   "src": [
-   "services/site_planner.py:1284",
+   "services/site_planner.py:1285",
    "templates/site/layout_proposal.html:40"
   ]
  },
@@ -28957,7 +28957,7 @@
  },
  "melhor solução no tempo limite (não comprovada ótima)": {
   "src": [
-   "services/site_planner.py:1591"
+   "services/site_planner.py:1592"
   ]
  },
  "melhor trajeto": {
@@ -29031,7 +29031,7 @@
  },
  "m·módulo": {
   "src": [
-   "services/site_planner.py:60"
+   "services/site_planner.py:61"
   ],
   "lazy": true
  },
@@ -29068,7 +29068,7 @@
  },
  "módulos": {
   "src": [
-   "services/site_planner.py:61"
+   "services/site_planner.py:62"
   ],
   "lazy": true
  },
@@ -29126,8 +29126,8 @@
  },
  "nenhuma estrutura ativa permitida": {
   "src": [
-   "services/site_planner.py:675",
-   "services/site_planner.py:830"
+   "services/site_planner.py:676",
+   "services/site_planner.py:831"
   ]
  },
  "nenhuma fileira atravessa essa posição": {
@@ -29205,7 +29205,7 @@
  },
  "não cabe nesta bin com a rotação permitida": {
   "src": [
-   "services/packing.py:67"
+   "services/packing.py:68"
   ]
  },
  "não cabe: a estante fixa {bay} teria de andar{why}": {
@@ -29317,8 +29317,8 @@
    "services/delete_service.py:370",
    "services/delete_service.py:83",
    "services/delete_service.py:114",
-   "services/site_planner.py:60",
    "services/site_planner.py:61",
+   "services/site_planner.py:62",
    "static/field_help.js:396"
   ],
   "lazy": true,
@@ -29397,12 +29397,12 @@
  },
  "o corredor transversal {i}": {
   "src": [
-   "services/site_planner.py:544"
+   "services/site_planner.py:545"
   ]
  },
  "o corredor transversal {v}": {
   "src": [
-   "services/site_planner.py:545"
+   "services/site_planner.py:546"
   ]
  },
  "o do modelo": {
@@ -29592,7 +29592,7 @@
  },
  "outro compartimento {label} da {code}": {
   "src": [
-   "services/packing.py:231"
+   "services/packing.py:232"
   ]
  },
  "outro tipo": {
@@ -29626,13 +29626,13 @@
  },
  "palete no chao": {
   "src": [
-   "services/site_planner.py:2148"
+   "services/site_planner.py:2149"
   ],
   "lazy": true
  },
  "palete no chão": {
   "src": [
-   "services/site_planner.py:2148"
+   "services/site_planner.py:2149"
   ],
   "lazy": true
  },
@@ -30157,7 +30157,7 @@
  },
  "s por saída": {
   "src": [
-   "services/site_planner.py:1284"
+   "services/site_planner.py:1285"
   ]
  },
  "saldo hoje {cur}": {
@@ -30257,7 +30257,7 @@
  },
  "sem dimensões: orientação não calculada": {
   "src": [
-   "services/packing.py:64"
+   "services/packing.py:65"
   ]
  },
  "sem espaço": {
@@ -30332,7 +30332,7 @@
  },
  "sem solução no tempo limite": {
   "src": [
-   "services/site_planner.py:1555"
+   "services/site_planner.py:1556"
   ]
  },
  "sem tempo": {
@@ -30365,8 +30365,8 @@
  },
  "setor {name}": {
   "src": [
-   "services/site_planner.py:1866",
-   "services/site_planner.py:1871"
+   "services/site_planner.py:1867",
+   "services/site_planner.py:1872"
   ]
  },
  "setores": {
@@ -31083,7 +31083,7 @@
  },
  "{code}: a porta abre {leaf} cm no corredor e precisa de corredor de pelo menos {need} cm (folha + {p} cm de passagem): nenhum corredor comporta, a estrutura não foi usada.": {
   "src": [
-   "services/site_planner.py:1165"
+   "services/site_planner.py:1166"
   ]
  },
  "{code}: escolha o endereço padrão na lista (ou deixe vazio).": {
@@ -31103,7 +31103,7 @@
  },
  "{code}: só nas zonas com corredor de pelo menos {need} cm (porta de giro: folha + {p} cm de passagem).": {
   "src": [
-   "services/site_planner.py:1169"
+   "services/site_planner.py:1170"
   ]
  },
  "{code}: {v} de {v2} módulo(s)": {
@@ -31759,7 +31759,7 @@
  },
  "{n} SKU(s) exigem a condição {c}, mas nenhuma estrutura ativa tem essa condição (tipo de estrutura): ficam sem lugar.": {
   "src": [
-   "services/site_planner.py:1197"
+   "services/site_planner.py:1198"
   ]
  },
  "{n} SKU(s) no endereço": {
@@ -32310,7 +32310,7 @@
  },
  "{shortage} bin(s) ficaram sem lugar: aumente as estruturas (ou libere o modo \"Otimizar quantidade\"), o imóvel ou reduza a demanda.": {
   "src": [
-   "services/site_planner.py:1287"
+   "services/site_planner.py:1288"
   ]
  },
  "{size}{desc} · amarelo = docas/áreas reservadas · azul = avenidas · verde = setores · preto = obstáculos · tracejado = cabeceiras": {
@@ -32475,7 +32475,7 @@
  },
  "{vertical} na vertical · base {n}×{n2} cm · {nx}×{nz} por camada · {layers_used} de {ny} camada(s)": {
   "src": [
-   "services/packing.py:68"
+   "services/packing.py:69"
   ]
  },
  "{visuals} endereço(s)": {
@@ -32515,13 +32515,13 @@
  },
  "{v} m (comprimento)": {
   "src": [
-   "services/site_planner.py:2271",
+   "services/site_planner.py:2272",
    "services/site_report.py:460"
   ]
  },
  "{v} m (largura)": {
   "src": [
-   "services/site_planner.py:2273",
+   "services/site_planner.py:2274",
    "services/site_report.py:469"
   ]
  },
@@ -32858,9 +32858,9 @@
  },
  "Área reservada": {
   "src": [
-   "services/site_planner.py:597",
-   "services/site_planner.py:638",
-   "services/site_planner.py:807"
+   "services/site_planner.py:598",
+   "services/site_planner.py:639",
+   "services/site_planner.py:808"
   ]
  },
  "Áreas bloqueadas (obstáculos)": {
@@ -32971,7 +32971,7 @@
  },
  "ótimo comprovado": {
   "src": [
-   "services/site_planner.py:1591"
+   "services/site_planner.py:1592"
   ]
  },
  "Δ bins": {

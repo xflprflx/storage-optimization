@@ -122,7 +122,7 @@ def view_3d(request: Request, bt: int = 0, rot: str = "upright", title: str = ""
     arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None)
     if arr is None:
         return render(request, "packing/view3d.html", status_code=404, arr=None, data="null", title=title, svg="")
-    return render(request, "packing/view3d.html", arr=arr, data=json.dumps(arr.as_json()), title=title,
+    return render(request, "packing/view3d.html", arr=arr, data=json.dumps(arr.as_json()).replace("<", "\\u003c"), title=title,
                   svg=svg_mini(arr, 160), rot=rot)
 
 

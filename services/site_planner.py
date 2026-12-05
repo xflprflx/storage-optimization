@@ -22,6 +22,7 @@ Etapas:
      SKUs pelas posições, gerando endereços Corredor-Estante-Nível-Posição.
 """
 from __future__ import annotations
+from html import escape as _esc  # nomes de zonas, obstáculos e estruturas dentro do SVG (|safe no template)
 
 import math
 import string
@@ -2188,18 +2189,18 @@ def floor_svg(plan: SitePlan, width_px: int = 1000) -> str:
             if w * sc < 60:  # zona estreita: nome na vertical, dentro da zona
                 tx, ty = (X + w / 2) * sc, (Y + 12) * sc
                 out.append(f'<text x="{tx:.1f}" y="{ty:.1f}" font-size="9" fill="#4a6a94" '
-                           f'transform="rotate(90 {tx:.1f} {ty:.1f})">{label}'
+                           f'transform="rotate(90 {tx:.1f} {ty:.1f})">{_esc(label)}'
                            f'<tspan class="nk-dim-fo"> · {size}</tspan></text>')
             else:  # acima da zona; encostada no topo do imóvel: logo abaixo da borda
                 ty = Y * sc - 3 if Y * sc > 14 else Y * sc + 11
-                out.append(f'<text x="{(X + 15) * sc:.1f}" y="{ty:.1f}" font-size="10" fill="#4a6a94">{label}'
+                out.append(f'<text x="{(X + 15) * sc:.1f}" y="{ty:.1f}" font-size="10" fill="#4a6a94">{_esc(label)}'
                            f'<tspan class="nk-dim-fo"> · {size} · X {_m(X)} · Y {_m(Y)}</tspan></text>')
         if label and kind in ("obstacle", "sector"):
             cx, cy = (X + w / 2) * sc, (Y + d / 2) * sc
             rot = f' transform="rotate(-90 {cx:.1f} {cy:.1f})"' if kind == "sector" and d > w * 1.6 else ""
             out.append(f'<text x="{cx:.1f}" y="{cy:.1f}" font-size="11" text-anchor="middle" dominant-baseline="middle" '
                        f'fill="{"#ffffff" if kind == "obstacle" else "#24613a"}"'
-                       + (' font-weight="bold"' if kind == "sector" else "") + f'{rot}>{label}'
+                       + (' font-weight="bold"' if kind == "sector" else "") + f'{rot}>{_esc(label)}'
                        + (f'<tspan class="nk-dim-s" font-weight="normal"> · {_m(w * d / 100)} m²</tspan>' if kind == "sector" else "")
                        + '</text>')
             if d * sc >= 30:
@@ -2210,7 +2211,7 @@ def floor_svg(plan: SitePlan, width_px: int = 1000) -> str:
             cx, cy = (X + w / 2) * sc, (Y + d / 2) * sc
             rot = f' transform="rotate(-90 {cx:.1f} {cy:.1f})"' if d > w else ""
             out.append(f'<text x="{cx:.1f}" y="{cy:.1f}" font-size="11" text-anchor="middle" dominant-baseline="middle" '
-                       f'fill="{"#8a6d1c" if kind == "reserved" else "#3b5b8c"}"{rot}>{label}'
+                       f'fill="{"#8a6d1c" if kind == "reserved" else "#3b5b8c"}"{rot}>{_esc(label)}'
                        f'<tspan class="nk-dim-f"> · {_m(min(w, d))} m</tspan></text>')
     for txt, X, Y, vertical in aisle_labels(plan):
         rot = f' transform="rotate(90 {X * sc:.1f} {Y * sc:.1f})"' if vertical else ""
@@ -2229,7 +2230,7 @@ def floor_svg(plan: SitePlan, width_px: int = 1000) -> str:
         out.append(f'<rect x="{X * sc:.1f}" y="{Y * sc:.1f}" width="{w * sc:.1f}" height="{d * sc:.1f}" '
                    f'fill="{color[m.struct.id]}" fill-opacity="{op:.2f}" '
                    + ('stroke="#1f2d33" stroke-width="1" stroke-dasharray="2 1"' if m.rotated else 'stroke="#fff" stroke-width="0.6"')
-                   + f'><title>{title}</title></rect>')
+                   + f'><title>{_esc(title)}</title></rect>')
         if is_floor(m.struct.kind):  # palete no chão: tábuas do palete (listras) por cima da cor da estrutura
             out.append(f'<rect x="{X * sc:.1f}" y="{Y * sc:.1f}" width="{w * sc:.1f}" height="{d * sc:.1f}" '
                        f'fill="url(#nkPallet)" pointer-events="none"/>')
@@ -2243,7 +2244,7 @@ def floor_svg(plan: SitePlan, width_px: int = 1000) -> str:
                    f'fill="rgba(245,190,40,.12)" stroke="#d4a017" stroke-width="1.5" stroke-dasharray="6 3">'
                    f'<title>{_("Zona de ouro da caminhada: até {m} m da referência", m=_m(lim * 100))}</title></polygon>'
                    f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="5" fill="#d62728" stroke="#fff" stroke-width="1.5">'
-                   f'<title>{_("Ponto de referência: {label}", label=tr(ref["label"]))}</title></circle>')
+                   f'<title>{_("Ponto de referência: {label}", label=_esc(tr(ref["label"])))}</title></circle>')
     # cotas: total (externa) e encadeada (interna), em cima (X) e à esquerda (Y)
     xs, ys = dim_chains(fl, 30 / sc, 30 / sc)
     g = ['<g class="nk-dim-fo" stroke="#5b6770" stroke-width="0.8" font-size="9" fill="#1f2d33">']
@@ -2288,7 +2289,7 @@ def floor_svg(plan: SitePlan, width_px: int = 1000) -> str:
         rot = f' transform="rotate(-90 {cx - 3:.1f} {cy:.1f})"' if vertical else ""
         style = 'fill="#ffffff"' if ob else 'stroke="#fff" stroke-width="2" paint-order="stroke"'
         g.append(f'<text x="{cx - 3 if vertical else cx:.1f}" y="{cy if vertical else cy - 3:.1f}" text-anchor="middle" '
-                 f'{style}{rot}>{label}</text>')
+                 f'{style}{rot}>{_esc(label)}</text>')
     g.append("</g>")
     out += g
     desc = (f"{len(fl.zones)} zonas" if fl.mixed else

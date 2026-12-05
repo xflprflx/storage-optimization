@@ -7,7 +7,7 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
 
 ## 2. Stack e arquitetura
 - Python ≥3.11 (aqui 3.13), FastAPI + Jinja2 (SSR), SQLAlchemy 2, SQLite (`slotta.db` na raiz, ignorado no git), OR-Tools, openpyxl, reportlab.
-- PostgreSQL opcional: `SLOTTA_DB_URL=postgresql://…` (driver `psycopg[binary]`, fora do requirements). `database.IS_SQLITE` separa o que é de cada dialeto.
+- PostgreSQL opcional: `SLOTTA_DB_URL=postgresql://…` (driver `psycopg[binary]`, no requirements). `database.IS_SQLITE` separa o que é de cada dialeto.
 - Front: Bootstrap + JS inline nos templates. CDN só cdn.jsdelivr.net. Sem build.
 - `main.py`: app, middlewares, inclui os `routers/*`. `database.py`: engine, `init_db()` = `create_all` + migrações manuais com `ALTER TABLE ADD COLUMN`.
   - Tabela nova: basta o modelo, que entra via `create_all`.

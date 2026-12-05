@@ -38,11 +38,15 @@ python -m uvicorn main:app --port 8000
 ### Banco PostgreSQL (opcional)
 
 O padrão é o SQLite (`slotta.db`), que não precisa de nada instalado. Para usar um PostgreSQL (versão 13 ou superior),
-instale o driver e aponte `SLOTTA_DB_URL` para um banco vazio:
+crie um banco vazio e aponte para ele a variável de ambiente `SLOTTA_DB_URL` (o driver `psycopg` já vem no
+`requirements.txt`; o `start.sh`/`start.bat` instala):
 ```bash
-python -m pip install "psycopg[binary]"
-SLOTTA_DB_URL=postgresql://usuario:senha@host:5432/slotta python -m uvicorn main:app --port 8000
+createdb -U postgres slotta
+SLOTTA_DB_URL=postgresql://usuario:senha@localhost:5432/slotta ./start.sh
 ```
+No Windows (cmd): `set SLOTTA_DB_URL=postgresql://usuario:senha@localhost:5432/slotta` e depois `start.bat`, na mesma
+janela. A variável vale só nessa janela; sem ela, o app usa o SQLite. Senha com `@`, `:`, `/` ou `#` precisa ser
+codificada na URL (ex.: `@` → `%40`).
 - As tabelas são criadas no primeiro uso. Os dados de um `slotta.db` existente **não** são copiados.
 - O usuário do banco precisa poder criar a extensão `unaccent` (busca sem acentos) e funções; o app cria as funções
   `nk_fold` e `nk_canon` ao iniciar.

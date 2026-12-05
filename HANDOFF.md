@@ -66,7 +66,13 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
   - Produção (padrão do neokioski, VPS Hostinger): GitHub Actions (`.github/workflows/deploy.yml`, push na main) → GHCR → SSH → `compose -f docker-compose.yml -f docker-compose.prod.yml up -d`.
     - O nginx/certbot do neokioski publica `slotta.neokioski.online`, alcançando o app como `slotta-app:8000` na rede externa `edge`.
     - Backup: `deploy/backup.sh` no cron.
-    - Lado do neokioski (nginx/default.conf e o compose dele na rede `edge`): fica a cargo do chat daquele projeto.
+    - O deploy configura a VPS sozinho: `.env`, rede `edge`, cron de backup, site no nginx do neokioski (`~/neokioski/nginx/sites/`) e certificado.
+    - Secrets: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` e `SLOTTA_ADMIN_PASSWORD`. Variable opcional `SLOTTA_DOMAIN`.
+    - Neokioski (repositório `xflprflx/neokioski`, branch `claude/exciting-goldberg-1jbtgb`):
+      - nginx na rede `edge` e `include /etc/nginx/sites/*.conf`;
+      - `proxy_pass http://neokioski_app:8080`: o nome `app` colidia com o Slotta na rede `edge` (confirmado em teste);
+      - o deploy dele passa a copiar o compose e o nginx para a VPS, com backup e restauração se o site não voltar.
+    - Testado numa VPS simulada: neokioski + Slotta no mesmo nginx; Slotta parado não derruba o nginx; redeploy idempotente; backup.
   - Neste container: `dockerd` precisa ser iniciado à mão, e o `deb.debian.org` é bloqueado. Para testar, use um Dockerfile de teste com CA/proxy, `--network host` e sem o `apt-get` da fonte CJK.
 - Checagem de UI (Playwright pré-instalado, `NODE_PATH=$(npm root -g) node script.js`):
   - Suba um servidor com `SLOTTA_DB_URL=sqlite:///<db de teste>` na porta 8767 e redirecione os arquivos do CDN para uma cópia local via `ctx.route`.

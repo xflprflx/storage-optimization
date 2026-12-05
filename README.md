@@ -72,18 +72,24 @@ docker compose up -d --build
 - Sem `SLOTTA_DB_URL` (imagem rodada sozinha), usa SQLite em `/app/data/slotta.db`: monte um volume nessa pasta.
 
 **Produção (VPS Hostinger, junto do neokioski):**
-- **Deploy:** a cada push na `main`, `.github/workflows/deploy.yml` roda os testes, monta a imagem e manda para o GHCR
-  (`ghcr.io/xflprflx/storage-optimization`). Depois entra na VPS por SSH e sobe com
-  `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`.
-- **Rede e nginx:** `docker-compose.prod.yml` não publica porta e põe o app na rede externa `edge` com o nome
-  `slotta-app`. O nginx do neokioski faz o HTTPS e repassa para `slotta-app:8000`. Para não tirar o neokioski do
-  ar, o app tem limite de CPU e RAM (1,5 CPU / 3 GB).
-- **Primeira vez na VPS:**
-  - clone o repositório em `~/slotta`;
-  - crie o `.env` (`chmod 600`);
-  - rode `docker network create edge`.
-- **Secrets do GitHub:** `VPS_HOST`, `VPS_USER` e `VPS_SSH_KEY`.
-- **Backup:** `deploy/backup.sh` (cron diário; dumps de 14 dias em `~/backups/slotta`).
+- **Deploy:** a cada push na `main`, `.github/workflows/deploy.yml` roda os testes, monta a imagem e manda para o GHCR.
+  Depois copia para `~/slotta` da VPS o `docker-compose.yml`, o `docker-compose.prod.yml` e a pasta `deploy/`, e sobe
+  o app.
+- **Na primeira vez, o próprio deploy:**
+  - cria o `.env`, com a senha do banco gerada na VPS;
+  - cria a rede `edge`;
+  - agenda o backup diário (`deploy/backup.sh`, 3h, 14 dias em `~/backups/slotta`);
+  - instala o site no nginx do neokioski (`~/neokioski/nginx/sites/`);
+  - emite o certificado Let's Encrypt.
+- **Nginx:** se o nginx recusar a configuração, o arquivo sai e o nginx volta ao estado anterior; o neokioski não cai.
+- **Rede:** `docker-compose.prod.yml` não publica porta e põe o app na rede `edge` com o nome `slotta-app`. Limite de
+  1,5 CPU / 3 GB, para não deixar o neokioski lento.
+- **Pré-requisitos:**
+  - Secrets do repositório: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (os mesmos do neokioski) e `SLOTTA_ADMIN_PASSWORD`
+    (senha do admin, usada só com o banco vazio).
+  - Registro DNS A do domínio para o IP da VPS. O domínio padrão é `slotta.neokioski.online`; para outro, crie a
+    *variable* `SLOTTA_DOMAIN` no GitHub.
+  - O neokioski precisa já ter feito deploy com o nginx na rede `edge` e a pasta `nginx/sites`.
 - **Rollback:** `SLOTTA_TAG=<sha> docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build`.
 - **Deploy recria o processo:** o desfazer, as rodadas do "Aplicar" e os jobs em andamento se perdem. Evite fazer
   deploy durante otimizações.

@@ -642,3 +642,27 @@ def test_inner_dimensions_decide_how_many_fit(client, db):
     assert k.inner_qty == 6
     assert dims_of(k) == (20.0, 30.0, 40.0) and space_of(k) == (18.0, 28.0, 38.0)
     db.rollback()
+
+
+def test_saving_the_project_keeps_the_sku_packagings(client, db, tmp_path):
+    """"Salvar e otimizar" refaz a configuração pelo formulário: as embalagens dos SKUs da planilha (que não vêm no
+    formulário) continuam no projeto, para o plano e para a filial criada por ele."""
+    from models import SiteProject
+    from services.site_examples import BY_SLUG, write_workbook
+    from services.site_import import import_file
+    from services.site_service import merged
+
+    cfg, _m, _e = import_file(db, write_workbook(BY_SLUG["unitizacao"], tmp_path / "u.xlsx"), merged(None))
+    sp = SiteProject(name="PKS-salvar", config=cfg)
+    db.add(sp)
+    db.commit()
+    packs = dict(cfg["sku_packs"])
+    assert packs
+    r = client.post(f"/optimization/site/{sp.id}", data={"name": "PKS-salvar", "d_source": "upload", "action": "save"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    assert db.get(SiteProject, sp.id).config["sku_packs"] == packs
+    client.post(f"/optimization/site/{sp.id}/clear-items")
+    db.expire_all()
+    assert db.get(SiteProject, sp.id).config["sku_packs"] == {}  # sem os SKUs do arquivo, sem as embalagens deles

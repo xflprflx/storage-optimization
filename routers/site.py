@@ -252,6 +252,7 @@ def save_project(pid: int, form: FormData = Depends(form_data), db: Session = De
     cfg = config_from_form(form)
     cfg["items"] = list((pr.config or {}).get("items") or [])  # SKUs do arquivo não vêm no formulário
     cfg["import_mapping"] = dict((pr.config or {}).get("import_mapping") or {})
+    cfg["sku_packs"] = dict((pr.config or {}).get("sku_packs") or {})  # aba Embalagens dos SKUs: também não vem no formulário
     if form.get("clear_orders") != "1":  # o histórico de pedidos vem da planilha, não do formulário
         cfg["orders"] = dict((pr.config or {}).get("orders") or {})
     old_caps = ((pr.config or {}).get("demand") or {}).get("caps") or {}
@@ -885,7 +886,7 @@ def clear_items(pid: int, db: Session = Depends(get_db)):
     if not pr:
         return redirect("/optimization/site", _("Projeto não encontrado."), "danger")
     cfg = merged(copy.deepcopy(pr.config))
-    cfg["items"] = []
+    cfg["items"], cfg["sku_packs"] = [], {}
     cfg["demand"]["source"] = "catalog"
     pr.config = cfg
     db.commit()

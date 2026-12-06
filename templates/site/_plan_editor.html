@@ -49,7 +49,9 @@
     return tr.querySelector(`[name^="${map[kindOf(tr)][key]}"]`);
   }
   function state() {
-    const L = val('b_length_m'), W = val('b_width_m');
+    const hb = document.getElementById('b_have_building');
+    const noBuilding = hb && !hb.checked;  // sem o imóvel: desenha no tamanho sugerido (o último), se houver
+    const L = noBuilding ? (+form.dataset.sizeL || 0) : val('b_length_m'), W = noBuilding ? (+form.dataset.sizeW || 0) : val('b_width_m');
     if (!L || !W) return null;
     const gap = val('b_wall_gap_m') || 0, front = val('b_front_reserved_m') || 0, back = val('b_back_reserved_m') || 0;
     const av = val('b_avenue_m') || 0;

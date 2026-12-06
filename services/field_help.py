@@ -210,6 +210,8 @@ R(PSITE, "b_back_reserved_m", "Faixa reservada no fundo (m)", "Faixa no fundo do
 R(PSITE, "b_cross_aisles", "Corredores transversais (qtd.)", "Quantos corredores cortam as fileiras para encurtar a troca de corredor.", "site:cross")
 R(PSITE, "b_cross_aisle_m", "Largura dos transversais (m)", "Largura de cada corredor transversal.", "site:cross")
 R(PSITE, "b_avenue_m", "Largura das avenidas (m)", "Vão entre uma zona e outra da planta.", "site:avenue")
+R(PSITE, "b_have_building", "Já tenho o imóvel", "Marcado (o padrão), o projeto usa o comprimento e a largura informados, como sempre. Desmarcado, o sistema sugere o tamanho do imóvel: o menor em que toda a demanda cabe, rodando o projeto em vários tamanhos. Aí comprimento e largura são opcionais: um só fica fixo (o outro é buscado); os dois são o limite do terreno; nenhum usa a proporção.", "site:orient")
+R(PSITE, "b_ratio", "Proporção comprimento ÷ largura", "Sem o imóvel e sem comprimento nem largura informados: o tamanho sugerido mantém o comprimento igual a esta proporção vezes a largura (2 = o dobro).", "site:orient")
 R(PSITE, "b_orientation", "Orientação das fileiras", "Fileiras ao longo do comprimento, da largura, ou a que couber mais estruturas (automático).", "site:orient")
 R(PSITE, "b_end_caps", "Cabeceiras", "Módulos girados 90° nas pontas das fileiras duplas, de frente para o corredor transversal.", "site:caps")
 R(PSITE, "b_cap_align", "Alinhamento das cabeceiras", "Encostadas na fileira mais longa ou alinhadas à borda do trecho.", "site:caps")

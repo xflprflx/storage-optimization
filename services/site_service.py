@@ -58,7 +58,9 @@ BUILDING_FIELDS = (  # chave, rótulo, padrão, mínimo
     ("avenue_m", N_("Largura das avenidas entre zonas (m)"), "2", 0),
 )
 DEFAULT_CONFIG = {
-    "building": {k: d for k, _x, d, _x in BUILDING_FIELDS} | {"orientation": "auto", "end_caps": "1", "cap_align": "row", "address_mode": "aisle", "serpentine": "", "propose": "",
+    # "have_building": "1" = o imóvel existe (medidas informadas, como sempre foi); "" = o sistema sugere o tamanho
+    # (o menor que comporta a demanda) e guarda em "suggested"; "ratio" = comprimento ÷ largura buscado
+    "building": {k: d for k, _x, d, _x in BUILDING_FIELDS} | {"have_building": "1", "ratio": "2", "orientation": "auto", "end_caps": "1", "cap_align": "row", "address_mode": "aisle", "serpentine": "", "propose": "",
                                                           "zones": [], "obstacles": [], "sectors": []},
     "structures": {},
     "demand": {"source": "catalog", "branch_id": "", "warehouse_id": "", "sku": "", "material": "", "basis": "max", "growth": "0",
@@ -118,6 +120,8 @@ def config_from_form(form: Mapping) -> dict:
     cfg = merged(None)
     for k, *_x in BUILDING_FIELDS:
         cfg["building"][k] = str(form.get(f"b_{k}") or "").strip()
+    cfg["building"]["have_building"] = on("b_have_building")
+    cfg["building"]["ratio"] = str(form.get("b_ratio") or "").strip()
     cfg["building"]["orientation"] = form.get("b_orientation") if form.get("b_orientation") in ORIENTATIONS else "auto"
     cfg["building"]["end_caps"] = on("b_end_caps")
     cfg["building"]["cap_align"] = form.get("b_cap_align") if form.get("b_cap_align") in CAP_ALIGN else "row"
@@ -194,10 +198,17 @@ def parse_config(cfg: dict) -> tuple[Building, dict, SiteParams, list[str]]:
     errors: list[str] = []
     bc = cfg["building"]
     labels = {k: lab for k, lab, _x, _x in BUILDING_FIELDS}
-    req = {"length_m", "width_m", "clear_height_m"}
+    have = has_building(bc)
+    req = {"length_m", "width_m", "clear_height_m"} if have else {"clear_height_m"}
     vals = {k: _num(bc.get(k), labels[k], errors, default=float(parse_decimal(d) or 0) if d else 0.0, lo=mn,
                     required=k in req)
             for k, _x, d, mn in BUILDING_FIELDS}
+    if not have:  # sem o imóvel: as medidas são as sugeridas (busca do tamanho); as informadas são fixas/limite
+        sg = bc.get("suggested") or {}
+        if sg.get("length_m") and sg.get("width_m"):
+            vals["length_m"], vals["width_m"] = float(sg["length_m"]), float(sg["width_m"])
+        else:
+            errors.append(_("Sem o imóvel: use Salvar e otimizar para o sistema sugerir o tamanho do imóvel."))
     b = Building(length_m=vals["length_m"] or 0, width_m=vals["width_m"] or 0,
                  clear_height_m=vals["clear_height_m"] or 0, aisle_m=vals["aisle_m"] or 0,
                  wall_gap_m=vals["wall_gap_m"] or 0, front_reserved_m=vals["front_reserved_m"] or 0,
@@ -319,6 +330,11 @@ def parse_config(cfg: dict) -> tuple[Building, dict, SiteParams, list[str]]:
     if b.length_m and b.width_m and b.front_reserved_m + b.back_reserved_m >= max(b.length_m, b.width_m):
         errors.append(_("As faixas reservadas ocupam todo o imóvel."))
     return b, modes, prm, errors
+
+
+def has_building(bc: dict) -> bool:
+    """O usuário já tem o imóvel (medidas informadas)? Projeto antigo, sem a chave: sim, como sempre foi."""
+    return bool(bc.get("have_building", "1"))
 
 
 def structure_specs(db: Session, modes: dict) -> list[StructureSpec]:
@@ -736,6 +752,161 @@ def suggest_growth(db: Session, cfg: dict, steps: int = 7, per_run_s: float = 4.
     out["max_factor"] = math.floor(f0 * lo * 10) / 10
     out["growth_pct"] = math.floor((lo - 1) * 1000) / 10
     return out
+
+
+# --------------------------------------------------------------------------- #
+# Tamanho do imóvel (projeto sem o imóvel: o menor que comporta a demanda)
+# --------------------------------------------------------------------------- #
+SIZE_MAX_M = 2000.0  # maior lado testado na busca do tamanho (m)
+SIZE_STEP_M = 1.0  # as medidas sugeridas são arredondadas para cima neste passo (m)
+
+
+def _size_bounds(cfg: dict) -> tuple[float, float]:
+    """Medidas mínimas (comprimento, largura em m) pelo que já tem posição no imóvel: zonas posicionadas, obstáculos e
+    setores de posição fixa (o canto mais longe de cada um). (As faixas da frente e do fundo ficam nas pontas das
+    fileiras, no sentido que o planejador escolher: não dão um mínimo fixo de comprimento.)"""
+    bc = cfg["building"]
+
+    def f(v):
+        try:
+            return float(parse_decimal(str(v or "")) or 0)
+        except ValueError:
+            return 0.0
+
+    lmin = wmin = 2 * f(bc.get("wall_gap_m"))
+    items = list(bc.get("obstacles") or []) + [z for z in bc.get("zones") or [] if str(z.get("x_m") or "").strip()] + \
+        [sc for sc in bc.get("sectors") or [] if sc.get("place") == "fixed"]
+    for it in items:
+        lmin = max(lmin, f(it.get("x_m")) + f(it.get("length_m")))
+        wmin = max(wmin, f(it.get("y_m")) + f(it.get("width_m")))
+    return lmin, wmin
+
+
+def suggest_size(db: Session, cfg: dict, steps: int = 8, per_run_s: float = 4.0, progress=None, cancelled=None) -> dict:
+    """Projeto sem o imóvel: o menor imóvel em que toda a demanda cabe (sem bins sem lugar), rodando o projeto em cada
+    tamanho testado (rodadas rápidas e conservadoras, ver _probe_cfg). O que o usuário informou vale como restrição:
+    - só o comprimento ou só a largura: essa medida fica fixa e a outra é buscada;
+    - as duas: são o limite (o terreno) — busca o menor imóvel na mesma proporção, até elas;
+    - nenhuma: comprimento = `ratio` × largura.
+    Retorna {"length_m", "width_m", "area_m2", "fits" (False = nem no limite cabe), "mode", "ratio", "tried"} ou
+    {"error"}."""
+    import math
+
+    prog = progress or (lambda *_a: None)
+    stop = cancelled or (lambda: False)
+    bc = cfg["building"]
+    errors: list[str] = []
+    labels = {k: lab for k, lab, _x, _x in BUILDING_FIELDS}
+    L_in = _num(bc.get("length_m"), labels["length_m"], errors, None, lo=1)
+    W_in = _num(bc.get("width_m"), labels["width_m"], errors, None, lo=1)
+    ratio = _num(bc.get("ratio"), _("Proporção comprimento ÷ largura"), errors, 2.0, lo=0.2, hi=10) or 2.0
+    if errors:
+        return {"error": " ".join(errors)}
+    lmin, wmin = _size_bounds(cfg)
+    if L_in and W_in:
+        mode, dims, lo, hi = "limit", (lambda t: (L_in * t, W_in * t)), 0.0, 1.0
+        if L_in < lmin or W_in < wmin:
+            return {"error": _("O terreno informado ({l} × {w} m) é menor que o espaço das zonas, obstáculos e setores "
+                               "com posição.", l=f"{L_in:g}", w=f"{W_in:g}")}
+    elif L_in:
+        mode, dims, lo, hi = "length", (lambda t: (L_in, t)), max(wmin, 1.0), None
+        if L_in < lmin:
+            return {"error": _("O comprimento informado ({l} m) é menor que o espaço das zonas, obstáculos e setores com "
+                               "posição ({m} m).", l=f"{L_in:g}", m=f"{lmin:g}")}
+    elif W_in:
+        mode, dims, lo, hi = "width", (lambda t: (t, W_in)), max(lmin, 1.0), None
+        if W_in < wmin:
+            return {"error": _("A largura informada ({w} m) é menor que o espaço das zonas, obstáculos e setores com "
+                               "posição ({m} m).", w=f"{W_in:g}", m=f"{wmin:g}")}
+    else:
+        mode, dims, lo, hi = "ratio", (lambda t: (ratio * t, t)), max(wmin, lmin / ratio, 1.0), None
+
+    def rounded(t):
+        L, W = dims(t)
+        return math.ceil(L / SIZE_STEP_M - 1e-9) * SIZE_STEP_M, math.ceil(W / SIZE_STEP_M - 1e-9) * SIZE_STEP_M
+
+    def with_size(L, W, quick=True, run_s=per_run_s):
+        c2 = copy.deepcopy(cfg)
+        c2["building"]["suggested"] = {"length_m": L, "width_m": W}
+        return _probe_cfg(c2, run_s, quick=quick)
+
+    # a configuração tem erro que não é de tamanho? (num imóvel enorme não pode faltar espaço por medida)
+    _b, _m, _p, errs = parse_config(with_size(SIZE_MAX_M, SIZE_MAX_M))
+    if errs:
+        return {"error": " ".join(errs)}
+    tried: list[dict] = []
+    total = steps + 8
+    n = [0]
+    seen: dict[tuple, bool] = {}
+
+    def fits(t) -> bool:
+        if stop():
+            raise Cancelled()
+        L, W = rounded(t)
+        if (L, W) in seen:  # o mesmo tamanho depois de arredondar: não roda de novo
+            return seen[(L, W)]
+        n[0] += 1
+        prog(min(n[0], total - 1), total, _("Testando um imóvel de {l} × {w} m", l=fmt_m(L), w=fmt_m(W)))
+        plan, errs = run_project(db, with_size(L, W))
+        ok = plan is not None and not errs and not plan.errors and bool(plan.modules) and plan.shortage == 0
+        tried.append({"length_m": L, "width_m": W, "fits": ok, "shortage": plan.shortage if plan is not None else None})
+        seen[(L, W)] = ok
+        return ok
+
+    out = {"mode": mode, "ratio": ratio, "tried": tried, "fits": True}
+    if hi is None:  # sem limite: dobra até caber (o menor lado começa em 10 m)
+        t = max(lo, 10.0)
+        if fits(t):
+            hi = t
+            while t / 2 >= lo and fits(t / 2):
+                hi = t = t / 2
+            lo = max(lo, t / 2) if t / 2 >= lo else lo
+        else:
+            while True:
+                lo, t = t, t * 2
+                if max(dims(t)) > SIZE_MAX_M:
+                    return {"error": _("Nem um imóvel de {m} m de lado comporta a demanda: revise as estruturas "
+                                       "(quantidades máximas, pé-direito) e a demanda.", m=f"{SIZE_MAX_M:g}")}
+                if fits(t):
+                    hi = t
+                    break
+    else:  # limite do terreno: cabe no limite?
+        if not fits(1.0):
+            L, W = rounded(1.0)
+            out.update(length_m=L, width_m=W, area_m2=L * W, fits=False)
+            prog(total, total, _("Pronto"))
+            return out
+        lo = 0.05
+    for _i in range(steps):  # busca binária entre o que não cabe (lo) e o que cabe (hi)
+        mid = (lo + hi) / 2
+        if rounded(mid) == rounded(hi):
+            break
+        if fits(mid):
+            hi = mid
+        else:
+            lo = mid
+    L, W = rounded(hi)
+    # confirma com a rodada completa (as rodadas de teste são conservadoras; a completa não pode faltar espaço)
+    prog(total - 1, total, _("Conferindo o imóvel de {l} × {w} m", l=fmt_m(L), w=fmt_m(W)))
+    for _k in range(4):
+        plan, errs = run_project(db, with_size(L, W, quick=False, run_s=max(per_run_s, 15.0)))
+        if plan is not None and not errs and not plan.errors and plan.shortage == 0:
+            break
+        if mode == "limit" and (L >= L_in - 1e-6 or W >= W_in - 1e-6):
+            break
+        L, W = (L, W + SIZE_STEP_M) if mode == "length" else (L + SIZE_STEP_M, W) if mode == "width" else \
+            (L + SIZE_STEP_M * max(1, round(ratio)), W + SIZE_STEP_M)
+        if mode == "limit":
+            L, W = min(L, L_in), min(W, W_in)
+    out.update(length_m=L, width_m=W, area_m2=L * W)
+    prog(total, total, _("Pronto"))
+    return out
+
+
+def fmt_m(v: float) -> str:
+    from services.i18n import fmt_num
+
+    return fmt_num(v, None)
 
 
 # --------------------------------------------------------------------------- #

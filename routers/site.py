@@ -23,8 +23,8 @@ from services.optimization_service import load_types
 from services.site_planner import (ADDRESS_MODES, CAP_ALIGN, ORIENTATIONS, SECTOR_PLACES, SITE_CRITERIA, SITE_OBJECTIVES, STRUCT_MODES, ZONE_ORIENTATIONS,
                                    floor_svg, struct_colors, dim_mode, dim_pos)
 from services.site_service import (BUILDING_FIELDS, DEFAULT_LOCATION_MODES, SLOT_METRICS, SLOT_SOURCES,
-                                   config_from_form, create_branch, merged, run_project)
-from services.i18n import N_, _, currency, tr
+                                   config_from_form, create_branch, has_building, merged, run_project)
+from services.i18n import N_, _, currency, fmt_num, tr
 
 router = APIRouter(prefix="/optimization/site", tags=[N_("Projeto de filial nova")])
 
@@ -244,7 +244,7 @@ def show_project(pid: int, request: Request, run: str = "", db: Session = Depend
 
 
 @router.post("/{pid}")
-def save_project(pid: int, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+def save_project(pid: int, request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     pr = _get(db, pid)
     if not pr:
         return redirect("/optimization/site", _("Projeto não encontrado."), "danger")
@@ -258,8 +258,14 @@ def save_project(pid: int, form: FormData = Depends(form_data), db: Session = De
     old_caps = ((pr.config or {}).get("demand") or {}).get("caps") or {}
     if old_caps and form.get("clear_caps") != "1":  # limites por SKU não vêm no formulário
         cfg["demand"]["caps"] = dict(old_caps)
+    old_size = ((pr.config or {}).get("building") or {}).get("suggested")
+    if old_size:  # tamanho sugerido do imóvel (busca do tamanho): também não vem no formulário
+        cfg["building"]["suggested"] = dict(old_size)
     pr.config = cfg
     db.commit()
+    if form.get("action") == "run" and not has_building(cfg["building"]):  # sem o imóvel: primeiro o tamanho
+        token = _start_job(pid, "size", merged(copy.deepcopy(cfg)))
+        return _wait_page(request, pid, "size", token, pr)
     if form.get("action") == "run":
         return redirect(f"/optimization/site/{pid}?run=1#resultado")
     return redirect(f"/optimization/site/{pid}", _("Projeto salvo."))
@@ -274,9 +280,15 @@ def layout_json(pid: int, form: FormData = Depends(form_data), db: Session = Dep
     from services.site_planner import build_layout
     from services.site_service import parse_config, structure_specs
 
-    if not _get(db, pid):
+    pr = _get(db, pid)
+    if not pr:
         return JSONResponse({"error": _("Projeto não encontrado.")}, status_code=404)
     cfg = config_from_form(form)
+    if not has_building(cfg["building"]):  # sem o imóvel: desenha no tamanho sugerido (se já houver)
+        sg = ((pr.config or {}).get("building") or {}).get("suggested")
+        if not sg:
+            return JSONResponse({"error": _("Sem o imóvel: o tamanho aparece depois de Salvar e otimizar."), "shapes": []})
+        cfg["building"]["suggested"] = dict(sg)
     b, modes, _prm, errors = parse_config(cfg)
     if not b.length_m or not b.width_m:
         return JSONResponse({"error": _("Informe comprimento e largura do imóvel."), "shapes": []})
@@ -294,7 +306,8 @@ def layout_json(pid: int, form: FormData = Depends(form_data), db: Session = Dep
 _JOBS: dict[str, dict] = {}  # token -> {pid, kind, step, total, label, done, error, res, cancel, t0}
 _JOB_KINDS = {"reduction": (N_("Sugestão de redução da demanda"), "bi-funnel", "site/suggest.html"),
               "growth": (N_("Quanto posso crescer?"), "bi-graph-up-arrow", "site/growth.html"),
-              "layout": (N_("Proposta de disposição"), "bi-grid-1x2", "site/layout_proposal.html")}
+              "layout": (N_("Proposta de disposição"), "bi-grid-1x2", "site/layout_proposal.html"),
+              "size": (N_("Tamanho do imóvel"), "bi-rulers", "")}
 
 
 def _start_job(pid: int, kind: str, cfg: dict) -> str:
@@ -304,7 +317,7 @@ def _start_job(pid: int, kind: str, cfg: dict) -> str:
 
     from database import SessionLocal
     from services.rearrange import propose_site
-    from services.site_service import Cancelled, suggest_growth, suggest_reduction
+    from services.site_service import Cancelled, suggest_growth, suggest_reduction, suggest_size
 
     for k in [k for k, j in _JOBS.items() if time.time() - j["t0"] > 3600]:  # limpa o que ficou parado há mais de 1 h
         _JOBS.pop(k, None)
@@ -319,7 +332,7 @@ def _start_job(pid: int, kind: str, cfg: dict) -> str:
     def work():
         try:
             with SessionLocal() as db:
-                fn = {"growth": suggest_growth, "layout": propose_site}.get(kind, suggest_reduction)
+                fn = {"growth": suggest_growth, "layout": propose_site, "size": suggest_size}.get(kind, suggest_reduction)
                 job["res"] = fn(db, cfg, progress=progress, cancelled=lambda: job["cancel"])
         except Cancelled:
             job["error"] = _("Busca cancelada.")
@@ -344,7 +357,10 @@ def _wait_page(request: Request, pid: int, kind: str, token: str, pr):
     title, icon, _tpl = _JOB_KINDS[kind]
     intro = _("O otimizador roda o projeto inteiro em cada variação da planta (orientação das fileiras e corredores "
               "transversais) e percorre os pedidos em cada uma. Isso <b>pode levar de 1 a 3 minutos</b>. Você pode sair desta "
-              "tela: a busca continua no servidor, mas o resultado só aparece se você ficar aqui.") if kind == "layout" else None
+              "tela: a busca continua no servidor, mas o resultado só aparece se você ficar aqui.") if kind == "layout" else \
+        _("Sem o imóvel, o sistema procura o menor imóvel em que toda a demanda cabe: roda o projeto em vários tamanhos "
+          "(rodadas rápidas) e depois otimiza o plano no tamanho escolhido. Isso <b>pode levar de 1 a 3 minutos</b>.") \
+        if kind == "size" else None
     return render(request, "site/running.html", project=pr, token=token, kind=kind, title=title, icon=icon, intro=intro)
 
 
@@ -366,6 +382,37 @@ def growth_suggestion(pid: int, request: Request, db: Session = Depends(get_db))
         return redirect("/optimization/site", _("Projeto não encontrado."), "danger")
     token = _start_job(pid, "growth", merged(copy.deepcopy(pr.config)))
     return _wait_page(request, pid, "growth", token, pr)
+
+
+@router.post("/{pid}/size-suggestion")
+def size_suggestion(pid: int, request: Request, db: Session = Depends(get_db)):
+    """Projeto sem o imóvel: o menor imóvel que comporta a demanda (em segundo plano); no fim, o plano nesse tamanho."""
+    pr = _get(db, pid)
+    if not pr:
+        return redirect("/optimization/site", _("Projeto não encontrado."), "danger")
+    cfg = merged(copy.deepcopy(pr.config))
+    if has_building(cfg["building"]):
+        return redirect(f"/optimization/site/{pid}?run=1#resultado")
+    token = _start_job(pid, "size", cfg)
+    return _wait_page(request, pid, "size", token, pr)
+
+
+@router.post("/{pid}/size-apply")
+def size_apply(pid: int, db: Session = Depends(get_db)):
+    """Usa o tamanho sugerido como o imóvel do projeto (marca "Já tenho o imóvel" com essas medidas)."""
+    pr = _get(db, pid)
+    if not pr:
+        return redirect("/optimization/site", _("Projeto não encontrado."), "danger")
+    cfg = merged(copy.deepcopy(pr.config))
+    sg = cfg["building"].get("suggested") or {}
+    if not sg.get("length_m") or not sg.get("width_m"):
+        return redirect(f"/optimization/site/{pid}", _("Ainda não há tamanho sugerido: use Salvar e otimizar."), "warning")
+    cfg["building"].update(have_building="1", length_m=fmt_num(sg["length_m"], None, grouped=False),
+                           width_m=fmt_num(sg["width_m"], None, grouped=False))
+    pr.config = cfg
+    db.commit()
+    return redirect(f"/optimization/site/{pid}?run=1#resultado", _("Imóvel de {l} × {w} m gravado no projeto.",
+                                                                   l=fmt_num(sg["length_m"], None), w=fmt_num(sg["width_m"], None)))
 
 
 @router.post("/{pid}/layout-suggestion")
@@ -435,6 +482,18 @@ def job_result(pid: int, token: str, request: Request, db: Session = Depends(get
     res = j["res"]
     if j["error"] or not res or res.get("error"):
         return redirect(f"/optimization/site/{pid}", j["error"] or (res or {}).get("error") or _("Busca sem resultado."), "danger")
+    if j["kind"] == "size":  # grava o tamanho sugerido e mostra o plano nesse tamanho
+        cfg = merged(copy.deepcopy(pr.config))
+        cfg["building"]["suggested"] = {k: res[k] for k in ("length_m", "width_m", "area_m2", "fits", "mode", "ratio")}
+        pr.config = cfg
+        db.commit()
+        dims = dict(l=fmt_num(res["length_m"], None), w=fmt_num(res["width_m"], None), a=fmt_num(res["area_m2"], 0))
+        if not res.get("fits"):
+            return redirect(f"/optimization/site/{pid}?run=1#resultado",
+                            _("A demanda não cabe nem no limite informado ({l} × {w} m): o plano abaixo usa o limite.", **dims),
+                            "warning")
+        return redirect(f"/optimization/site/{pid}?run=1#resultado",
+                        _("Imóvel sugerido: {l} × {w} m ({a} m²), o menor em que toda a demanda cabe.", **dims))
     _title, _icon, tpl = _JOB_KINDS[j["kind"]]
     extra = {}
     if j["kind"] == "layout":  # a planta de cada variação: a atual fixa ao lado da escolhida no carrossel

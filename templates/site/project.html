@@ -56,7 +56,8 @@
   </div>
 </div>
 
-<form method="post" id="siteForm" autocomplete="off" data-project-id="{{ project.id }}">
+{% set have = b.get('have_building', '1') %}{% set sg = b.get('suggested') or {} %}
+<form method="post" id="siteForm" autocomplete="off" data-project-id="{{ project.id }}"{% if not have and sg.get('length_m') %} data-size-l="{{ sg.length_m }}" data-size-w="{{ sg.width_m }}"{% endif %}>
 <div class="row g-3" data-stepper id="siteStepper" {% if plan %}data-start="last"{% endif %}>
   {# ------------------------- Imóvel ------------------------- #}
   <div class="col-12 nk-step" data-tour="site-building" data-step-title="{{ _("Imóvel") }}">
@@ -65,13 +66,35 @@
       <div class="card-body">
         <label class="form-label small mb-0">{{ _("Nome do projeto") }}</label>
         <input class="form-control form-control-sm mb-2" name="name" maxlength="150" value="{{ project.name }}">
+        <div class="form-check form-switch small mb-1"><input class="form-check-input" type="checkbox" name="b_have_building" value="1" id="b_have_building" {% if have %}checked{% endif %}>
+          <label class="form-check-label" for="b_have_building">{{ _h("<b>Já tenho o imóvel</b> (informo as medidas)") }}</label></div>
+        <div class="form-text mt-0 mb-2" id="sizeHelp" {% if have %}hidden{% endif %}>{{ _("Desmarcado, o sistema sugere o tamanho do imóvel: o menor em que toda a demanda cabe. Comprimento e largura ficam opcionais: informe só um para fixá-lo (por exemplo, a frente do terreno); os dois são o limite do terreno (o menor imóvel na mesma proporção); nenhum usa a proporção abaixo.") }}
+          {% if not have and sg.get('length_m') %}<div class="mt-1"><i class="bi bi-rulers"></i> {{ _h("Último tamanho sugerido: <b>{l} × {w} m</b>.", l=sg.length_m|dec, w=sg.width_m|dec) }}</div>{% endif %}</div>
         <div class="row g-2">
           {% for key, label, dflt, mn in BUILDING_FIELDS %}
+          {% set dim = key in ('length_m', 'width_m') %}
           <div class="col-{{ '4' if loop.index <= 3 else '6' }}">
-            <label class="form-label small mb-0">{{ label }}{% if loop.index <= 3 %} *{% endif %}</label>
-            <input class="form-control form-control-sm text-end" name="b_{{ key }}" inputmode="decimal" value="{{ b.get(key) or '' }}" {% if loop.index <= 3 %}required{% endif %}>
+            <label class="form-label small mb-0">{{ label }}{% if loop.index <= 3 %}<span {% if dim %}data-have-only {% if not have %}hidden{% endif %}{% endif %}> *</span>{% endif %}{% if dim %}<span class="text-muted" data-size-only {% if have %}hidden{% endif %}> {{ _("(opcional)") }}</span>{% endif %}</label>
+            <input class="form-control form-control-sm text-end" name="b_{{ key }}" inputmode="decimal" value="{{ b.get(key) or '' }}" {% if loop.index <= 3 and (have or not dim) %}required{% endif %}{% if dim %} data-dim{% endif %}>
           </div>
           {% endfor %}
+          <div class="col-6" data-size-only {% if have %}hidden{% endif %}>
+            <label class="form-label small mb-0">{{ _("Proporção comprimento ÷ largura") }}</label>
+            <input class="form-control form-control-sm text-end" name="b_ratio" inputmode="decimal" value="{{ b.get('ratio') or '' }}" placeholder="2">
+          </div>
+          <script>
+          (function () {
+            const sw = document.getElementById('b_have_building');
+            function sync() {
+              const have = sw.checked;
+              document.querySelectorAll('#siteForm [data-size-only]').forEach(el => el.hidden = have);
+              document.querySelectorAll('#siteForm [data-have-only]').forEach(el => el.hidden = !have);
+              document.getElementById('sizeHelp').hidden = have;
+              document.querySelectorAll('#siteForm [data-dim]').forEach(el => el.required = have);
+            }
+            sw.addEventListener('change', sync);
+          })();
+          </script>
           <div class="col-12">
             <label class="form-label small mb-0">{{ _("Orientação das fileiras") }}</label>
             <select class="form-select form-select-sm" name="b_orientation">
@@ -479,6 +502,15 @@
 {# ============================ Resultado ============================ #}
 {% if plan %}
 <hr class="my-4" id="resultado">
+{% if not have and sg.get('length_m') %}
+<div class="alert {{ 'alert-warning' if sg.get('fits') is sameas false else 'alert-info' }} d-flex flex-wrap gap-2 align-items-center py-2">
+  <i class="bi bi-rulers"></i>
+  <span>{% if sg.get('fits') is sameas false %}{{ _h("A demanda não cabe nem no limite do terreno: o plano usa o limite, <b>{l} × {w} m</b>.", l=sg.length_m|dec, w=sg.width_m|dec) }}
+    {% else %}{{ _h("Imóvel sugerido: <b>{l} × {w} m</b> ({a} m²), o menor em que toda a demanda cabe — pé-direito, corredores, faixas, zonas e setores como informados.", l=sg.length_m|dec, w=sg.width_m|dec, a=sg.get('area_m2', sg.length_m * sg.width_m)|dec(0)) }}{% endif %}</span>
+  <form method="post" action="/optimization/site/{{ project.id }}/size-apply" class="ms-auto m-0" onsubmit="return confirm(_t('Gravar este tamanho como o imóvel do projeto (marca Já tenho o imóvel)?'))">
+    <button class="btn btn-sm btn-outline-primary"><i class="bi bi-check-lg"></i> {{ _("Usar como o imóvel") }}</button></form>
+</div>
+{% endif %}
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
   <h2 class="h4 mb-0"><i class="bi bi-clipboard-data"></i> {{ _("Plano otimizado") }}
     {% if run_id %}<span class="fs-6 fw-normal text-muted ms-2"><i class="bi bi-clock-history"></i> {{ _("salvo como") }} <a href="/optimization/runs/{{ run_id }}">nº {{ run_id }}</a> {{ _h("· <a href=\"/optimization/runs?kind=site\">comparar</a>") }}</span>{% endif %}</h2>

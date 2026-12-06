@@ -14,11 +14,14 @@
       <div class="nk-pane">{{ cur_svg|safe if cur_svg else '' }}</div></div></div>
     <div class="col-md-6"><div class="card h-100 border-primary-subtle">
       <div class="card-header bg-white small py-1 text-truncate"><span class="fw-semibold">{{ after_label }}</span>
-        <span id="nkCmpTitle"></span> <span id="nkCmpCount" class="text-muted"></span>{% if legend %}<div class="text-muted">{% for color, label in legend %}<span class="d-inline-block align-middle" style="width:11px;height:11px;background:{{ color }};border:1px solid #7b8a95"></span> {{ label }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}</div>
+        <span id="nkCmpTitle"></span> <span id="nkCmpCount" class="text-muted"></span></div>
       <div class="nk-pane">
         {% for p in plans %}<div class="nk-cmp-svg" data-idx="{{ p.idx }}" data-title="{{ p.title }}" data-count="{{ p.count or '' }}" hidden>{{ p.svg|safe }}</div>{% endfor %}
         <div class="nk-cmp-none small text-muted p-3 text-center" hidden>{{ _("Esta opção não muda a planta (ou não tem desenho).") }}</div>
-      </div></div></div>
+      </div>
+      {# legenda embaixo: o cabeçalho das duas plantas tem a mesma altura e os desenhos ficam alinhados #}
+      {% if legend %}<div class="card-footer bg-white small py-1 text-muted">{% for color, label in legend %}<span class="d-inline-block align-middle" style="width:11px;height:11px;background:{{ color }};border:1px solid #7b8a95"></span> {{ label }}{% if not loop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+      </div></div>
   </div>
 </div>
 {% endmacro %}

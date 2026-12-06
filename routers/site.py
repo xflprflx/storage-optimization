@@ -395,7 +395,9 @@ def layout_apply(pid: int, form: FormData = Depends(form_data), db: Session = De
         ch = {}
     ok = {"orientation": ("length", "width"), "zone_orientation": ("along", "across")}
     ch = {k: v for k, v in ch.items() if (k in ok and v in ok[k]) or (k in ("cross_aisles", "zone_cross") and isinstance(v, int)
-                                                                       and 0 <= v <= 20)}
+                                                                       and 0 <= v <= 20)
+          or (k == "zone_one" and isinstance(v, list) and len(v) == 2 and isinstance(v[0], int)
+              and v[1] in ok["zone_orientation"])}
     if not ch:
         return redirect(f"/optimization/site/{pid}", _("Variação inválida."), "danger")
     pr.config = apply_site_changes(merged(copy.deepcopy(pr.config)), ch)

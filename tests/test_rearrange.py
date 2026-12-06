@@ -270,3 +270,109 @@ def test_aisle_settings_save_and_equip_kept_in_plan(client, db):
     assert app_settings.default_equip() == "cart"
     d = clean({"L": 1000, "W": 1000, "rows": [{"aisle": "A", "equip": "reach"}, {"aisle": "B", "equip": "x"}]})
     assert d["rows"][0]["equip"] == "reach" and "equip" not in d["rows"][1]
+
+
+# --------------------------------------------------------------------------- #
+# Giro de blocos de fileiras (parte das estruturas no outro sentido)
+# --------------------------------------------------------------------------- #
+def _two_blocks():
+    """Corredores A e B em cima e C e D embaixo, a 10 m: dois blocos de fileiras horizontais."""
+    bays = _bays(("A", "B", "C", "D"))
+    data = clean(auto_layout(bays))
+    for r in data["rows"]:
+        if r["aisle"] in ("C", "D"):
+            r["y"] += 1000
+    data["W"] += 1000
+    return bays, data
+
+
+def test_blocks_are_the_rows_that_share_corridors():
+    from services.rearrange import blocks
+
+    bays, data = _two_blocks()
+    g = build(data, bays)
+    bl = blocks(data, g)
+    assert sorted(sorted({data["rows"][ri]["aisle"] for ri in m}) for m in bl) == [["A", "B"], ["C", "D"]]
+
+
+def test_rotate_one_block_keeps_every_bay_and_the_other_block():
+    from services.rearrange import blocks, rotate_block
+
+    bays, data = _two_blocks()
+    g = build(data, bays)
+    top = next(m for m in blocks(data, g) if data["rows"][m[0]]["aisle"] == "A")
+    new, info = rotate_block(data, g, top, 120.0)
+    assert new is not None, info
+    g2 = build(new, bays)
+    assert set(g2.placed) == set(g.placed) and not g2.dup  # nenhuma estante some nem se repete
+    for r in new["rows"]:  # A e B no outro sentido; C e D como estavam
+        assert r["orient"] == ("v" if r["aisle"] in ("A", "B") else "h")
+    assert [r for r in new["rows"] if r["aisle"] in ("C", "D")] == [r for r in data["rows"] if r["aisle"] in ("C", "D")]
+    assert sorted(info["rotated"]) == sorted(k for k in g.placed if k[0] in ("A", "B")) and info["lost"] == []
+    assert any(c.orient == "v" for c in g2.corridors)  # as fileiras novas formam corredores entre si
+    # estante com posição fixa no bloco: não gira
+    none, why = rotate_block(data, g, top, 120.0, fixed={("A", "01"): ""})
+    assert none is None and "posição fixa" in why
+
+
+def test_rotate_block_that_does_not_fit_only_with_loss():
+    from services.rearrange import blocks, rotate_block
+
+    bays = _bays(("A",), n=40)  # 20 estantes por lado: um bloco comprido e baixo
+    data = clean(auto_layout(bays))
+    data["obstacles"] = [{"x": 0, "y": 0, "w": 390, "d": data["W"], "name": "doca"},  # nada de espaço em volta
+                         {"x": 2410, "y": 0, "w": data["L"] - 2410, "d": data["W"], "name": "mezanino"}]
+    g = build(data, bays)
+    (members,) = blocks(data, g)
+    none, why = rotate_block(data, g, members, 300.0)
+    assert none is None and "cabem 32 de 40" in why
+    new, info = rotate_block(data, g, members, 300.0, allow_loss=True)
+    assert new is not None, info
+    g2 = build(new, bays)
+    assert len(info["lost"]) == 8 and len(g2.placed) == 32
+    assert not set(map(tuple, info["lost"])) & set(g2.placed)
+
+
+def test_site_variants_change_one_zone_only():
+    from services.rearrange import apply_site_changes, site_variants
+
+    cfg = {"building": {"zones": [{"name": "Leves", "orientation": "along"}, {"name": "Pesados", "orientation": "along"}]}}
+    one = [v for v in site_variants(cfg) if "zone_one" in v["changes"]]
+    assert [v["changes"]["zone_one"] for v in one] == [[0, "across"], [1, "across"]]
+    assert "Pesados" in one[1]["label"]
+    c2 = apply_site_changes(cfg, one[1]["changes"])
+    assert [z["orientation"] for z in c2["building"]["zones"]] == ["along", "across"]
+    assert cfg["building"]["zones"][1]["orientation"] == "along"  # a configuração original não muda
+
+
+def test_work_plan_lists_rotated_and_removed_bays_and_laterals(db, seeded):
+    from services.work_plan import build_plan, times_from
+
+    b, w = seeded["b"], seeded["w"]
+    lat = {"pairs": {"lost": [{"a": "A-01", "b": "A-03", "pieces": "1× MT"}], "gained": [{"a": "B-02", "b": "B-04", "pieces": "1× MT"}]}}
+    plan = build_plan(db, b, w, set(), [], times_from({}), rotated={("A", "01")}, lost={("A", "03")}, laterals=lat)
+    acts = {(s["stage"], s["bay"]): s["action"] for s in plan["steps"]}
+    assert "outro sentido" in acts[("Planta", "A-01")]
+    assert "não cabe" in acts[("Planta", "A-03")]
+    assert "montar uma lateral" in acts[("Laterais", "A-01 | A-03")]
+    assert "sobra uma lateral" in acts[("Laterais", "B-02 | B-04")]
+    assert plan["summary"]["rotated"] == 1 and plan["summary"]["lost"] == 1
+
+
+def test_branch_rearrange_offers_the_block_rotation_and_its_work_plan(client, seeded):
+    b, w = seeded["b"], seeded["w"]
+    r = client.post("/layout/plan/rearrange", data={"branch_id": b, "warehouse_id": w, "allow_loss": "1"})
+    base = re.search(r"const base = '([^']+)'", r.text).group(1)
+    st = _wait_job(client, base)
+    assert st["done"] and not st["error"], st
+    token = base.rsplit("/", 1)[1]
+    from services import jobs
+
+    res = jobs.get(token, jobs.owner_of(token))["res"]
+    assert res["allow_loss"] is True
+    rot = [i for i, v in enumerate(res["variants"]) if v.get("rotate") and not v.get("error")]
+    assert rot, [(v["label"], v.get("error")) for v in res["variants"]]
+    page = client.get(base + "/result").text
+    assert "gira para o outro sentido" in page and "a desmontar e remontar no outro sentido" in page
+    wp = client.get(f"{base}/workplan?idx={rot[0]}").text
+    assert "remontar no outro sentido" in wp

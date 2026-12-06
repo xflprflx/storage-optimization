@@ -424,19 +424,13 @@ def progress(db) -> dict:
     from services.auth import current_user
 
     checks, ids = _checks(db), work_ids(db)
-    me = current_user()
-    seen = user_seen(db, me)
-    # depois de "Reiniciar o onboarding", uma etapa do cadastro só volta a contar quando o tour dela é refeito (e o
-    # cadastro existe): o guia recomeça do zero mesmo numa empresa que já tem os dados
-    restarted = bool(_prefs(db, me).get("guide_reset"))
+    seen = user_seen(db, current_user())
     tracks, nxt = [], None
     total = done_n = 0
     for tr in TRACKS:
         steps = []
         for st in tr["steps"]:
             done = bool(seen.get(st["tour"])) if st["done"] == "tour" else checks.get(st["done"], False)
-            if restarted and st["done"] != "tour":
-                done = done and bool(seen.get(st["tour"]))
             href = _href(st["href"], ids)
             steps.append({**st, "href": href, "go": f"{href}#nk-tour={st['tour']}", "state": done})
             if not st.get("optional") and st["done"] != "tour":
@@ -466,15 +460,6 @@ def tours_payload(lang: Optional[str] = None) -> list[dict]:
 
 
 # --------------------------------------------------------------------------- progresso por usuário
-def _prefs(db, me: Optional[dict]) -> dict:
-    if not me:
-        return {}
-    from models import User
-
-    user = db.get(User, me["id"])
-    return dict(user.prefs or {}) if user else {}
-
-
 def user_seen(db, me: Optional[dict]) -> dict:
     """Tours já vistos pelo usuário ({id: "done" | "seen"})."""
     if not me:
@@ -500,5 +485,4 @@ def reset_progress(user) -> None:
     user.tour_seen = {}
     prefs = dict(user.prefs or {})
     prefs.pop("welcome_hidden", None)
-    prefs["guide_reset"] = True  # as etapas do cadastro também recomeçam (ver progress)
     user.prefs = prefs

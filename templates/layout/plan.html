@@ -153,13 +153,16 @@
 
     <div class="card mb-2" data-tour="plan-rearr"><div class="card-body py-2">
       <div class="fw-semibold mb-1"><i class="bi bi-arrows-move"></i> {{ _("Proposta de rearranjo") }}</div>
-      <div class="text-muted mb-1">{{ _("Testa obras na planta salva — passagens transversais atravessando as fileiras e troca de corredores de lugar (os de mais saídas mais perto da referência) — e compara o trajeto dos pedidos do histórico, com os SKUs onde estão hoje.") }}</div>
-      <form method="post" action="/layout/plan/rearrange" class="mb-2" onsubmit="document.body.style.cursor = 'progress'">
+      <div class="text-muted mb-1">{{ _("Testa obras na planta salva — passagens transversais atravessando as fileiras, troca de corredores de lugar (os de mais saídas mais perto da referência), largura dos corredores e giro de blocos de fileiras para o outro sentido — e compara o trajeto dos pedidos do histórico, com os SKUs onde estão hoje.") }}</div>
+      <div class="form-check small mb-1"><input class="form-check-input" type="checkbox" value="1" id="rearrLoss" name="allow_loss" form="rearrForm">
+        <label class="form-check-label" for="rearrLoss" title="{{ _("Desmarcado: só entram giros em que todas as estantes do bloco cabem no outro sentido. Marcado: entram também os que perdem estantes, com o saldo (as estantes que sobram saem da planta e o que está nelas precisa de outro lugar).") }}">{{ _("Aceitar giros que perdem estantes") }}</label></div>
+      <form method="post" action="/layout/plan/rearrange" class="mb-2" id="rearrForm" onsubmit="document.body.style.cursor = 'progress'">
         <input type="hidden" name="branch_id" value="{{ branch.id }}"><input type="hidden" name="warehouse_id" value="{{ wid or 'none' }}">
         <button class="btn btn-sm btn-outline-primary w-100"><i class="bi bi-lightbulb"></i> {{ _("Propor rearranjo") }}</button>
       </form>
-      <form method="post" action="/layout/plan/combined" class="border-top pt-2 mb-2" onsubmit="document.body.style.cursor = 'progress'">
+      <form method="post" action="/layout/plan/combined" class="border-top pt-2 mb-2" onsubmit="this.allow_loss.value = document.getElementById('rearrLoss').checked ? '1' : ''; document.body.style.cursor = 'progress'">
         <input type="hidden" name="branch_id" value="{{ branch.id }}"><input type="hidden" name="warehouse_id" value="{{ wid or 'none' }}">
+        <input type="hidden" name="allow_loss" value="">
         <div class="fw-semibold small mb-1"><i class="bi bi-intersect"></i> {{ _("Rearranjo + recomposição") }}</div>
         <div class="text-muted small mb-1">{{ _("Para cada variação da planta, a recomposição das estruturas calculada nela (laterais pelas estantes vizinhas da variação). Um único Aplicar grava as duas.") }}</div>
         <div class="input-group input-group-sm">

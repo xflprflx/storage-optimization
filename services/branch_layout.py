@@ -631,6 +631,23 @@ def walk_m(g: Geometry, node: Node) -> float:
     return dist(g.ref_node(), node) / 100.0
 
 
+def bay_walks(g: Geometry) -> dict[str, float]:
+    """Caminhada (m) da referência até a parada de cada estante, pela rede de caminhada da planta (como na posição pela
+    saída): {"corredor|estante": m}. Estantes sem caminho até a referência ficam de fora."""
+    if g.net is None:
+        g.net = _net(g)
+    ref, out = g.ref_node(), {}
+    for (a, b), n in g.nodes.items():
+        n.net = g.net
+        try:
+            v = dist(ref, n) / 100.0
+        except Exception:  # noqa: BLE001 - parada sem ligação à rede
+            continue
+        if math.isfinite(v):
+            out[f"{a}|{b}"] = round(v, 2)
+    return out
+
+
 def svg(g: Geometry, width_px: int = 1000, mark: Optional[dict] = None) -> str:
     """Planta (vista de cima) em cm no viewBox: fileiras com as estantes, corredores, obstáculos e a referência.
     Quem desenha por cima (rotas) usa as mesmas coordenadas em cm. `mark` = {(corredor, estante): (cor, nota)}: pinta

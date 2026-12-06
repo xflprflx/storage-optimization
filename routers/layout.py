@@ -253,6 +253,18 @@ async def plan_check(request: Request, db: Session = Depends(get_db)):
     return {"data": data, **_geom_info(build(data, scope_bays(db, br.id, wid)))}
 
 
+@router.post("/layout/plan/walk")
+async def plan_walk(request: Request, db: Session = Depends(get_db)):
+    """Caminhada da referência até cada estante da planta em edição (zona de ouro da caminhada no editor)."""
+    from services.branch_layout import bay_walks, build, clean, scope_bays
+
+    body = await request.json()
+    br, wid, _w = _plan_scope(db, body.get("branch_id"), body.get("warehouse_id"))
+    if br is None:
+        return JSONResponse({"error": _("Filial não encontrada.")}, status_code=404)
+    return {"walk": bay_walks(build(clean(body.get("data") or {}), scope_bays(db, br.id, wid)))}
+
+
 @router.post("/layout/plan/save")
 async def plan_save(request: Request, db: Session = Depends(get_db)):
     from models import BranchLayout

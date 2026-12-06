@@ -62,6 +62,13 @@
         <button class="btn btn-sm btn-outline-secondary" id="fit" title="{{ _("Enquadrar") }}"><i class="bi bi-arrows-angle-expand"></i></button>
       </div>
       <div class="mt-1"><label class="form-label mb-0">{{ _("Nome da referência") }}</label><input class="form-control form-control-sm" id="refLabel" maxlength="60"></div>
+      <div class="form-check form-switch mt-2 mb-0"><input class="form-check-input" type="checkbox" id="walkOn">
+        <label class="form-check-label" for="walkOn">{{ _("Zona de ouro da caminhada") }}</label></div>
+      <div id="walkBox" hidden>
+        <div class="d-flex align-items-center gap-1"><label class="form-label mb-0 text-nowrap" for="walkM">{{ _("até (m)") }}</label>
+          <input class="form-control form-control-sm text-end" id="walkM" type="number" step="0.5" min="0" style="max-width:110px" placeholder="{{ _("20% mais perto") }}"></div>
+        <div class="text-muted" id="walkInfo"></div>
+      </div>
     </div></div>
 
     <div class="card mb-2" id="propCard" style="display:none"><div class="card-body py-2">
@@ -204,6 +211,7 @@
   const fmt = (v, d = 2) => (Math.round(v * 10 ** d) / 10 ** d).toLocaleString(NK_I18N.locale, { maximumFractionDigits: d });
   const mv = c => Math.round(nkU.toDisp(c / 100, 'm') * 100) / 100;
   let D = null, BAYS = {}, INFO = {}, saved = false, dirty = false, sel = null, refMode = false;
+  let WALK = null;  // zona de ouro da caminhada: {m: {"corredor|estante": metros}, lim}
   let pick = new Set();  // estantes marcadas na fileira selecionada (para separar)
   let multi = [];  // objetos selecionados ({kind, i}); `sel` é o principal (o do painel)
   const isSel = (kind, i) => multi.some(m => m.kind === kind && m.i === i);
@@ -341,6 +349,13 @@
                    stroke: '#2563eb', 'stroke-width': sw, 'stroke-dasharray': `${sw * 4} ${sw * 3}` }, svg);
     }
     const R = D.ref;
+    if (WALK && WALK.lim > 0) {  // zona de ouro da caminhada: losango até X m (em L) da referência, como na otimização
+      const r = WALK.lim * 100, cp = el('clipPath', { id: 'nkBld' }, defs);
+      el('rect', { x: 0, y: 0, width: D.L, height: D.W }, cp);
+      const pg = el('polygon', { 'clip-path': 'url(#nkBld)', points: `${R.x - r},${R.y} ${R.x},${R.y - r} ${R.x + r},${R.y} ${R.x},${R.y + r}`,
+                                 fill: 'rgba(245,190,40,.12)', stroke: '#d4a017', 'stroke-width': sw * 1.5, 'stroke-dasharray': `${sw * 6} ${sw * 3}`, 'pointer-events': 'none' }, svg);
+      el('title', {}, pg).textContent = _t('Zona de ouro da caminhada: até {m} m da referência', { m: fmt(WALK.lim, 2) });
+    }
     el('circle', { cx: R.x, cy: R.y, r: fs * 0.6, fill: '#d62728', stroke: '#fff', 'stroke-width': sw * 2 }, svg);
     const rt = el('text', { x: R.x + fs * 0.9, y: R.y + fs * 0.35, 'font-size': fs * 0.8, fill: '#d62728', 'font-weight': 600 }, svg);
     rt.textContent = R.label;
@@ -665,8 +680,38 @@
       // ids novos atribuídos pelo servidor (fileiras sem id) voltam para o editor
       (r.data.rows || []).forEach((sr, i) => { if (D.rows[i] && !D.rows[i].id) D.rows[i].id = sr.id; });
       draw(); info(); if (!drag) props();
+      if ($('walkOn').checked) loadWalk();
     }, 400);
   }
+  // zona de ouro da caminhada: as estantes até X m da referência (vazio = as 20% mais perto), como na posição pela saída
+  function walkLimit(m) {
+    const v = parseFloat(String($('walkM').value).replace(',', '.'));
+    if (v > 0) return v;
+    const ws = Object.values(m).sort((a, b) => a - b);
+    return ws.length ? ws[Math.max(0, Math.ceil(ws.length * 0.2) - 1)] : 0;
+  }
+  function walkInfo() {
+    if (!WALK) { $('walkInfo').textContent = ''; return; }
+    const ws = Object.values(WALK.m), n = ws.filter(v => v <= WALK.lim + 1e-9).length;
+    $('walkInfo').textContent = WALK.lim > 0 ? _t('Losango tracejado: até {m} m da referência. Pela caminhada nos corredores, {n} de {t} estantes ficam nessa distância.', { m: fmt(WALK.lim, 1), n, t: ws.length })
+      : _t('Nenhuma estante com caminho até a referência.');
+  }
+  async function loadWalk() {
+    const r = await post('/layout/plan/walk', { data: D });
+    if (r.error || !$('walkOn').checked) return;
+    WALK = { m: r.walk || {}, lim: walkLimit(r.walk || {}) }; walkInfo(); draw();
+  }
+  function walkToggle() {
+    const on = $('walkOn').checked; $('walkBox').hidden = !on;
+    try { localStorage.setItem('nkPlanWalk', JSON.stringify({ on, m: $('walkM').value })); } catch (e) { /* sem armazenamento local */ }
+    if (on) loadWalk(); else { WALK = null; walkInfo(); draw(); }
+  }
+  $('walkOn').addEventListener('change', walkToggle);
+  $('walkM').addEventListener('change', walkToggle);
+  try {  // a escolha fica guardada no navegador
+    const w = JSON.parse(localStorage.getItem('nkPlanWalk') || 'null');
+    if (w) { $('walkOn').checked = !!w.on; $('walkM').value = w.m || ''; $('walkBox').hidden = !w.on; }
+  } catch (e) { /* sem armazenamento local */ }
   function status() {
     $('status').innerHTML = dirty ? '<span class="text-warning-emphasis"><i class="bi bi-pencil"><\/i> ' + _t('Alterações não salvas') + '<\/span>'
       : saved ? '<span class="text-success"><i class="bi bi-check-circle"><\/i> ' + _t('Planta salva') + '<\/span>' : '<span class="text-muted">' + _t('Proposta automática (ainda não salva)') + '<\/span>';
@@ -682,6 +727,7 @@
     $('pAisle').innerHTML = Object.keys(BAYS).map(a => `<option>${esc(a)}</option>`).join('') || '<option>A</option>';
     $('bL').value = mv(D.L); $('bW').value = mv(D.W); $('refLabel').value = D.ref.label;
     select(null); fit(); info(); status();
+    if ($('walkOn').checked) loadWalk();
   }
   $('btnAuto').addEventListener('click', async () => {
     if (D.rows.length && !confirm(_t('Substituir a planta em edição pela gerada automaticamente?'))) return;

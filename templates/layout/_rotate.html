@@ -1,0 +1,13 @@
+{# giro de blocos de uma variação da planta (v.rotate) e as estantes vizinhas que se separam / se juntam (v.laterals.pairs) #}
+{% if v.rotate %}{% set rt = v.rotate %}<div class="small"><i class="bi bi-arrow-repeat"></i>
+  {{ _h("{n} estante(s) a desmontar e remontar no outro sentido", n=rt.remount) }}
+  {% if rt.lost %}<span class="badge text-bg-warning">{{ _h("−{n} estante(s) (−{p} endereço(s))", n=rt.lost, p=rt.lost_addr) }}</span>
+  {% elif rt.extra %}<span class="text-success">· {{ _h("espaço para ~{n} a mais", n=rt.extra) }}</span>{% endif %}</div>{% endif %}
+{% if v.laterals and v.laterals.pairs and (v.laterals.pairs.lost or v.laterals.pairs.gained) %}{% set lp = v.laterals.pairs %}
+<details class="small text-muted"><summary>{{ _h("Estantes que se separam ({a}) e que se juntam ({b})", a=lp.lost|length, b=lp.gained|length) }}</summary>
+  <ul class="mb-1 ps-3">
+  {% for p in lp.lost[:30] %}<li>{{ _h("Separar {a} | {b}: montar uma lateral ({pc})", a=p.a, b=p.b, pc=p.pieces) }}</li>{% endfor %}
+  {% if lp.lost|length > 30 %}<li>{{ _h("… e mais {n}", n=lp.lost|length - 30) }}</li>{% endif %}
+  {% for p in lp.gained[:30] %}<li>{{ _h("Juntar {a} | {b}: sobra uma lateral ({pc})", a=p.a, b=p.b, pc=p.pieces) }}</li>{% endfor %}
+  {% if lp.gained|length > 30 %}<li>{{ _h("… e mais {n}", n=lp.gained|length - 30) }}</li>{% endif %}
+  </ul></details>{% endif %}

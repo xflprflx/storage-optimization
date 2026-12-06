@@ -141,6 +141,7 @@ R(PPKM, r"cont_qty_.*", "Quantidade", "Quantos deste modelo de dentro vão neste
 R(PPKM, r"cont_del_.*", "Remover", "Marque para tirar este modelo da lista ao salvar.", "bin:h")
 R(PPKM, "notes", "Observações", "Fornecedor, material, empilhamento máximo…", "tag:name")
 R(PPKM, "q", "Buscar", "Busca pelo código ou nome do modelo.", "tag:name")
+R(PPLAN, "allow_loss", "Aceitar giros que perdem estantes", "Giro de bloco: um bloco de fileiras é desmontado e remontado no outro sentido. Desmarcado, só entram os giros em que todas as estantes do bloco cabem; marcado, entram também os que perdem estantes, com o saldo (as que sobram saem da planta e o que está nelas precisa de outro endereço). Vale para a proposta de rearranjo e para a combinada.", "rack:levels")
 R(PPLAN, "pieces", "Peças da proposta combinada", "Rearranjo + recomposição: só as peças das estruturas existentes (as liberadas por uma estante servem para outra; uma passagem que separa estantes vizinhas pede laterais a mais) ou ilimitadas (o que faltar é comprado, pelo custo da peça).", "rack:levels")
 R(PPLAN, "#bL", "Comprimento do imóvel (m)", "Tamanho do imóvel no eixo X. Também dá para arrastar a alça da borda direita no desenho.", "plan:L")
 R(PPLAN, "#bW", "Largura do imóvel (m)", "Tamanho do imóvel no eixo Y. Também dá para arrastar a alça da borda de baixo no desenho.", "plan:W")
@@ -326,6 +327,7 @@ R(POCC, "sku|material", "Filtro de SKU", "Limita o plano aos SKUs (código ou no
 R(POCC, r"ids|scope", "Aplicar", "Grava o max level sugerido na política de estoque da filial: nos SKUs marcados ou em todos do plano.", "stock:basis")
 R(POCC, r"p_.*", "Parâmetros do plano", "Os mesmos do formulário acima (o plano é recalculado ao aplicar).", "stock:basis")
 POPT = r"/optimization"
+R(POPT, "rearrLoss", "Aceitar giros que perdem estantes", "Giro de bloco: um bloco de fileiras é desmontado e remontado no outro sentido. Desmarcado, só entram os giros em que todas as estantes do bloco cabem; marcado, entram também os que perdem estantes, com o saldo (as que sobram saem da planta e o que está nelas precisa de outro endereço). Vale para a proposta de rearranjo e para a combinada.", "rack:levels")
 R(POPT, "branch_id", "Filial", "Filial cujos endereços e bins entram na otimização.", "scope:branch")
 R(POPT, "warehouse_id", "Armazém", "Restringe a otimização a um armazém da filial.", "scope:wh")
 R(POPT, "q", "Endereço contém", "Entram só os endereços cujo código contém este texto (ex.: A-01).", "addr:all")

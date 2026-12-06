@@ -48,7 +48,7 @@ def stale_reason(db: Session, branch_id: int, wid: Optional[int], old: Optional[
 
 def propose_combined(db: Session, branch_id: int, wid: Optional[int], assign: Optional[dict] = None,
                      pieces: str = "existing", min_gain: int = 1, progress: Optional[Callable] = None,
-                     cancelled: Optional[Callable] = None) -> dict:
+                     cancelled: Optional[Callable] = None, allow_loss: bool = False) -> dict:
     """Variações da planta (rearranjo) e, em cada uma, a recomposição das estruturas calculada nela."""
     from services.branch_layout import build, geometry, scope_bays
     from services.rearrange import propose_branch
@@ -58,7 +58,7 @@ def propose_combined(db: Session, branch_id: int, wid: Optional[int], assign: Op
     stop = cancelled or (lambda: False)
     st0 = stamp(db, branch_id, wid)
     rr = propose_branch(db, branch_id, wid, assign=assign,
-                        progress=lambda i, n, msg="": prog(i, n * 2, msg), cancelled=stop)
+                        progress=lambda i, n, msg="": prog(i, n * 2, msg), cancelled=stop, allow_loss=allow_loss)
     if rr.get("error"):
         return rr
     try:
@@ -85,7 +85,7 @@ def propose_combined(db: Session, branch_id: int, wid: Optional[int], assign: Op
         o["best_walk"], o["best_gain"] = o is best_walk, o is best_gain and o["gain"] > 0
     prog(1, 1, _("Pronto"))
     return {"options": options, "orders": rr.get("orders"), "basis": rr.get("basis"), "pieces_mode": pieces,
-            "min_gain": min_gain, "branch_id": branch_id, "warehouse_id": wid, "stamp": st0, "partial": bool(stop()),
+            "min_gain": min_gain, "allow_loss": allow_loss, "branch_id": branch_id, "warehouse_id": wid, "stamp": st0, "partial": bool(stop()),
             "skipped": [v for v in rr["variants"] if v.get("error")]}
 
 

@@ -3,7 +3,7 @@ Proposta de rearranjo da disposição das estruturas, medida pelo trajeto dos pe
 
 Projeto de filial nova (`propose_site`): o planejador já escolhe a disposição que COMPORTA MAIS. A proposta testa
 variações da planta — orientação das fileiras e quantidade de corredores transversais (com zonas: a orientação e os
-transversais de todas as zonas) — rodando o projeto inteiro em cada uma (estruturas, bins e posição dos SKUs pela
+transversais de todas as zonas, e o sentido de uma zona só, as demais como estão) — rodando o projeto inteiro em cada uma (estruturas, bins e posição dos SKUs pela
 saída) e mede, além da capacidade, o trajeto: os pedidos da aba Pedidos percorridos na planta (rota otimizada) ou,
 sem pedidos, a caminhada média por saída ponderada pela popularidade.
 
@@ -14,7 +14,10 @@ possíveis na planta atual, com as mesmas estantes:
   - troca de corredores: os corredores com mais saídas vão para as posições mais perto da referência (só entre
     corredores de mesmo formato: mesma orientação, mesmo número de fileiras e mesmas medidas — as estantes mudam de
     lugar com o que está nelas);
-  - as duas juntas.
+  - as duas juntas;
+  - largura dos corredores no mínimo do equipamento;
+  - giro de bloco: um bloco de fileiras (as que dividem os corredores) é desmontado e remontado no outro sentido, os
+    demais ficam como estão; a combinação gulosa dos giros que melhoram; e o melhor giro + a troca de corredores.
 Cada variação é medida com os mesmos pedidos e os SKUs nas mesmas estantes (hoje ou na proposta do otimizador).
 """
 from __future__ import annotations
@@ -83,6 +86,12 @@ def site_variants(cfg: dict) -> list[dict]:
                     continue  # zonas posicionadas por X/Y: só os transversais (a orientação muda o desenho da zona)
                 out.append({"label": _("Zonas: {ori}, {n} transversal(is)", ori=_(ZONE_ORIENTATIONS[ori]).lower(), n=n),
                             "changes": {"zone_orientation": ori, "zone_cross": n}})
+        if len(zones) >= 2 and not positioned:  # só uma zona muda de sentido, as demais ficam como estão
+            for i, z in enumerate(zones):
+                ori = "across" if (z.get("orientation") or "along") == "along" else "along"
+                name = str(z.get("name") or "").strip() or _("zona {n}", n=i + 1)
+                out.append({"label": _("Só a zona {name}: {ori}", name=name, ori=_(ZONE_ORIENTATIONS[ori]).lower()),
+                            "changes": {"zone_one": [i, ori]}})
         return out
     cur_ori = bc.get("orientation") or "auto"
     try:
@@ -106,6 +115,11 @@ def apply_site_changes(cfg: dict, changes: dict) -> dict:
         b["orientation"] = changes["orientation"]
     if "cross_aisles" in changes:
         b["cross_aisles"] = str(changes["cross_aisles"])
+    if "zone_one" in changes:
+        i, ori = changes["zone_one"]
+        zs = b.get("zones") or []
+        if 0 <= i < len(zs):
+            zs[i]["orientation"] = ori
     for z in b.get("zones") or []:
         if "zone_orientation" in changes:
             z["orientation"] = changes["zone_orientation"]
@@ -416,6 +430,255 @@ def extra_rows(data: dict, g, freed: float, mins: dict, dflt: str) -> Optional[d
     return {"double": n, "bays": int(n * 2 * per_row), "unit": unit}
 
 
+# --------------------------------------------------------------------------- #
+# Giro de blocos de fileiras (mudar o sentido de parte das estruturas)
+# --------------------------------------------------------------------------- #
+ROT_MAX_BLOCKS = 8  # blocos testados (os de mais saídas)
+ROT_BLOCK_GAP = 600.0  # cm: fileiras paralelas mais afastadas que isso na transversal são blocos diferentes
+
+
+def axis_name(orient: str) -> str:
+    """Sentido das fileiras em palavras: "h" (ao longo de X) = comprimento, "v" (ao longo de Y) = largura."""
+    return _("do comprimento (X)") if orient == "h" else _("da largura (Y)")
+
+
+def blocks(data: dict, g) -> list[list[int]]:
+    """Blocos de fileiras: fileiras de mesma orientação que se sobrepõem ao longo e estão perto na transversal (até
+    ROT_BLOCK_GAP), de forma transitiva — as que dividem os corredores. Cada bloco: índices das fileiras, na ordem
+    transversal."""
+    rows = data["rows"]
+    rect = {ri: (x, y, w, d) for x, y, w, d, ri in g.row_rects}
+    out = []
+    for orient in ("h", "v"):
+        ids = [ri for ri, r in enumerate(rows) if r["orient"] == orient and ri in rect]
+        parent = {ri: ri for ri in ids}
+
+        def find(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+
+        def along(ri):
+            x, y, w, d = rect[ri]
+            return (x, x + w) if orient == "h" else (y, y + d)
+
+        def cross(ri):
+            x, y, w, d = rect[ri]
+            return (y, y + d) if orient == "h" else (x, x + w)
+
+        for a in ids:
+            for b in ids:
+                if a < b:
+                    (a0, a1), (b0, b1) = along(a), along(b)
+                    (c0, c1), (e0, e1) = cross(a), cross(b)
+                    gap = max(e0 - c1, c0 - e1)
+                    if min(a1, b1) - max(a0, b0) > 1.0 and gap <= ROT_BLOCK_GAP:
+                        parent[find(b)] = find(a)
+        groups: dict[int, list] = {}
+        for ri in ids:
+            groups.setdefault(find(ri), []).append(ri)
+        out += [sorted(m, key=lambda ri: cross(ri)[0]) for m in groups.values()]
+    return out
+
+
+def block_name(data: dict, members: list[int]) -> str:
+    """"A–D" (os corredores do bloco, na ordem natural)."""
+    names = sorted({data["rows"][ri]["aisle"] for ri in members}, key=_nat)
+    return names[0] if len(names) == 1 else f"{names[0]}–{names[-1]}" if len(names) > 3 else ", ".join(names)
+
+
+def _hit(rect: tuple, others: list) -> bool:
+    return any(_overlap(rect, o) for o in others)
+
+
+def _region(data: dict, g, members: set, base: tuple, along_o: str, clear: float) -> tuple:
+    """A área do bloco aumentada até o que estiver em volta (outras fileiras e obstáculos a `clear` cm, para continuar
+    havendo passagem; na transversal do sentido novo pode encostar na parede; ao longo, fica `clear` da parede para os
+    corredores novos terem saída)."""
+    L, W = data["L"], data["W"]
+    others = [r[:4] for r in g.row_rects if r[4] not in members] + \
+        [(o["x"], o["y"], o["w"], o["d"]) for o in data.get("obstacles") or []]
+    x0, y0, x1, y1 = base[0], base[1], base[0] + base[2], base[1] + base[3]
+    # eixo ao longo das fileiras NOVAS: X se along_o == "h"
+    wall_x = clear if along_o == "h" else 0.0
+    wall_y = clear if along_o == "v" else 0.0
+    lim = {"x0": wall_x, "x1": L - wall_x, "y0": wall_y, "y1": W - wall_y}
+    for ox, oy, ow, od in others:
+        if oy < y1 - 1 and oy + od > y0 + 1:  # na faixa de Y: limita em X
+            if ox + ow <= x0 + 1:
+                lim["x0"] = max(lim["x0"], ox + ow + clear)
+            elif ox >= x1 - 1:
+                lim["x1"] = min(lim["x1"], ox - clear)
+    nx0, nx1 = min(x0, lim["x0"]), max(x1, lim["x1"])  # (o que já está mais perto que `clear` não encolhe a área)
+    for ox, oy, ow, od in others:
+        if ox < nx1 - 1 and ox + ow > nx0 + 1:  # na faixa de X (já aumentada): limita em Y
+            if oy + od <= y0 + 1:
+                lim["y0"] = max(lim["y0"], oy + od + clear)
+            elif oy >= y1 - 1:
+                lim["y1"] = min(lim["y1"], oy - clear)
+    ny0, ny1 = min(y0, lim["y0"]), max(y1, lim["y1"])
+    return nx0, ny0, nx1 - nx0, ny1 - ny0
+
+
+def _ends_open(g2, new_idx: set, data: dict) -> list:
+    """Corredores novos sem nenhuma saída livre (as duas pontas dão em parede, fileira ou obstáculo)."""
+    from services.branch_layout import MIN_PASSAGE
+
+    L, W = data["L"], data["W"]
+    blocks_ = [r[:4] for r in g2.row_rects] + [(o["x"], o["y"], o["w"], o["d"]) for o in data.get("obstacles") or []]
+    shut = []
+    for c in g2.corridors:
+        if not set(c.rows) & new_idx:
+            continue
+        lo_c, hi_c = c.center - c.width / 2 + 1, c.center + c.width / 2 - 1
+        ok = False
+        for a0, a1 in ((c.lo - MIN_PASSAGE, c.lo), (c.hi, c.hi + MIN_PASSAGE)):
+            box = (a0, lo_c, a1 - a0, hi_c - lo_c) if c.orient == "h" else (lo_c, a0, hi_c - lo_c, a1 - a0)
+            inside = box[0] >= -1e-6 and box[1] >= -1e-6 and box[0] + box[2] <= L + 1e-6 and box[1] + box[3] <= W + 1e-6
+            if inside and not _hit(box, blocks_):
+                ok = True
+                break
+        if not ok:
+            shut.append(c)
+    return shut
+
+
+def _pack(region: tuple, along_o: str, depth: float, aisle: float, back: float, seq: list) -> tuple:
+    """Monta as fileiras no sentido `along_o` dentro de `region` (x, y, w, d): pares de fileiras frente a frente com um
+    corredor de `aisle` (costas com costas a `back` uma da outra) e, se sobrar espaço, uma fileira sozinha com o seu
+    corredor. As estantes (`seq` = [(Bay, largura, largura padrão da fileira)]) entram na ordem, uma fileira por vez;
+    a primeira fileira fica do lado mais perto da referência. (linhas [(c0 local, face local, [(a0, a1, [itens])])],
+    estantes que não couberam, comprimento livre por linha)."""
+    rx, ry, rw, rd = region
+    A, C = (rw, rd) if along_o == "h" else (rd, rw)
+    lines = []
+    c = 0.0
+    while True:
+        if c + 2 * depth + aisle <= C + 1e-6:
+            lines += [(c, "+"), (c + depth + aisle, "-")]
+            c += 2 * depth + aisle + back
+        elif c + depth + aisle <= C + 1e-6:
+            lines.append((c, "+"))
+            break
+        else:
+            break
+    out, k = [], 0
+    for c0, face in lines:
+        used, segs = 0.0, []
+        while k < len(seq) and used + seq[k][1] <= A + 1e-6:
+            b, w, bw = seq[k]
+            if segs and segs[-1][2][-1][0].aisle == b.aisle and segs[-1][2][-1][2] == bw:
+                segs[-1][2].append(seq[k])
+                segs[-1][1] = used + w
+            else:
+                segs.append([used, used + w, [seq[k]]])
+            used += w
+            k += 1
+        out.append((c0, face, segs, A - used))
+    return out, seq[k:], A, C
+
+
+def rotate_block(data: dict, g, members: list[int], aisle: float, fixed: Optional[dict] = None,
+                 allow_loss: bool = False) -> tuple[Optional[dict], object]:
+    """Gira o bloco de fileiras `members` para o outro sentido: a área do bloco (aumentada para o espaço livre em
+    volta, se precisar) é montada de novo com fileiras no sentido oposto, corredores de `aisle` cm e a mesma
+    profundidade; as estantes vão para as fileiras novas com o que está nelas (os endereços não mudam). Só serve se
+    todas as estantes couberem — com `allow_loss`, as que não couberem saem (desmontadas).
+    (nova planta, {"rotated", "lost", "extra", "rows", "region"}) ou (None, motivo)."""
+    import statistics
+
+    from services.branch_layout import build
+
+    rows = data["rows"]
+    mset = set(members)
+    old_o = rows[members[0]]["orient"]
+    new_o = "v" if old_o == "h" else "h"
+    parts = [p for ri in members for p in _row_parts(g, ri)]
+    if not parts:
+        return None, _("o bloco não tem estantes")
+    if any((p.bay.aisle, p.bay.bay) in (fixed or {}) for p in parts):
+        return None, _("o bloco tem estante com posição fixa")
+    rects = [g.row_rects[ri] for ri in members]
+    x0, y0 = min(r[0] for r in rects), min(r[1] for r in rects)
+    x1, y1 = max(r[0] + r[2] for r in rects), max(r[1] + r[3] for r in rects)
+    depth = max(rows[ri]["depth"] for ri in members)
+    k = "y" if old_o == "h" else "x"
+    # costas com costas: o menor vão entre fileiras vizinhas do bloco que não formam corredor
+    paired = {frozenset((i, j)) for i, j, _gp, _m in g.pairs}
+    backs = []
+    for a, b in zip(members, members[1:]):
+        if frozenset((a, b)) not in paired:
+            backs.append(max(0.0, rows[b][k] - (rows[a][k] + rows[a]["depth"])))
+    back = min(backs) if backs else 0.0
+    seq = []
+    for ri in members:
+        for p in _row_parts(g, ri):
+            seq.append((p.bay, p.bay.w or rows[ri]["bay_w"], rows[ri]["bay_w"]))
+    equips = [rows[ri].get("equip") for ri in members if rows[ri].get("equip")]
+    equip = max(set(equips), key=equips.count) if equips else None
+    ref = data["ref"]
+    base = (x0, y0, x1 - x0, y1 - y0)
+    tries = [base, _region(data, g, mset, base, new_o, aisle)]
+    best = None
+    for region in tries:
+        lines, rest, A, C = _pack(region, new_o, depth, aisle, back, seq)
+        if best is None or len(rest) < len(best[1]):
+            best = (lines, rest, A, C, region)
+        if not rest:
+            break
+    lines, rest, A, C, region = best
+    if rest and not allow_loss:
+        return None, _("não cabe: no outro sentido cabem {n} de {m} estantes do bloco", n=len(seq) - len(rest),
+                       m=len(seq))
+    if len(rest) == len(seq):
+        return None, _("não cabe: nenhuma fileira no outro sentido")
+    rx, ry, rw, rd = region
+    # o lado mais perto da referência recebe as primeiras fileiras (transversal) e o início delas (ao longo)
+    if new_o == "h":
+        flip_c = abs(ref["y"] - (ry + rd)) < abs(ref["y"] - ry)
+        flip_a = abs(ref["x"] - (rx + rw)) < abs(ref["x"] - rx)
+    else:
+        flip_c = abs(ref["x"] - (rx + rw)) < abs(ref["x"] - rx)
+        flip_a = abs(ref["y"] - (ry + rd)) < abs(ref["y"] - ry)
+    a_org, c_org = (rx, ry) if new_o == "h" else (ry, rx)
+    nxt = max([r["id"] for r in rows] + [0]) + 1
+    new_rows = [r for ri, r in enumerate(rows) if ri not in mset]
+    first_new = len(new_rows)
+    bw_all = statistics.median(rows[ri]["bay_w"] for ri in members)
+    extra = 0
+    for c0, face, segs, free in lines:
+        extra += int(free // bw_all)
+        if not segs:
+            continue
+        gc = (c_org + C - (c0 + depth)) if flip_c else (c_org + c0)
+        gface = ("-" if face == "+" else "+") if flip_c else face
+        for a0, a1, items in segs:
+            ga = (a_org + A - a1) if flip_a else (a_org + a0)
+            nr = {"id": nxt, "pair": 0, "flow": "", **({"equip": equip} if equip else {}),
+                  "aisle": items[0][0].aisle, "side": "all", "bays": [it[0].bay for it in items],
+                  "x": round(ga if new_o == "h" else gc, 1), "y": round(gc if new_o == "h" else ga, 1),
+                  "orient": new_o, "rev": flip_a, "face": gface, "depth": round(depth, 1), "bay_w": items[0][2]}
+            nxt += 1
+            new_rows.append(nr)
+    moved = set(range(first_new, len(new_rows)))
+    why = _fits(data, new_rows, moved, g)
+    if why:
+        return None, why
+    new = {**data, "rows": new_rows}
+    g2 = build(new, g.bays)
+    shut = _ends_open(g2, moved, data)
+    if shut:
+        return None, _("não serve: {n} corredor(es) novo(s) sem saída (as duas pontas dão em parede, fileira ou "
+                       "obstáculo)", n=len(shut))
+    lost = [(it[0].aisle, it[0].bay) for it in rest]
+    rotated = [(b.aisle, b.bay) for b, _w, _bw in seq if (b.aisle, b.bay) not in set(lost)]
+    if set(g2.placed) != set(g.placed) - set(lost) or g2.dup:
+        return None, _("não cabe: as estantes não ficaram todas nas fileiras novas")
+    return new, {"rotated": rotated, "lost": lost, "extra": extra if not rest else 0, "rows": len(moved),
+                 "old_rows": len(members), "region": region, "orient": new_o}
+
+
 def _nat(v: str):
     from services.layout_service import natural_key
 
@@ -595,7 +858,20 @@ def lateral_delta(db, branch_id: int, wid: Optional[int], g_before, g_after, inf
              "cost": q * float(pieces[p].cost) if p in pieces and pieces[p].cost is not None else None}
             for p, q in sorted(qty.items()) if abs(q) > 1e-9]
     costs = [r["cost"] for r in rows if r["cost"] is not None]
-    return {"sides": len(lost) - len(gained), "pieces": rows, "cost": sum(costs) if costs else None}
+
+    def code(p):
+        return pieces[p].code if p in pieces else str(p)
+
+    def names(pairs):  # [{"a": "A-05", "b": "A-06", "pieces": "1× MT-300, …"}] na ordem natural (plano de obra)
+        out = []
+        for pr in pairs:
+            a, b = sorted((f"{x}-{y}" for x, y in pr), key=_nat)
+            out.append({"a": a, "b": b, "pieces": ", ".join(f"{fmt_num(q)}× {code(p)}"
+                                                            for p, q in sorted(info[pr[0]][0].items()) if q)})
+        return sorted(out, key=lambda x: (_nat(x["a"]), _nat(x["b"])))
+
+    return {"sides": len(lost) - len(gained), "pieces": rows, "cost": sum(costs) if costs else None,
+            "pairs": {"lost": names(lost), "gained": names(gained)}}
 
 
 def _aisle_variants(data: dict, g, fixed, variants: list, measure, door_block) -> None:
@@ -649,10 +925,121 @@ def _aisle_variants(data: dict, g, fixed, variants: list, measure, door_block) -
             "freed_m": round(info["freed"] / 100, 2), "extra": extra}})
 
 
+def _rot_aisle(data: dict, g, members: list[int], mins: dict, dflt: str) -> float:
+    """Largura dos corredores do bloco girado: a de hoje (a mediana dos corredores do bloco), nunca abaixo do mínimo do
+    equipamento que anda nele."""
+    import statistics
+
+    rows = data["rows"]
+    mset = set(members)
+    gaps = [gp for i, j, gp, _m in g.pairs if i in mset and j in mset]
+    eqs = {rows[ri].get("equip") or dflt for ri in members}
+    need = max(mins.get(e, 0.0) for e in eqs)
+    return max(statistics.median(gaps) if gaps else need, need)
+
+
+def _rotate_variants(data: dict, g, fixed, variants: list, measure, door_block, demand: dict, base_walk: dict,
+                     allow_loss: bool, addr_count: dict, stop: Callable) -> Optional[dict]:
+    """Variações "girar o bloco X para o outro sentido" (um bloco por vez, os de mais saídas) e a combinação gulosa
+    dos giros que melhoram o trajeto. Retorna a melhor variação de giro (para combinar com a troca de corredores)."""
+    from services import app_settings
+    from services.branch_layout import build
+
+    mins, dflt = app_settings.aisle_mins(), app_settings.default_equip()
+    rows = data["rows"]
+    n_addr = lambda keys: sum(addr_count.get((app_settings.canon(a), app_settings.canon(b)), 0) for a, b in keys)  # noqa: E731
+    corr_of = {}  # fileira -> corredores
+    for c in g.corridors:
+        for ri in c.rows:
+            corr_of.setdefault(ri, set()).add(c.index)
+    bl = [m for m in blocks(data, g) if any(_row_parts(g, ri) for ri in m)]
+    score = lambda m: sum(demand.get(c, 0.0) for c in set().union(*(corr_of.get(ri, set()) for ri in m)))  # noqa: E731
+    bl.sort(key=lambda m: (-score(m), -len(m)))
+    base = base_walk.get("opt_avg")
+    singles = []
+
+    def describe(d0, members, info, label):
+        n_rot, lost = len(info["rotated"]), info["lost"]
+        what = [_("Desmontar as {b} estante(s) do bloco ({r} fileira(s) no sentido {a}) e remontá-las em {n} fileira(s) no "
+                  "sentido {o}, com o que está nelas (os endereços não mudam).", b=n_rot + len(lost), r=info["old_rows"],
+                  a=axis_name(d0["rows"][members[0]]["orient"]), n=info["rows"], o=axis_name(info["orient"]))]
+        if lost:
+            pos = n_addr(lost)
+            what.append(_("Não cabem {n} estante(s) ({p} endereço(s)): saem da planta e o que está nelas precisa de outro "
+                          "lugar — os SKUs delas ficam fora da medição do trajeto.", n=len(lost), p=pos))
+        elif info["extra"]:
+            what.append(_("Sobra espaço para cerca de {n} estante(s) a mais nas fileiras novas.", n=info["extra"]))
+        return {"label": label, "what": what, "rotated": [list(k) for k in info["rotated"]],
+                "lost": [list(k) for k in lost],
+                "rotate": {"remount": n_rot, "lost": len(lost), "lost_addr": n_addr(lost),
+                           "extra": info["extra"], "rows": info["rows"]}}
+
+    def run(d0, g0, members, label):
+        new, info = rotate_block(d0, g0, members, _rot_aisle(d0, g0, members, mins, dflt), fixed, allow_loss)
+        if new is None:
+            return {"label": label, "error": info}, None, None
+        wv, g_new = measure(new)
+        if not wv or wv.get("opt_avg") is None or math.isinf(wv["opt_avg"]):
+            return {"label": label, "error": _("não serve: algum endereço ficaria sem acesso pelos corredores")}, None, None
+        blocked = door_block(g_new)
+        if blocked:
+            return {"label": label, "error": blocked}, None, None
+        v = {**describe(d0, members, info, label), "data": new, **wv}
+        return v, new, info
+
+    for members in bl[:ROT_MAX_BLOCKS]:
+        if stop():
+            break
+        n_b = sum(len(_row_parts(g, ri)) for ri in members)
+        label = _("Girar o bloco {name} ({r} fileira(s), {b} estante(s)) para o sentido {o}", name=block_name(data, members),
+                  r=len(members), b=n_b, o=axis_name("v" if rows[members[0]]["orient"] == "h" else "h"))
+        v, new, info = run(data, g, members, label)
+        variants.append(v)
+        if new is not None:
+            singles.append((v, [rows[ri]["id"] for ri in members]))
+    # combinação gulosa: os giros que melhoram, do melhor para o pior, enquanto continuarem melhorando e cabendo
+    good = sorted([(v, ids) for v, ids in singles if base is not None and v["opt_avg"] < base and not v["lost"]],
+                  key=lambda t: t[0]["opt_avg"])
+    best = min((v for v, _ids in singles if not v["lost"]), key=lambda v: v["opt_avg"], default=None)
+    if len(good) >= 2 and not stop():
+        cur_v, cur_d = good[0][0], good[0][0]["data"]
+        names = [block_name(data, [i for i, r in enumerate(rows) if r["id"] in set(good[0][1])])]
+        rot_all = list(cur_v["rotated"])
+        extra = cur_v["rotate"]["extra"]
+        for v1, ids in good[1:]:
+            if stop():
+                break
+            g_cur = build(cur_d, g.bays)
+            members = [i for i, r in enumerate(cur_d["rows"]) if r["id"] in set(ids)]
+            if len(members) != len(ids):
+                continue
+            v2, new, info = run(cur_d, g_cur, members, "")
+            if new is None or v2["opt_avg"] >= cur_v["opt_avg"] or v2["lost"]:
+                continue
+            cur_v, cur_d = v2, new
+            names.append(block_name(data, [i for i, r in enumerate(rows) if r["id"] in set(ids)]))
+            rot_all += v2["rotated"]
+            extra += v2["rotate"]["extra"]
+        if len(names) >= 2:
+            label = _("Girar os blocos {names} para o outro sentido", names=" + ".join(names))
+            combo = {**cur_v, "label": label, "rotated": rot_all,
+                     "rotate": {"remount": len(rot_all), "lost": 0, "lost_addr": 0, "extra": extra, "rows": None},
+                     "what": [_("Girar {n} blocos de fileiras para o outro sentido ({names}); os demais ficam como estão. "
+                                "{b} estante(s) a desmontar e remontar, com o que está nelas.", n=len(names),
+                                names=", ".join(names), b=len(rot_all))]}
+            variants.append(combo)
+            if best is None or combo["opt_avg"] < best["opt_avg"]:
+                best = combo
+    return best
+
+
 def propose_branch(db, branch_id: int, wid: Optional[int], assign: Optional[dict] = None, gap: float = PASSAGE_CM,
-                   progress: Optional[Callable] = None, cancelled: Optional[Callable] = None) -> dict:
-    """Variações da planta desenhada (passagens transversais, troca de corredores e as duas) medidas pelos pedidos do
-    histórico. `assign` (SKU -> [(endereço, un.)]) = os SKUs na proposta do otimizador; None = onde estão hoje."""
+                   progress: Optional[Callable] = None, cancelled: Optional[Callable] = None,
+                   allow_loss: bool = False) -> dict:
+    """Variações da planta desenhada (passagens transversais, troca de corredores e as duas, largura dos corredores e
+    giro de blocos de fileiras para o outro sentido) medidas pelos pedidos do histórico. `assign` (SKU -> [(endereço,
+    un.)]) = os SKUs na proposta do otimizador; None = onde estão hoje. `allow_loss`: aceita giros em que nem todas as
+    estantes do bloco cabem (as que sobram saem da planta, com o saldo)."""
     from sqlalchemy import select
 
     from models import PickHistory
@@ -690,7 +1077,7 @@ def propose_branch(db, branch_id: int, wid: Optional[int], assign: Optional[dict
         more = _(" e mais {n}", n=len(new) - 1) if len(new) > 1 else ""
         return _("não serve: a porta de {bay} bateria em {what} ao abrir{more}", bay=new[0]["bay"], what=new[0]["hit"], more=more)
 
-    steps = 7
+    steps = 8
     prog(0, steps, _("Medindo a planta atual"))
     w0, g = measure(data)
     base_hits = {dr["bay"] for dr in g.doors if dr["hit"]}
@@ -735,10 +1122,10 @@ def propose_branch(db, branch_id: int, wid: Optional[int], assign: Optional[dict
         variants.append(v)
         if v.get("opt_avg") is not None and (best_pass is None or v["opt_avg"] < best_pass["opt_avg"]):
             best_pass = v
+    base_nodes = _nodes(db, g, branch_id, wid, stock, gold, assign)
+    demand, dist_of = _corridor_demand(g, base_nodes, sample, g.ref_node())
     if not stop():
         prog(4, steps, _("Testando troca de corredores"))
-        base_nodes = _nodes(db, g, branch_id, wid, stock, gold, assign)
-        demand, dist_of = _corridor_demand(g, base_nodes, sample, g.ref_node())
         new, moves = swap_corridors(data, g, demand, dist_of, fixed)
         blocked = door_block(build(new, bays)) if new is not None else ""
         if new is not None and blocked:
@@ -767,10 +1154,43 @@ def propose_branch(db, branch_id: int, wid: Optional[int], assign: Optional[dict
     if not stop():
         prog(6, steps, _("Testando a largura dos corredores"))
         _aisle_variants(data, g, fixed, variants, measure, door_block)
+    if not stop():
+        prog(7, steps, _("Testando o giro de blocos de fileiras para o outro sentido"))
+        best_rot = _rotate_variants(data, g, fixed, variants, measure, door_block, demand, w0, allow_loss,
+                                    _addr_count(db, branch_id, wid), stop)
+        if best_rot is not None and not stop():  # o melhor giro + a troca de corredores na planta girada
+            g_rot = build(best_rot["data"], bays, with_net=True)
+            d2, dist2 = _corridor_demand(g_rot, _nodes(db, g_rot, branch_id, wid, stock, gold, assign), sample,
+                                         g_rot.ref_node())
+            sw, mv2 = swap_corridors(best_rot["data"], g_rot, d2, dist2, fixed)
+            if sw is not None and not door_block(build(sw, bays)):
+                wsw, _g = measure(sw)
+                variants.append({**best_rot, "label": _("{label} + troca de corredores", label=best_rot["label"]),
+                                 "data": sw, **wsw, "moves": [list(m) for m in mv2],
+                                 "what": best_rot["what"] + [_("Depois, trocar as estantes de lugar entre os corredores "
+                                                               "de mesmo formato (os de mais saídas mais perto da "
+                                                               "referência).")]})
     for v in variants:  # passagem no meio de estantes que compartilham a lateral: laterais a mais (peças)
         if v.get("data") is not None and not v.get("current") and not v.get("error"):
             v["laterals"] = lateral_delta(db, branch_id, wid, g, build(v["data"], bays), lat_info)
     rank(variants, "opt_avg")
     prog(steps, steps, _("Pronto"))
     return {"variants": variants, "key": "opt_avg", "orders": len(sample), "basis": "proposal" if assign else "stock",
-            "branch_id": branch_id, "warehouse_id": wid, "partial": bool(stop())}
+            "branch_id": branch_id, "warehouse_id": wid, "partial": bool(stop()), "allow_loss": allow_loss}
+
+
+def _addr_count(db, branch_id: int, wid: Optional[int]) -> dict:
+    """Endereços por estante: {(corredor, estante): n}."""
+    from sqlalchemy import func, select
+
+    from models import StorageLocation
+    from services.addressing import scope_filter
+    from services.app_settings import canon
+
+    out: dict[tuple, int] = {}
+    for a, b, n in db.execute(scope_filter(
+            select(StorageLocation.aisle, StorageLocation.bay, func.count(StorageLocation.id))
+            .group_by(StorageLocation.aisle, StorageLocation.bay), branch_id, wid)):
+        k = (canon(a or ""), canon(b or ""))
+        out[k] = out.get(k, 0) + n
+    return out

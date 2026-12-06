@@ -58,7 +58,7 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
   - `services/structure_service.py`: apply_structure, remove_structure, recalc_capacities, `_level_codes`.
   - `services/bay_locks.py`: set_locks.
   - `routers/levels.py`: tela "Capacidade dos níveis", equivalente em formulário.
-- Otimização: `services/recompose.py` (recomposição + undo via RecompositionLog), `services/pool_optimizer.py`, `services/slotting.py`, `services/run_store.py` (rodadas guardadas para Aplicar), `services/work_plan.py`, `services/rearrange.py`.
+- Otimização: `services/recompose.py` (recomposição + undo via RecompositionLog), `services/pool_optimizer.py`, `services/slotting.py`, `services/run_store.py` (rodadas guardadas para Aplicar), `services/work_plan.py`, `services/rearrange.py`. No rearranjo, o giro de bloco (`blocks`, `rotate_block`, `_rotate_variants`) desmonta um bloco de fileiras e o remonta no outro sentido; com "Aceitar giros que perdem estantes" (`allow_loss`) entram também os que não cabem inteiros. `lateral_delta` devolve os pares de estantes que se separam/juntam, listados no plano de obra.
 - Multiempresa:
   - `services/tenancy.py`: empresa ativa (ContextVar), filtro automático, `use()` e `system()`;
   - `models/entities.py`: `TenantMixin`, `Company`, `UserCompany`;

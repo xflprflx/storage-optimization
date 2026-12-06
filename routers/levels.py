@@ -15,7 +15,7 @@ from models import (BinType, Branch, LevelCapacity, LocationBin, LockReason, She
 from routers.common import f_int, f_str, form_data, redirect, render, to_int
 from services.addressing import normalize_code
 from services.file_reader import parse_decimal
-from services.level_service import (ensure_level, fit_structure, matching_levels, set_capacity, set_height, set_manual,
+from services.level_service import (ensure_level, ensure_levels, fit_structure, matching_levels, set_capacity, set_height, set_manual,
                                    spill_message, spill_overflow, structure_message, usage_for)
 from services.i18n import N_, _
 
@@ -80,12 +80,16 @@ def levels_page(request: Request, branch_id: str = "", warehouse_id: str = "", a
     pages = max(1, math.ceil(total / PER_PAGE))
     page = min(max(1, page), pages)
     page_keys = keys[(page - 1) * PER_PAGE : page * PER_PAGE]
-    levels = {k: ensure_level(db, k) for k in page_keys}
-    from services.structure_service import recalc_capacities
-
-    recalc_capacities(db, {k[:4] for k in page_keys})  # níveis novos da estante (endereços criados depois)
-    db.commit()
+    levels, created = ensure_levels(db, page_keys)
     usage = usage_for(db, page_keys)
+    # níveis novos (endereços criados depois) ou ainda sem capacidade: refaz a conta só dessas estantes
+    redo = {k[:4] for k in page_keys if k in created or not usage[k].has_capacity}
+    if redo:
+        from services.structure_service import recalc_capacities
+
+        recalc_capacities(db, redo)
+        usage = usage_for(db, page_keys)
+    db.commit()
     loc_counts = {}
     for a, b_, lv, n in db.execute(
         select(StorageLocation.aisle, StorageLocation.bay, StorageLocation.level, func.count())

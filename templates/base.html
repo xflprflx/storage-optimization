@@ -22,6 +22,10 @@
     .nk-main { flex: 1 1 auto; min-width: 0; }
     .nk-side { --bs-offcanvas-width: 260px; background: #fff; }
     .nk-side-body { padding: .35rem 0 1.5rem; }
+    @media (max-width: 1199.98px) {  /* celular/tablet: o menu é um painel; a lista rola dentro dele */
+      .nk-side-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+        padding-bottom: calc(1.5rem + env(safe-area-inset-bottom)); }
+    }
     @media (min-width: 1200px) {
       .nk-side { position: sticky; top: 52px; height: calc(100vh - 52px); width: 232px; flex: 0 0 232px; overflow-y: auto;
         border-right: 1px solid #e1e6ea; transition: width .15s ease, flex-basis .15s ease; }

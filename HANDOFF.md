@@ -22,6 +22,9 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
   - `nk_fold`/`nk_canon` são funções Python no SQLite e funções SQL no Postgres (`database._PG_FUNCTIONS`, extensão `unaccent`, criadas no `init_db`).
   - Use `func.aggregate_strings` (não `group_concat`) e `database.sql_total()` (não `TOTAL()`).
   - Consulta que pode falhar: `database.try_sql()`, porque no Postgres um erro aborta a transação.
+- Sem N+1 nas listagens:
+  - Carregue relações lidas no template com `selectinload` e vários níveis de uma vez com `level_service.get_levels`/`ensure_levels`/`usage_for` (consultas por filial/armazém, não por linha).
+  - `tests/test_query_counts.py` confere que `/levels` e `/structure-kinds` fazem o mesmo número de consultas com poucas e muitas linhas; acrescente ali as telas novas de listagem.
 - Env vars: `SLOTTA_DB_URL` (ou legado `NEOKIOSKI_DB_URL`), `SLOTTA_TEST_DB_URL` (testes num banco externo, que é apagado), `SLOTTA_ADMIN_PASSWORD`, `SLOTTA_CJK_FONT`, `NK_OR_DEBUG`, `NK_OR_LOG`, `NK_PYTHON`/`NK_PORT` (start.sh).
 
 ## 3. Mapa do código (o que mais mexemos)

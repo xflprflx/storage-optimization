@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from starlette.datastructures import FormData
 
 from database import get_db
@@ -200,7 +200,8 @@ def _save_kind(db: Session, k: StructureKind, data: dict) -> None:
 
 @router.get("/structure-kinds")
 def list_kinds(request: Request, q: str = "", sort: str = "", dir: str = "", page: int = 1, db: Session = Depends(get_db)):
-    stmt = text_search(select(StructureKind), q, StructureKind.name)
+    stmt = text_search(select(StructureKind).options(
+        selectinload(StructureKind.pieces).selectinload(StructureKindPiece.piece)), q, StructureKind.name)
     stmt, srt = apply_sort(stmt, sort, dir, {"name": StructureKind.name}, default="name", tiebreak=StructureKind.id)
     from services.appearance import model_choices
 

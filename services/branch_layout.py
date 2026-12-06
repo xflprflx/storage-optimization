@@ -42,7 +42,7 @@ from services.addressing import scope_filter
 from services.layout_service import natural_key
 from services.route_sim import Node, dist
 from services.site_planner import is_floor
-from services.i18n import N_, _, tr
+from services.i18n import N_, _, fmt_num, tr
 
 PALLET_H = 14.0  # altura do palete de madeira (cm): no "Palete no chão" as bins ficam em cima dele
 
@@ -53,6 +53,9 @@ END_MARGIN = 60.0  # a saída do corredor fica um pouco além da ponta das filei
 DEFAULT_BAY_W = 100.0
 DEFAULT_DEPTH = 60.0
 DEFAULT_PITCH = 50.0  # altura de cada nível quando a estante não tem estrutura (cm)
+# áreas só de exibição (não bloqueiam a caminhada), como no projeto de filial nova: setores, faixas reservadas, avenidas
+# e o contorno das zonas
+AREA_KINDS = {"sector": N_("Setor"), "reserved": N_("Faixa reservada"), "avenue": N_("Avenida"), "zone": N_("Zona")}
 SIDES = {"odd": N_("ímpares"), "even": "pares", "all": "todas"}
 # equipamento que anda no corredor (a largura mínima de cada um fica nas Configurações)
 EQUIP_LABELS = {"foot": N_("A pé"), "cart": N_("Carrinho de separação"), "jack": N_("Transpaleteira"),
@@ -262,10 +265,21 @@ def clean(data: dict) -> dict:
             obstacles.append({"x": round(_num(o.get("x"), 0, 0, L), 1), "y": round(_num(o.get("y"), 0, 0, W), 1),
                               "w": round(_num(o.get("w"), 100, 1, L), 1), "d": round(_num(o.get("d"), 100, 1, W), 1),
                               "name": str(o.get("name") or _("Obstáculo"))[:60]})
+    areas = []
+    for a in data.get("areas") or []:
+        if isinstance(a, dict):
+            areas.append({"kind": a.get("kind") if a.get("kind") in AREA_KINDS else "sector",
+                          "x": round(_num(a.get("x"), 0, 0, L), 1), "y": round(_num(a.get("y"), 0, 0, W), 1),
+                          "w": round(_num(a.get("w"), 300, 1, L), 1), "d": round(_num(a.get("d"), 300, 1, W), 1),
+                          "name": str(a.get("name") or _("Setor"))[:60]})
     ref = data.get("ref") or {}
-    return {"L": L, "W": W, "rows": rows, "obstacles": obstacles,
-            "ref": {"x": round(_num(ref.get("x"), 100, 0, L), 1), "y": round(_num(ref.get("y"), W / 2, 0, W), 1),
-                    "label": str(ref.get("label") or _("expedição"))[:60]}}
+    out_ref = {"x": round(_num(ref.get("x"), 100, 0, L), 1), "y": round(_num(ref.get("y"), W / 2, 0, W), 1),
+               "label": str(ref.get("label") or _("expedição"))[:60]}
+    # referência presa a uma área: fica no centro dela (e anda junto quando a área muda)
+    ar = next((a for a in areas if ref.get("area") and a["name"] == str(ref["area"])[:60]), None)
+    if ar is not None:
+        out_ref.update(area=ar["name"], x=round(min(L, ar["x"] + ar["w"] / 2), 1), y=round(min(W, ar["y"] + ar["d"] / 2), 1))
+    return {"L": L, "W": W, "rows": rows, "obstacles": obstacles, "areas": areas, "ref": out_ref}
 
 
 @dataclass
@@ -665,6 +679,7 @@ def svg(g: Geometry, width_px: int = 1000, mark: Optional[dict] = None) -> str:
             x, y, w, h = c.center - c.width / 2, c.lo, c.width, c.hi - c.lo
         out.append(f'<rect x="{x:.0f}" y="{y:.0f}" width="{w:.0f}" height="{h:.0f}" fill="#e3e9ee"/>')
         out += flow_arrows(c, fs)
+    out += areas_svg(d.get("areas") or [], fs)
     for o in d["obstacles"]:
         out.append(f'<rect x="{o["x"]:.0f}" y="{o["y"]:.0f}" width="{o["w"]:.0f}" height="{o["d"]:.0f}" fill="#2b2f33" opacity=".85">'
                    f'<title>{_esc(o["name"])}</title></rect>')
@@ -700,6 +715,31 @@ def svg(g: Geometry, width_px: int = 1000, mark: Optional[dict] = None) -> str:
                f'{_esc(_("Referência: {label}", label=tr(ref["label"])))}</title></circle>')
     out.append("</svg>")
     return "".join(out)
+
+
+def areas_svg(areas: list, fs: float) -> list[str]:
+    """Setores, faixas reservadas, avenidas e zonas (só exibição), com as cores e os rótulos da planta do projeto de
+    filial nova (site_planner.floor_svg)."""
+    from services.site_planner import SHAPE_STYLE
+
+    out = []
+    for a in areas:
+        fill, stroke, dash = SHAPE_STYLE.get(a["kind"], ("none", "#999", ""))
+        x, y, w, d = a["x"], a["y"], a["w"], a["d"]
+        out.append(f'<rect x="{x:.0f}" y="{y:.0f}" width="{w:.0f}" height="{d:.0f}" fill="{fill}" stroke="{stroke}" '
+                   f'stroke-width="{fs / 10:.1f}"' + (f' stroke-dasharray="{fs / 3:.0f} {fs / 5:.0f}"' if dash else "")
+                   + f'><title>{_esc(a["name"])}</title></rect>')
+        cx, cy = x + w / 2, y + d / 2
+        if a["kind"] == "zone":
+            out.append(f'<text x="{x + fs * 0.3:.0f}" y="{y - fs * 0.25 if y > fs else y + fs:.0f}" font-size="{fs * 0.7:.0f}" '
+                       f'fill="#4a6a94">{_esc(a["name"])}</text>')
+            continue
+        rot = f' transform="rotate(-90 {cx:.0f} {cy:.0f})"' if d > w * (1.6 if a["kind"] == "sector" else 1) else ""
+        col = {"sector": "#24613a", "reserved": "#8a6d1c"}.get(a["kind"], "#3b5b8c")
+        txt = _esc(a["name"]) + (f' · {fmt_num(round(w * d / 1e4, 2))} m²' if a["kind"] == "sector" else "")
+        out.append(f'<text x="{cx:.0f}" y="{cy:.0f}" font-size="{fs * 0.7:.0f}" text-anchor="middle" dominant-baseline="middle" '
+                   f'fill="{col}"' + (' font-weight="bold"' if a["kind"] == "sector" else "") + f'{rot}>{txt}</text>')
+    return out
 
 
 def label_spot(rect: tuple, orient: str, text: str, fs: float, others: list, L: float, W: float) -> tuple:
@@ -1022,8 +1062,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
 def from_plan(plan) -> dict:
     """Planta da filial a partir do plano do projeto de filial nova (para o cadastro gerado pelo projeto): cada trecho
     contínuo de fileira vira uma fileira com a lista fixa das estantes, na ordem; as cabeceiras (giradas 90°) viram
-    fileiras próprias; os obstáculos do imóvel entram como obstáculos (setores são áreas de trabalho, por onde se anda);
-    a referência é a do plano."""
+    fileiras próprias; os obstáculos do imóvel entram como obstáculos; setores, faixas reservadas, avenidas e zonas entram
+    como áreas só de exibição (por onde se anda); a referência é a do plano (presa ao setor, quando está no centro de um)."""
     from services.site_planner import ref_point
 
     fl = plan.floor
@@ -1075,9 +1115,17 @@ def from_plan(plan) -> dict:
     obstacles = [{"x": round(o.x_m * 100, 1), "y": round(o.y_m * 100, 1), "w": round(o.length_m * 100, 1),
                   "d": round(o.width_m * 100, 1), "name": (o.name or _("Obstáculo"))[:60]}
                  for o in (getattr(fl, "obstacles", None) or []) if getattr(o, "kind", "obstacle") == "obstacle"]
+    areas = [{"kind": k, "x": round(X, 1), "y": round(Y, 1), "w": round(w, 1), "d": round(d, 1), "name": str(lbl or "")[:60]}
+             for k, X, Y, w, d, lbl in fl.shapes() if k in AREA_KINDS]
     ref = (plan.slotting or {}).get("ref") or ref_point(plan, {})
+    out_ref = {"x": round(ref["x"], 1), "y": round(ref["y"], 1), "label": str(ref.get("label") or _("expedição"))[:60]}
+    # referência no centro de um setor (ou faixa) do projeto: fica presa a ele
+    hit = next((a for a in areas if a["kind"] != "zone" and a["name"]
+                and abs(a["x"] + a["w"] / 2 - ref["x"]) < 1 and abs(a["y"] + a["d"] / 2 - ref["y"]) < 1), None)
+    if hit is not None:
+        out_ref["area"] = hit["name"]
     return {"L": round(fl.length_cm, 1), "W": round(fl.width_cm, 1), "rows": rows, "obstacles": obstacles,
-            "ref": {"x": round(ref["x"], 1), "y": round(ref["y"], 1), "label": str(ref.get("label") or _("expedição"))[:60]}}
+            "areas": areas, "ref": out_ref}
 
 
 def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc_ids: Optional[list] = None) -> dict:

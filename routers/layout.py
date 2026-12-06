@@ -117,9 +117,13 @@ def plan_editor(request: Request, branch_id: str = "", warehouse_id: str = "", d
     projects = list(db.execute(select(SiteProject.id, SiteProject.name).order_by(SiteProject.updated_at.desc())))
     from services.branch_layout import get_layout
 
+    from services.branch_layout import AREA_KINDS
+    from services.site_planner import SHAPE_STYLE
+
     lay = get_layout(db, br.id, wid)
     return render(request, "layout/plan.html", branch=br, wid=wid, wlabel=wlabel, qs=_plan_qs(br, wid), projects=projects,
-                  has_prev=bool(lay is not None and (lay.data or {}).get("_prev")), equips=_equip_options(), **lk)
+                  has_prev=bool(lay is not None and (lay.data or {}).get("_prev")), equips=_equip_options(),
+                  area_kinds=list(AREA_KINDS.items()), area_style={k: SHAPE_STYLE[k] for k in AREA_KINDS}, **lk)
 
 
 def _equip_options() -> list[tuple[str, str]]:

@@ -8,6 +8,8 @@
   .nk-row.sel .nk-row-box { stroke: #e11d48; stroke-width: 3; }
   .nk-obs { cursor: move; }
   .nk-obs.sel rect { stroke: #e11d48; stroke-width: 3; }
+  .nk-area { cursor: move; }
+  .nk-area.sel rect { stroke: #e11d48 !important; stroke-width: 3; }
   .nk-plan-wrap.ref-mode svg { cursor: crosshair; }
   .nk-plan-side { max-height: calc(100vh - 230px); min-height: 480px; overflow: auto; }
   .nk-plan-hint { position: absolute; left: .5rem; bottom: .5rem; font-size: .75rem; color: #5b6770; background: rgba(255,255,255,.9); border-radius: .3rem; padding: .2rem .45rem; }
@@ -58,11 +60,16 @@
       <div class="d-flex flex-wrap gap-1 mt-2">
         <button class="btn btn-sm btn-outline-primary" id="addRow"><i class="bi bi-plus-lg"></i> {{ _("Fileira") }}</button>
         <button class="btn btn-sm btn-outline-dark" id="addObs"><i class="bi bi-plus-lg"></i> {{ _("Obstáculo") }}</button>
+        <button class="btn btn-sm btn-outline-success" id="addArea" title="{{ _("Setor, faixa reservada, avenida ou zona: só aparece na planta, não bloqueia a caminhada") }}"><i class="bi bi-plus-lg"></i> {{ _("Área") }}</button>
         <button class="btn btn-sm btn-outline-danger" id="refMode" title="{{ _("Clique na planta para marcar o ponto de referência (expedição)") }}"><i class="bi bi-geo-alt"></i> {{ _("Referência") }}</button>
         <button class="btn btn-sm btn-outline-secondary" id="fit" title="{{ _("Enquadrar") }}"><i class="bi bi-arrows-angle-expand"></i></button>
       </div>
       <div class="mt-1"><label class="form-label mb-0">{{ _("Nome da referência") }}</label><input class="form-control form-control-sm" id="refLabel" maxlength="60"></div>
-      <div class="form-check form-switch mt-2 mb-0"><input class="form-check-input" type="checkbox" id="walkOn">
+      <div class="mt-1"><label class="form-label mb-0" for="refArea">{{ _("Referência presa a") }}</label>
+        <select class="form-select form-select-sm" id="refArea"></select></div>
+      <div class="form-check form-switch mt-2 mb-0"><input class="form-check-input" type="checkbox" id="areasOn" checked>
+        <label class="form-check-label" for="areasOn">{{ _("Mostrar áreas") }} <span class="text-muted">({{ _("setores, faixas, avenidas, zonas") }})</span></label></div>
+      <div class="form-check form-switch mt-1 mb-0"><input class="form-check-input" type="checkbox" id="walkOn">
         <label class="form-check-label" for="walkOn">{{ _("Zona de ouro da caminhada") }}</label></div>
       <div id="walkBox" hidden>
         <div class="d-flex align-items-center gap-1"><label class="form-label mb-0 text-nowrap" for="walkM">{{ _("até (m)") }}</label>
@@ -123,6 +130,19 @@
         <div class="col-6"><label class="form-label mb-0">{{ _("Comprimento (m)") }}</label><input class="form-control form-control-sm" id="oW" type="number" step="0.1" min="0.1"></div>
         <div class="col-6"><label class="form-label mb-0">{{ _("Largura (m)") }}</label><input class="form-control form-control-sm" id="oD" type="number" step="0.1" min="0.1"></div>
         <div class="col-12 mt-1"><button class="btn btn-sm btn-outline-danger" id="oDel"><i class="bi bi-trash"></i> {{ _("Apagar") }}</button></div>
+      </div>
+      <div id="areaProps" class="row g-1">
+        <div class="col-12"><label class="form-label mb-0">{{ _("Tipo") }}</label><select class="form-select form-select-sm" id="aKind">
+          {% for k, t in area_kinds %}<option value="{{ k }}">{{ _(t) }}</option>{% endfor %}</select></div>
+        <div class="col-12"><label class="form-label mb-0">{{ _("Nome") }}</label><input class="form-control form-control-sm" id="aName" maxlength="60"></div>
+        <div class="col-6"><label class="form-label mb-0">X (m)</label><input class="form-control form-control-sm" id="aX" type="number" step="0.1"></div>
+        <div class="col-6"><label class="form-label mb-0">Y (m)</label><input class="form-control form-control-sm" id="aY" type="number" step="0.1"></div>
+        <div class="col-6"><label class="form-label mb-0">{{ _("Comprimento (m)") }}</label><input class="form-control form-control-sm" id="aW" type="number" step="0.1" min="0.1"></div>
+        <div class="col-6"><label class="form-label mb-0">{{ _("Largura (m)") }}</label><input class="form-control form-control-sm" id="aD" type="number" step="0.1" min="0.1"></div>
+        <div class="col-12 text-muted" id="aInfo"></div>
+        <div class="col-12 d-flex flex-wrap gap-1 mt-1">
+          <button class="btn btn-sm btn-outline-danger" id="aRef"><i class="bi bi-geo-alt"></i> {{ _("Usar como referência") }}</button>
+          <button class="btn btn-sm btn-outline-danger" id="aDel"><i class="bi bi-trash"></i> {{ _("Apagar") }}</button></div>
       </div>
     </div></div>
 
@@ -215,10 +235,12 @@
   let pick = new Set();  // estantes marcadas na fileira selecionada (para separar)
   let multi = [];  // objetos selecionados ({kind, i}); `sel` é o principal (o do painel)
   const isSel = (kind, i) => multi.some(m => m.kind === kind && m.i === i);
-  const objOf = m => m.kind === 'row' ? D.rows[m.i] : D.obstacles[m.i];
-  function bboxOf(m) { const o = objOf(m); if (m.kind === 'obs') return [o.x, o.y, o.w, o.d]; const G = rowGeom(o); return [o.x, o.y, G.w, G.d]; }
+  const objOf = m => m.kind === 'row' ? D.rows[m.i] : m.kind === 'area' ? D.areas[m.i] : D.obstacles[m.i];
+  function bboxOf(m) { const o = objOf(m); if (m.kind !== 'row') return [o.x, o.y, o.w, o.d]; const G = rowGeom(o); return [o.x, o.y, G.w, G.d]; }
+  const areasShown = () => $('areasOn').checked;
   let vb = { x: 0, y: 0, w: 1000, h: 1000 };
   const SNAP = 10;
+  const AREA_STYLE = {{ area_style|tojson }};  // tipo -> [preenchimento, contorno, tracejado] (como no projeto de filial nova)
   const snap = (v, e) => (e && e.altKey) ? Math.round(v) : Math.round(v / SNAP) * SNAP;  // Alt = sem encaixe
 
   // estantes de uma fileira (como no servidor): do corredor, pelo lado dos números, na ordem (ou invertida)
@@ -277,6 +299,23 @@
     const step = Math.max(D.L, D.W) > 6000 ? 500 : 100, grid = el('g', { stroke: '#e6ebef', 'stroke-width': sw * 0.6 }, svg);
     for (let x = step; x < D.L; x += step) el('line', { x1: x, y1: 0, x2: x, y2: D.W }, grid);
     for (let y = step; y < D.W; y += step) el('line', { x1: 0, y1: y, x2: D.L, y2: y }, grid);
+    syncRef();
+    if (areasShown()) (D.areas || []).forEach((a, i) => {  // áreas (só exibição), como na planta do projeto de filial nova
+      const [fill, stroke, dash] = AREA_STYLE[a.kind] || AREA_STYLE.sector;
+      const g = el('g', { class: 'nk-area' + (isSel('area', i) ? ' sel' : ''), 'data-kind': 'area', 'data-i': i }, svg);
+      const rc = el('rect', { x: a.x, y: a.y, width: a.w, height: a.d, fill, stroke, 'stroke-width': sw * 1.2,
+                              ...(dash ? { 'stroke-dasharray': `${sw * 5} ${sw * 3}` } : {}) }, g);
+      el('title', {}, rc).textContent = a.name;
+      if (a.kind === 'zone') {
+        const t = el('text', { x: a.x + fs * 0.3, y: a.y > fs ? a.y - fs * 0.25 : a.y + fs, 'font-size': fs * 0.7, fill: '#4a6a94', 'pointer-events': 'none' }, g);
+        t.textContent = a.name; return;
+      }
+      const cx = a.x + a.w / 2, cy = a.y + a.d / 2, rot = a.d > a.w * (a.kind === 'sector' ? 1.6 : 1);
+      const t = el('text', { x: cx, y: cy, 'font-size': fs * 0.7, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'pointer-events': 'none',
+                             fill: { sector: '#24613a', reserved: '#8a6d1c' }[a.kind] || '#3b5b8c', ...(a.kind === 'sector' ? { 'font-weight': 600 } : {}),
+                             ...(rot ? { transform: `rotate(-90 ${cx} ${cy})` } : {}) }, g);
+      t.textContent = a.name + (a.kind === 'sector' ? ` · ${nkU.text(fmt(a.w * a.d / 1e4, 2) + ' m²')}` : '');
+    });
     (INFO.doors || []).forEach(dr => dr.pts.forEach(pts => {  // área de abertura das portas de giro
       const col = dr.hit ? '#d62728' : '#7b3fb5';
       const pg = el('polygon', { points: pts.map(p => p.join(',')).join(' '), fill: col, 'fill-opacity': 0.12, stroke: col,
@@ -386,7 +425,7 @@
     if (e.target.dataset.handle) {  // alça do imóvel
       drag = { handle: e.target.dataset.handle, moved: false }; svg.setPointerCapture(e.pointerId); return;
     }
-    if (refMode) { D.ref.x = Math.round(Math.min(D.L, Math.max(0, p.x))); D.ref.y = Math.round(Math.min(D.W, Math.max(0, p.y))); setRefMode(false); draw(); changed(); return; }
+    if (refMode) { delete D.ref.area; D.ref.x = Math.round(Math.min(D.L, Math.max(0, p.x))); D.ref.y = Math.round(Math.min(D.W, Math.max(0, p.y))); setRefMode(false); refAreas(); draw(); changed(); return; }
     const g = e.target.closest('[data-kind]');
     if (g && (e.ctrlKey || e.metaKey) && g.dataset.kind === 'row' && e.target.dataset.bay) {  // Ctrl+clique: marca a estante
       const i = +g.dataset.i;
@@ -396,7 +435,7 @@
       draw(); props(); return;
     }
     if (g) {
-      const kind = g.dataset.kind, i = +g.dataset.i, o = kind === 'row' ? D.rows[i] : D.obstacles[i];
+      const kind = g.dataset.kind, i = +g.dataset.i, o = objOf({ kind, i });
       if (e.shiftKey) {  // Shift+clique: soma / tira da seleção
         if (isSel(kind, i)) { multi = multi.filter(m => !(m.kind === kind && m.i === i)); sel = multi[multi.length - 1] || null; }
         else { multi.push({ kind, i }); sel = { kind, i }; }
@@ -436,7 +475,8 @@
   svg.addEventListener('pointerup', () => {
     if (drag && drag.band) {  // seleciona o que o retângulo toca
       const x0 = Math.min(band.x0, band.x1), x1 = Math.max(band.x0, band.x1), y0 = Math.min(band.y0, band.y1), y1 = Math.max(band.y0, band.y1);
-      const hit = [...D.rows.map((_r, i) => ({ kind: 'row', i })), ...D.obstacles.map((_o, i) => ({ kind: 'obs', i }))]
+      const hit = [...D.rows.map((_r, i) => ({ kind: 'row', i })), ...D.obstacles.map((_o, i) => ({ kind: 'obs', i })),
+                   ...(areasShown() ? (D.areas || []).map((_a, i) => ({ kind: 'area', i })) : [])]
         .filter(m => { const [x, y, w, h] = bboxOf(m); return x < x1 && x + w > x0 && y < y1 && y + h > y0; });
       hit.forEach(m => { if (!isSel(m.kind, m.i)) multi.push(m); });
       sel = multi[multi.length - 1] || null; band = null; pick = new Set(); draw(); props();
@@ -464,7 +504,8 @@
     $('multiInfo').innerHTML = _t('<b>{multi} objetos selecionados<\/b> — arraste qualquer um para mover todos; setas movem, Del apaga, R gira as fileiras. O painel abaixo é do último clicado. Shift+clique soma ou tira; Shift+arrastar o fundo seleciona por área.', {multi: multi.length});
     if (!sel) return;
     const row = sel.kind === 'row';
-    $('rowProps').style.display = row ? '' : 'none'; $('obsProps').style.display = row ? 'none' : '';
+    $('rowProps').style.display = row ? '' : 'none'; $('obsProps').style.display = sel.kind === 'obs' ? '' : 'none';
+    $('areaProps').style.display = sel.kind === 'area' ? '' : 'none';
     if (row) {
       const r = D.rows[sel.i], G = rowGeom(r);
       const SIDE = { odd: _t('ímpares'), even: 'pares', all: _t('todas') };
@@ -484,6 +525,11 @@
       $('pSplit').disabled = !pick.size || pick.size >= G.bays.length;
       $('pSplit').innerHTML = '<i class="bi bi-box-arrow-up-right"><\/i> ' + _t('Separar {pick} em nova fileira', {pick: pick.size || ''});
       $('pAllBays').style.display = r.bays && r.bays.length ? '' : 'none';
+    } else if (sel.kind === 'area') {
+      const a = D.areas[sel.i];
+      $('propTitle').textContent = $('aKind').querySelector(`option[value="${a.kind}"]`)?.textContent || _t('Área');
+      $('aKind').value = a.kind; $('aName').value = a.name; $('aX').value = mv(a.x); $('aY').value = mv(a.y); $('aW').value = mv(a.w); $('aD').value = mv(a.d);
+      $('aInfo').textContent = nkU.text(fmt(a.w * a.d / 1e4, 2) + ' m²') + ' · ' + (D.ref.area === a.name ? _t('é a referência') : _t('só aparece na planta: não bloqueia a caminhada'));
     } else {
       const o = D.obstacles[sel.i];
       $('propTitle').textContent = _t('Obstáculo');
@@ -593,7 +639,7 @@
   // campos em m (ft no imperial) <-> cm do desenho
   const cm = v => Math.round(nkU.toMetric(parseFloat(String(v).replace(',', '.')), 'm') * 100);
   const MOVES = new Set(['pAisle', 'pSide', 'pX', 'pY', 'pDepth', 'pBayW']);  // mudam o lugar das estantes da fileira
-  const bind = (id, fn) => $(id).addEventListener('change', () => { if (!sel) return; if (MOVES.has(id) && lockedSel()) { props(); return; } fn(sel.kind === 'row' ? D.rows[sel.i] : D.obstacles[sel.i]); draw(); props(); changed(); });
+  const bind = (id, fn) => $(id).addEventListener('change', () => { if (!sel) return; if (MOVES.has(id) && lockedSel()) { props(); return; } fn(objOf(sel)); draw(); props(); changed(); });
   bind('pAisle', r => { assignAisle(r, $('pAisle').value, r.side); });
   bind('pSide', r => { r.side = $('pSide').value; delete r.bays; });
   bind('pX', r => { if (!isNaN(cm($('pX').value))) r.x = cm($('pX').value); });
@@ -605,6 +651,13 @@
   bind('oY', o => { if (!isNaN(cm($('oY').value))) o.y = cm($('oY').value); });
   bind('oW', o => { const v = cm($('oW').value); if (v > 0) o.w = v; });
   bind('oD', o => { const v = cm($('oD').value); if (v > 0) o.d = v; });
+  bind('aKind', a => { a.kind = $('aKind').value; });
+  bind('aName', a => { const nm = $('aName').value.trim().slice(0, 60) || _t('Setor'); if (D.ref.area === a.name) { D.ref.area = nm; D.ref.label = nm; $('refLabel').value = nm; } a.name = nm; refAreas(); });
+  bind('aX', a => { if (!isNaN(cm($('aX').value))) a.x = cm($('aX').value); });
+  bind('aY', a => { if (!isNaN(cm($('aY').value))) a.y = cm($('aY').value); });
+  bind('aW', a => { const v = cm($('aW').value); if (v > 0) a.w = v; });
+  bind('aD', a => { const v = cm($('aD').value); if (v > 0) a.d = v; });
+  $('aRef').addEventListener('click', () => { if (sel && sel.kind === 'area') refTo(D.areas[sel.i].name); });
   // girar / trocar o lado valem para todas as fileiras selecionadas
   const act = fn => () => {
     const rows = (multi.length ? multi : [sel]).filter(m => m && m.kind === 'row');
@@ -628,11 +681,11 @@
     if (!sel || lockedSel()) return;
     const all = multi.length ? multi : [sel];
     if (all.length > 1 && !confirm(_t('Apagar os {all} objetos selecionados?', {all: all.length}))) return;
-    ['row', 'obs'].forEach(k => all.filter(m => m.kind === k).map(m => m.i).sort((a, b) => b - a)
-      .forEach(i => (k === 'row' ? D.rows : D.obstacles).splice(i, 1)));
-    select(null); changed();
+    ['row', 'obs', 'area'].forEach(k => all.filter(m => m.kind === k).map(m => m.i).sort((a, b) => b - a)
+      .forEach(i => ({ row: D.rows, obs: D.obstacles, area: D.areas })[k].splice(i, 1)));
+    select(null); refAreas(); changed();
   }
-  $('pDel').addEventListener('click', del); $('oDel').addEventListener('click', del);
+  $('pDel').addEventListener('click', del); $('oDel').addEventListener('click', del); $('aDel').addEventListener('click', del);
   $('unsel').addEventListener('click', () => select(null));
   document.addEventListener('keydown', e => {
     if (!sel || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
@@ -659,6 +712,34 @@
     const c = { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 };
     D.obstacles.push({ x: snap(c.x), y: snap(c.y), w: 100, d: 100, name: _t('Pilar') }); select('obs', D.obstacles.length - 1); changed();
   });
+  $('addArea').addEventListener('click', () => {
+    const c = { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 }, names = new Set(D.areas.map(a => a.name));
+    let k = D.areas.length + 1, nm; do { nm = _t('Setor {n}', { n: k++ }); } while (names.has(nm));
+    D.areas.push({ kind: 'sector', x: snap(c.x - 250), y: snap(c.y - 250), w: 500, d: 500, name: nm });
+    if (!areasShown()) { $('areasOn').checked = true; saveAreasOn(); }
+    select('area', D.areas.length - 1); refAreas(); changed();
+  });
+  // referência presa a uma área: fica no centro dela e anda junto (o servidor faz o mesmo ao salvar)
+  function syncRef() {
+    if (!D.ref.area) return;
+    const a = (D.areas || []).find(x => x.name === D.ref.area);
+    if (!a) { delete D.ref.area; return; }
+    D.ref.x = Math.min(D.L, a.x + a.w / 2); D.ref.y = Math.min(D.W, a.y + a.d / 2);
+  }
+  function refAreas() {
+    const cur = D.ref.area || '';
+    $('refArea').innerHTML = `<option value="">${esc(_t('Ponto marcado na planta'))}</option>` + (D.areas || []).filter(a => a.kind !== 'zone')
+      .map(a => `<option value="${esc(a.name)}">${esc(a.name)}</option>`).join('');
+    $('refArea').value = (D.areas || []).some(a => a.name === cur && a.kind !== 'zone') ? cur : '';
+  }
+  function refTo(name) {
+    if (name) { D.ref.area = name; D.ref.label = name; $('refLabel').value = name; } else delete D.ref.area;
+    refAreas(); draw(); props(); changed();
+  }
+  $('refArea').addEventListener('change', () => refTo($('refArea').value));
+  const saveAreasOn = () => { try { localStorage.setItem('nkPlanAreas', $('areasOn').checked ? '1' : '0'); } catch (e) { /* sem armazenamento local */ } };
+  $('areasOn').addEventListener('change', () => { saveAreasOn(); if (sel && sel.kind === 'area') select(null); else draw(); });
+  try { if (localStorage.getItem('nkPlanAreas') === '0') $('areasOn').checked = false; } catch (e) { /* sem armazenamento local */ }
   function setRefMode(on) { refMode = on; $('wrap').classList.toggle('ref-mode', on); $('refMode').classList.toggle('active', on); }
   $('refMode').addEventListener('click', () => setRefMode(!refMode));
   $('refLabel').addEventListener('change', () => { D.ref.label = $('refLabel').value || _t('expedição'); draw(); changed(); });
@@ -720,12 +801,12 @@
   }
   function info() {
     const u = INFO.unplaced || [], d = INFO.dup || [];
-    $('checkInfo').innerHTML = '<div>' + _t('{placed} estante(s) na planta · {corridors} corredor(es) de caminhada', {placed: INFO.placed || 0, corridors: (INFO.corridors || []).length}) + '<\/div>' + ((u.length ? '<div class="text-danger mt-1">' + _t('Fora da planta: {u}', {u: u.map(esc).join('; ')}) + '<\/div><div class="text-muted">' + _t('Endereços dessas estantes usam a caminhada estimada pelo endereço.') + '<\/div>' : '<div class="text-success">' + _t('Todas as estantes estão na planta.') + '<\/div>')) + ((d.length ? '<div class="text-warning-emphasis mt-1">' + _t('Em mais de uma fileira (vale a primeira): {d}', {d: d.map(esc).join(', ')}) + '<\/div>' : '')) + (((INFO.warn || []).length ? `<div class="text-danger mt-1">${INFO.warn.map(esc).join('<br>')}</div>` : '')) + '<div class="text-muted mt-1">' + _t('Faixa laranja = lado do corredor (de onde se pega). Faixas azuis = corredores de caminhada: duas fileiras frente a frente (até 6 m) formam um corredor.') + ((INFO.doors || []).length ? ' ' + _t('Roxo tracejado = abertura das portas (vermelho: bate em algo).') : '') + '<\/div>';
+    $('checkInfo').innerHTML = '<div>' + _t('{placed} estante(s) na planta · {corridors} corredor(es) de caminhada', {placed: INFO.placed || 0, corridors: (INFO.corridors || []).length}) + '<\/div>' + ((u.length ? '<div class="text-danger mt-1">' + _t('Fora da planta: {u}', {u: u.map(esc).join('; ')}) + '<\/div><div class="text-muted">' + _t('Endereços dessas estantes usam a caminhada estimada pelo endereço.') + '<\/div>' : '<div class="text-success">' + _t('Todas as estantes estão na planta.') + '<\/div>')) + ((d.length ? '<div class="text-warning-emphasis mt-1">' + _t('Em mais de uma fileira (vale a primeira): {d}', {d: d.map(esc).join(', ')}) + '<\/div>' : '')) + (((INFO.warn || []).length ? `<div class="text-danger mt-1">${INFO.warn.map(esc).join('<br>')}</div>` : '')) + '<div class="text-muted mt-1">' + _t('Faixa laranja = lado do corredor (de onde se pega). Faixas azuis = corredores de caminhada: duas fileiras frente a frente (até 6 m) formam um corredor.') + ((INFO.doors || []).length ? ' ' + _t('Roxo tracejado = abertura das portas (vermelho: bate em algo).') : '') + ((D.areas || []).length ? ' ' + _t('Áreas (setores, faixas, avenidas, zonas) só aparecem: não bloqueiam a caminhada.') : '') + '<\/div>';
   }
   function load(r) {
-    D = r.data; INFO = r; BAYS = r.bays || BAYS;
+    D = r.data; D.areas = D.areas || []; INFO = r; BAYS = r.bays || BAYS;
     $('pAisle').innerHTML = Object.keys(BAYS).map(a => `<option>${esc(a)}</option>`).join('') || '<option>A</option>';
-    $('bL').value = mv(D.L); $('bW').value = mv(D.W); $('refLabel').value = D.ref.label;
+    $('bL').value = mv(D.L); $('bW').value = mv(D.W); $('refLabel').value = D.ref.label; refAreas();
     select(null); fit(); info(); status();
     if ($('walkOn').checked) loadWalk();
   }
@@ -733,6 +814,8 @@
     if (D.rows.length && !confirm(_t('Substituir a planta em edição pela gerada automaticamente?'))) return;
     const r = await post('/layout/plan/auto', { mode: $('aMode').value, aisle_w: cm($('aW').value), front: cm($('aF').value), widths: $('aWs').value });
     if (r.error) { alert(r.error); return; }
+    r.data.areas = D.areas;  // as áreas desenhadas ficam (a geração só monta as fileiras)
+    if (D.ref.area) r.data.ref = D.ref;
     load({ ...r, bays: BAYS }); dirty = true; status();
     if (r.note) alert(r.note);
   });

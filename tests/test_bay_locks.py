@@ -154,3 +154,41 @@ def test_plan_walk_zone_measures_each_bay_from_the_reference(client, db):
     moved = client.post("/layout/plan/walk", json={"branch_id": bid, "warehouse_id": "none", "data": far}).json()["walk"]
     assert moved.keys() == walks.keys() and moved != walks
     assert "walkOn" in client.get(f"/layout/plan?branch_id={bid}").text
+
+
+def test_plan_areas_are_display_only_and_can_hold_the_reference(client, db):
+    from types import SimpleNamespace
+
+    from services.branch_layout import bay_walks, build, clean, from_plan, scope_bays, svg
+
+    bid, data = _plan(db, "ARE")
+    bays = scope_bays(db, bid, None)
+    sec = {"kind": "sector", "x": 100, "y": 100, "w": 400, "d": 300, "name": "Expedição"}
+    with_areas = clean({**data, "areas": [sec, {"kind": "xx", "x": 0, "y": 0, "w": 50, "d": 50, "name": ""}],
+                        "ref": {"x": 0, "y": 0, "label": "x", "area": "Expedição"}})
+    # tipo desconhecido vira setor; a referência presa ao setor fica no centro dele
+    assert [a["kind"] for a in with_areas["areas"]] == ["sector", "sector"]
+    assert with_areas["ref"] == {"x": 300.0, "y": 250.0, "label": "x", "area": "Expedição"}
+    # área que sumiu: a referência volta a ser um ponto
+    assert "area" not in clean({**with_areas, "areas": []})["ref"]
+    # só exibição: a caminhada é a mesma com e sem as áreas (com a referência no mesmo ponto)
+    plain = clean({**data, "ref": {**with_areas["ref"], "area": ""}})
+    assert bay_walks(build(with_areas, bays)) == bay_walks(build(plain, bays))
+    assert "Expedição · 12 m²" in svg(build(with_areas, bays))
+    # salvar e reabrir guarda as áreas e a referência presa
+    assert client.post("/layout/plan/save", json={"branch_id": bid, "warehouse_id": "none", "data": with_areas}).status_code == 200
+    back = client.get(f"/layout/plan/data?branch_id={bid}&warehouse_id=none").json()["data"]
+    assert back["areas"][0]["name"] == "Expedição" and back["ref"]["area"] == "Expedição"
+    page = client.get(f"/layout/plan?branch_id={bid}").text
+    assert 'id="refArea"' in page and 'id="areasOn"' in page and '"reserved"' in page
+    # planta de um projeto de filial nova: setores, faixas, avenidas e zonas entram como áreas; a referência no centro
+    # do setor fica presa a ele
+    shapes = [("reserved", 30, 30, 800, 2000, "Docas / expedição"), ("sector", 900, 100, 500, 500, "Expedição"),
+              ("avenue", 2000, 30, 200, 2000, "Avenida 1"), ("zone", 2300, 30, 1000, 2000, "Zona A"),
+              ("aisle", 2400, 100, 100, 1000, ""), ("obstacle", 3500, 100, 50, 50, "Pilar")]
+    fl = SimpleNamespace(length_cm=4000, width_cm=2100, obstacles=[], shapes=lambda: shapes)
+    plan = SimpleNamespace(floor=fl, modules=[], slotting={"ref": {"x": 1150, "y": 350, "label": "setor Expedição"}})
+    got = from_plan(plan)
+    assert [(a["kind"], a["name"]) for a in got["areas"]] == [("reserved", "Docas / expedição"), ("sector", "Expedição"),
+                                                              ("avenue", "Avenida 1"), ("zone", "Zona A")]
+    assert got["ref"]["area"] == "Expedição"

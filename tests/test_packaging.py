@@ -241,7 +241,7 @@ def test_migration_of_product_cases(db):
     from sqlalchemy import inspect
 
     from database import _migrate_product_cases, engine
-    from models import Branch, Product, ProductPackaging
+    from models import Branch, PackagingModel, Product, ProductPackaging
 
     pr = Product(sku="PKM-1", name="M", height=Decimal(10), width=Decimal(10), length=Decimal(10))
     db.add(pr)
@@ -261,7 +261,9 @@ def test_migration_of_product_cases(db):
         _migrate_product_cases(conn)
     db.expire_all()
     k = db.query(ProductPackaging).filter_by(product_id=pr.id).one()
-    assert (k.inner_qty, k.model.code, float(k.model.height)) == (6, "EMB-21X31X41", 21.0)
+    m = k.model  # modelo pelas medidas da caixa: o já cadastrado com essas medidas ou um novo "EMB-21X31X41"
+    assert (k.inner_qty, float(m.height), float(m.width), float(m.length)) == (6, 21.0, 31.0, 41.0)
+    assert m.code == "EMB-21X31X41" or db.query(PackagingModel).filter_by(code="EMB-21X31X41").count() == 0
     assert db.query(Branch).count() == len(k.branches)
 
 

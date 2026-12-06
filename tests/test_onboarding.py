@@ -90,6 +90,31 @@ def test_welcome_and_tours_are_per_user_and_reset(client, db):
     assert admin.tour_seen == {} and not (admin.prefs or {}).get("welcome_hidden")
 
 
+def test_reset_restarts_the_guide_steps_too(client, db, seeded):
+    """Depois de reiniciar, as etapas do cadastro também ficam desmarcadas (mesmo com os dados cadastrados) e cada uma
+    volta a contar quando o tour dela é refeito."""
+    import re
+
+    from models import User
+
+    def checked():
+        page = client.get("/onboarding").text
+        return {re.sub(r"\s+", " ", m).strip() for m in re.findall(
+            r'class="nk-onb-step[^"]*\bdone\b[^"]*".*?<div class="fw-semibold">\d+\. ([^<]+)', page, re.S)}
+
+    admin = db.query(User).filter_by(username="admin").one()
+    admin.prefs = {}  # sem reinício: as etapas do cadastro contam pelos dados
+    db.commit()
+    assert "Filial" in checked()  # há filial cadastrada
+    client.post("/onboarding/reset", follow_redirects=False)
+    assert checked() == set()
+    client.post("/onboarding/seen", json={"id": "branch", "finished": True})
+    assert "Filial" in checked()  # refez o tour da etapa e a filial existe
+    db.refresh(admin)
+    admin.prefs, admin.tour_seen = {}, {}  # os outros testes veem o guia pelo cadastro
+    db.commit()
+
+
 def test_result_steps_exist_after_a_run(client, seeded):
     """As etapas do resultado da otimização (qualidade da solução, indicadores, tabela, aplicar) só aparecem depois de
     Analisar: com um resultado, todas têm o elemento na tela."""

@@ -22,6 +22,10 @@ O usuário final opera tudo pela UI SSR. O resultado esperado são telas complet
   - `nk_fold`/`nk_canon` são funções Python no SQLite e funções SQL no Postgres (`database._PG_FUNCTIONS`, extensão `unaccent`, criadas no `init_db`).
   - Use `func.aggregate_strings` (não `group_concat`) e `database.sql_total()` (não `TOTAL()`).
   - Consulta que pode falhar: `database.try_sql()`, porque no Postgres um erro aborta a transação.
+- Formulários não perdem dados (`tests/test_form_roundtrip.py`):
+  - Cada tela de edição é aberta e salva sem mudanças; o banco inteiro tem de ficar igual. Inclui o "Só salvar" do projeto de filial nova.
+  - Os dados de teste (`rich`) preenchem todas as colunas opcionais, e um teste exige isso. Coluna nova: preencha em `rich` ou justifique em `OPTIONAL_OK`. Tela de edição nova: entra em `PAGES`.
+  - Dado que não está no formulário (veio de importação ou planilha) precisa ser mantido pelo handler. Foi assim que as embalagens dos SKUs se perdiam no projeto.
 - Sem N+1 nas listagens:
   - Carregue relações lidas no template com `selectinload` e vários níveis de uma vez com `level_service.get_levels`/`ensure_levels`/`usage_for` (consultas por filial/armazém, não por linha).
   - `tests/test_query_counts.py` confere que `/levels` e `/structure-kinds` fazem o mesmo número de consultas com poucas e muitas linhas; acrescente ali as telas novas de listagem.

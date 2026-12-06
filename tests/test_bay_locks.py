@@ -139,3 +139,18 @@ def test_import_locks_with_new_reason(db, tmp_path):
     lk = db.query(BayLock).filter_by(branch_id=bid).one()
     assert (lk.bay, lk.fixed_position, lk.no_recompose) == ("05", True, False)
     assert lk.reason_id == db.query(LockReason).filter_by(name="Sprinkler LKI").one().id
+
+
+def test_plan_walk_zone_measures_each_bay_from_the_reference(client, db):
+    from services.branch_layout import bay_walks, build, scope_bays
+
+    bid, data = _plan(db, "WLK")
+    walks = bay_walks(build(data, scope_bays(db, bid, None)))
+    assert walks and all(v >= 0 for v in walks.values())
+    r = client.post("/layout/plan/walk", json={"branch_id": bid, "warehouse_id": "none", "data": data})
+    assert r.status_code == 200 and r.json()["walk"] == walks
+    # a estante mais perto da referência anda menos que a mais longe, e mover a referência muda as distâncias
+    far = {**data, "ref": {**data["ref"], "x": data["L"], "y": data["W"]}}
+    moved = client.post("/layout/plan/walk", json={"branch_id": bid, "warehouse_id": "none", "data": far}).json()["walk"]
+    assert moved.keys() == walks.keys() and moved != walks
+    assert "walkOn" in client.get(f"/layout/plan?branch_id={bid}").text

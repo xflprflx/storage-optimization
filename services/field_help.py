@@ -146,6 +146,8 @@ R(PPLAN, "pieces", "Peças da proposta combinada", "Rearranjo + recomposição: 
 R(PPLAN, "#bL", "Comprimento do imóvel (m)", "Tamanho do imóvel no eixo X. Também dá para arrastar a alça da borda direita no desenho.", "plan:L")
 R(PPLAN, "#bW", "Largura do imóvel (m)", "Tamanho do imóvel no eixo Y. Também dá para arrastar a alça da borda de baixo no desenho.", "plan:W")
 R(PPLAN, "#refLabel", "Nome da referência", "Nome do ponto de onde a separação sai e para onde volta (ex.: expedição). A posição é marcada com o botão Referência.", "plan:ref")
+R(PPLAN, "#walkOn", "Zona de ouro da caminhada", "Pinta de amarelo as estantes mais perto da referência, pela caminhada nos corredores da planta (a mesma da posição pela saída). Só mostra: não muda a planta.", "slot:walk")
+R(PPLAN, "#walkM", "Zona de ouro da caminhada: até (m)", "Estantes até esta caminhada da referência; vazio = as 20% mais perto.", "slot:walk")
 R(PPLAN, "#pAisle", "Corredor / rua da fileira", "De qual corredor dos endereços são as estantes desta fileira.", "addr:aisle")
 R(PPLAN, "#pSide", "Estantes da fileira", "Quais estantes do corredor ficam nesta fileira: as ímpares, as pares (do outro lado) ou todas.", "plan:side")
 R(PPLAN, "#pX", "X da fileira (m)", "Distância do canto da fileira até a parede esquerda do imóvel.", "plan:x")

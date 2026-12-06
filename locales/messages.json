@@ -3993,12 +3993,6 @@
   ],
   "help": true
  },
- "Até {m} m da referência: {n} de {t} estantes (amarelo). Caminhada pelos corredores da planta.": {
-  "src": [
-   "templates/layout/plan.html:696"
-  ],
-  "js": true
- },
  "Aumenta ou diminui o desenho das estantes.": {
   "src": [
    "services/field_help.py:200"
@@ -8039,6 +8033,12 @@
  "Desenha bins e estruturas com a aparência do cadastro (modelo da biblioteca ou código gerado por IA: palete, caixa plástica, porta-palete, câmara fria…). Desligado: caixas e montantes simples, mais leve. Em plantas com muitas peças, abre desligado.": {
   "src": [
    "services/field_help.py:61"
+  ],
+  "help": true
+ },
+ "Desenha em volta da referência o losango da zona de ouro, como na otimização: até X m andando em L. O texto abaixo conta as estantes nessa distância pela caminhada nos corredores da planta (a da posição pela saída). Só mostra: não muda a planta.": {
+  "src": [
+   "services/field_help.py:149"
   ],
   "help": true
  },
@@ -14582,6 +14582,12 @@
   ],
   "lazy": true
  },
+ "Losango tracejado: até {m} m da referência. Pela caminhada nos corredores, {n} de {t} estantes ficam nessa distância.": {
+  "src": [
+   "templates/layout/plan.html:696"
+  ],
+  "js": true
+ },
  "Lote": {
   "src": [
    "services/route_sim.py:704"
@@ -20452,12 +20458,6 @@
    "templates/layout/plan.html:660"
   ],
   "js": true
- },
- "Pinta de amarelo as estantes mais perto da referência, pela caminhada nos corredores da planta (a mesma da posição pela saída). Só mostra: não muda a planta.": {
-  "src": [
-   "services/field_help.py:149"
-  ],
-  "help": true
  },
  "Pinte por curva ABC ou zona de ouro para ver onde estão os produtos mais procurados e simule a separação andando pelos corredores.": {
   "src": [
@@ -27633,8 +27633,10 @@
  },
  "Zona de ouro da caminhada: até {m} m da referência": {
   "src": [
-   "services/site_planner.py:2245"
-  ]
+   "services/site_planner.py:2245",
+   "templates/layout/plan.html:357"
+  ],
+  "js": true
  },
  "Zona de ouro da pega": {
   "src": [
@@ -27913,7 +27915,7 @@
  },
  "a porta bate em {what} ao abrir": {
   "src": [
-   "templates/layout/plan.html:285"
+   "templates/layout/plan.html:284"
   ],
   "js": true
  },
@@ -30818,7 +30820,7 @@
  },
  "se": {
   "src": [
-   "templates/layout/plan.html:274"
+   "templates/layout/plan.html:273"
   ],
   "js": true
  },
@@ -31664,13 +31666,7 @@
  },
  "{bay}: posição fixa": {
   "src": [
-   "templates/layout/plan.html:330"
-  ],
-  "js": true
- },
- "{bay}: {m} m de caminhada da referência": {
-  "src": [
-   "templates/layout/plan.html:325"
+   "templates/layout/plan.html:323"
   ],
   "js": true
  },
@@ -33644,7 +33640,7 @@
  },
  "ímp.": {
   "src": [
-   "templates/layout/plan.html:347"
+   "templates/layout/plan.html:340"
   ],
   "js": true
  },

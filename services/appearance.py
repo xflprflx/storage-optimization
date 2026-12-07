@@ -695,7 +695,120 @@ def enrich(db, data: dict) -> dict:
     for t in data.get("types") or []:
         bt = db.get(BinType, t.get("id")) if t.get("id") else None
         t["look"] = bin_look(bt) if bt is not None else None
+    share_sides(db, data)
+    fit_bins(data)
     return data
+
+
+def share_sides(db, data: dict) -> None:
+    """Laterais compartilhadas no 3D: módulos encostados na mesma fileira, do mesmo tipo com "vizinhos compartilham a
+    lateral" e da mesma profundidade, têm uma lateral só entre eles, centrada na divisa ("shared": os lados
+    compartilhados de cada módulo; "lo"/"hi" = o começo/fim da frente na planta). Ela é desenhada uma vez, pelo módulo
+    mais alto (empate: o de antes na fileira); o outro marca o lado em "share" (não desenha)."""
+    from collections import defaultdict
+
+    from models import StructureKind, StructureType
+
+    kind_of: dict = {}
+    for s in data.get("structs") or []:
+        st = db.get(StructureType, s.get("id")) if s.get("id") else None
+        k = db.get(StructureKind, st.kind_id) if st is not None and st.kind_id else None
+        if k is not None and k.shared_sides and not s.get("floor"):
+            kind_of[s["id"]] = k.id
+    mods = data.get("modules") or []
+    lines: dict[tuple, list[int]] = defaultdict(list)
+    for i, m in enumerate(mods):
+        if m.get("s") in kind_of:
+            fx = bool(m.get("fx"))
+            lines[(fx, round(m["y"] if fx else m["x"]), round(m["d"] if fx else m["w"]))].append(i)
+    for (fx, _c, _d), idx in lines.items():
+        idx.sort(key=lambda i: mods[i]["x"] if fx else mods[i]["y"])
+        for a, b in zip(idx, idx[1:]):
+            ma, mb = mods[a], mods[b]
+            end = (ma["x"] + ma["w"]) if fx else (ma["y"] + ma["d"])
+            if abs(end - (mb["x"] if fx else mb["y"])) > 1.0 or kind_of[ma["s"]] != kind_of[mb["s"]]:
+                continue
+            ma.setdefault("shared", []).append("hi")
+            mb.setdefault("shared", []).append("lo")
+            drop, side = (a, "hi") if float(mb.get("h") or 0) > float(ma.get("h") or 0) + 1e-6 else (b, "lo")
+            mods[drop].setdefault("share", []).append(side)
+
+
+SIMPLE_POST, SIMPLE_PLATE = 4.0, 2.5  # desenho simples do 3D (view3d.html): montante e bandeja de cada nível (cm)
+BIN_LIFT = 2.0  # quanto plan_3d/layout_3d põem as bins acima da base do nível (cm)
+
+
+def usable_insets(look: Optional[dict], front: float, height: float) -> tuple[float, float, float]:
+    """Área útil do nível pela aparência da estrutura: (sobra à esquerda, sobra à direita, piso) em cm, no sentido do
+    modelo (frente vista do corredor). Esquerda/direita = os montantes altos encostados nas laterais; piso = o topo da
+    longarina/prateleira de cada nível (peças "por nível" que começam na base ou abaixo dela). Sem aparência: o
+    desenho simples (montantes de 4 cm e bandeja de 2,5 cm)."""
+    if not look:
+        return SIMPLE_POST, SIMPLE_POST, SIMPLE_PLATE
+    left = right = 0.0
+    floor = 0.0
+    for p in look.get("parts") or []:
+        x, w, y, h = float(p.get("x", 0)), float(p.get("w", 0)), float(p.get("y", 0)), float(p.get("h", 0))
+        if p.get("l"):
+            if y <= 1e-6:  # longarina, prateleira, braço: as bins apoiam no topo
+                floor = max(floor, (y + h) * height)
+            continue
+        if h < 0.5 or w > 0.3:  # só os montantes: peças altas e estreitas da armação, encostadas na lateral
+            continue
+        if x <= 0.02:
+            left = max(left, (x + w) * front)
+        elif x + w >= 0.98:
+            right = max(right, (1 - x) * front)
+    return left, right, min(floor, 20.0)
+
+
+def fit_bins(data: dict) -> None:
+    """Põe as bins de cada nível na área útil da estrutura. A frente cadastrada já é o espaço livre entre as colunas:
+    o 3D desenha a coluna de uma lateral livre por fora do módulo, e a da lateral compartilhada centrada na divisa
+    com o vizinho (meia coluna de cada lado; ver share_sides e view3d.html). As bins começam no começo da frente ou,
+    no lado compartilhado, depois da meia coluna (se a fila não couber, fica centrada no módulo), e apoiam no topo da
+    longarina ou da prateleira. As caixas dos paletes fechados andam junto com a bin."""
+    structs = {s.get("id"): s for s in data.get("structs") or []}
+    mods, bins = data.get("modules") or [], data.get("bins") or []
+    groups: dict[tuple, list[int]] = {}
+    for i, b in enumerate(bins):
+        groups.setdefault((b[8], round(b[2], 1)), []).append(i)
+    moved: dict[int, tuple[float, float, float]] = {}
+    for (mi, _z), idx in groups.items():
+        m = mods[mi] if 0 <= mi < len(mods) else None
+        st = structs.get(m.get("s")) if m else None
+        if m is None or st is None or st.get("floor"):
+            continue
+        fx = bool(m.get("fx"))
+        front = float(m["w"] if fx else m["d"])
+        left, right, floor = usable_insets(st.get("look"), front, float(m.get("h") or st.get("h") or 0))
+        if fx == bool(m.get("ff")):  # no sentido da planta, a esquerda do modelo fica do outro lado
+            left, right = right, left
+        shared = m.get("shared") or []  # coluna por fora na lateral livre; na compartilhada, meia coluna para dentro
+        left = left / 2 if "lo" in shared else 0.0
+        right = right / 2 if "hi" in shared else 0.0
+        a, n = (0, 3) if fx else (1, 4)  # coordenada ao longo da frente e o tamanho da bin nela
+        lo = float(m["x"] if fx else m["y"])
+        hi = lo + front
+        r0, r1 = min(bins[i][a] for i in idx), max(bins[i][a] + bins[i][n] for i in idx)
+        u0, u1 = lo + left, hi - right
+        if r1 - r0 > u1 - u0 + 1e-6:
+            d = (lo + hi) / 2 - (r0 + r1) / 2
+        elif r0 < u0 - 1e-6:
+            d = u0 - r0
+        elif r1 > u1 + 1e-6:
+            d = u1 - r1
+        else:
+            d = 0.0
+        dz = floor - BIN_LIFT
+        for i in idx:
+            bins[i][a] = round(bins[i][a] + d, 1)
+            bins[i][2] = round(bins[i][2] + dz, 1)
+            moved[i] = (d if fx else 0.0, 0.0 if fx else d, dz)
+    for c in data.get("loads") or []:
+        mv = moved.get(c[6])
+        if mv:
+            c[0], c[1], c[2] = round(c[0] + mv[0], 1), round(c[1] + mv[1], 1), round(c[2] + mv[2], 1)
 
 
 def form_values(form, kind: str, errors, dims: Optional[tuple] = None) -> dict:

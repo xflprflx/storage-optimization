@@ -137,3 +137,48 @@ def test_rearrange_passage_splitting_a_run_needs_one_more_lateral(db):
     d = lateral_delta(db, bid, None, g, build(new, bays))
     assert d is not None and d["sides"] >= 1
     assert {p["code"] for p in d["pieces"]} == {"RQ-COLA"} and d["cost"] == 10 * d["sides"]
+
+
+def test_3d_levels_follow_the_structure_and_neighbors_share_the_side(db):
+    """Endereços em lote com níveis A, B, C… (ou qualquer código): o 3D usa os níveis da estrutura (sem dobrar), a
+    altura do modelo, e os vizinhos do mesmo tipo desenham uma lateral só (pelo mais alto)."""
+    from models import Branch, StorageLocation, StructureKind, StructureKindPiece, StructurePiece, StructureType
+    from services.appearance import enrich
+    from services.branch_layout import auto_layout, build, clean, layout_3d, scope_bays
+    from services.structure_service import apply_structure
+
+    br = Branch(code="L3D", name="L3D")
+    pc = StructurePiece(code="L3D-MT", name="Montante", cost=Decimal(10), notes="")
+    db.add_all([br, pc])
+    db.flush()
+    k = StructureKind(name="L3D-PP", notes="", shared_sides=True)
+    k.pieces = [StructureKindPiece(piece_id=pc.id, qty=Decimal(1), per="side")]
+    db.add(k)
+    db.flush()
+
+    def model(code, levels, vao, h=600):
+        st = StructureType(code=code, name=code, kind=k.name, kind_id=k.id, width=Decimal(270), depth=Decimal(110),
+                           height=Decimal(h), levels=levels, level_height=Decimal(vao))
+        db.add(st)
+        db.flush()
+        return st
+
+    a, b, c = model("L3D-4N", 4, 130), model("L3D-3N", 3, 170), model("L3D-ALTA", 3, 170, h=800)
+    for bay, st in (("01", a), ("03", b), ("05", c)):
+        for n in range(st.levels):
+            lv = "ABCD"[n]
+            db.add(StorageLocation(branch_id=br.id, warehouse_id=None, aisle="A", bay=bay, level=lv, position="1",
+                                   compartment="", address=f"A-{bay}-{lv}-1"))
+        db.flush()
+        apply_structure(db, [(br.id, None, "A", bay)], st, create_levels=False)
+    bays = scope_bays(db, br.id, None)
+    g = build(clean(auto_layout(bays)), bays, with_net=True)
+    d = enrich(db, layout_3d(db, g, br.id, None))
+    mods = {m["code"]: m for m in d["modules"]}
+    assert [len(mods[x]["levels"]) for x in ("A-01", "A-03", "A-05")] == [4, 3, 3]  # sem dobrar os níveis
+    assert [mods[x]["h"] for x in ("A-01", "A-03", "A-05")] == [600, 600, 800]  # a altura do modelo
+    assert [lv["z"] for lv in mods["A-03"]["levels"]] == [0, 200, 400]
+    # A-01|A-03: mesma altura, a lateral fica com o de antes; A-03|A-05: o mais alto (A-05) desenha a lateral
+    assert "share" not in mods["A-01"] and sorted(mods["A-03"]["share"]) == ["hi", "lo"] and "share" not in mods["A-05"]
+    assert mods["A-01"]["shared"] == ["hi"] and sorted(mods["A-03"]["shared"]) == ["hi", "lo"]
+    assert mods["A-05"]["shared"] == ["lo"]

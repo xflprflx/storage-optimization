@@ -234,3 +234,39 @@ def test_piece_colors_from_the_ai_and_the_register(client, db):
     assert 'name="cp_color" value="#ffcc00"' in page and 'data-code="CL-MONT"' in page
     db.delete(db.get(StructureType, st.id))
     db.commit()
+
+
+def test_bins_start_in_the_usable_area_of_the_structure():
+    from services.appearance import fit_bins, look_of, usable_insets
+
+    rack = look_of("struct", "rack", None, (100, 200, 60))
+    left, right, floor = usable_insets(rack, 100, 200)
+    assert left == pytest.approx(6) and right == pytest.approx(6) and floor == pytest.approx(0)
+    assert usable_insets(None, 100, 200) == (4.0, 4.0, 2.5)  # desenho simples: montante de 4 cm e bandeja de 2,5 cm
+    cold = look_of("struct", "cold_room", None, (100, 200, 60))
+    assert usable_insets(cold, 100, 200)[:2] == pytest.approx((6, 6))  # a porta e a cortina não contam como montante
+
+    def bin_(x, y, z, w, mi=0):  # [x, y, z, w, d, h, tipo, ocupação, módulo]
+        return [x, y, z, w, 40, 30, 0, None, mi]
+
+    # a frente cadastrada é o espaço livre entre as colunas: lateral livre por fora (as bins usam a frente inteira);
+    # lateral compartilhada centrada na divisa (meia coluna para dentro de cada módulo)
+    data = {"structs": [{"id": 1, "look": rack, "h": 200}, {"id": 2, "look": None, "h": 200, "floor": True}],
+            "modules": [{"x": 100, "y": 0, "w": 100, "d": 60, "h": 200, "s": 1, "fx": True, "ff": False},
+                        {"x": 0, "y": 500, "w": 60, "d": 100, "h": 200, "s": 1, "fx": False, "ff": True,
+                         "shared": ["lo"]},
+                        {"x": 300, "y": 0, "w": 100, "d": 60, "h": 200, "s": 1, "fx": True, "ff": False,
+                         "shared": ["lo", "hi"]},
+                        {"x": 500, "y": 0, "w": 100, "d": 60, "h": 200, "s": 2, "fx": True, "ff": False}],
+            "bins": [bin_(100, 0, 2, 30), bin_(130, 0, 2, 30), bin_(100, 0, 52, 30),  # 2 cm acima da base do nível
+                     bin_(0, 500, 2, 30, 1),  # frente ao longo de Y, começo compartilhado
+                     bin_(300, 0, 2, 50, 2), bin_(350, 0, 2, 50, 2),  # fila maior que o vão entre as meias colunas
+                     bin_(500, 0, 14, 30, 3)],  # palete no chão: fica como está
+            "loads": [[101, 1, 32, 10, 10, 10, 0, 0], [1, 501, 32, 10, 10, 10, 3, 0]]}
+    fit_bins(data)
+    b = data["bins"]
+    assert [b[0][0], b[1][0], b[2][0]] == [100, 130, 100] and [b[0][2], b[2][2]] == [0, 50]  # em cima da longarina
+    assert b[3][1] == 503 and b[3][0] == 0  # meia coluna (3 cm) no lado compartilhado
+    assert [b[4][0], b[5][0]] == [300, 350]  # não cabe entre as meias colunas: centrada no módulo
+    assert b[6][:3] == [500, 0, 14]
+    assert data["loads"][0][:3] == [101, 1, 30] and data["loads"][1][:3] == [1, 504, 30]  # as caixas andam junto

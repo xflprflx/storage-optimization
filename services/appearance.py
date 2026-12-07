@@ -695,15 +695,16 @@ def enrich(db, data: dict) -> dict:
     for t in data.get("types") or []:
         bt = db.get(BinType, t.get("id")) if t.get("id") else None
         t["look"] = bin_look(bt) if bt is not None else None
-    fit_bins(data)
     share_sides(db, data)
+    fit_bins(data)
     return data
 
 
 def share_sides(db, data: dict) -> None:
     """Laterais compartilhadas no 3D: módulos encostados na mesma fileira, do mesmo tipo com "vizinhos compartilham a
-    lateral" e da mesma profundidade, têm uma lateral só entre eles. Ela é desenhada uma vez, pelo módulo mais alto
-    (empate: o de antes na fileira); o outro marca o lado em "share" ("lo"/"hi": o começo/fim da frente na planta)."""
+    lateral" e da mesma profundidade, têm uma lateral só entre eles, centrada na divisa ("shared": os lados
+    compartilhados de cada módulo; "lo"/"hi" = o começo/fim da frente na planta). Ela é desenhada uma vez, pelo módulo
+    mais alto (empate: o de antes na fileira); o outro marca o lado em "share" (não desenha)."""
     from collections import defaultdict
 
     from models import StructureKind, StructureType
@@ -727,6 +728,8 @@ def share_sides(db, data: dict) -> None:
             end = (ma["x"] + ma["w"]) if fx else (ma["y"] + ma["d"])
             if abs(end - (mb["x"] if fx else mb["y"])) > 1.0 or kind_of[ma["s"]] != kind_of[mb["s"]]:
                 continue
+            ma.setdefault("shared", []).append("hi")
+            mb.setdefault("shared", []).append("lo")
             drop, side = (a, "hi") if float(mb.get("h") or 0) > float(ma.get("h") or 0) + 1e-6 else (b, "lo")
             mods[drop].setdefault("share", []).append(side)
 
@@ -760,9 +763,11 @@ def usable_insets(look: Optional[dict], front: float, height: float) -> tuple[fl
 
 
 def fit_bins(data: dict) -> None:
-    """Põe as bins de cada nível na área útil da estrutura: começam na face de dentro do montante (e não passam do
-    outro; se a fila não couber entre os montantes, fica centrada no módulo) e apoiam no topo da longarina ou da
-    prateleira. As caixas dos paletes fechados andam junto com a bin."""
+    """Põe as bins de cada nível na área útil da estrutura. A frente cadastrada já é o espaço livre entre as colunas:
+    o 3D desenha a coluna de uma lateral livre por fora do módulo, e a da lateral compartilhada centrada na divisa
+    com o vizinho (meia coluna de cada lado; ver share_sides e view3d.html). As bins começam no começo da frente ou,
+    no lado compartilhado, depois da meia coluna (se a fila não couber, fica centrada no módulo), e apoiam no topo da
+    longarina ou da prateleira. As caixas dos paletes fechados andam junto com a bin."""
     structs = {s.get("id"): s for s in data.get("structs") or []}
     mods, bins = data.get("modules") or [], data.get("bins") or []
     groups: dict[tuple, list[int]] = {}
@@ -779,6 +784,9 @@ def fit_bins(data: dict) -> None:
         left, right, floor = usable_insets(st.get("look"), front, float(m.get("h") or st.get("h") or 0))
         if fx == bool(m.get("ff")):  # no sentido da planta, a esquerda do modelo fica do outro lado
             left, right = right, left
+        shared = m.get("shared") or []  # coluna por fora na lateral livre; na compartilhada, meia coluna para dentro
+        left = left / 2 if "lo" in shared else 0.0
+        right = right / 2 if "hi" in shared else 0.0
         a, n = (0, 3) if fx else (1, 4)  # coordenada ao longo da frente e o tamanho da bin nela
         lo = float(m["x"] if fx else m["y"])
         hi = lo + front

@@ -180,3 +180,5 @@ def test_3d_levels_follow_the_structure_and_neighbors_share_the_side(db):
     assert [lv["z"] for lv in mods["A-03"]["levels"]] == [0, 200, 400]
     # A-01|A-03: mesma altura, a lateral fica com o de antes; A-03|A-05: o mais alto (A-05) desenha a lateral
     assert "share" not in mods["A-01"] and sorted(mods["A-03"]["share"]) == ["hi", "lo"] and "share" not in mods["A-05"]
+    assert mods["A-01"]["shared"] == ["hi"] and sorted(mods["A-03"]["shared"]) == ["hi", "lo"]
+    assert mods["A-05"]["shared"] == ["lo"]

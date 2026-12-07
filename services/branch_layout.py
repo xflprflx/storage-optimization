@@ -835,10 +835,8 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> d
     longarinas. Zona de ouro da pega: o meio do nível dentro da faixa da estrutura.
     {"levels": [{"n", "code", "z", "h", "gold"}], "index": {level_id: n}, "h": altura total}."""
     ids: dict = {}
-    for c in [str(i) for i in range(1, (st.levels if st is not None else 0) + 1)] + [c for c in codes if c] + list(shelf):
+    for c in [c for c in codes if c] + list(shelf):
         ids.setdefault(level_id(c), c)
-    if not ids:
-        ids[1] = "1"
     def phys(kv):  # ordem física (sempre numérica, qualquer que seja a ordenação de endereços configurada)
         k, c = kv
         if isinstance(k, int):
@@ -848,7 +846,27 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> d
             return (0, int(m.group(1)) + int(m.group(2)) / 1000.0, "")
         return (1, 0.0, str(c))
 
-    order = sorted(ids.items(), key=phys)
+    if st is not None:
+        # os níveis dos endereços ocupam os níveis da estrutura de baixo para cima, qualquer que seja o código (A, B…;
+        # 10, 20…), como na aplicação da estrutura; os que faltam completam a estrutura e os dedicados ("01D1") ficam
+        # logo acima do seu nível
+        ded = {k: c for k, c in ids.items() if re.fullmatch(r"\d+D\d+", str(c).upper())}
+        main = sorted(((k, c) for k, c in ids.items() if k not in ded), key=phys)
+        for i in range(len(main) + 1, st.levels + 1):
+            k = level_id(str(i))
+            if k not in ids:
+                main.append((k, str(i)))
+        order = []
+        for item in main:
+            order.append(item)
+            base_id = item[0]
+            order += sorted(((k, c) for k, c in ded.items()
+                             if level_id(re.fullmatch(r"(\d+)D\d+", str(c).upper()).group(1)) == base_id), key=phys)
+        order += sorted(((k, c) for k, c in ded.items() if (k, c) not in order), key=phys)
+    else:
+        order = sorted(ids.items(), key=phys)
+    if not order:
+        order = [(1, "1")]
     vao = {level_id(c): v for c, v in shelf.items() if v}
     n = len(order)
     if base is None:

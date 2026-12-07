@@ -696,7 +696,39 @@ def enrich(db, data: dict) -> dict:
         bt = db.get(BinType, t.get("id")) if t.get("id") else None
         t["look"] = bin_look(bt) if bt is not None else None
     fit_bins(data)
+    share_sides(db, data)
     return data
+
+
+def share_sides(db, data: dict) -> None:
+    """Laterais compartilhadas no 3D: módulos encostados na mesma fileira, do mesmo tipo com "vizinhos compartilham a
+    lateral" e da mesma profundidade, têm uma lateral só entre eles. Ela é desenhada uma vez, pelo módulo mais alto
+    (empate: o de antes na fileira); o outro marca o lado em "share" ("lo"/"hi": o começo/fim da frente na planta)."""
+    from collections import defaultdict
+
+    from models import StructureKind, StructureType
+
+    kind_of: dict = {}
+    for s in data.get("structs") or []:
+        st = db.get(StructureType, s.get("id")) if s.get("id") else None
+        k = db.get(StructureKind, st.kind_id) if st is not None and st.kind_id else None
+        if k is not None and k.shared_sides and not s.get("floor"):
+            kind_of[s["id"]] = k.id
+    mods = data.get("modules") or []
+    lines: dict[tuple, list[int]] = defaultdict(list)
+    for i, m in enumerate(mods):
+        if m.get("s") in kind_of:
+            fx = bool(m.get("fx"))
+            lines[(fx, round(m["y"] if fx else m["x"]), round(m["d"] if fx else m["w"]))].append(i)
+    for (fx, _c, _d), idx in lines.items():
+        idx.sort(key=lambda i: mods[i]["x"] if fx else mods[i]["y"])
+        for a, b in zip(idx, idx[1:]):
+            ma, mb = mods[a], mods[b]
+            end = (ma["x"] + ma["w"]) if fx else (ma["y"] + ma["d"])
+            if abs(end - (mb["x"] if fx else mb["y"])) > 1.0 or kind_of[ma["s"]] != kind_of[mb["s"]]:
+                continue
+            drop, side = (a, "hi") if float(mb.get("h") or 0) > float(ma.get("h") or 0) + 1e-6 else (b, "lo")
+            mods[drop].setdefault("share", []).append(side)
 
 
 SIMPLE_POST, SIMPLE_PLATE = 4.0, 2.5  # desenho simples do 3D (view3d.html): montante e bandeja de cada nível (cm)

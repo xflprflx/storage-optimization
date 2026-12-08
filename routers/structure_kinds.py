@@ -262,7 +262,7 @@ def edit_kind(kid: int, request: Request, db: Session = Depends(get_db)):
                                               "door_type", "door_leaves", "door_hinge", "door_angle", "door_time_s")}
     data["composition"] = [(p.piece_id, p.qty, p.per, p.color) for p in k.pieces]
     data["look_code"] = code_text(k.appearance)
-    return render(request, "structure_kinds/form.html", item=k, data=data, errors={}, usage=_kind_usage(db).get(k.id, 0),
+    return render(request, "structure_kinds/form.html", item=k, data=data, errors={}, usage=_kind_usage(db).get(k.id, 0), affected=_kind_affected(db, k.id),
                   **_kind_ctx(db))
 
 
@@ -274,9 +274,20 @@ def update_kind(kid: int, request: Request, form: FormData = Depends(form_data),
     errors, data = _kind_validate(db, form, kid)
     if errors:
         return render(request, "structure_kinds/form.html", status_code=422, item=k, data=data, errors=errors,
-                      usage=_kind_usage(db).get(k.id, 0), **_kind_ctx(db))
+                      usage=_kind_usage(db).get(k.id, 0), affected=_kind_affected(db, k.id), **_kind_ctx(db))
     _save_kind(db, k, data)
-    return redirect("/structure-kinds", _("Tipo de estrutura {name} atualizado.", name=k.name))
+    msg = _("Tipo de estrutura {name} atualizado.", name=k.name)
+    n = sum(len(g["bays"]) for g in _kind_affected(db, k.id))
+    if n:  # espessura, coluna, desenho e porta são lidos do tipo: a planta e o 3D já mostram o novo
+        msg += " " + _("{n} módulo(s) com este tipo atualizados na planta e no 3D.", n=n)
+    return redirect("/structure-kinds", msg)
+
+
+def _kind_affected(db: Session, kid: int) -> list[dict]:
+    """Módulos das estruturas deste tipo (structure_service.affected_bays)."""
+    from services.structure_service import affected_bays
+
+    return affected_bays(db, list(db.scalars(select(StructureType.id).where(StructureType.kind_id == kid))))
 
 
 @router.post("/structure-kinds/{kid}/delete")

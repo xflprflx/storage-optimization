@@ -10,6 +10,7 @@
 <div class="card" style="max-width: 900px">
   <div class="card-body">
     {{ form_alert(errors) }}
+    {% include "_affected.html" %}
     <form method="post" autocomplete="off" id="stForm">
       {% if request.query_params.get('back') %}<input type="hidden" name="back" value="{{ request.query_params.get('back') }}">{% endif %}
       <div class="row g-3">

@@ -220,6 +220,11 @@ class BinType(TenantMixin, TimestampMixin, Base):
     height: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    # medidas EXTERNAS (cm): o espaço que a bin ocupa na prateleira e o desenho no 3D; vazio = a interna (height,
+    # width, length são as internas, o espaço útil para o conteúdo)
+    ext_height: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    ext_width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    ext_length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     max_weight: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)  # capacidade de peso (kg)
     # Capacidade de volume (litros). Se vazio, usa altura × largura × comprimento (cm) / 1000.
     max_volume: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
@@ -278,6 +283,32 @@ class BinType(TenantMixin, TimestampMixin, Base):
     def grid_label(self) -> str:
         """Ex.: '2×3' (2 na largura × 3 no comprimento)."""
         return f"{self.grid[0]}×{self.grid[1]}" if self.is_fraction else ""
+
+    def _outer(self, own: Optional[Decimal], inner: Optional[Decimal], axis: int) -> Optional[Decimal]:
+        if own is not None:
+            return own
+        p = self.parent if self.is_fraction else None
+        if p is not None and not (self.ext_height or self.ext_width or self.ext_length):
+            # compartimento: ocupa uma célula da bin pai por fora (pai ÷ colunas na largura, ÷ fileiras no comprimento)
+            po = (p.out_height, p.out_width, p.out_length)[axis]
+            if po is not None and (p.ext_height or p.ext_width or p.ext_length):
+                return po if axis == 0 else (po / Decimal((1, self.grid[0], self.grid[1])[axis])).quantize(Decimal("0.0001"))
+        return inner
+
+    @property
+    def out_height(self) -> Optional[Decimal]:
+        """Altura externa (cm): a informada ou, vazia, a interna."""
+        return self._outer(self.ext_height, self.height, 0)
+
+    @property
+    def out_width(self) -> Optional[Decimal]:
+        """Largura externa (cm): ao longo da frente da estante."""
+        return self._outer(self.ext_width, self.width, 1)
+
+    @property
+    def out_length(self) -> Optional[Decimal]:
+        """Comprimento externo (cm): da frente para o fundo da estante."""
+        return self._outer(self.ext_length, self.length, 2)
 
     @property
     def computed_volume(self) -> Optional[Decimal]:

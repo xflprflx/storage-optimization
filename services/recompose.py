@@ -53,6 +53,8 @@ class _Ctx:
     """Bins (medidas), estruturas e tipos de estrutura carregados uma vez."""
 
     def __init__(self, db: Session):
+        from services.bin_type_service import outer_kw
+
         from models import BinType, StructureType
         from services.bin_optimizer import BinSpec
         from services.site_planner import SiteParams
@@ -63,7 +65,8 @@ class _Ctx:
         self.spec = {}
         for bt in self.types.values():
             if bt.height is not None and bt.width is not None and bt.length is not None:
-                self.spec[bt.id] = BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length))
+                self.spec[bt.id] = BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length),
+                                           **outer_kw(bt))
         # ordem fixa: no empate entre modelos equivalentes, vale o cadastrado antes (independe do banco)
         self.structs = list(db.scalars(select(StructureType).order_by(StructureType.id)))
         self.kind = {st.id: kind_of(db, st) for st in self.structs}
@@ -78,8 +81,8 @@ class _Ctx:
     def height(self, tid: int) -> Optional[float]:
         s = self.spec.get(tid)
         if s is None and self.parent(tid):
-            return self.parent(tid)[0].h
-        return s.h if s is not None else None
+            return self.parent(tid)[0].oh
+        return s.oh if s is not None else None  # a altura por fora: o que ocupa no vão
 
     def beam(self, st, vaos: list[float], base: float) -> float:
         k = self.kind.get(st.id)

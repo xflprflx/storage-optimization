@@ -69,6 +69,18 @@
         </div>
         {% endfor %}
       </div>
+      <div class="form-text mb-2">{{ _("O espaço útil para o conteúdo: quantas unidades ou caixas cabem.") }}</div>
+      <h6 class="text-muted text-uppercase small mb-3 mt-3"><i class="bi bi-bounding-box"></i> {{ _h("Dimensões externas (cm) <span class=\"text-lowercase fw-normal\">(opcional)</span>") }}</h6>
+      <div class="row g-3">
+        {% for key, label in [('ext_height', _('Altura externa')), ('ext_width', _('Largura externa')), ('ext_length', _('Comprimento externo'))] %}
+        <div class="col-md-4">
+          <label class="form-label">{{ label }}</label>
+          <input class="form-control text-end {{ invalid(errors, key) }}" name="{{ key }}" data-u="cm" inputmode="decimal" value="{{ data.get(key)|dec_input }}" placeholder="{{ _("= interna") }}">
+          {{ field_error(errors, key) }}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="form-text">{{ _("A caixa por fora, com as paredes: o espaço que a bin ocupa na prateleira (quantas cabem no nível) e o desenho no 3D. Vazio = igual à interna.") }}</div>
       <hr class="my-4">
       <h6 class="text-muted text-uppercase small mb-3"><i class="bi bi-speedometer"></i> {{ _("Capacidade") }}</h6>
       <div class="row g-3">

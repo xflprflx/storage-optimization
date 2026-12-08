@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from models import BayStructure, BinType, LevelCapacity, StructureType
+from services.bin_type_service import outer_kw
 from services.level_service import (bay_levels, effective_capacity, ensure_level, fit_structure, matching_levels,
                                     spill_overflow)
 from services.site_planner import SiteParams, StructureSpec, level_capacity
@@ -81,7 +82,8 @@ def capacities_for(st: StructureType, bin_types: Iterable[BinType], top_gap_cm: 
     for bt in bin_types:
         if bt.is_fraction or bt.height is None or bt.width is None or bt.length is None:
             continue
-        k = level_capacity(BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length)), spec, prm, None, n)
+        k = level_capacity(BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length), **outer_kw(bt)),
+                           spec, prm, None, n)
         if k > 0:
             out[bt.id] = k
     return out
@@ -122,7 +124,7 @@ def recalc_capacities(db: Session, bays: Optional[Iterable[BayKey]] = None, *, s
              if only is None or (ln.branch_id, ln.warehouse_id, ln.aisle, ln.bay) in only]
     if not links:
         return 0
-    specs = [BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length))
+    specs = [BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length), **outer_kw(bt))
              for bt in db.scalars(select(BinType))
              if not bt.is_fraction and bt.height is not None and bt.width is not None and bt.length is not None]
     cache: dict[tuple, dict[int, int]] = {}

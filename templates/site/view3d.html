@@ -9,6 +9,8 @@
   .nk3d-legend { left: .6rem; bottom: .6rem; max-width: 280px; max-height: 45%; overflow: auto; }
   .nk3d-info { right: .6rem; top: 3rem; width: 280px; display: none; }
   .nk3d-tools { position: absolute; right: .6rem; top: .6rem; display: flex; gap: .35rem; }
+  .nk3d-meas { right: .6rem; top: 3rem; width: 280px; display: none; }
+  .nk3d-meas table td { padding: 0 .35rem 0 0; }
   .nk3d-walk { right: .6rem; bottom: .6rem; width: 340px; max-height: calc(100% - 4rem); overflow: auto; display: none; }
   .nk3d-clock { left: .6rem; top: .6rem; display: none; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .nk3d-clock small { display: block; font-size: .72rem; font-weight: 400; color: #5b6770; }
@@ -86,7 +88,15 @@
   <div class="nk3d-panel nk3d-info" id="nkInfo"></div>
   <div class="nk3d-tools">
     <button type="button" class="btn btn-sm btn-success{{ '' if v3.routes_url else ' d-none' }}" id="nkWalkBtn" title="{{ _("Simula a separação de um pedido da aba Pedidos: a caminhada pela lista de separação, em serpentina e pela rota otimizada (e grava em vídeo)") }}"><i class="bi bi-person-walking"></i> {{ _("Simular caminhada") }}</button>
+    <button type="button" class="btn btn-sm btn-light border" id="nkDimsBtn" aria-pressed="false" title="{{ _("Mostrar medidas: clique numa bin ou numa estante para ver a régua nas 3 dimensões (largura, comprimento e altura)") }}"><i class="bi bi-rulers"></i> {{ _("Medidas") }}</button>
+    <button type="button" class="btn btn-sm btn-light border" id="nkMeasBtn" aria-pressed="false" title="{{ _("Medir: clique em dois pontos para ver a distância entre eles (Esc cancela o ponto)") }}"><i class="bi bi-arrows-angle-expand"></i> {{ _("Medir") }}</button>
     <button type="button" class="btn btn-sm btn-light border" id="nkFull" title="{{ _("Maximiza a vista 3D (Esc volta)") }}"><i class="bi bi-arrows-fullscreen"></i></button>
+  </div>
+  <div class="nk3d-panel nk3d-meas" id="nkMeas">
+    <div class="d-flex justify-content-between align-items-center mb-1"><b id="nkMeasHead"></b>
+      <span><button type="button" class="btn btn-sm btn-link p-0 me-2" id="nkMeasClear">{{ _("Limpar") }}</button><button type="button" class="btn-close btn-sm" id="nkMeasClose" aria-label="{{ _("Fechar") }}"></button></span></div>
+    <div class="text-muted small" id="nkMeasHint"></div>
+    <div class="small" id="nkMeasOut"></div>
   </div>
   <div class="nk3d-panel nk3d-hud" id="nkHud">
     <div class="d-flex align-items-start gap-2">
@@ -593,6 +603,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   const r = renderer.domElement.getBoundingClientRect();
   mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(mouse, camera);
+  if (TOOL.mode) { toolClick(); return; }  // régua: medidas ou medir
   const hit = bins.visible ? ray.intersectObject(binsPick)[0] : null;
   select(hit ? hit.instanceId : null);
 });
@@ -603,10 +614,149 @@ function select(i) {
   const b = data.bins[i], m = mods[b[8]], t = data.types[b[6]], s = structById[m.s];
   selBox.scale.set(M(b[3]), M(b[5]), M(b[4])); selBox.position.set(M(b[0] + b[3] / 2), M(b[2] + b[5] / 2), M(b[1] + b[4] / 2)); selBox.visible = true;
   const same = data.bins.filter(x => x[9] === b[9]).length;
-  info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>' + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
+  info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>' + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
   info.style.display = 'block';
   info.querySelector('.btn-close').addEventListener('click', () => select(null));
 }
+
+// medidas do tipo de bin no painel: externa (a bin por fora) e interna (o espaço do conteúdo), L × C × A
+function dimsHtml(t) {
+  const d = t && t.dims;
+  if (!d || !d.out || d.out.some(v => v == null)) return '';
+  const f = a => nkU.text(`${a.map(v => fmt(v)).join(' × ')} cm`);
+  const same = d.in && d.in.every((v, k) => v === d.out[k]);
+  return '<div class="small">' + _t('Medidas (L × C × A): externa {out}', {out: f(d.out)}) +
+    (d.in && !same ? ' · ' + _t('interna {inn}', {inn: f(d.in)}) : '') + '<\/div>';
+}
+
+// ------------------------------------------------------------------ régua: medidas (3 dimensões) e medir
+// "Medidas": clique numa bin ou estante -> cotas de largura, comprimento (profundidade) e altura em volta dela.
+// "Medir": dois cliques em qualquer ponto -> a distância (e as componentes horizontal e vertical).
+const TOOL = { mode: '', a: null, n: 0 };
+const RUL = new THREE.Group(), MEAS = new THREE.Group();
+scene.add(RUL, MEAS);
+const rulMat = new THREE.LineBasicMaterial({ color: '#0b7285', depthTest: false });
+const measMat = new THREE.LineBasicMaterial({ color: '#d6336c', depthTest: false });
+const dotGeo = new THREE.SphereGeometry(1, 12, 8), dotMat = new THREE.MeshBasicMaterial({ color: '#d6336c', depthTest: false });
+const P = (x, y, z) => new THREE.Vector3(M(x), M(z), M(y));  // cm da planta (x, y, altura) -> cena
+const lenTxt = v => nkU.text(v >= 100 ? `${fmt(v / 100, 2)} m` : `${fmt(v, 1)} cm`);
+function clearGroup(g) {
+  while (g.children.length) {
+    const c = g.children.pop();
+    if (c.geometry && c.geometry !== dotGeo) c.geometry.dispose();
+    if (c.isSprite) { c.material.map.dispose(); c.material.dispose(); }
+  }
+}
+function lines(g, mat, pts) {
+  const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), mat);
+  l.renderOrder = 30; g.add(l);
+}
+// rótulo da régua: tamanho fixo na tela (legível de perto e de longe), ancorado pela borda `anchor` no ponto
+function tag(g, text, pos, color, anchor) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d');
+  ctx.font = 'bold 40px system-ui, sans-serif';
+  c.width = Math.ceil(ctx.measureText(text).width) + 20; c.height = 54;
+  ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, c.width - 3, c.height - 3);
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, 10, 29);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, sizeAttenuation: false }));
+  const h = 0.032;  // altura na tela (fração da vista)
+  sp.scale.set(h * c.width / c.height, h, 1); sp.position.copy(pos); sp.center.set(...anchor); sp.renderOrder = 31;
+  g.add(sp);
+}
+// cota de a até b (cm), com os traços das pontas na direção `tk` (cm); o rótulo fica no meio, ancorado para fora
+function dim(g, a, b, tk, k, txt, anchor) {
+  const at = (p, s) => P(p[0] + tk[0] * s, p[1] + tk[1] * s, p[2] + tk[2] * s);
+  lines(g, rulMat, [P(...a), P(...b), at(a, -k), at(a, k), at(b, -k), at(b, k)]);
+  tag(g, txt, P((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), '#0b7285', anchor);
+}
+// régua nas 3 dimensões de uma caixa (cm: x, y = planta; z = altura); front = a frente vai ao longo de x
+function showDims(bx, front, names, title) {
+  clearGroup(RUL);
+  const { x, y, z, w, d, h } = bx, big = Math.max(w, d, h), o = Math.max(1.5, big * 0.06), k = Math.max(0.8, big * 0.03);
+  const [nw, nd] = front ? [names[0], names[1]] : [names[1], names[0]];
+  dim(RUL, [x, y - o, z], [x + w, y - o, z], [0, 0, 1], k, `${nw} ${lenTxt(w)}`, [0.5, 1.15]);  // ao longo de x: rótulo embaixo
+  dim(RUL, [x + w + o, y, z], [x + w + o, y + d, z], [0, 0, 1], k, `${nd} ${lenTxt(d)}`, [-0.05, 0.5]);  // ao longo de y: à direita
+  dim(RUL, [x - o, y - o, z], [x - o, y - o, z + h], [1, -1, 0], k, `${names[2]} ${lenTxt(h)}`, [1.05, 0.5]);  // altura: à esquerda
+  lines(RUL, rulMat, [P(x, y, z), P(x, y - o, z), P(x + w, y, z), P(x + w, y - o, z), P(x + w, y, z), P(x + w + o, y, z),
+    P(x + w, y + d, z), P(x + w + o, y + d, z), P(x, y, z + h), P(x - o, y - o, z + h)]);  // linhas de chamada
+  toolPanel(title, [[names[0], lenTxt(front ? w : d)], [names[1], lenTxt(front ? d : w)], [names[2], lenTxt(h)]]);
+}
+const skip = new Set([gold, selBox, RUL, MEAS]);
+function pickPoint() {  // primeiro ponto visível sob o mouse (ignora a zona de ouro e a própria régua)
+  const hits = ray.intersectObjects(scene.children, true).filter(hh => {
+    for (let o = hh.object; o; o = o.parent) { if (skip.has(o) || !o.visible) return false; }
+    return !hh.object.isSprite && !hh.object.isLine;
+  });
+  return hits[0] || null;
+}
+function moduleAt(p) {  // estante que contém o ponto (cm), com folga para as colunas por fora da frente
+  const pad = 15;
+  return mods.find(m => p.x >= m.x - pad && p.x <= m.x + m.w + pad && p.y >= m.y - pad && p.y <= m.y + m.d + pad && p.z <= m.h + pad);
+}
+function toolClick() {
+  if (TOOL.mode === 'dims') {
+    const hb = bins.visible ? ray.intersectObject(binsPick)[0] : null;
+    if (hb && data.bins[hb.instanceId]) {
+      const b = data.bins[hb.instanceId], m = mods[b[8]], t = data.types[b[6]];
+      select(hb.instanceId);
+      $('nkInfo').style.display = 'none';
+      showDims({ x: b[0], y: b[1], z: b[2], w: b[3], d: b[4], h: b[5] }, m.fx, [_t('Largura'), _t('Comprimento'), _t('Altura')],
+        _t('Bin {code} (por fora)', {code: t?.code || ''}) + ' · ' + b[9]);
+      return;
+    }
+    const hp = pickPoint();
+    const m = hp && moduleAt({ x: hp.point.x * 100, y: hp.point.z * 100, z: hp.point.y * 100 });
+    if (!m) { clearGroup(RUL); toolPanel(null); return; }
+    showDims({ x: m.x, y: m.y, z: 0, w: m.w, d: m.d, h: m.h }, m.fx, [_t('Frente'), _t('Profundidade'), _t('Altura')],
+      _t('Estante {code}', {code: m.code}) + (structById[m.s] ? ' · ' + structById[m.s].code : ''));
+    return;
+  }
+  const hp = pickPoint();
+  if (!hp) return;
+  const p = hp.point.clone(), dot = new THREE.Mesh(dotGeo, dotMat);
+  dot.scale.setScalar(Math.max(0.012, camera.position.distanceTo(p) * 0.006)); dot.position.copy(p); dot.renderOrder = 30;
+  MEAS.add(dot);
+  if (!TOOL.a) { TOOL.a = p; toolHint(); return; }
+  const a = TOOL.a, dist = a.distanceTo(p) * 100, dv = Math.abs(p.y - a.y) * 100, dh = Math.hypot(p.x - a.x, p.z - a.z) * 100;
+  lines(MEAS, measMat, [a, p]);
+  tag(MEAS, lenTxt(dist), a.clone().add(p).multiplyScalar(0.5), '#d6336c', [0.5, -0.2]);
+  TOOL.a = null; TOOL.n += 1;
+  const row = document.createElement('div');
+  row.innerHTML = `<b>${TOOL.n}.</b> ` + _t('{d} · horizontal {h} · vertical {v}', {d: lenTxt(dist), h: lenTxt(dh), v: lenTxt(dv)});
+  $('nkMeasOut').appendChild(row);
+  toolHint();
+}
+function toolPanel(title, rows) {
+  if (!title) { $('nkMeasOut').innerHTML = ''; return; }
+  $('nkMeasOut').innerHTML = '<div class="fw-semibold">' + esc(title) + '<\/div><table>' +
+    rows.map(([k, v]) => `<tr><td class="text-muted">${esc(k)}<\/td><td class="mono">${esc(v)}<\/td><\/tr>`).join('') + '<\/table>';
+}
+function toolHint() {
+  $('nkMeasHint').textContent = TOOL.mode === 'dims' ? _t('Clique numa bin ou numa estante.')
+    : (TOOL.a ? _t('Clique no segundo ponto (Esc cancela).') : _t('Clique no primeiro ponto.'));
+}
+function setTool(mode) {
+  TOOL.mode = TOOL.mode === mode ? '' : mode;
+  TOOL.a = null;
+  [['nkDimsBtn', 'dims'], ['nkMeasBtn', 'measure']].forEach(([id, md]) => {
+    const on = TOOL.mode === md;
+    $(id).classList.toggle('btn-primary', on); $(id).classList.toggle('btn-light', !on); $(id).setAttribute('aria-pressed', on);
+  });
+  clearGroup(RUL); clearGroup(MEAS); TOOL.n = 0; $('nkMeasOut').innerHTML = '';
+  $('nkMeas').style.display = TOOL.mode ? 'block' : 'none';
+  if (TOOL.mode) { select(null); $('nkMeasHead').textContent = TOOL.mode === 'dims' ? _t('Medidas') : _t('Medir'); toolHint(); }
+  renderer.domElement.style.cursor = TOOL.mode ? 'crosshair' : '';
+}
+$('nkDimsBtn').addEventListener('click', () => setTool('dims'));
+$('nkMeasBtn').addEventListener('click', () => setTool('measure'));
+$('nkMeasClose').addEventListener('click', () => setTool(TOOL.mode));
+$('nkMeasClear').addEventListener('click', () => { clearGroup(RUL); clearGroup(MEAS); TOOL.a = null; TOOL.n = 0; $('nkMeasOut').innerHTML = ''; toolHint(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && TOOL.mode === 'measure' && TOOL.a) {  // cancela o ponto marcado
+    TOOL.a = null; const last = MEAS.children[MEAS.children.length - 1]; if (last) MEAS.remove(last); toolHint();
+  }
+});
 
 // ------------------------------------------------------------------ controles
 $('nkColor').addEventListener('change', rebuild);
@@ -1204,6 +1354,7 @@ renderer.domElement.addEventListener('dblclick', e => {
   const hit = ray.intersectObjects([bins.visible ? binsPick : null, plates, posts, floor].filter(o => o && o.visible))[0];
   if (hit) { controls.target.copy(hit.point); controls.update(); }
 });
-window.nk3dView = { scene, camera, controls, bins, data, select, view, rebuild, walk: WK, openWalk, play, pause, doors: DOORS, update };  // para testes e depuração
+window.nk3dView = { scene, camera, controls, bins, data, select, view, rebuild, walk: WK, openWalk, play, pause, doors: DOORS, update,
+  tool: TOOL, setTool, ruler: RUL, measure: MEAS };  // para testes e depuração
 </script>
 {% endblock %}

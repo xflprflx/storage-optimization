@@ -65,11 +65,17 @@ def refresh_children(db: Session, parent: BinType) -> int:
     return n
 
 
+def outer_kw(bt: BinType) -> dict:
+    """Medidas externas do tipo para o BinSpec (ext_h/ext_w/ext_l; None = a interna)."""
+    f = lambda v: float(v) if v is not None else None  # noqa: E731
+    return {"ext_h": f(bt.out_height), "ext_w": f(bt.out_width), "ext_l": f(bt.out_length)}
+
+
 def footprint_width(bt: BinType) -> Optional[float]:
-    """Largura de frente "rateada" de um tipo: num compartimento, a fração da largura da bin pai."""
-    if bt.is_fraction and bt.parent is not None and bt.parent.width is not None:
-        return float(bt.parent.width) * bt.fraction
-    return float(bt.width) if bt.width is not None else None
+    """Largura de frente "rateada" de um tipo (por fora): num compartimento, a fração da largura da bin pai."""
+    if bt.is_fraction and bt.parent is not None and bt.parent.out_width is not None:
+        return float(bt.parent.out_width) * bt.fraction
+    return float(bt.out_width) if bt.out_width is not None else None
 
 
 def physical_parents(qty: int, bt: BinType) -> int:

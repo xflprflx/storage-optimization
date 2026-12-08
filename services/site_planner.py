@@ -905,11 +905,12 @@ def level_capacity(t: BinSpec, s: StructureSpec, prm: SiteParams, parent: Option
         return 0
     vao = s.vao(n) if n else s.max_vao
     # bin aberta em cima com carga acima da borda (projeto): o nível precisa comportar a carga (altura útil)
-    if t.uh + prm.top_gap_cm > vao + EPS or t.l > s.depth + EPS or t.w > s.width + EPS:
+    # medidas EXTERNAS: o espaço que a bin ocupa no nível (com a carga acima da borda, se aberta em cima)
+    if t.need_h + prm.top_gap_cm > vao + EPS or t.ol > s.depth + EPS or t.ow > s.width + EPS:
         return 0
     usable = s.width * prm.level_fill
-    per_row = int(math.floor((usable + prm.side_gap_cm) / (t.w + prm.side_gap_cm) + EPS))
-    deep = int(math.floor(s.depth / t.l + EPS))
+    per_row = int(math.floor((usable + prm.side_gap_cm) / (t.ow + prm.side_gap_cm) + EPS))
+    deep = int(math.floor(s.depth / t.ol + EPS))
     return max(0, per_row * deep)
 
 

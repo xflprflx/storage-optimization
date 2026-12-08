@@ -531,6 +531,10 @@ def batch_run(request: Request, form: FormData = Depends(form_data), db: Session
             req = BatchRequest(data["branch_id"], data["warehouse_id"], rules, data["replace_unoccupied"], exceptions,
                                bin_items)
             result = run_batch(db, req, execute=(action == "execute"))
+            # níveis numéricos (1, 2, 3…): as estantes ficam com todos os níveis do modelo; os que o lote não
+            # endereçou viram níveis reservados (sem endereço), para ajustar depois no mapa
+            lv_vals = result.values_per_level.get("level") or []
+            all_levels = bool(lv_vals) and all(str(v).isdigit() for v in lv_vals)
             if action == "execute" and data["structure_type_id"] and result.new_paths:
                 # estantes geradas recebem a estrutura: vão dos níveis e capacidade de cada tipo de bin
                 from models import StructureType
@@ -540,8 +544,11 @@ def batch_run(request: Request, form: FormData = Depends(form_data), db: Session
                 bays = sorted({(data["branch_id"], data["warehouse_id"], seg[0], seg[1])
                                for seg, _x in result.new_paths if len(seg) >= 2})
                 if st is not None and bays:
-                    apply_structure(db, bays, st, create_levels=False)
+                    stats = apply_structure(db, bays, st, create_levels=all_levels)
                     result.structure_note = _("Modelo {code} aplicado a {len} estante(s).", code=st.code, len=len(bays))
+                    if stats.get("levels_created"):
+                        result.structure_note += " " + _("{n} nível(is) do modelo sem endereço ficaram reservados, "
+                                                         "para ajustar no mapa do estoque.", n=stats["levels_created"])
                 db.commit()
             if action == "execute" and bin_items:
                 spill_overflow(db, None)
@@ -556,10 +563,12 @@ def batch_run(request: Request, form: FormData = Depends(form_data), db: Session
     if result is not None and not result.executed and (result.new_paths or result.conflict_addresses):
         from urllib.parse import urlencode
 
+        from models import StructureType
         from services.layout_service import store_preview
 
+        pv_st = db.get(StructureType, data["structure_type_id"]) if data["structure_type_id"] and all_levels else None
         token = store_preview(data["branch_id"], data["warehouse_id"], result.new_paths, result.removed_ids,
-                              result.conflict_addresses, bin_items)
+                              result.conflict_addresses, bin_items, levels=pv_st.levels if pv_st is not None else 0)
         q = {"branch_id": data["branch_id"], "warehouse_id": data["warehouse_id"] or "none", "preview": token, "embed": 1}
         # abre no corredor do lote (o primeiro, se forem vários; o filtro do mapa troca de corredor)
         aisles = result.values_per_level.get("aisle") or sorted({seg[0] for seg, _x in result.new_paths})

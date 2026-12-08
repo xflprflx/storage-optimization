@@ -5763,6 +5763,7 @@
 "{n} nível(is) acima dos níveis do modelo ficaram por ter endereços ou bins.": "{n} Ebene(n) über den Ebenen des Modells wurden behalten, weil sie Lagerplätze oder Behälter haben.",
 "{n} nível(is) com mais bins do que a capacidade cadastrada.": "{n} Ebene(n) mit mehr Behältern als die erfasste Kapazität.",
 "{n} nível(is) com vão próprio (ex.: recomposição) mantido(s).": "{n} Ebene(n) mit eigener lichter Höhe (z. B. Neuaufteilung) beibehalten.",
+"{n} nível(is) do modelo sem endereço ficaram reservados, para ajustar no mapa do estoque.": "{n} Ebene(n) des Modells ohne Adresse wurden als reserviert angelegt, zum Anpassen in der Lagerkarte.",
 "{n} palete(s)": "{n} Palette(n)",
 "{n} passagem(ns) transversal(is) de {gap} m em {axis} = {where}": "{n} Querdurchgang/Querdurchgänge von {gap} m bei {axis} = {where}",
 "{n} pausa(s) de 15 min ou mais por dia": "{n} Pause(n) von 15 Min. oder mehr pro Tag",

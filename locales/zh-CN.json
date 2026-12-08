@@ -5763,6 +5763,7 @@
 "{n} nível(is) acima dos níveis do modelo ficaram por ter endereços ou bins.": "超出型号层数的 {n} 层因有库位或料箱而保留。",
 "{n} nível(is) com mais bins do que a capacidade cadastrada.": "{n} 个层的料箱数量超过登记的容量。",
 "{n} nível(is) com vão próprio (ex.: recomposição) mantido(s).": "保留了 {n} 个有自定义净空的层（例如重新组合）。",
+"{n} nível(is) do modelo sem endereço ficaram reservados, para ajustar no mapa do estoque.": "模型中 {n} 个没有地址的层已设为预留，可在库存地图中调整。",
 "{n} palete(s)": "{n} 个托盘",
 "{n} passagem(ns) transversal(is) de {gap} m em {axis} = {where}": "{axis} = {where} 处 {n} 条宽 {gap} m 的横向通道",
 "{n} pausa(s) de 15 min ou mais por dia": "每天 {n} 次 15 分钟及以上的空档",

@@ -18,6 +18,7 @@ Também calcula, por endereço, o % de enchimento:
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -118,13 +119,15 @@ _PREVIEW_MAX = 30
 
 
 def store_preview(branch_id: int, warehouse_id: Optional[int], new_paths: list, removed_ids: set, conflicts: dict,
-                  bins: list) -> str:
-    """Guarda a simulação do lote para o mapa desenhar (endereços novos, removidos e em conflito)."""
+                  bins: list, levels: int = 0) -> str:
+    """Guarda a simulação do lote para o mapa desenhar (endereços novos, removidos e em conflito). `levels`: níveis
+    do modelo de estrutura escolhido; as estantes do lote mostram os que ficam sem endereço como reservados."""
     import uuid
 
     token = uuid.uuid4().hex
     _PREVIEWS[token] = {"branch_id": branch_id, "warehouse_id": warehouse_id, "new": list(new_paths),
-                        "removed": set(removed_ids), "conflicts": dict(conflicts), "bins": list(bins)}
+                        "removed": set(removed_ids), "conflicts": dict(conflicts), "bins": list(bins),
+                        "levels": int(levels or 0)}
     while len(_PREVIEWS) > _PREVIEW_MAX:
         _PREVIEWS.pop(next(iter(_PREVIEWS)))
     return token
@@ -272,6 +275,22 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
                                               LevelCapacity.max_bins)
                                        .where(LevelCapacity.shelf_level_id.in_(list(sl_key)))):
             linfo(sl_key[lid])["caps"][tid] = mx
+    if preview and preview.get("levels"):
+        # prévia do lote com modelo de estrutura: os níveis do modelo acima (ou abaixo) dos endereços gerados
+        # aparecem como reservados, como ficarão ao gerar (apply_structure cria os níveis que faltam)
+        from services.structure_service import _level_codes
+
+        have: dict[tuple, set] = defaultdict(set)
+        for k in levels_info:
+            have[k[:2]].add(k[2])
+        for lf in leaves.values():
+            if len(lf.seg) >= 3 and not lf.generic:
+                have[lf.seg[:2]].add(lf.seg[2])
+        for bk in {lf.seg[:2] for lf in leaves.values() if lf.mark == "new" and len(lf.seg) >= 3}:
+            zs = {c.lstrip("0") or "0" for c in have[bk]}
+            for code in _level_codes(sorted(have[bk]), preview["levels"]):
+                if (code.lstrip("0") or "0") not in zs:
+                    linfo(bk + (code,))
     # Bins de níveis extras que pertencem a endereços FORA do filtro de corredor não ocorrem
     # (nível extra é sempre da mesma estante, logo do mesmo corredor).
 

@@ -339,7 +339,7 @@ def has_building(bc: dict) -> bool:
 
 def structure_specs(db: Session, modes: dict) -> list[StructureSpec]:
     from services.doors import door_of
-    from services.structure_kinds import kind_of
+    from services.structure_kinds import column_of, kind_of, level_beam
 
     out = []
     sts = list(db.scalars(select(StructureType).order_by(StructureType.code)))
@@ -355,7 +355,8 @@ def structure_specs(db: Session, modes: dict) -> list[StructureSpec]:
                                  base=float(st.first_level_cm or 0), kind=st.kind or "",
                                  level_hs=st.vaos() if st.level_heights else None,
                                  condition=(kinds[st.id].condition or "") if kinds[st.id] is not None else "",
-                                 door=door_of(kinds[st.id])))
+                                 door=door_of(kinds[st.id]), beam=level_beam(db, st, kinds[st.id]),
+                                 **dict(zip(("col", "share"), column_of(db, st, kinds[st.id])))))
     return out
 
 

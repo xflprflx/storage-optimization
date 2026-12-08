@@ -105,6 +105,34 @@ class Building:
         return self.length_m * self.width_m
 
 
+def run_offsets(items: list) -> tuple[list[float], float]:
+    """Módulos lado a lado numa fileira, com as colunas por fora da frente útil: items = [(frente, coluna, chave de
+    compartilhamento)] na ordem da fileira -> (início da frente útil de cada um, comprimento total com as colunas).
+    Vizinhos com a mesma chave dividem uma coluna (a mais larga das duas); os demais têm uma coluna de cada lado."""
+    out, cur, prev = [], 0.0, None
+    for w, col, share in items:
+        if prev is not None and share is not None and share == prev[2]:
+            cur += max(prev[1], col)
+        else:
+            cur += (prev[1] if prev is not None else 0.0) + col
+        out.append(cur)
+        cur += w
+        prev = (w, col, share)
+    return out, cur + (prev[1] if prev is not None else 0.0)
+
+
+def col_gap(a, b) -> float:
+    """Espaço entre a frente útil de dois módulos vizinhos (StructureSpec): a coluna compartilhada ou as duas."""
+    return max(a.col, b.col) if a.share is not None and a.share == b.share else a.col + b.col
+
+
+def cap_fit(depth: float, s) -> int:
+    """Quantos módulos da estrutura cabem lado a lado na profundidade de uma faixa (cabeceiras), com as colunas."""
+    if s.span <= 0:
+        return 0
+    return max(0, int(math.floor((depth - (s.col if s.share is not None else 0.0)) / s.span + EPS)))
+
+
 @dataclass
 class StructureSpec:
     id: int
@@ -128,8 +156,17 @@ class StructureSpec:
     kind: str = ""  # tipo (Estante, Porta-palete, Palete no chão…)
     condition: str = ""  # condição de armazenagem do tipo ("" = ambiente): só recebe SKUs da mesma condição
     door: Optional[dict] = None  # porta do tipo (services/doors.door_of): a de giro pede corredor para abrir
+    beam: Optional[float] = None  # espessura de cada nível (cm; structure_kinds.level_beam); None = a sobra repartida
+    col: float = 0.0  # largura da coluna (cm), por fora da frente útil (structure_kinds.column_of)
+    share: Optional[tuple] = None  # chave de compartilhamento da coluna entre vizinhos (None = cada um tem as suas)
     # vão por nível: tipo de bin -> níveis (1 = de baixo) em que ele cabe (preenchido no cálculo; vazio = todos)
     fit_levels: dict = field(default_factory=dict, repr=False)
+
+    @property
+    def span(self) -> float:
+        """Comprimento que cada módulo ocupa na fileira (cm): a frente útil + as colunas (a compartilhada conta uma
+        vez por módulo; a da ponta da fileira entra em `run_offsets`)."""
+        return self.width + self.col * (1 if self.share is not None else 2)
 
     def vao(self, n: int) -> float:
         """Vão útil do nível `n` (1 = de baixo)."""
@@ -147,12 +184,11 @@ class StructureSpec:
         return max(0.0, self.height - self.base) / max(1, self.levels)
 
     def z(self, n: int) -> float:
-        """Base do nível `n` (cm do piso): a altura do 1º nível + os vãos dos níveis de baixo + as longarinas (a sobra
-        da altura, repartida). Sem vãos por nível, o passo é a altura acima do 1º nível ÷ níveis."""
-        if not self.level_hs:
-            return self.base + (n - 1) * self.pitch
+        """Base do nível `n` (cm do piso): a altura do 1º nível + os vãos úteis dos níveis de baixo + a espessura de
+        cada nível (a cadastrada no tipo ou a do desenho 3D; sem nenhuma, a sobra da altura repartida entre os
+        níveis)."""
         vs = [self.vao(k) for k in range(1, self.levels + 1)]
-        beam = max(0.0, (self.height - self.base - sum(vs)) / max(1, self.levels))
+        beam = self.beam if self.beam is not None else max(0.0, (self.height - self.base - sum(vs)) / max(1, self.levels))
         return self.base + sum(vs[:n - 1]) + beam * (n - 1)
 
     def is_golden(self, n: int) -> bool:
@@ -603,7 +639,7 @@ def choose_floor(b: Building, structs: list[StructureSpec]) -> Floor:
     depth = max((s.depth for s in structs), default=0.0)
     options = ["length", "width"] if b.orientation == "auto" else [b.orientation]
     floors = [build_floor(b, depth, o) for o in options]
-    narrow = min((s.width for s in structs), default=1.0) or 1.0
+    narrow = min((s.span for s in structs), default=1.0) or 1.0
     best = max(floors, key=lambda f: (len(f.rows) * len(f.segments) * math.floor(f.seg_len / narrow + EPS), f.along == "length"))
     if len({s.depth for s in structs}) > 1:
         best.notes.append(_("Estruturas com profundidades diferentes: as fileiras foram dimensionadas pela maior ({depth} cm).", depth=f"{depth:g}"))
@@ -693,7 +729,7 @@ def build_layout(b: Building, structs: list[StructureSpec]) -> Layout:
 
 def _slots(lay: Layout, structs: list[StructureSpec]) -> int:
     """Medida da capacidade de armazenagem da planta: módulos da estrutura mais estreita que cabem nos trechos."""
-    narrow = min((s.width for s in structs), default=100.0) or 100.0
+    narrow = min((s.span for s in structs), default=100.0) or 100.0
     return sum(int(math.floor(ln.length / narrow + EPS)) for z in lay.zones for ln in z.lanes)
 
 
@@ -1356,8 +1392,8 @@ def _finish(plan, floor, structs, active, sol, caps, types, demands, prm, parent
     end_caps = sol.get("caps", [])
 
     # ---- linhas de resumo ----
-    narrow = {s.id: sum(math.floor(ln.length / s.width + EPS) for z in floor.zones if z.allows(s.id) for ln in z.lanes)
-              if s.width > 0 else 0 for s in active}
+    narrow = {s.id: sum(math.floor(max(ln.length - s.col, 0.0) / s.span + EPS) for z in floor.zones
+                        if z.allows(s.id) for ln in z.lanes) if s.span > 0 else 0 for s in active}
     for s in structs:
         line = StructLine(struct=s, qty=qty.get(s.id, 0), floor_max=narrow.get(s.id, 0))
         line.levels_by_type = {t: n for (t, sid), n in z.items() if sid == s.id and n > 0}
@@ -1390,7 +1426,10 @@ def _solve(floor: Layout, active: list[StructureSpec], need: dict[int, int], cap
     zones = floor.zones
     # trechos de fileira de todas as zonas (já cortados pelos obstáculos): (zona, trecho) e comprimento (mm)
     segs = [(zi, li) for zi, zn in enumerate(zones) for li in range(len(zn.lanes))]
-    glen = [int(math.floor(zones[zi].lanes[li].length * 10 + EPS)) for zi, li in segs]
+    # as colunas ficam por fora da frente útil: cada módulo ocupa o seu passo (StructureSpec.span) e cada trecho
+    # reserva a coluna que fecha a última fileira de cada tipo com coluna compartilhada
+    close = sum({sh: max(x.col for x in active if x.share == sh) for sh in {x.share for x in active if x.share}}.values())
+    glen = [max(0, int(math.floor((zones[zi].lanes[li].length - close) * 10 + EPS))) for zi, li in segs]
     if not segs or all(v <= 0 for v in glen):
         fixed = [s for s in active if s.mode == "fixed" and s.qty > 0]
         return {"info": {**info, "status": _("inviável")},
@@ -1404,7 +1443,7 @@ def _solve(floor: Layout, active: list[StructureSpec], need: dict[int, int], cap
 
     t0 = time.monotonic()
     m = cp_model.CpModel()
-    w = {s.id: max(1, int(round(s.width * 10))) for s in active}
+    w = {s.id: max(1, int(math.ceil(s.span * 10 - EPS))) for s in active}
     per = {(s.id, g): (glen[g] // w[s.id] if zones[segs[g][0]].allows(s.id) else 0) for s in active for g in range(len(segs))}
     n = {(s.id, g): m.NewIntVar(0, per[(s.id, g)], f"n_{s.id}_{g}") for s in active for g in range(len(segs))
          if per[(s.id, g)] > 0}
@@ -1428,7 +1467,7 @@ def _solve(floor: Layout, active: list[StructureSpec], need: dict[int, int], cap
                         continue
                     cap_lanes[(zi, bk.id, k, e)] = gs
                     for s in active:
-                        cmax = int(math.floor(bk.depth / s.width + EPS)) if s.width > 0 else 0
+                        cmax = cap_fit(bk.depth, s)
                         if cmax <= 0 or dmm[s.id] > min(glen[g] for g in gs) or not zn.allows(s.id):
                             continue
                         if (s.door or {}).get("type") == "swing":
@@ -1623,11 +1662,11 @@ def _place(plan: SitePlan, floor: Layout, active: list[StructureSpec], seg_mods:
         row = zn.rows[ln.row]
         start = cap_at.get((zi, row.block, ln.seg, 0)) if ln.full_start else None
         x = ln.x0 + (start[0].depth if start else 0.0)
-        for sid in sorted(mods, key=lambda i: by_id[i].code):
-            for _x in range(mods[sid]):
-                s = by_id[sid]
-                plan.modules.append(ModulePlaced(struct=s, row=row, x0=x, levels=lv_of(s), segment=ln.seg, zone=zn))
-                x += s.width
+        seq = [by_id[sid] for sid in sorted(mods, key=lambda i: by_id[i].code) for _x in range(mods[sid])]
+        offs, run = run_offsets([(s.width, s.col, s.share) for s in seq])  # colunas por fora da frente útil
+        for s, off in zip(seq, offs):
+            plan.modules.append(ModulePlaced(struct=s, row=row, x0=x + off, levels=lv_of(s), segment=ln.seg, zone=zn))
+        x += run
         if ln.full_end:
             row_end[(zi, ln.row, ln.seg)] = x
     # cabeceiras: no início do trecho, antes das fileiras; no fim, encostadas na fileira mais longa da faixa
@@ -1644,9 +1683,10 @@ def _place(plan: SitePlan, floor: Layout, active: list[StructureSpec], seg_mods:
         else:
             x0 = zn.segments[k][1] - s.depth
         row = zn.rows[bk.rows[0]]
-        for i in range(q):
+        offs, _run = run_offsets([(s.width, s.col, s.share)] * q)
+        for off in offs:
             caps_mods.append(ModulePlaced(struct=s, row=row, x0=x0, levels=lv_of(s), rotated=True,
-                                          y0=bk.y + i * s.width, faces=zn.seg_ends[k][e], segment=k, zone=zn))
+                                          y0=bk.y + off, faces=zn.seg_ends[k][e], segment=k, zone=zn))
     # endereço. Modo "aisle": a letra é do corredor (única em toda a planta, zona por zona) e a estante é ímpar de um
     # lado e par do outro, na ordem ao longo do corredor. Modo "row": a letra é da rua (fileira), e as fileiras de
     # frente uma para a outra têm letras diferentes; estantes 01, 02, 03… ao longo da fileira

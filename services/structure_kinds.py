@@ -141,6 +141,46 @@ def kind_of(db: Session, st: StructureType) -> Optional[StructureKind]:
     return None
 
 
+def level_beam(db: Session, st: StructureType, kind: Optional[StructureKind] = None) -> Optional[float]:
+    """Espessura de cada nível (cm), o que ele ocupa além do vão útil: a cadastrada no tipo de estrutura ou, sem ela,
+    a longarina/prateleira do desenho 3D do tipo. None = nenhuma das duas (vale a sobra da altura, repartida)."""
+    k = kind if kind is not None else kind_of(db, st)
+    if k is not None and k.beam_cm is not None:
+        return float(k.beam_cm)
+    if k is not None and k.floor:
+        return None
+    from services.appearance import look_beam, struct_look
+
+    try:
+        return look_beam(struct_look(st, k), float(st.height))
+    except Exception:  # desenho inválido: fica com a sobra repartida
+        return None
+
+
+def column_of(db: Session, st: StructureType, kind: Optional[StructureKind] = None) -> tuple[float, Optional[tuple]]:
+    """Coluna da estrutura na planta: (largura em cm, chave de compartilhamento). A frente cadastrada é o espaço livre
+    entre as colunas, que ficam por fora dela: a largura vem das laterais do desenho 3D do tipo (sem desenho, o
+    montante do desenho simples; palete no chão: nenhuma). Vizinhos com a mesma chave (mesmo tipo, com "vizinhos
+    compartilham a lateral", e mesma profundidade) dividem a coluna entre eles; None = cada um tem as suas."""
+    from services.site_planner import is_floor
+
+    k = kind if kind is not None else kind_of(db, st)
+    if (k is not None and k.floor) or (k is None and is_floor(st.kind)):
+        return 0.0, None
+    from services.appearance import SIMPLE_POST, side_band, struct_look
+
+    try:
+        look = struct_look(st, k)
+    except Exception:  # desenho inválido: o desenho simples
+        look = None
+    if look:
+        left, right = side_band(look)
+        col = round(max(left, right) * float(st.width), 1)
+    else:
+        col = SIMPLE_POST
+    return col, ((k.id, float(st.depth)) if k is not None and k.shared_sides else None)
+
+
 def composition(kind: Optional[StructureKind]) -> list[tuple[int, float, str]]:
     """[(peça, qtd, "module"|"side"|"level")] do tipo."""
     return [(p.piece_id, float(p.qty), p.per) for p in (kind.pieces if kind is not None else [])]

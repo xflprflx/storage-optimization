@@ -677,6 +677,19 @@ def struct_look(st, kind=None) -> Optional[dict]:
     return apply_piece_colors(look, kind_comp_colors(kind))
 
 
+def look_beam(look: Optional[dict], height: float) -> Optional[float]:
+    """Espessura do nível pelo desenho 3D (cm): a peça "por nível" mais alta que encosta na base do nível (longarina
+    logo abaixo dela, prateleira, bandeja). None = o desenho não tem peça de nível."""
+    best = None
+    for p in (look or {}).get("parts") or []:
+        if not p.get("l"):
+            continue
+        y, h = float(p.get("y", 0)), float(p.get("h", 0))
+        if y <= 1e-6 and y + h >= -1e-6 and h > 0:
+            best = max(best or 0.0, h * height)
+    return round(best, 1) if best else None
+
+
 def enrich(db, data: dict) -> dict:
     """Payload do 3D: a aparência de cada estrutura e tipo de bin (pelo id do cadastro)."""
     from models import BinType, StructureType
@@ -761,21 +774,27 @@ def share_sides(db, data: dict) -> None:
         for a, b in zip(idx, idx[1:]):
             ma, mb = mods[a], mods[b]
             end = (ma["x"] + ma["w"]) if fx else (ma["y"] + ma["d"])
-            if abs(end - (mb["x"] if fx else mb["y"])) > 1.0:  # não encostam: a fileira anterior termina aqui
+            have = (mb["x"] if fx else mb["y"]) - end  # o que a planta já deixou entre as frentes (as colunas)
+            dep = lambda m: float((structs.get(m["s"]) or {}).get("d") or 0)  # noqa: E731  (a da estrutura)
+            same = kind_of.get(ma["s"]) is not None and kind_of.get(ma["s"]) == kind_of.get(mb["s"]) \
+                and abs(dep(ma) - dep(mb)) < 1.0  # como structure_kinds.column_of
+            pa, pb = _post(ma, structs.get(ma["s"]), "hi"), _post(mb, structs.get(mb["s"]), "lo")
+            if same:
+                drop, side = (a, "hi") if float(mb.get("h") or 0) > float(ma.get("h") or 0) + 1e-6 else (b, "lo")
+                need = pa if drop == b else pb  # a coluna de quem a desenha
+            else:
+                need = pa + pb
+            if have < -1.0 or have > max(need, pa + pb) + 1.0:  # não são vizinhos: a fileira anterior termina aqui
                 _spread(chain, off, shift, mods, structs, data)
                 chain, off = [b], {b: 0.0}
                 continue
-            if kind_of.get(ma["s"]) is not None and kind_of.get(ma["s"]) == kind_of.get(mb["s"]):
+            extra = max(0.0, need - max(have, 0.0))  # o que falta abrir
+            if same:
                 ma.setdefault("shared", []).append("hi")
                 mb.setdefault("shared", []).append("lo")
-                drop, side = (a, "hi") if float(mb.get("h") or 0) > float(ma.get("h") or 0) + 1e-6 else (b, "lo")
                 mods[drop].setdefault("share", []).append(side)
-                gap = _post(ma, structs.get(ma["s"]), "hi") if drop == b else _post(mb, structs.get(mb["s"]), "lo")
-                ma.setdefault("gap", {})["hi"] = gap
-                mb.setdefault("gap", {})["lo"] = gap
-            else:
-                gap = _post(ma, structs.get(ma["s"]), "hi") + _post(mb, structs.get(mb["s"]), "lo")
-            off[b] = off[a] + gap
+                ma.setdefault("gap", {})["hi"] = mb.setdefault("gap", {})["lo"] = round(max(have, 0.0) + extra, 1)
+            off[b] = off[a] + extra
             chain.append(b)
         _spread(chain, off, shift, mods, structs, data)
     if not shift:
@@ -822,11 +841,12 @@ def _spread(chain: list[int], off: dict, shift: dict, mods: list, structs: dict,
     room_hi = hi_lim - s1 - _post(last, structs.get(last.get("s")), "hi")
     if total > 1e-9 and room_lo + room_hi < total:  # não há lugar para todas as colunas: os vãos encolhem até caber
         k = max(room_lo + room_hi, 0.0) / total
+        for a, b in zip(chain, chain[1:]):  # só o que o 3D abriu encolhe (o que a planta reservou fica)
+            cut = (off[b] - off[a]) * (1 - k)
+            if cut and "lo" in (mods[b].get("gap") or {}):
+                mods[a]["gap"]["hi"] = mods[b]["gap"]["lo"] = round(mods[b]["gap"]["lo"] - cut, 1)
         for i in chain:
             off[i] *= k
-            g = mods[i].get("gap")
-            if g:
-                mods[i]["gap"] = {sd: round(v * k, 1) for sd, v in g.items()}
         total *= k
     lo_b, hi_b = total - room_hi, room_lo  # cresce para o começo entre lo_b e hi_b; de preferência meio a meio
     grow_lo = min(max(total / 2, lo_b), hi_b) if lo_b <= hi_b + 1e-9 else total / 2

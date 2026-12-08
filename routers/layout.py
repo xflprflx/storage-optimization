@@ -147,7 +147,13 @@ def plan_data(branch_id: str = "", warehouse_id: str = "", db: Session = Depends
         return JSONResponse({"error": _("Filial não encontrada.")}, status_code=404)
     bays = scope_bays(db, br.id, wid)
     lay = get_layout(db, br.id, wid)
-    data = clean(lay.data) if lay is not None else auto_layout(bays)
+    added: list = []
+    if lay is not None:  # estantes geradas depois da planta: fileiras automáticas, para conferir e salvar
+        from services.branch_layout import fill_missing
+
+        data, added = fill_missing(clean(lay.data), bays)
+    else:
+        data = auto_layout(bays)
     from services.bay_locks import fixed_bays
 
     bj = bays_json(bays)
@@ -156,7 +162,7 @@ def plan_data(branch_id: str = "", warehouse_id: str = "", db: Session = Depends
             if e["bay"] == b:
                 e["lock"] = why or True
     return {"saved": lay is not None, "updated": str(lay.updated_at) if lay is not None else "", "data": data,
-            "bays": bj, **_geom_info(build(data, bays))}
+            "bays": bj, "added": added, **_geom_info(build(data, bays))}
 
 
 @router.post("/layout/plan/auto")
@@ -359,8 +365,14 @@ def plan_3d_json(branch_id: str = "", warehouse_id: str = "", db: Session = Depe
 
     data = enrich(db, layout_3d(db, g, br.id, wid, _branch_abc(db, br.id)))
     data["building"]["name"] = f"{br.code} - {br.name}"
+    notes = []
+    if g.added:
+        notes.append(_("corredor(es) {v} fora da planta salva: desenhados numa posição automática, abaixo das outras "
+                       "fileiras — confira e salve em Planta da filial", v=", ".join(g.added)))
     if g.unplaced:
-        data["note"] = _("fora da planta: {v}{v2}", v=', '.join(g.unplaced[:6]), v2='…' if len(g.unplaced) > 6 else '')
+        notes.append(_("fora da planta: {v}{v2}", v=', '.join(g.unplaced[:6]), v2='…' if len(g.unplaced) > 6 else ''))
+    if notes:
+        data["note"] = " · ".join(notes)
     return data
 
 

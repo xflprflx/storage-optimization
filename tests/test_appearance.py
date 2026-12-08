@@ -260,13 +260,44 @@ def test_bins_start_in_the_usable_area_of_the_structure():
                         {"x": 500, "y": 0, "w": 100, "d": 60, "h": 200, "s": 2, "fx": True, "ff": False}],
             "bins": [bin_(100, 0, 2, 30), bin_(130, 0, 2, 30), bin_(100, 0, 52, 30),  # 2 cm acima da base do nível
                      bin_(0, 500, 2, 30, 1),  # frente ao longo de Y, começo compartilhado
-                     bin_(300, 0, 2, 50, 2), bin_(350, 0, 2, 50, 2),  # fila maior que o vão entre as meias colunas
+                     bin_(300, 0, 2, 40, 2), bin_(340, 0, 2, 40, 2), bin_(380, 0, 2, 40, 2),  # fila maior que a frente
                      bin_(500, 0, 14, 30, 3)],  # palete no chão: fica como está
             "loads": [[101, 1, 32, 10, 10, 10, 0, 0], [1, 501, 32, 10, 10, 10, 3, 0]]}
     fit_bins(data)
     b = data["bins"]
     assert [b[0][0], b[1][0], b[2][0]] == [100, 130, 100] and [b[0][2], b[2][2]] == [0, 50]  # em cima da longarina
-    assert b[3][1] == 503 and b[3][0] == 0  # meia coluna (3 cm) no lado compartilhado
-    assert [b[4][0], b[5][0]] == [300, 350]  # não cabe entre as meias colunas: centrada no módulo
-    assert b[6][:3] == [500, 0, 14]
-    assert data["loads"][0][:3] == [101, 1, 30] and data["loads"][1][:3] == [1, 504, 30]  # as caixas andam junto
+    assert b[3][1] == 500 and b[3][0] == 0  # lado compartilhado: a coluna fica no vão entre os módulos
+    assert [b[4][0], b[5][0], b[6][0]] == [290, 330, 370]  # não cabe na frente: centrada no módulo
+    assert b[7][:3] == [500, 0, 14]
+    assert data["loads"][0][:3] == [101, 1, 30] and data["loads"][1][:3] == [1, 501, 30]  # as caixas andam junto
+
+
+def test_levels_follow_the_registered_clearance_and_beam(db):
+    """O 3D põe cada nível no vão útil cadastrado + a espessura do nível (a do tipo de estrutura ou, sem ela, a da
+    longarina do desenho); sem nenhuma das duas, a sobra da altura repartida entre os níveis."""
+    from decimal import Decimal
+
+    from models import StructureType
+    from services.appearance import look_beam, look_of
+    from services.branch_layout import level_stack
+    from services.site_planner import StructureSpec
+
+    st = StructureType(code="PP-3N", name="PP", kind="Porta-palete", width=Decimal(270), depth=Decimal(110),
+                       height=Decimal(600), levels=3, level_height=Decimal(170), first_level_cm=None, level_heights=None)
+    z = lambda stack: [x["z"] for x in stack["levels"]]  # noqa: E731
+    assert z(level_stack(st, ["A", "B", "C"], {}, beam=10)) == [0, 180, 360]  # vão 170 + longarina de 10
+    assert z(level_stack(st, ["A", "B", "C"], {})) == [0, 200, 400]  # sem espessura: a sobra (90) repartida
+    assert [x["h"] for x in level_stack(st, ["A", "B", "C"], {}, beam=10)["levels"]] == [170, 170, 170]
+    st.level_heights = [150, 200]  # vão por nível; o 3º fica com o vão útil
+    assert z(level_stack(st, ["1", "2", "3"], {}, beam=10)) == [0, 160, 370]
+    st.first_level_cm = Decimal(20)
+    assert z(level_stack(st, ["1", "2", "3"], {}, beam=10)) == [20, 180, 390]
+
+    rack = look_of("struct", "rack", None, (270, 600, 110), "Porta-palete", "")
+    assert look_beam(rack, 600) == pytest.approx(10)  # a longarina da biblioteca
+    assert look_beam({"parts": [{"x": 0, "y": 0, "z": 0, "w": 0.1, "h": 1, "d": 1}]}, 600) is None  # sem peça de nível
+
+    spec = StructureSpec(1, "PP", "PP", 270, 110, 600, 3, 170, beam=10)
+    assert [spec.z(n) for n in (1, 2, 3)] == [0, 180, 360]
+    spec.beam = None
+    assert [spec.z(n) for n in (1, 2, 3)] == [0, 200, 400]

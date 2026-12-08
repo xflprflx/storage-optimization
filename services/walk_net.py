@@ -278,6 +278,8 @@ class WalkNet:
 def plan_net(plan, nodes_of: dict, start) -> WalkNet:
     """Monta a rede a partir do plano (módulos agrupados em blocos por trecho de fileira, obstáculos) e liga as
     paradas (route_sim.Node) e a referência a ela."""
+    from services.site_planner import col_gap
+
     groups: dict[tuple, list] = {}
     blocks = []
     for m in plan.modules:
@@ -289,11 +291,12 @@ def plan_net(plan, nodes_of: dict, start) -> WalkNet:
         ms.sort(key=lambda m: m.x0)
         run = [ms[0]]
         for m in ms[1:] + [None]:
-            if m is not None and m.x0 - (run[-1].x0 + run[-1].struct.width) < 1.0:
+            if m is not None and m.x0 - (run[-1].x0 + run[-1].struct.width) < col_gap(run[-1].struct, m.struct) + 1.0:
                 run.append(m)
                 continue
             zn = run[0].zone
-            x0, x1 = run[0].x0, run[-1].x0 + run[-1].struct.width
+            # com as colunas, que ficam por fora da frente útil
+            x0, x1 = run[0].x0 - run[0].struct.col, run[-1].x0 + run[-1].struct.width + run[-1].struct.col
             blocks.append(zn.to_global(x0, run[0].row.y, x1 - x0, run[0].row.depth))
             run = [m] if m is not None else []
     for o in getattr(plan.floor, "obstacles", []) or []:

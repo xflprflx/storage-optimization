@@ -252,8 +252,15 @@
     return r.rev ? bs.slice().reverse() : bs;
   }
   function rowGeom(r) {
-    const bs = rowBays(r); let cur = 0; const out = [];
-    bs.forEach(b => { const w = b.w || r.bay_w; out.push({ bay: b.bay, off: cur, w, f: b.f, lock: b.lock }); cur += w; });
+    // as colunas ficam por fora da frente útil de cada estante (b.c, cm); vizinhas com a mesma chave (b.k) dividem
+    // uma coluna (espelho de site_planner.run_offsets)
+    const bs = rowBays(r); let cur = 0, prev = null; const out = [];
+    bs.forEach(b => {
+      const w = b.w || r.bay_w, c = b.c || 0;
+      cur += prev && b.k && b.k === prev.k ? Math.max(prev.c || 0, c) : (prev ? prev.c || 0 : 0) + c;
+      out.push({ bay: b.bay, off: cur, w, f: b.f, lock: b.lock }); cur += w; prev = b;
+    });
+    if (prev) cur += prev.c || 0;
     const len = cur || r.bay_w;
     return { bays: out, len, w: r.orient === 'h' ? len : r.depth, d: r.orient === 'h' ? r.depth : len };
   }

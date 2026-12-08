@@ -182,3 +182,44 @@ def test_3d_levels_follow_the_structure_and_neighbors_share_the_side(db):
     assert "share" not in mods["A-01"] and sorted(mods["A-03"]["share"]) == ["hi", "lo"] and "share" not in mods["A-05"]
     assert mods["A-01"]["shared"] == ["hi"] and sorted(mods["A-03"]["shared"]) == ["hi", "lo"]
     assert mods["A-05"]["shared"] == ["lo"]
+    # a frente é o espaço livre entre as colunas: entre os vizinhos abre o vão da coluna compartilhada (a do módulo que
+    # a desenha), e a fileira fica centrada onde estava; as bins andam com o módulo e não invadem as colunas
+    from services.appearance import _post
+
+    fx = mods["A-01"]["fx"]
+    pos, size = ("x", "w") if fx else ("y", "d")
+    g1, g2 = mods["A-01"]["gap"]["hi"], mods["A-05"]["gap"]["lo"]
+    st_of = {s["id"]: s for s in d["structs"]}
+    assert g1 == _post(mods["A-01"], st_of[mods["A-01"]["s"]], "hi") > 0
+    assert g2 == _post(mods["A-05"], st_of[mods["A-05"]["s"]], "lo") > 0
+    assert mods["A-03"]["gap"] == {"lo": g1, "hi": g2}
+    assert mods["A-03"][pos] - (mods["A-01"][pos] + mods["A-01"][size]) == pytest.approx(g1)
+    assert mods["A-05"][pos] - (mods["A-03"][pos] + mods["A-03"][size]) == pytest.approx(g2)
+    a = 0 if fx else 1
+    for i, m in enumerate(d["modules"]):
+        for bn in (x for x in d["bins"] if x[8] == i):
+            assert m[pos] - 0.01 <= bn[a] and bn[a] + bn[3 + a] <= m[pos] + m[size] + 0.01
+
+
+def test_plan_reserves_the_columns_outside_the_usable_front(db):
+    """A frente cadastrada é o espaço livre entre as colunas: a planta reserva a largura delas por fora — uma
+    coluna entre vizinhos que compartilham a lateral, as duas entre os outros — e o otimizador conta o passo
+    (frente + coluna) no comprimento das fileiras."""
+    from services.branch_layout import auto_layout, build, clean, scope_bays
+    from services.site_planner import StructureSpec, cap_fit, col_gap, run_offsets
+    from services.structure_kinds import column_of
+
+    offs, total = run_offsets([(100, 5, "k"), (100, 5, "k"), (100, 4, None), (120, 6, "k")])
+    assert offs == [5, 110, 219, 329] and total == 455  # 5|100|5|100|5+4|100|4+6|120|6
+    a = StructureSpec(1, "A", "A", 100, 60, 200, 4, 45, col=5, share=(1, 60.0))
+    b = StructureSpec(2, "B", "B", 100, 60, 200, 4, 45, col=4)
+    assert a.span == 105 and b.span == 108 and col_gap(a, a) == 5 and col_gap(a, b) == 9
+    assert cap_fit(320, a) == 3 and cap_fit(320, b) == 2  # 5+3×105 = 320; 2×108 = 216 (3×108 > 320)
+
+    bid, _pc = _depot(db, "COLS", ("01", "03", "05"))
+    bays = scope_bays(db, bid, None)
+    col, share = column_of(db, bays["S"][0].struct)
+    assert col > 0 and share is not None and bays["S"][0].col == col
+    g = build(clean(auto_layout(bays)), bays)
+    xs = sorted(p.x for (a_, b_), p in g.placed.items() if b_ in ("01", "03", "05"))
+    assert [round(x2 - x1, 1) for x1, x2 in zip(xs, xs[1:])] == [round(100 + col, 1)] * 2  # uma coluna entre elas

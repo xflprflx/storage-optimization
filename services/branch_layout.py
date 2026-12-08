@@ -41,7 +41,7 @@ from models import BayStructure, BranchLayout, StorageLocation, StructureType
 from services.addressing import scope_filter
 from services.layout_service import natural_key
 from services.route_sim import Node, dist
-from services.site_planner import is_floor
+from services.site_planner import col_gap, is_floor, run_offsets
 from services.i18n import N_, _, fmt_num, tr
 
 PALLET_H = 14.0  # altura do palete de madeira (cm): no "Palete no chão" as bins ficam em cima dele
@@ -92,6 +92,14 @@ class Bay:
     struct: Optional[StructureType] = None
     base: Optional[float] = None  # altura do 1º nível nesta estante (None = a da estrutura)
     door: Optional[dict] = None  # porta do tipo de estrutura (services/doors.door_of)
+    col: float = 0.0  # largura da coluna, por fora da frente útil (structure_kinds.column_of)
+    share: Optional[tuple] = None  # vizinhos com a mesma chave dividem a coluna
+
+
+def bay_offsets(bs: list, bay_w: float) -> tuple[list[float], float]:
+    """Início da frente útil de cada estante da fileira e o comprimento da fileira, com as colunas por fora da frente
+    (site_planner.run_offsets; espelho em rowBays de templates/layout/plan.html)."""
+    return run_offsets([(b.w or bay_w, b.col, b.share) for b in bs])
 
 
 def scope_bays(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict[str, list[Bay]]:
@@ -115,18 +123,22 @@ def scope_bays(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict
         if bs.first_level_cm is not None:
             bases[(canon(bs.aisle), canon(bs.bay))] = float(bs.first_level_cm)
     from services.doors import door_of
-    from services.structure_kinds import kind_of
+    from services.structure_kinds import column_of, kind_of
 
     door_by_st: dict[int, Optional[dict]] = {}
+    col_by_st: dict[int, tuple] = {}
     for t in {t.id: t for t in st.values()}.values():
-        door_by_st[t.id] = door_of(kind_of(db, t))
+        k = kind_of(db, t)
+        door_by_st[t.id] = door_of(k)
+        col_by_st[t.id] = column_of(db, t, k)
     out: dict[str, list[Bay]] = {}
     for (ca, cb), b in pairs.items():
         t = st.get((ca, cb))
         a = disp_a[ca]
         out.setdefault(a, []).append(Bay(a, b, float(t.width) if t else 0.0, float(t.depth) if t else None,
                                          float(t.height) if t else None, t.levels if t else None, t,
-                                         bases.get((ca, cb)), door_by_st.get(t.id) if t else None))
+                                         bases.get((ca, cb)), door_by_st.get(t.id) if t else None,
+                                         *(col_by_st[t.id] if t else (0.0, None))))
     for a in out:
         out[a].sort(key=lambda x: natural_key(x.bay))
     return dict(sorted(out.items(), key=lambda kv: natural_key(kv[0])))
@@ -136,6 +148,7 @@ def bays_json(bays: dict[str, list[Bay]]) -> dict:
     from services.site_planner import is_floor
 
     return {a: [{"bay": b.bay, "w": b.w or None, "d": b.d, "p": parity(b.bay),
+                 **({"c": b.col} if b.col else {}), **({"k": "-".join(f"{v:g}" for v in b.share)} if b.share else {}),
                  **({"f": 1} if b.struct is not None and is_floor(b.struct.kind) else {})} for b in bs]
             for a, bs in bays.items()}
 
@@ -183,7 +196,7 @@ def auto_layout(bays: dict[str, list[Bay]], mode: str = "aisle", aisle_w: float 
         return max([b.d for b in bs if b.d] or [DEFAULT_DEPTH])
 
     def length_of(bs):
-        return sum(b.w or DEFAULT_BAY_W for b in bs)
+        return bay_offsets(bs, DEFAULT_BAY_W)[1]
 
     pairs = []
     names = list(bays)
@@ -394,18 +407,18 @@ def build(data: dict, bays: dict[str, list[Bay]], with_net: bool = False) -> Geo
     info = []
     for ri, r in enumerate(rows):
         bs = row_bays(r, bays)
-        cur = 0.0
-        for b in bs:
+        offs, cur = bay_offsets(bs, r["bay_w"])  # as colunas ficam por fora da frente útil de cada estante
+        for b, at in zip(bs, offs):
             w = b.w or r["bay_w"]
             # profundidade da estrutura cadastrada (alinhada à face do corredor); sem estrutura, a da fileira
             bd = min(b.d, r["depth"]) if b.d else r["depth"]
             off = (r["depth"] - bd) if r["face"] == "+" else 0.0
             if r["orient"] == "h":
-                x, y, ww, dd = r["x"] + cur, r["y"] + off, w, bd
+                x, y, ww, dd = r["x"] + at, r["y"] + off, w, bd
                 along = x + w / 2
                 gx, gy = along, (r["y"] + r["depth"] if r["face"] == "+" else r["y"])
             else:
-                x, y, ww, dd = r["x"] + off, r["y"] + cur, bd, w
+                x, y, ww, dd = r["x"] + off, r["y"] + at, bd, w
                 along = y + w / 2
                 gx, gy = (r["x"] + r["depth"] if r["face"] == "+" else r["x"]), along
             key = (b.aisle, b.bay)
@@ -413,7 +426,6 @@ def build(data: dict, bays: dict[str, list[Bay]], with_net: bool = False) -> Geo
                 g.dup.append(f"{b.aisle}-{b.bay}")
             else:
                 g.placed[key] = PlacedBay(b, ri, x, y, ww, dd, along, gx, gy)
-            cur += w
         length = cur or r["bay_w"]
         rw, rd = (length, r["depth"]) if r["orient"] == "h" else (r["depth"], length)
         g.row_rects.append((r["x"], r["y"], rw, rd, ri))
@@ -826,13 +838,14 @@ def shelf_info(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict
     return {"levels": levels, "by_id": by_id}
 
 
-def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> dict:
+def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam: Optional[float] = None) -> dict:
     """Níveis de uma estante, de baixo para cima: os da estrutura (1..N), os dos endereços e os cadastrados
     (inclusive reservados e dedicados), sem repetir os equivalentes. O 1º nível começa na altura `base` (a da
     estante ou, sem ela, a da estrutura; 0 = no piso). Cada nível com a base (z) e a altura: o vão cadastrado no nível
-    ou, sem ele, o vão da estrutura para aquele nível (vão por nível) ou a altura acima do 1º nível ÷ níveis (50 cm
-    sem estrutura); a sobra da altura da estrutura (altura − 1º nível − soma dos vãos) vira a espessura das
-    longarinas. Zona de ouro da pega: o meio do nível dentro da faixa da estrutura.
+    ou, sem ele, o vão útil da estrutura para aquele nível (50 cm sem estrutura; níveis além dos da estrutura: a
+    altura acima do 1º nível ÷ níveis). Entre um nível e o de cima, a espessura do nível (`beam`: a do tipo de
+    estrutura ou a do desenho 3D, structure_kinds.level_beam) ou, sem ela, a sobra da altura da estrutura (altura −
+    1º nível − soma dos vãos) repartida. Zona de ouro da pega: o meio do nível dentro da faixa da estrutura.
     {"levels": [{"n", "code", "z", "h", "gold"}], "index": {level_id: n}, "h": altura total}."""
     ids: dict = {}
     for c in [c for c in codes if c] + list(shelf):
@@ -874,17 +887,16 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> d
     if st is not None:
         H = float(st.height)
         pitch = max(1.0, H - base) / max(1, st.levels)
-        if st.level_heights:  # vão por nível da estrutura (de baixo para cima) para os níveis sem vão cadastrado
-            sv = st.vaos()
-            for i, (k, _c) in enumerate(order):
-                if not vao.get(k) and i < len(sv):
-                    vao[k] = sv[i]
+        sv = st.vaos()  # vão útil da estrutura (por nível, de baixo para cima) para os níveis sem vão cadastrado
+        for i, (k, _c) in enumerate(order):
+            if not vao.get(k) and i < len(sv):
+                vao[k] = sv[i]
     else:
         pitch = DEFAULT_PITCH
         H = pitch * n
-    beam = 0.0
+    gap = 0.0  # espessura do nível
     if st is not None and all(vao.get(k) for k, _c in order):
-        beam = max(0.0, (H - base - sum(vao[k] for k, _c in order)) / n)
+        gap = beam if beam is not None else max(0.0, (H - base - sum(vao[k] for k, _c in order)) / n)
     gold = [float(st.golden_from), float(st.golden_to)] if st is not None and st.golden_from is not None \
         and st.golden_to is not None else None
     out, index, acc = [], {}, base
@@ -893,7 +905,7 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> d
         mid = acc + h / 2
         out.append({"n": i, "code": c, "z": acc, "h": h, "gold": bool(gold) and gold[0] <= mid <= gold[1]})
         index[k] = i
-        acc += h + (beam if vao.get(k) else 0.0)
+        acc += h + (gap if vao.get(k) else 0.0)
     return {"levels": out, "index": index, "h": max(H, acc), "has_gold": bool(gold)}
 
 
@@ -939,6 +951,9 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
 
     structs: dict[int, dict] = {}
     out_mods, out_bins, mod_idx = [], [], {}
+    from services.structure_kinds import level_beam
+
+    beams: dict = {}  # espessura do nível de cada estrutura
     fills_by_type: dict[int, list] = {}
     from services.app_settings import canon
 
@@ -965,7 +980,10 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 structs[0] = {"id": 0, "code": _("Sem estrutura"), "name": _("Estante sem estrutura cadastrada"), "qty": 0,
                               "color": "#8a96a0", "golden": None, "golden_levels": []}
         structs[sid]["qty"] += 1
-        lv = level_stack(st, [r.level for r in rows_here], sh["levels"].get(ckey, {}), b.base)
+        if st is not None and st.id not in beams:
+            beams[st.id] = level_beam(db, st)
+        lv = level_stack(st, [r.level for r in rows_here], sh["levels"].get(ckey, {}), b.base,
+                         beams.get(st.id) if st is not None else None)
         if structs[sid]["golden"]:
             structs[sid]["golden_levels"] = sorted({*structs[sid]["golden_levels"],
                                                     *[x["n"] for x in lv["levels"] if x["gold"]]})
@@ -1104,11 +1122,14 @@ def from_plan(plan) -> dict:
         ms.sort(key=lambda m: m.x0)
         chunk = [ms[0]]
         for m in ms[1:] + [None]:
-            if m is not None and abs(m.x0 - (chunk[-1].x0 + chunk[-1].struct.width)) < 1.0:
+            if m is not None and abs(m.x0 - (chunk[-1].x0 + chunk[-1].struct.width)
+                                     - col_gap(chunk[-1].struct, m.struct)) < 1.0:
                 chunk.append(m)
                 continue
             zn, r = chunk[0].zone, chunk[0].row
-            x0, x1 = chunk[0].x0, chunk[-1].x0 + chunk[-1].struct.width
+            # a fileira começa na coluna do 1º módulo (build põe as colunas de novo, pelas estruturas)
+            x0 = chunk[0].x0 - chunk[0].struct.col
+            x1 = chunk[-1].x0 + chunk[-1].struct.width + chunk[-1].struct.col
             X, Y, _w, _d = zn.to_global(x0, r.y, x1 - x0, r.depth)
             add(X, Y, _w, _d, "v" if zn.rot else "h", "+" if r.side == "L" else "-", r.depth,
                 chunk[0].struct.width, chunk[0].aisle, [c.bay for c in chunk])
@@ -1117,13 +1138,15 @@ def from_plan(plan) -> dict:
         ms.sort(key=lambda m: m.y0 or 0.0)
         chunk = [ms[0]]
         for m in ms[1:] + [None]:  # cabeceiras encostadas umas nas outras = uma fileira
-            if m is not None and abs((m.y0 or 0.0) - ((chunk[-1].y0 or 0.0) + chunk[-1].struct.width)) < 1.0:
+            if m is not None and abs((m.y0 or 0.0) - ((chunk[-1].y0 or 0.0) + chunk[-1].struct.width)
+                                     - col_gap(chunk[-1].struct, m.struct)) < 1.0:
                 chunk.append(m)
                 continue
             zn, m0 = chunk[0].zone, chunk[0]
             seg = zn.segments[m0.segment] if m0.segment < len(zn.segments) else (zn.x_start, zn.x_end)
-            width = sum(c.struct.width for c in chunk)
-            X, Y, _w, _d = zn.to_global(m0.x0, m0.y0 or 0.0, m0.struct.depth, width)
+            y0 = (m0.y0 or 0.0) - m0.struct.col
+            width = (chunk[-1].y0 or 0.0) + chunk[-1].struct.width + chunk[-1].struct.col - y0
+            X, Y, _w, _d = zn.to_global(m0.x0, y0, m0.struct.depth, width)
             add(X, Y, _w, _d, "h" if zn.rot else "v", "-" if m0.x0 <= seg[0] + 1.0 else "+", m0.struct.depth,
                 m0.struct.width, m0.aisle, [c.bay for c in chunk])
             chunk = [m] if m is not None else []
@@ -1169,6 +1192,9 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
     for _i, a, bay, lv, _g in rows:
         codes.setdefault((canon(a), canon(bay)), []).append(lv)
     stacks: dict[tuple, dict] = {}
+    from services.structure_kinds import level_beam
+
+    beams: dict = {}
     bins: dict[int, list] = {}
     ids = [r[0] for r in rows_q]
     for i in range(0, len(ids), 900):
@@ -1187,7 +1213,9 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
             out[lid] = None
             continue
         if k not in stacks:
-            stacks[k] = level_stack(st, codes.get(k, []), sh["levels"].get(k, {}), base_of.get(k))
+            if st.id not in beams:
+                beams[st.id] = level_beam(db, st)
+            stacks[k] = level_stack(st, codes.get(k, []), sh["levels"].get(k, {}), base_of.get(k), beams[st.id])
         stk = stacks[k]
         gold_of = {x["n"]: x["gold"] for x in stk["levels"]}
         yes = no = 0

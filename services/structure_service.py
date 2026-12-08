@@ -168,6 +168,8 @@ def bay_neighbors(db: Session, branch_id: int, warehouse_id: Optional[int], geo=
         except Exception:  # noqa: BLE001  (planta inválida: estima pela numeração)
             geo = None
     if geo is not None and geo.placed:
+        from services.site_planner import col_gap
+
         rows = geo.data.get("rows") or []
         by_row: dict[int, list] = defaultdict(list)
         for key, pb in geo.placed.items():
@@ -178,7 +180,9 @@ def bay_neighbors(db: Session, branch_id: int, warehouse_id: Optional[int], geo=
             ln = (lambda pb: pb.d) if vert else (lambda pb: pb.w)  # comprimento ao longo da fileira
             lst.sort(key=lambda kp: kp[1].along)
             for (k1, p1), (k2, p2) in zip(lst, lst[1:]):
-                if abs((p2.along - p1.along) - (ln(p1) + ln(p2)) / 2) < 1.0:  # encostadas (sem vão entre elas)
+                gap = (p2.along - p1.along) - (ln(p1) + ln(p2)) / 2
+                # encostadas: entre elas só as colunas (por fora da frente útil; a compartilhada ou as duas)
+                if -1.0 < gap < col_gap(p1.bay, p2.bay) + 1.0:
                     out.append((k1, k2))
         return out, "plan"
     keys = sorted({(a, b) for a, b in db.execute(_scope(select(BayStructure.aisle, BayStructure.bay), BayStructure,

@@ -228,8 +228,10 @@ def add_passages(data: dict, g, orient: str, cuts: list[float], gap: float = PAS
         if not parts:
             out_rows.append(r)
             continue
-        starts = [p.x if orient == "h" else p.y for p in parts]
-        ends = [st + (p.w if orient == "h" else p.d) for st, p in zip(starts, parts)]
+        # cada estante com as suas colunas (por fora da frente útil; a compartilhada fica nas duas)
+        starts = [(p.x if orient == "h" else p.y) - p.bay.col for p in parts]
+        ends = [st + (p.w if orient == "h" else p.d) + 2 * p.bay.col for st, p in zip(starts, parts)]
+        orig = list(starts)
         for k, cut in enumerate(sorted(cuts)):
             c = cut + k * gap  # posição da passagem já com as anteriores abertas
             idx = next((i for i, e in enumerate(ends) if e > c + 1e-6), None)
@@ -241,11 +243,11 @@ def add_passages(data: dict, g, orient: str, cuts: list[float], gap: float = PAS
                 ends[i] += sh
         for i, p in enumerate(parts):  # estante com posição fixa não anda
             k_ = (p.bay.aisle, p.bay.bay)
-            if fixed and k_ in fixed and abs(starts[i] - (p.x if orient == "h" else p.y)) > 1e-6:
+            if fixed and k_ in fixed and abs(starts[i] - orig[i]) > 1e-6:
                 why = f" ({fixed[k_]})" if fixed[k_] else ""
                 return None, _("não cabe: a estante fixa {bay} teria de andar{why}", bay=f"{k_[0]}-{k_[1]}", why=why)
         breaks = [0] + [i for i in range(1, len(parts)) if starts[i] > ends[i - 1] + 1e-6] + [len(parts)]
-        if len(breaks) == 2 and abs(starts[0] - (parts[0].x if orient == "h" else parts[0].y)) < 1e-6:
+        if len(breaks) == 2 and abs(starts[0] - orig[0]) < 1e-6:
             out_rows.append(r)  # a fileira não cruza nenhuma passagem
             continue
         for j in range(len(breaks) - 1):
@@ -614,7 +616,8 @@ def rotate_block(data: dict, g, members: list[int], aisle: float, fixed: Optiona
     seq = []
     for ri in members:
         for p in _row_parts(g, ri):
-            seq.append((p.bay, p.bay.w or rows[ri]["bay_w"], rows[ri]["bay_w"]))
+            # com as duas colunas (a compartilhada sobra: a fileira montada fica um pouco mais curta)
+            seq.append((p.bay, (p.bay.w or rows[ri]["bay_w"]) + 2 * p.bay.col, rows[ri]["bay_w"]))
     equips = [rows[ri].get("equip") for ri in members if rows[ri].get("equip")]
     equip = max(set(equips), key=equips.count) if equips else None
     ref = data["ref"]

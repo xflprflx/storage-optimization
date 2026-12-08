@@ -208,7 +208,8 @@ def edit_structure(sid: int, request: Request, db: Session = Depends(get_db)):
     from services.structure_kinds import beam_of
 
     data["level_z"] = [f"{z:g}" for z in level_bases(float(st.first_level_cm or 0), st.vaos(), beam_of(db, st))]
-    return render(request, "structures/form.html", item=st, data=data, errors={}, kinds=_kinds(db))
+    return render(request, "structures/form.html", item=st, data=data, errors={}, kinds=_kinds(db),
+                  affected=_affected(db, st.id))
 
 
 @router.post("/{sid}/edit")
@@ -218,19 +219,43 @@ def update_structure(sid: int, request: Request, form: FormData = Depends(form_d
         return redirect("/structures", _("Estrutura não encontrada."), "danger")
     errors, data = _validate(db, form, sid)
     if errors:
-        return render(request, "structures/form.html", status_code=422, item=st, data=data, errors=errors, kinds=_kinds(db))
+        return render(request, "structures/form.html", status_code=422, item=st, data=data, errors=errors,
+                      kinds=_kinds(db), affected=_affected(db, st.id))
+    old_vaos, old_depth = st.vaos(), float(st.depth)
     for k, v in data.items():
         if k != "level_z":  # só no formulário: vira o 1º nível + os vãos
             setattr(st, k, v)
     db.flush()
-    from services.structure_service import recalc_capacities
+    from services.structure_service import recalc_capacities, sync_structure
 
-    n = recalc_capacities(db, structure_ids=[st.id])  # medidas novas: a capacidade das estantes acompanha
+    # medidas novas: os níveis das estantes com este modelo acompanham (planta, 3D e capacidade)
+    s = sync_structure(db, st, old_vaos, old_depth)
+    n = s["caps"] + recalc_capacities(db, structure_ids=[st.id])
     db.commit()
     msg = _("Modelo {code} atualizado.", code=st.code)
+    if s["bays"]:
+        if s["updated"] or s["created"] or s["removed"]:
+            msg += " " + _("{bays} módulo(s) com este modelo atualizados na planta e no 3D: {updated} nível(is) com o vão novo, {created} criado(s), {removed} removido(s).",
+                           bays=s["bays"], updated=s["updated"], created=s["created"], removed=s["removed"])
+        else:
+            msg += " " + _("{n} módulo(s) com este modelo atualizados na planta e no 3D.", n=s["bays"])
+        if s["kept"]:
+            msg += " " + _("{n} nível(is) com vão próprio (ex.: recomposição) mantido(s).", n=s["kept"])
+        if s.get("rows"):
+            msg += " " + _("{n} fileira(s) da planta acompanharam a profundidade nova.", n=s["rows"])
+        if s.get("rows_short"):
+            msg += " " + _("{n} fileira(s) da planta estão mais rasas que a estrutura: ajuste a profundidade delas na planta.", n=s["rows_short"])
+        if s["extra"]:
+            msg += " " + _("{n} nível(is) acima dos níveis do modelo ficaram por ter endereços ou bins.", n=s["extra"])
     if n:
         msg += " " + _("Capacidade dos níveis recalculada nas estantes com este modelo ({n} alteração(ões)).", n=n)
     return redirect("/structures", msg)
+
+
+def _affected(db: Session, sid: int) -> list[dict]:
+    from services.structure_service import affected_bays
+
+    return affected_bays(db, [sid])
 
 
 @router.post("/{sid}/delete")

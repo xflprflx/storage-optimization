@@ -85,3 +85,114 @@ def test_kind_column_width_drives_plan_and_3d(db):
         db.delete(st)
         db.delete(db.get(StructureKind, k.id))
         db.commit()
+
+
+def test_editing_the_model_updates_existing_bays_in_the_3d(client, db):
+    """Alterar o modelo de estrutura atualiza as estantes que já o usam (níveis, vãos e 3D), sem reaplicar; o
+    formulário avisa quais módulos mudam. Vão próprio (recomposição) e níveis com endereços ficam."""
+    from models import Branch, ShelfLevel, StorageLocation, StructureKind, StructureType
+    from services.appearance import enrich
+    from services.branch_layout import auto_layout, build, clean, layout_3d, scope_bays
+    from services.structure_service import apply_structure
+
+    br = Branch(code="SYNC", name="SYNC")
+    db.add(br)
+    k = _kind(db, name="Estante SYNC")
+    st = StructureType(code="SYNC-E", name="E", kind=k.name, kind_id=k.id, width=Decimal(100), depth=Decimal(50),
+                       height=Decimal(200), levels=3, level_height=Decimal(40))
+    db.add(st)
+    db.flush()
+    for bay in ("01", "02"):
+        for lv in ("1", "2"):
+            db.add(StorageLocation(branch_id=br.id, warehouse_id=None, aisle="A", bay=bay, level=lv, position="1",
+                                   compartment="", address=f"A-{bay}-{lv}-1"))
+        db.flush()
+        apply_structure(db, [(br.id, None, "A", bay)], st)
+    db.query(ShelfLevel).filter_by(branch_id=br.id, bay="02", level="1").one().height_cm = Decimal(30)  # recomposto
+    db.commit()
+
+    def heights(bay):
+        db.expire_all()
+        return {sl.level: float(sl.height_cm) for sl in db.query(ShelfLevel).filter_by(branch_id=br.id, bay=bay)}
+
+    def mods():
+        bays = scope_bays(db, br.id, None)
+        g = build(clean(auto_layout(bays)), bays, with_net=True)
+        return {m["code"]: m for m in enrich(db, layout_3d(db, g, br.id, None))["modules"]}
+
+    try:
+        assert heights("01") == {"1": 40, "2": 40, "3": 40}
+        page = client.get(f"/structures/{st.id}/edit").text
+        assert 'id="affectedBays"' in page and "A-01, A-02" in page
+        assert "A-01, A-02" in client.get(f"/structure-kinds/{k.id}/edit").text
+        form = {"code": "SYNC-E", "name": "E", "kind_id": str(k.id), "width": "100", "depth": "50", "height": "200",
+                "levels": "4", "level_height": "35"}
+        r = client.post(f"/structures/{st.id}/edit", data=form, follow_redirects=False)
+        assert r.status_code == 303
+        assert heights("01") == {"1": 35, "2": 35, "3": 35, "4": 35}  # vão novo + o nível que faltava
+        assert heights("02") == {"1": 30, "2": 35, "3": 35, "4": 35}  # o vão próprio fica
+        m = mods()
+        assert [lv["z"] for lv in m["A-01"]["levels"]] == [0, 35, 70, 105]
+        # menos níveis: os vazios que a estrutura criou saem; os com endereços ficam
+        r = client.post(f"/structures/{st.id}/edit", data=dict(form, levels="1"), follow_redirects=False)
+        assert r.status_code == 303
+        assert heights("01") == {"1": 35, "2": 35}
+        assert len(mods()["A-01"]["levels"]) == 2
+    finally:
+        from models import BayStructure, LevelCapacity
+
+        ids = [sl.id for sl in db.query(ShelfLevel).filter_by(branch_id=br.id)]
+        db.query(LevelCapacity).filter(LevelCapacity.shelf_level_id.in_(ids)).delete(synchronize_session=False)
+        db.query(ShelfLevel).filter_by(branch_id=br.id).delete()
+        db.query(BayStructure).filter_by(branch_id=br.id).delete()
+        db.query(StorageLocation).filter_by(branch_id=br.id).delete()
+        db.delete(db.get(StructureType, st.id))
+        db.delete(db.get(StructureKind, k.id))
+        db.delete(db.get(Branch, br.id))
+        db.commit()
+
+
+def test_deeper_model_widens_the_rows_drawn_with_it(client, db):
+    """Profundidade nova do modelo: a fileira da planta desenhada com a profundidade antiga acompanha (o 3D mostra o
+    módulo inteiro)."""
+    from models import BayStructure, Branch, BranchLayout, StorageLocation, StructureKind, StructureType
+    from services.branch_layout import auto_layout, build, clean, get_layout, layout_3d, scope_bays
+    from services.structure_service import apply_structure, sync_structure
+
+    br = Branch(code="SYNC2", name="SYNC2")
+    db.add(br)
+    k = _kind(db, name="Estante SYNC2")
+    st = StructureType(code="SYNC2-E", name="E", kind=k.name, kind_id=k.id, width=Decimal(100), depth=Decimal(50),
+                       height=Decimal(200), levels=2, level_height=Decimal(40))
+    db.add(st)
+    db.flush()
+    db.add(StorageLocation(branch_id=br.id, warehouse_id=None, aisle="A", bay="01", level="1", position="1",
+                           compartment="", address="A-01-1-1"))
+    db.flush()
+    apply_structure(db, [(br.id, None, "A", "01")], st)
+    db.add(BranchLayout(branch_id=br.id, warehouse_id=None, data=clean(auto_layout(scope_bays(db, br.id, None)))))
+    db.commit()
+    try:
+        assert [r["depth"] for r in get_layout(db, br.id, None).data["rows"]] == [50]
+        st.depth = Decimal(70)
+        db.flush()
+        s = sync_structure(db, st, st.vaos(), 50)
+        db.commit()
+        assert s["rows"] == 1
+        lay = get_layout(db, br.id, None)
+        assert [r["depth"] for r in lay.data["rows"]] == [70]
+        bays = scope_bays(db, br.id, None)
+        m = layout_3d(db, build(lay.data, bays, with_net=True), br.id, None)["modules"][0]
+        assert m["d"] == 70 or m["w"] == 70
+    finally:
+        from models import LevelCapacity, ShelfLevel
+
+        db.rollback()
+        ids = [sl.id for sl in db.query(ShelfLevel).filter_by(branch_id=br.id)]
+        db.query(LevelCapacity).filter(LevelCapacity.shelf_level_id.in_(ids)).delete(synchronize_session=False)
+        for M in (ShelfLevel, BayStructure, StorageLocation, BranchLayout):
+            db.query(M).filter_by(branch_id=br.id).delete()
+        db.delete(db.get(StructureType, st.id))
+        db.delete(db.get(StructureKind, k.id))
+        db.delete(db.get(Branch, br.id))
+        db.commit()

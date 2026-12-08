@@ -305,6 +305,7 @@ def import_structures(db: Session, path: Path, mapping: dict, opts: MasterOption
     by_code = {s.code: s for s in db.scalars(select(StructureType))}
     labels = {k: v[0] for k, v in STRUCT_FIELDS.items()}
     touched: set[int] = set()
+    synced: list = []  # estruturas alteradas: (estrutura, vãos antigos, profundidade antiga)
 
     def handle(line, row):
         code = normalize_code(get_cell(row, mapping.get("code")))
@@ -350,11 +351,16 @@ def import_structures(db: Session, path: Path, mapping: dict, opts: MasterOption
         heights = hs if hs is not None else (st.level_heights if st is not None else None) or []
         vh = cur("level_height")
         if levels and vh and height:
+            from services.site_planner import level_top
+
             vs = [heights[i] if i < len(heights) else float(vh) for i in range(levels)]
             base = float(cur("first_level_cm") or 0)
-            if base + sum(vs) > float(height) + 1e-6:
-                raise ValueError(_("1º nível + vãos (= {v} cm) passam da altura total ({height} cm).",
-                                   v=f"{base + sum(vs):g}", height=f"{float(height):g}"))
+            kk = db.scalar(select(StructureKind).where(func.lower(StructureKind.name) == (kind or (st.kind if st is not None else "") or "").strip().lower()))
+            beam = float(kk.beam_cm) if kk is not None and kk.beam_cm else 0.0
+            top = level_top(base, vs, beam)
+            if top > float(height) + 1e-6:
+                raise ValueError(_("1º nível + vãos + espessuras dos níveis (= {v} cm) passam da altura total ({height} cm).",
+                                   v=f"{top:g}", height=f"{float(height):g}"))
         if new:
             st = StructureType(code=code, name=name or code, kind=kind, notes="",
                                **{k: v for k, v in vals.items() if v is not None}, level_heights=hs)
@@ -363,6 +369,7 @@ def import_structures(db: Session, path: Path, mapping: dict, opts: MasterOption
             res.inc(N_("Estruturas criadas"))
         else:
             changed = False
+            old_vaos, old_depth = st.vaos(), float(st.depth)
             for k, v in [*vals.items(), ("name", name or None)]:
                 if v is not None and getattr(st, k) != v:
                     setattr(st, k, v)
@@ -373,12 +380,21 @@ def import_structures(db: Session, path: Path, mapping: dict, opts: MasterOption
                 st.kind, changed = kind, True
             if changed:
                 res.inc(N_("Estruturas atualizadas"))
+                synced.append((st, old_vaos, old_depth))
         if kind or new:
             attach_kind(db, st)  # o tipo é ligado pelo nome (tipo novo é criado)
         db.flush()
         touched.add(st.id)
 
     _run(db, path, opts, res, handle)
+    if synced:
+        from services.structure_service import sync_structure
+
+        nb = 0
+        for st, ov, od in synced:  # as estantes que já usam a estrutura acompanham as medidas novas (planta e 3D)
+            nb += sync_structure(db, st, ov, od)["bays"]
+        if nb:
+            res.notes.append(_("{n} módulo(s) com as estruturas alteradas atualizados na planta e no 3D.", n=nb))
     if touched:
         n = recalc_capacities(db, structure_ids=touched)  # medidas novas: a capacidade das estantes acompanha
         if n:

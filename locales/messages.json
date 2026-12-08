@@ -842,9 +842,9 @@
   ],
   "js": true
  },
- "1º nível + vãos (= {v} cm) passam da altura total ({height} cm).": {
+ "1º nível + vãos + espessuras dos níveis (= {v} cm) passam da altura total ({height} cm).": {
   "src": [
-   "services/structure_importer.py:356"
+   "services/structure_importer.py:362"
   ]
  },
  "1º nível a {base} cm + {what} ({sum} cm) + {n} × espessura do nível {beam} cm = {v} cm: passa da altura total ({height} cm) em {over} cm. Confira as medidas na estrutura montada.": {
@@ -860,7 +860,7 @@
  },
  "1º nível {base} + vãos {sum} + {n} × espessura {beam} = topo do último nível a {top}": {
   "src": [
-   "templates/structures/form.html:187"
+   "templates/structures/form.html:188"
   ],
   "js": true
  },
@@ -1018,7 +1018,7 @@
  },
  "75 a 150 cm do piso": {
   "src": [
-   "templates/structures/form.html:107"
+   "templates/structures/form.html:108"
   ]
  },
  "8. Histórico de pedidos (saídas)": {
@@ -1290,7 +1290,7 @@
  },
  "<b>Módulos vizinhos compartilham a lateral</b> (colunas / quadro de montantes)": {
   "src": [
-   "templates/structure_kinds/form.html:27"
+   "templates/structure_kinds/form.html:28"
   ],
   "html": true
  },
@@ -1332,7 +1332,7 @@
  },
  "<b>Paletes no piso</b> (blocado): sem montantes nem longarinas — os níveis são camadas de paletes empilhados": {
   "src": [
-   "templates/structure_kinds/form.html:23"
+   "templates/structure_kinds/form.html:24"
   ],
   "html": true
  },
@@ -1537,7 +1537,7 @@
  },
  "<span class=\"badge text-bg-warning\">Zona de ouro</span> nível(is) {golden}": {
   "src": [
-   "templates/structures/form.html:250"
+   "templates/structures/form.html:251"
   ],
   "js": true
  },
@@ -1744,7 +1744,7 @@
  },
  "A capacidade dos níveis das estantes com a estrutura é recalculada pelas medidas novas.": {
   "src": [
-   "services/structure_importer.py:530"
+   "services/structure_importer.py:546"
   ],
   "lazy": true
  },
@@ -2284,7 +2284,7 @@
  "Abertura máxima": {
   "src": [
    "services/field_help.py:559",
-   "templates/structure_kinds/form.html:50"
+   "templates/structure_kinds/form.html:51"
   ],
   "help": true
  },
@@ -2417,7 +2417,7 @@
  },
  "Adicionar peça": {
   "src": [
-   "templates/structure_kinds/form.html:79"
+   "templates/structure_kinds/form.html:80"
   ]
  },
  "Adicionar setor": {
@@ -2670,7 +2670,7 @@
  },
  "Altura da longarina ou da prateleira: o que fica entre o vão útil de um nível e a base do de cima, na planta, no 3D e na recomposição. Vazio = 0 (os níveis encostados). Nada é repartido: o que sobrar da altura fica acima do último nível.": {
   "src": [
-   "templates/structure_kinds/form.html:93"
+   "templates/structure_kinds/form.html:94"
   ]
  },
  "Altura da longarina ou da prateleira: o que fica entre o vão útil de um nível e a base do de cima, na planta, no 3D e na recomposição. Vazio = 0 (os níveis encostados). Nada é repartido: o que sobrar da altura fica acima do último nível. Não dá para salvar uma espessura que faça alguma estrutura do tipo passar da altura total.": {
@@ -2855,7 +2855,7 @@
  },
  "Altura total *": {
   "src": [
-   "templates/structures/form.html:41"
+   "templates/structures/form.html:42"
   ]
  },
  "Altura total ajustada para {h} cm (1º nível + vãos).": {
@@ -3016,6 +3016,11 @@
    "services/field_help.py:159"
   ],
   "help": true
+ },
+ "Ao salvar, {n} módulo(s) que usam este cadastro mudam na planta e no 3D:": {
+  "src": [
+   "templates/_affected.html:4"
+  ]
  },
  "Ao sincronizar, os níveis que ficarem sem endereço também saem.": {
   "src": [
@@ -3204,7 +3209,7 @@
  },
  "Aplicar grava o vão de cada nível e a capacidade passa a ser calculada pelas medidas (com a folga acima da bin informada; vazio = 5 cm). Os limites manuais ficam, a não ser com Remover limites manuais = sim.": {
   "src": [
-   "services/structure_importer.py:540"
+   "services/structure_importer.py:556"
   ],
   "lazy": true
  },
@@ -3497,7 +3502,7 @@
  "Armazém {w_code} não cadastrado": {
   "src": [
    "services/master_importer.py:550",
-   "services/structure_importer.py:435"
+   "services/structure_importer.py:451"
   ]
  },
  "Armazém(ns)": {
@@ -4186,7 +4191,7 @@
  },
  "Base do 1º nível a partir do piso (0 = no chão). Pode ser outra por estante, em Capacidade dos níveis.": {
   "src": [
-   "templates/structures/form.html:67"
+   "templates/structures/form.html:68"
   ]
  },
  "Base do 1º nível a partir do piso; 0 = no chão.": {
@@ -4927,7 +4932,7 @@
  },
  "Cada linha aplica uma estrutura às estantes: Corredor (obrigatório) e Estante aceitam valor, lista (01,03) ou faixa (01-04); vazio = todas. \"remover\" na coluna Estrutura tira a estrutura das estantes.": {
   "src": [
-   "services/structure_importer.py:538"
+   "services/structure_importer.py:554"
   ],
   "lazy": true
  },
@@ -4994,7 +4999,7 @@
  },
  "Cadastrar peça": {
   "src": [
-   "templates/structure_kinds/form.html:59"
+   "templates/structure_kinds/form.html:60"
   ]
  },
  "Cadastrar produtos que faltam": {
@@ -5463,12 +5468,12 @@
  },
  "Capacidade dos níveis recalculada nas estantes com estas estruturas ({n} alteração(ões)).": {
   "src": [
-   "services/structure_importer.py:385"
+   "services/structure_importer.py:401"
   ]
  },
  "Capacidade dos níveis recalculada nas estantes com este modelo ({n} alteração(ões)).": {
   "src": [
-   "routers/structures.py:232"
+   "routers/structures.py:251"
   ]
  },
  "Capacidade dos níveis, largura/altura máximas e \"remover bins de vazios\" não se aplicam ao pool: as bins não mudam de lugar nem de tipo.": {
@@ -5532,7 +5537,7 @@
  },
  "Carga máx. por nível (kg)": {
   "src": [
-   "templates/structures/form.html:84"
+   "templates/structures/form.html:85"
   ]
  },
  "Carga máxima por nível": {
@@ -6285,7 +6290,7 @@
  "Composição de peças": {
   "src": [
    "services/onboarding.py:90",
-   "templates/structure_kinds/form.html:58"
+   "templates/structure_kinds/form.html:59"
   ],
   "lazy": true
  },
@@ -6462,7 +6467,7 @@
  },
  "Condição: ambiente, refrigerado, congelado ou controlado. Porta: sem, de giro ou de correr; folhas 1 ou 2; dobradiça esquerda ou direita; abertura 90 ou 180°; tempo para abrir e fechar (s).": {
   "src": [
-   "services/structure_importer.py:515"
+   "services/structure_importer.py:531"
   ],
   "lazy": true
  },
@@ -6755,7 +6760,7 @@
  },
  "Cor da peça no 3D. Vazio = a cor do modelo (biblioteca ou código da IA). Ao colar o código da IA, as cores que ela identificou na foto entram aqui.": {
   "src": [
-   "templates/structure_kinds/form.html:63"
+   "templates/structure_kinds/form.html:64"
   ]
  },
  "Cor das bins": {
@@ -6774,7 +6779,7 @@
  "Cor no 3D": {
   "src": [
    "services/field_help.py:564",
-   "templates/structure_kinds/form.html:63"
+   "templates/structure_kinds/form.html:64"
   ],
   "help": true
  },
@@ -6829,7 +6834,7 @@
  "Corredor (ex.: A ou A,B ou A-C)": {
   "src": [
    "services/master_importer.py:102",
-   "services/structure_importer.py:396"
+   "services/structure_importer.py:412"
   ],
   "lazy": true
  },
@@ -6917,7 +6922,7 @@
   "src": [
    "services/master_importer.py:554",
    "services/master_importer.py:422",
-   "services/structure_importer.py:439"
+   "services/structure_importer.py:455"
   ]
  },
  "Corredor {aisle}": {
@@ -7152,7 +7157,7 @@
  },
  "Criar níveis que faltam (sim/não)": {
   "src": [
-   "services/structure_importer.py:401"
+   "services/structure_importer.py:417"
   ],
   "lazy": true
  },
@@ -7316,7 +7321,7 @@
    "services/site_import.py:321",
    "services/site_import.py:1239",
    "services/structure_importer.py:294",
-   "templates/structures/form.html:89"
+   "templates/structures/form.html:90"
   ],
   "help": true,
   "lazy": true
@@ -7411,7 +7416,7 @@
    "templates/branches/form.html:15",
    "templates/packaging_models/form.html:15",
    "templates/structure_kinds/piece_form.html:15",
-   "templates/structures/form.html:17",
+   "templates/structures/form.html:18",
    "templates/warehouses/form.html:15"
   ]
  },
@@ -7432,7 +7437,7 @@
    "services/master_importer.py:308",
    "services/master_importer.py:655",
    "services/structure_importer.py:79",
-   "services/structure_importer.py:314"
+   "services/structure_importer.py:315"
   ]
  },
  "Código da Filial": {
@@ -7613,7 +7618,7 @@
    "services/master_importer.py:306",
    "services/master_importer.py:653",
    "services/structure_importer.py:77",
-   "services/structure_importer.py:312"
+   "services/structure_importer.py:313"
   ]
  },
  "Código é obrigatório.": {
@@ -7700,7 +7705,7 @@
  "Da frente ao fundo do nível.": {
   "src": [
    "services/field_help.py:533",
-   "templates/structures/form.html:40"
+   "templates/structures/form.html:41"
   ],
   "help": true
  },
@@ -8452,7 +8457,7 @@
  },
  "Dimensões do módulo (cm)": {
   "src": [
-   "templates/structures/form.html:37"
+   "templates/structures/form.html:38"
   ]
  },
  "Dimensões físicas": {
@@ -8590,7 +8595,7 @@
  },
  "Distância entre os furos do montante (ex.: 5 cm). Os níveis só podem ficar em múltiplos dela. Vazio = qualquer altura.": {
   "src": [
-   "templates/structure_kinds/form.html:87"
+   "templates/structure_kinds/form.html:88"
   ]
  },
  "Distância entre os furos do montante, onde a longarina encaixa (ex.: 5 cm). Na recomposição, a base de cada nível fica num múltiplo dela. Vazio = qualquer altura.": {
@@ -8700,7 +8705,7 @@
  },
  "Dobradiça (vista de frente)": {
   "src": [
-   "templates/structure_kinds/form.html:48"
+   "templates/structure_kinds/form.html:49"
   ]
  },
  "Dobradiça à direita": {
@@ -10137,7 +10142,7 @@
  "Escolher a cor": {
   "src": [
    "services/field_help.py:565",
-   "templates/structure_kinds/form.html:72"
+   "templates/structure_kinds/form.html:73"
   ],
   "help": true
  },
@@ -10222,7 +10227,7 @@
  },
  "Espaço livre entre as colunas, onde ficam as bins lado a lado.": {
   "src": [
-   "templates/structures/form.html:39"
+   "templates/structures/form.html:40"
   ]
  },
  "Espaço livre exigido acima da bin no cálculo da capacidade dos níveis.": {
@@ -10308,7 +10313,7 @@
  "Espessura do nível (cm)": {
   "src": [
    "services/structure_importer.py:130",
-   "templates/structure_kinds/form.html:90",
+   "templates/structure_kinds/form.html:91",
    "templates/structure_kinds/list.html:28"
   ],
   "lazy": true
@@ -10398,7 +10403,7 @@
  "Estante (vazio = todas; 01-04)": {
   "src": [
    "services/master_importer.py:103",
-   "services/structure_importer.py:397"
+   "services/structure_importer.py:413"
   ],
   "lazy": true
  },
@@ -10511,14 +10516,14 @@
  },
  "Estantes com estrutura": {
   "src": [
-   "services/structure_importer.py:476",
-   "services/structure_importer.py:415"
+   "services/structure_importer.py:492",
+   "services/structure_importer.py:431"
   ],
   "lazy": true
  },
  "Estantes com trava alterada": {
   "src": [
-   "services/structure_importer.py:461"
+   "services/structure_importer.py:477"
   ],
   "lazy": true
  },
@@ -10547,8 +10552,8 @@
  },
  "Estantes sem estrutura": {
   "src": [
-   "services/structure_importer.py:415",
-   "services/structure_importer.py:465"
+   "services/structure_importer.py:431",
+   "services/structure_importer.py:481"
   ],
   "lazy": true
  },
@@ -10632,7 +10637,7 @@
  },
  "Estrutura (código; \"remover\" tira a estrutura)": {
   "src": [
-   "services/structure_importer.py:398"
+   "services/structure_importer.py:414"
   ],
   "lazy": true
  },
@@ -10656,25 +10661,25 @@
  },
  "Estrutura nova: código, tipo, frente, profundidade, altura (cm), nº de níveis e vão útil. Existentes são atualizadas só nos campos preenchidos.": {
   "src": [
-   "services/structure_importer.py:527"
+   "services/structure_importer.py:543"
   ],
   "lazy": true
  },
  "Estrutura nova: informe o tipo de estrutura.": {
   "src": [
-   "services/structure_importer.py:337"
+   "services/structure_importer.py:338"
   ]
  },
  "Estrutura nova: informe {v}.": {
   "src": [
-   "services/structure_importer.py:335"
+   "services/structure_importer.py:336"
   ]
  },
  "Estrutura não encontrada.": {
   "src": [
    "routers/structures.py:204",
-   "routers/structures.py:218",
-   "routers/structures.py:240"
+   "routers/structures.py:219",
+   "routers/structures.py:265"
   ]
  },
  "Estrutura sobe para acomodar a bin (vão): ": {
@@ -10686,7 +10691,9 @@
   "src": [
    "services/recompose.py:581",
    "services/site_service.py:1046",
-   "services/structure_service.py:269"
+   "services/structure_service.py:269",
+   "services/structure_service.py:350",
+   "services/structure_service.py:359"
   ]
  },
  "Estrutura {code} ({height} cm) é mais alta que o pé-direito útil ({v} cm): descartada.": {
@@ -10696,7 +10703,7 @@
  },
  "Estrutura {code} não cadastrada": {
   "src": [
-   "services/structure_importer.py:469"
+   "services/structure_importer.py:485"
   ]
  },
  "Estrutura: o mínimo é maior que o máximo.": {
@@ -10718,7 +10725,7 @@
  "Estruturas atualizadas": {
   "src": [
    "services/structure_importer.py:304",
-   "services/structure_importer.py:375"
+   "services/structure_importer.py:382"
   ],
   "lazy": true
  },
@@ -10730,7 +10737,7 @@
  "Estruturas criadas": {
   "src": [
    "services/structure_importer.py:304",
-   "services/structure_importer.py:363"
+   "services/structure_importer.py:369"
   ],
   "lazy": true
  },
@@ -10914,7 +10921,7 @@
  },
  "Ex.: EST-100": {
   "src": [
-   "templates/structures/form.html:18"
+   "templates/structures/form.html:19"
   ]
  },
  "Ex.: Eletrônico": {
@@ -10924,7 +10931,7 @@
  },
  "Ex.: Estante leve 100 × 60, 5 níveis": {
   "src": [
-   "templates/structures/form.html:23"
+   "templates/structures/form.html:24"
   ]
  },
  "Ex.: Filial Campinas — galpão 2.000 m²": {
@@ -10944,7 +10951,7 @@
  },
  "Ex.: Porta-palete seletivo": {
   "src": [
-   "templates/structure_kinds/form.html:17"
+   "templates/structure_kinds/form.html:18"
   ]
  },
  "Ex.: Porta-palete, Estante de aço ou Câmara refrigerada. É o que você escolhe no cadastro de cada estrutura.": {
@@ -11039,7 +11046,7 @@
  },
  "Exclui as peças que não estão no arquivo. Peça que está na composição de algum tipo de estrutura é mantida.": {
   "src": [
-   "services/structure_importer.py:501"
+   "services/structure_importer.py:517"
   ],
   "lazy": true
  },
@@ -11422,7 +11429,7 @@
  },
  "Faixa de altura mais fácil de pegar (entre a cintura e o ombro, tipicamente 75–150 cm a partir do piso). Arraste no desenho para marcar, puxe as bordas para ajustar ou arraste a faixa para mover (de 5 em 5 cm). Os níveis cuja altura de pega (meio do vão) cai na faixa ficam marcados como zona de ouro no plano e no 3D.": {
   "src": [
-   "templates/structures/form.html:97"
+   "templates/structures/form.html:98"
   ]
  },
  "Faixa junto às docas/expedição que fica sem estruturas.": {
@@ -11864,7 +11871,7 @@
  },
  "Filiais, armazéns, endereços e estruturas precisam existir (importe os endereços e as estruturas antes).": {
   "src": [
-   "services/structure_importer.py:542"
+   "services/structure_importer.py:558"
   ],
   "lazy": true
  },
@@ -12026,13 +12033,13 @@
   "src": [
    "services/master_importer.py:446",
    "services/master_importer.py:543",
-   "services/structure_importer.py:429"
+   "services/structure_importer.py:445"
   ]
  },
  "Filial {b_code} não cadastrada": {
   "src": [
    "services/master_importer.py:545",
-   "services/structure_importer.py:431"
+   "services/structure_importer.py:447"
   ]
  },
  "Filial {code} - {name} · {filename}": {
@@ -12212,7 +12219,7 @@
  },
  "Fim (cm do piso)": {
   "src": [
-   "templates/structures/form.html:103"
+   "templates/structures/form.html:104"
   ]
  },
  "Finalizar": {
@@ -12261,7 +12268,7 @@
    "services/field_help.py:196",
    "services/field_help.py:271",
    "services/field_help.py:500",
-   "services/structure_importer.py:399",
+   "services/structure_importer.py:415",
    "templates/layout/index.html:776",
    "templates/site/project.html:364"
   ],
@@ -12316,7 +12323,7 @@
  "Folhas": {
   "src": [
    "services/field_help.py:557",
-   "templates/structure_kinds/form.html:46"
+   "templates/structure_kinds/form.html:47"
   ],
   "help": true
  },
@@ -12406,7 +12413,7 @@
  "Foram informados {len} vãos para {levels} níveis.": {
   "src": [
    "routers/structures.py:95",
-   "services/structure_importer.py:344"
+   "services/structure_importer.py:345"
   ]
  },
  "Formato '{v}' não suportado. Use CSV, TXT ou XLSX (arquivos .xls antigos devem ser salvos como .xlsx).": {
@@ -12435,7 +12442,7 @@
  },
  "Fornecedor, modelo, prazo…": {
   "src": [
-   "templates/structures/form.html:119"
+   "templates/structures/form.html:120"
   ]
  },
  "Força": {
@@ -12497,7 +12504,7 @@
  },
  "Frente (largura útil) *": {
   "src": [
-   "templates/structures/form.html:39"
+   "templates/structures/form.html:40"
   ]
  },
  "Frente (largura útil, cm)": {
@@ -13302,7 +13309,7 @@
  },
  "Importação da Estrutura das estantes": {
   "src": [
-   "services/structure_importer.py:536"
+   "services/structure_importer.py:552"
   ],
   "lazy": true
  },
@@ -13344,13 +13351,13 @@
  },
  "Importação de Modelos de estrutura": {
   "src": [
-   "services/structure_importer.py:525"
+   "services/structure_importer.py:541"
   ],
   "lazy": true
  },
  "Importação de Peças de estrutura": {
   "src": [
-   "services/structure_importer.py:502"
+   "services/structure_importer.py:518"
   ],
   "lazy": true
  },
@@ -13374,7 +13381,7 @@
  },
  "Importação de Tipos de estrutura": {
   "src": [
-   "services/structure_importer.py:509"
+   "services/structure_importer.py:525"
   ],
   "lazy": true
  },
@@ -13532,7 +13539,7 @@
  },
  "Informe a estrutura (ou \"remover\") ou as travas (posição fixa / não recompor).": {
   "src": [
-   "services/structure_importer.py:444"
+   "services/structure_importer.py:460"
   ]
  },
  "Informe a quantidade da peça {code}.": {
@@ -13608,7 +13615,7 @@
  },
  "Informe os vãos ou as alturas: um é calculado do outro (vão = distância até o nível de cima − espessura do nível do tipo). Não é possível salvar medidas que passam da altura total.": {
   "src": [
-   "templates/structures/form.html:80"
+   "templates/structures/form.html:81"
   ]
  },
  "Informe quantas bins cabem (0 remove a capacidade do tipo)": {
@@ -13678,7 +13685,7 @@
  },
  "Início (cm do piso)": {
   "src": [
-   "templates/structures/form.html:100"
+   "templates/structures/form.html:101"
   ]
  },
  "Início → término": {
@@ -14015,7 +14022,7 @@
  "Largura da coluna (cm)": {
   "src": [
    "services/structure_importer.py:131",
-   "templates/structure_kinds/form.html:96"
+   "templates/structure_kinds/form.html:97"
   ],
   "lazy": true
  },
@@ -14102,7 +14109,7 @@
  },
  "Largura do montante ou da coluna, medida de frente. Fica por fora da frente útil de cada estrutura: a planta reserva esse espaço e o 3D desenha a coluna com essa largura. Vazio = a das laterais do desenho 3D do tipo.": {
   "src": [
-   "templates/structure_kinds/form.html:99"
+   "templates/structure_kinds/form.html:100"
   ]
  },
  "Largura do obstáculo (m)": {
@@ -14497,7 +14504,7 @@
  },
  "Limpar": {
   "src": [
-   "templates/structures/form.html:108"
+   "templates/structures/form.html:109"
   ]
  },
  "Limpar a seleção": {
@@ -15660,7 +15667,7 @@
  },
  "Modelo 3D: automático, simples ou um da biblioteca (rack, shelving, cantilever, flow, cold_room ou o nome). Peças que não existem são cadastradas com o código. Campos vazios não apagam dados.": {
   "src": [
-   "services/structure_importer.py:517"
+   "services/structure_importer.py:533"
   ],
   "lazy": true
  },
@@ -15799,7 +15806,7 @@
  },
  "Modelo {code} atualizado.": {
   "src": [
-   "routers/structures.py:230"
+   "routers/structures.py:235"
   ]
  },
  "Modelo {code} criado a partir da estante {aisle}-{bay} ({n} níveis: {v} cm) e aplicado a ela.": {
@@ -15814,7 +15821,7 @@
  },
  "Modelo {code} excluído.": {
   "src": [
-   "routers/structures.py:249"
+   "routers/structures.py:274"
   ]
  },
  "Modelos atualizados": {
@@ -15887,7 +15894,7 @@
  },
  "Montagem <span class=\"text-lowercase fw-normal\">(medidas reais: posição dos níveis e colunas na planta e no 3D)</span>": {
   "src": [
-   "templates/structure_kinds/form.html:81"
+   "templates/structure_kinds/form.html:82"
   ],
   "html": true
  },
@@ -16140,7 +16147,7 @@
  "Motivo da trava": {
   "src": [
    "services/field_help.py:479",
-   "services/structure_importer.py:405"
+   "services/structure_importer.py:421"
   ],
   "help": true,
   "lazy": true
@@ -16169,7 +16176,7 @@
  },
  "Motivos cadastrados": {
   "src": [
-   "services/structure_importer.py:459"
+   "services/structure_importer.py:475"
   ],
   "lazy": true
  },
@@ -16794,7 +16801,7 @@
  },
  "Nenhum nível tem a altura de pega dentro da faixa.": {
   "src": [
-   "templates/structures/form.html:250"
+   "templates/structures/form.html:251"
   ],
   "js": true
  },
@@ -17014,7 +17021,7 @@
  },
  "Nenhuma estante corresponde a {aisle}/{v} (gere os endereços antes)": {
   "src": [
-   "services/structure_importer.py:447"
+   "services/structure_importer.py:463"
   ]
  },
  "Nenhuma estante corresponde às condições.": {
@@ -17198,7 +17205,7 @@
    "templates/branches/form.html:20",
    "templates/lock_reasons/form.html:15",
    "templates/products/form.html:20",
-   "templates/structure_kinds/form.html:16",
+   "templates/structure_kinds/form.html:17",
    "templates/structure_kinds/piece_form.html:20"
   ]
  },
@@ -17579,7 +17586,7 @@
  },
  "Nº de níveis *": {
   "src": [
-   "templates/structures/form.html:54"
+   "templates/structures/form.html:55"
   ]
  },
  "Nº de níveis: inteiro maior que zero.": {
@@ -17765,7 +17772,7 @@
  },
  "Não recompor (sim/não)": {
   "src": [
-   "services/structure_importer.py:404"
+   "services/structure_importer.py:420"
   ],
   "lazy": true
  },
@@ -17887,7 +17894,7 @@
  },
  "Níveis e capacidade": {
   "src": [
-   "templates/structures/form.html:51"
+   "templates/structures/form.html:52"
   ]
  },
  "Níveis e vãos": {
@@ -18095,7 +18102,7 @@
  },
  "Nível {i}": {
   "src": [
-   "templates/structures/form.html:238"
+   "templates/structures/form.html:239"
   ],
   "js": true
  },
@@ -18364,7 +18371,7 @@
  },
  "O modelo {code} está em {n} estante(s). Remova-o das estantes em Capacidade dos níveis → Aplicar modelo → remover, antes de excluir.": {
   "src": [
-   "routers/structures.py:245"
+   "routers/structures.py:270"
   ]
  },
  "O modelo {code} está repetido na lista.": {
@@ -19445,7 +19452,7 @@
  },
  "Os níveis sem vão informado (os de cima) usam o vão útil. Entre um nível e o de cima entra a espessura do nível do tipo de estrutura; nada é repartido: o que sobrar da altura fica acima do último nível. Cada nível só recebe bins que cabem no seu vão (projeto de filial nova e Capacidade dos níveis).": {
   "src": [
-   "templates/structures/form.html:73"
+   "templates/structures/form.html:74"
   ]
  },
  "Os números gerais do cadastro. Clique num cartão para abrir a lista; \"Pendências de cadastro\" mostra o que ainda falta.": {
@@ -19595,7 +19602,7 @@
  },
  "Ou: altura de cada nível a partir do piso (cm), de baixo para cima <span class=\"text-muted\">(opcional)</span>": {
   "src": [
-   "templates/structures/form.html:76"
+   "templates/structures/form.html:77"
   ],
   "html": true
  },
@@ -20030,7 +20037,7 @@
  "Passo da furação (cm)": {
   "src": [
    "services/structure_importer.py:129",
-   "templates/structure_kinds/form.html:84"
+   "templates/structure_kinds/form.html:85"
   ],
   "lazy": true
  },
@@ -20484,7 +20491,7 @@
   "src": [
    "services/field_help.py:561",
    "templates/levels/recompose.html:51",
-   "templates/structure_kinds/form.html:62"
+   "templates/structure_kinds/form.html:63"
   ],
   "help": true
  },
@@ -20585,7 +20592,7 @@
  },
  "Peças existentes (mesmo código) são atualizadas só nos campos preenchidos.": {
   "src": [
-   "services/structure_importer.py:505"
+   "services/structure_importer.py:521"
   ],
   "lazy": true
  },
@@ -20992,7 +20999,7 @@
  "Por": {
   "src": [
    "services/field_help.py:563",
-   "templates/structure_kinds/form.html:62"
+   "templates/structure_kinds/form.html:63"
   ],
   "help": true
  },
@@ -21136,7 +21143,7 @@
  "Porta": {
   "src": [
    "services/onboarding.py:95",
-   "templates/structure_kinds/form.html:41"
+   "templates/structure_kinds/form.html:42"
   ],
   "lazy": true
  },
@@ -21154,7 +21161,7 @@
  },
  "Porta na frente do módulo (câmara refrigerada, armário, gaiola). A porta de giro precisa de espaço livre no corredor para abrir: a planta avisa quando ela bate em outra fileira, obstáculo ou coluna, e o projeto de filial nova pede corredor com a largura da folha + 80 cm de passagem. A folha tem a frente do módulo dividida pelo número de folhas.": {
   "src": [
-   "templates/structure_kinds/form.html:42"
+   "templates/structure_kinds/form.html:43"
   ]
  },
  "Porta-palete (longarinas)": {
@@ -21294,7 +21301,7 @@
  },
  "Posição fixa (sim/não)": {
   "src": [
-   "services/structure_importer.py:403"
+   "services/structure_importer.py:419"
   ],
   "lazy": true
  },
@@ -21355,7 +21362,7 @@
  },
  "Precisa caber no pé-direito útil do imóvel.": {
   "src": [
-   "templates/structures/form.html:41"
+   "templates/structures/form.html:42"
   ]
  },
  "Precisa da amostra de pedidos do histórico (aba Pedidos): reenvie o histórico com ela.": {
@@ -21640,7 +21647,7 @@
  },
  "Profundidade *": {
   "src": [
-   "templates/structures/form.html:40"
+   "templates/structures/form.html:41"
   ]
  },
  "Profundidade da fileira": {
@@ -22237,7 +22244,7 @@
  },
  "Quantas peças o tipo usa <b>por módulo</b> (montantes, colunas, bases) e <b>por nível</b> (longarinas, prateleiras, braços, pistas). Ex.: porta-palete = 2 quadros de montantes por módulo + 2 longarinas por nível. Uma estrutura de N níveis usa as peças por módulo + N × as peças por nível.": {
   "src": [
-   "templates/structure_kinds/form.html:59"
+   "templates/structure_kinds/form.html:60"
   ],
   "html": true
  },
@@ -22936,7 +22943,7 @@
  },
  "Remover limites manuais (sim/não)": {
   "src": [
-   "services/structure_importer.py:402"
+   "services/structure_importer.py:418"
   ],
   "lazy": true
  },
@@ -24389,7 +24396,7 @@
  },
  "Sem zona de ouro.": {
   "src": [
-   "templates/structures/form.html:251"
+   "templates/structures/form.html:252"
   ],
   "js": true
  },
@@ -24893,7 +24900,7 @@
  },
  "Somado no simulador de trajeto a cada porta aberta: uma vez por pedido ou, no lote, uma vez por trajeto.": {
   "src": [
-   "templates/structure_kinds/form.html:55"
+   "templates/structure_kinds/form.html:56"
   ]
  },
  "Somar as linhas": {
@@ -24994,7 +25001,7 @@
  },
  "Sugerir 75–150 cm": {
   "src": [
-   "templates/structures/form.html:107"
+   "templates/structures/form.html:108"
   ]
  },
  "Sugerir redução da demanda": {
@@ -25170,7 +25177,7 @@
  },
  "Só o código é obrigatório; sem nome, o nome fica igual ao código. Custo por peça opcional (usado na recomposição das estruturas).": {
   "src": [
-   "services/structure_importer.py:504"
+   "services/structure_importer.py:520"
   ],
   "lazy": true
  },
@@ -25222,7 +25229,7 @@
  },
  "Só recebe produtos com a mesma condição (cadastro do produto). Ambiente = produtos sem condição especial.": {
   "src": [
-   "templates/structure_kinds/form.html:37"
+   "templates/structure_kinds/form.html:38"
   ]
  },
  "Só sai do mapa o nível que ficar <b>sem nenhum endereço</b> e sem bins de outros endereços guardadas nele. Sem esta opção, o nível continua no mapa como espaço reservado (vazio).": {
@@ -25571,7 +25578,7 @@
  },
  "Tempo para abrir e fechar (s)": {
   "src": [
-   "templates/structure_kinds/form.html:52"
+   "templates/structure_kinds/form.html:53"
   ]
  },
  "Tempo para desmontar/arrastar e reposicionar uma estante vazia no novo lugar da planta.": {
@@ -25900,7 +25907,7 @@
   "src": [
    "routers/structure_kinds.py:260",
    "routers/structure_kinds.py:273",
-   "routers/structure_kinds.py:286"
+   "routers/structure_kinds.py:297"
   ]
  },
  "Tipo de estrutura vazio": {
@@ -25920,7 +25927,7 @@
  },
  "Tipo de estrutura {name} excluído.": {
   "src": [
-   "routers/structure_kinds.py:294"
+   "routers/structure_kinds.py:305"
   ]
  },
  "Tipo de material": {
@@ -25948,7 +25955,7 @@
  "Tipo de porta": {
   "src": [
    "services/field_help.py:556",
-   "templates/structure_kinds/form.html:44"
+   "templates/structure_kinds/form.html:45"
   ],
   "help": true
  },
@@ -26053,7 +26060,7 @@
    "templates/structure_kinds/list.html:3",
    "templates/structure_kinds/list.html:6",
    "templates/structure_kinds/pieces.html:8",
-   "templates/structures/form.html:33"
+   "templates/structures/form.html:34"
   ]
  },
  "Tipos de estrutura e composição": {
@@ -26102,7 +26109,7 @@
  },
  "Tirar da composição": {
   "src": [
-   "templates/structure_kinds/form.html:74"
+   "templates/structure_kinds/form.html:75"
   ]
  },
  "Tirar o acesso deste usuário a esta empresa?": {
@@ -26353,7 +26360,7 @@
  },
  "Travas (opcionais): Posição fixa e Não recompor (sim/não; vazio = não mexe) com o Motivo da trava (o motivo que não existe é cadastrado). Uma linha só com as travas, sem estrutura, também vale.": {
   "src": [
-   "services/structure_importer.py:543"
+   "services/structure_importer.py:559"
   ],
   "lazy": true
  },
@@ -26489,7 +26496,7 @@
  },
  "Um módulo sozinho usa 2 laterais; o vizinho encostado, do mesmo tipo e profundidade, só mais 1 (N módulos seguidos = N + 1 laterais). Na composição, marque essas peças como \"por lateral\". A recomposição das estruturas e o rearranjo da planta contam as peças assim.": {
   "src": [
-   "templates/structure_kinds/form.html:28"
+   "templates/structure_kinds/form.html:29"
   ]
  },
  "Um nível fora da zona de ouro \"fica\" esses metros mais longe. 0 = só a caminhada conta. Vale para estruturas com zona de ouro cadastrada.": {
@@ -26659,7 +26666,7 @@
  },
  "Uma linha por tipo, ou várias linhas do mesmo tipo para a composição: cada linha com Peça + Qtd + Por (módulo ou nível) acrescenta a peça. Com peças no arquivo, a composição do tipo passa a ser a do arquivo.": {
   "src": [
-   "services/structure_importer.py:511"
+   "services/structure_importer.py:527"
   ],
   "lazy": true
  },
@@ -26885,7 +26892,7 @@
  },
  "Usado no objetivo \"menor custo\".": {
   "src": [
-   "templates/structures/form.html:92"
+   "templates/structures/form.html:93"
   ]
  },
  "Usado no objetivo de menor custo do projeto de filial nova.": {
@@ -27373,7 +27380,7 @@
  },
  "Vizinhos compartilham a lateral = sim: módulos encostados do mesmo tipo usam uma lateral só entre eles (N módulos = N + 1 laterais). As peças da lateral (colunas, quadro de montantes) vão com Por = lateral.": {
   "src": [
-   "services/structure_importer.py:513"
+   "services/structure_importer.py:529"
   ],
   "lazy": true
  },
@@ -27554,7 +27561,7 @@
  },
  "Vão de cada nível (cm), de baixo para cima <span class=\"text-muted\">(opcional)</span>": {
   "src": [
-   "templates/structures/form.html:70"
+   "templates/structures/form.html:71"
   ],
   "html": true
  },
@@ -27638,7 +27645,7 @@
  "Vão por nível: os valores devem ser maiores que zero.": {
   "src": [
    "routers/structures.py:91",
-   "services/structure_importer.py:329"
+   "services/structure_importer.py:330"
   ]
  },
  "Vão útil (cm)": {
@@ -27663,7 +27670,7 @@
  },
  "Vão útil por nível (cm) *": {
   "src": [
-   "templates/structures/form.html:59"
+   "templates/structures/form.html:60"
   ]
  },
  "Vão<br>(cm)": {
@@ -27686,7 +27693,7 @@
  },
  "Vãos por nível (cm), de baixo para cima, separados por / (ex.: 60/40/35; numa planilha Excel também 60; 40; 35). Tipo inexistente é criado com o nome.": {
   "src": [
-   "services/structure_importer.py:529"
+   "services/structure_importer.py:545"
   ],
   "lazy": true
  },
@@ -27698,7 +27705,7 @@
  },
  "Vãos por nível inválidos: {raw}": {
   "src": [
-   "services/structure_importer.py:327"
+   "services/structure_importer.py:328"
   ]
  },
  "Vãos removidos": {
@@ -27880,7 +27887,7 @@
  },
  "Zona de ouro da pega (altura) <span class=\"text-lowercase fw-normal\">(opcional)</span>": {
   "src": [
-   "templates/structures/form.html:96"
+   "templates/structures/form.html:97"
   ],
   "html": true
  },
@@ -27936,7 +27943,7 @@
  "Zona de ouro: informe início e fim (ou deixe os dois vazios).": {
   "src": [
    "routers/structures.py:76",
-   "services/structure_importer.py:347"
+   "services/structure_importer.py:348"
   ]
  },
  "Zona de ouro: início (cm)": {
@@ -27948,7 +27955,7 @@
  "Zona de ouro: o fim deve ser maior que o início.": {
   "src": [
    "routers/structures.py:78",
-   "services/structure_importer.py:349"
+   "services/structure_importer.py:350"
   ]
  },
  "Zona de ouro: o fim passa da altura total ({height} cm).": {
@@ -28687,7 +28694,7 @@
  },
  "composição de peças e aparência no 3D.": {
   "src": [
-   "templates/structures/form.html:33"
+   "templates/structures/form.html:34"
   ]
  },
  "comprar:": {
@@ -28878,6 +28885,11 @@
    "static/field_help.js:340"
   ],
   "js": true
+ },
+ "e mais {n}": {
+  "src": [
+   "templates/_affected.html:7"
+  ]
  },
  "e {stocked} com saldo de outros itens": {
   "src": [
@@ -29173,12 +29185,12 @@
  },
  "ex.: 45; 40; 40; 35 — vazio = o vão útil em todos os níveis": {
   "src": [
-   "templates/structures/form.html:71"
+   "templates/structures/form.html:72"
   ]
  },
  "ex.: 6; 30; 54; 78 — a base de cada nível, medida na estrutura montada": {
   "src": [
-   "templates/structures/form.html:77"
+   "templates/structures/form.html:78"
   ]
  },
  "ex.: A=3,5; C=2,8": {
@@ -29664,7 +29676,7 @@
  },
  "livre": {
   "src": [
-   "templates/structure_kinds/form.html:85"
+   "templates/structure_kinds/form.html:86"
   ]
  },
  "livre agora": {
@@ -29813,7 +29825,7 @@
  "modelo": {
   "src": [
    "templates/products/list.html:82",
-   "templates/structure_kinds/form.html:73"
+   "templates/structure_kinds/form.html:74"
   ]
  },
  "modelo de estrutura removido de {list}": {
@@ -30531,7 +30543,7 @@
  },
  "passa da altura total ({h}) em {over}": {
   "src": [
-   "templates/structures/form.html:189"
+   "templates/structures/form.html:190"
   ],
   "js": true
  },
@@ -30583,7 +30595,7 @@
  },
  "pelo desenho 3D": {
   "src": [
-   "templates/structure_kinds/form.html:97"
+   "templates/structure_kinds/form.html:98"
   ]
  },
  "pelo endereço (sem planta desenhada)": {
@@ -31259,7 +31271,7 @@
  },
  "sobra {left} acima do último nível (altura total {h})": {
   "src": [
-   "templates/structures/form.html:190"
+   "templates/structures/form.html:191"
   ],
   "js": true
  },
@@ -31915,6 +31927,11 @@
  "{base} — posição OCUPADA, não pode ser substituída": {
   "src": [
    "services/batch_generator.py:273"
+  ]
+ },
+ "{bays} módulo(s) com este modelo atualizados na planta e no 3D: {updated} nível(is) com o vão novo, {created} criado(s), {removed} removido(s).": {
+  "src": [
+   "routers/structures.py:238"
   ]
  },
  "{bay}: a porta bate em {what} ao abrir": {
@@ -32904,13 +32921,13 @@
  },
  "{n} estrutura(s) deste tipo.": {
   "src": [
-   "templates/structure_kinds/form.html:19"
+   "templates/structure_kinds/form.html:20"
   ],
   "html": true
  },
  "{n} estrutura(s) são do tipo {name}: troque o tipo delas antes de excluir.": {
   "src": [
-   "routers/structure_kinds.py:289"
+   "routers/structure_kinds.py:300"
   ]
  },
  "{n} fileira(s) com corredor que não existe nos endereços da filial ({list}): entraram sem corredor (em vermelho); escolha o corredor de cada uma na tabela abaixo ou no editor.": {
@@ -32927,6 +32944,16 @@
  "{n} fileira(s) com estante de posição fixa ficaram onde estavam; confira se a planta gerada não passa por cima delas.": {
   "src": [
    "services/bay_locks.py:130"
+  ]
+ },
+ "{n} fileira(s) da planta acompanharam a profundidade nova.": {
+  "src": [
+   "routers/structures.py:245"
+  ]
+ },
+ "{n} fileira(s) da planta estão mais rasas que a estrutura: ajuste a profundidade delas na planta.": {
+  "src": [
+   "routers/structures.py:247"
   ]
  },
  "{n} giram para o outro sentido": {
@@ -32974,15 +33001,40 @@
    "routers/packagings_bulk.py:175"
   ]
  },
+ "{n} módulo(s) com as estruturas alteradas atualizados na planta e no 3D.": {
+  "src": [
+   "services/structure_importer.py:397"
+  ]
+ },
+ "{n} módulo(s) com este modelo atualizados na planta e no 3D.": {
+  "src": [
+   "routers/structures.py:241"
+  ]
+ },
+ "{n} módulo(s) com este tipo atualizados na planta e no 3D.": {
+  "src": [
+   "routers/structure_kinds.py:282"
+  ]
+ },
  "{n} níveis × {h} cm": {
   "src": [
    "templates/layout/index.html:772"
   ],
   "js": true
  },
+ "{n} nível(is) acima dos níveis do modelo ficaram por ter endereços ou bins.": {
+  "src": [
+   "routers/structures.py:249"
+  ]
+ },
  "{n} nível(is) com mais bins do que a capacidade cadastrada.": {
   "src": [
    "services/branch_insights.py:316"
+  ]
+ },
+ "{n} nível(is) com vão próprio (ex.: recomposição) mantido(s).": {
+  "src": [
+   "routers/structures.py:243"
   ]
  },
  "{n} palete(s)": {

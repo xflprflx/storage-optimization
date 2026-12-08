@@ -226,7 +226,7 @@
  },
  " · palete no chão": {
   "src": [
-   "services/branch_layout.py:707"
+   "services/branch_layout.py:744"
   ]
  },
  " · plano informativo (não pode ser aplicado)": {
@@ -267,9 +267,9 @@
  },
  " ímp.": {
   "src": [
-   "services/branch_layout.py:719",
-   "services/branch_layout.py:1087",
-   "services/branch_layout.py:557"
+   "services/branch_layout.py:756",
+   "services/branch_layout.py:1124",
+   "services/branch_layout.py:558"
   ]
  },
  " — na posição dos SKUs": {
@@ -289,7 +289,7 @@
  },
  "\" fill=\"#2f6db5\" opacity=\".75\"><title>Mão única</title></polygon>": {
   "src": [
-   "services/branch_layout.py:797"
+   "services/branch_layout.py:834"
   ]
  },
  "\"Neste nível cabem X bins do tipo Y\". Tipos diferentes são alternativas: o uso soma as frações (3/6 CX-P + 1/3 CX-M = 83%).": {
@@ -1700,8 +1700,8 @@
  },
  "A busca expirou ou ainda não terminou: rode de novo.": {
   "src": [
-   "routers/layout.py:547",
-   "routers/layout.py:710",
+   "routers/layout.py:559",
+   "routers/layout.py:722",
    "routers/levels.py:470",
    "routers/site.py:481"
   ]
@@ -1787,7 +1787,7 @@
  },
  "A comparação expirou (o servidor foi reiniciado ou houve muitas otimizações depois). Rode a otimização de novo e abra o 3D pelo resultado.": {
   "src": [
-   "routers/layout.py:452"
+   "routers/layout.py:464"
   ]
  },
  "A comprar": {
@@ -2067,9 +2067,9 @@
  },
  "A proposta expirou: gere de novo.": {
   "src": [
-   "routers/layout.py:613",
-   "routers/layout.py:841",
-   "routers/layout.py:814",
+   "routers/layout.py:625",
+   "routers/layout.py:853",
+   "routers/layout.py:826",
    "routers/levels.py:488",
    "routers/levels.py:504",
    "services/proposals.py:101"
@@ -3290,7 +3290,7 @@
  },
  "Aplicar os corredores": {
   "src": [
-   "templates/layout/plan.html:856"
+   "templates/layout/plan.html:857"
   ],
   "js": true
  },
@@ -4734,8 +4734,8 @@
  },
  "Busca sem resultado.": {
   "src": [
-   "routers/layout.py:550",
-   "routers/layout.py:713",
+   "routers/layout.py:562",
+   "routers/layout.py:725",
    "routers/levels.py:473",
    "routers/site.py:484"
   ]
@@ -5776,7 +5776,7 @@
  "Cole a resposta da IA.": {
   "src": [
    "services/plan_ai.py:174",
-   "templates/layout/plan.html:872"
+   "templates/layout/plan.html:873"
   ],
   "js": true
  },
@@ -6673,7 +6673,7 @@
  },
  "Consertos e avisos:": {
   "src": [
-   "templates/layout/plan.html:880"
+   "templates/layout/plan.html:881"
   ],
   "js": true
  },
@@ -6836,7 +6836,7 @@
  "Copie o texto selecionado (Ctrl+C).": {
   "src": [
    "templates/_look.html:135",
-   "templates/layout/plan.html:834"
+   "templates/layout/plan.html:835"
   ],
   "js": true
  },
@@ -6973,7 +6973,7 @@
  },
  "Corredor de cada fileira sem corredor": {
   "src": [
-   "templates/layout/plan.html:850"
+   "templates/layout/plan.html:851"
   ],
   "js": true
  },
@@ -6990,7 +6990,7 @@
  },
  "Corredor entre {a} e {b} com {v} m (mais estreito que {min} m).": {
   "src": [
-   "services/branch_layout.py:578"
+   "services/branch_layout.py:579"
   ]
  },
  "Corredor mais perto da expedição": {
@@ -8187,7 +8187,7 @@
  },
  "Desenhar a planta": {
   "src": [
-   "routers/layout.py:338"
+   "routers/layout.py:344"
   ]
  },
  "Desenhar a planta da filial": {
@@ -9022,7 +9022,7 @@
  },
  "Em mais de uma fileira (vale a primeira): {d}": {
   "src": [
-   "templates/layout/plan.html:811"
+   "templates/layout/plan.html:812"
   ],
   "js": true
  },
@@ -9823,7 +9823,7 @@
  },
  "Endereços dessas estantes usam a caminhada estimada pelo endereço.": {
   "src": [
-   "templates/layout/plan.html:811"
+   "templates/layout/plan.html:812"
   ],
   "js": true
  },
@@ -10408,18 +10408,18 @@
  },
  "Esta filial ainda não tem planta desenhada.": {
   "src": [
-   "routers/layout.py:378",
+   "routers/layout.py:390",
    "services/rearrange.py:1056"
   ]
  },
  "Esta filial ainda não tem planta desenhada. Desenhe a planta para ver o 3D.": {
   "src": [
-   "routers/layout.py:357"
+   "routers/layout.py:363"
   ]
  },
  "Esta filial/armazém não tem endereços cadastrados.": {
   "src": [
-   "templates/layout/plan.html:898"
+   "templates/layout/plan.html:900"
   ],
   "js": true
  },
@@ -10524,7 +10524,7 @@
  },
  "Estante sem estrutura cadastrada": {
   "src": [
-   "services/branch_layout.py:983"
+   "services/branch_layout.py:1020"
   ]
  },
  "Estante {bay}": {
@@ -10553,12 +10553,12 @@
  },
  "Estante(s) com posição fixa fora do lugar: {list}. Volte-as ao lugar (ou destrave em Capacidade dos níveis → Travar estantes) antes de salvar.": {
   "src": [
-   "routers/layout.py:286"
+   "routers/layout.py:292"
   ]
  },
  "Estante(s) com posição fixa mudariam de lugar ({list}): gere a proposta de novo.": {
   "src": [
-   "routers/layout.py:618",
+   "routers/layout.py:630",
    "services/proposals.py:115"
   ]
  },
@@ -10631,6 +10631,12 @@
   "src": [
    "templates/structures/list.html:30"
   ]
+ },
+ "Estantes novas (corredor {v}) ganharam fileiras automáticas, abaixo das outras. Arraste-as para o lugar certo e salve a planta.": {
+  "src": [
+   "templates/layout/plan.html:812"
+  ],
+  "js": true
  },
  "Estantes que recebem a estrutura: valor, lista ou faixa; vazio = todas.": {
   "src": [
@@ -11534,7 +11540,7 @@
  },
  "Faixa laranja = lado do corredor (de onde se pega). Faixas azuis = corredores de caminhada: duas fileiras frente a frente (até 6 m) formam um corredor.": {
   "src": [
-   "templates/layout/plan.html:811"
+   "templates/layout/plan.html:812"
   ],
   "js": true
  },
@@ -11799,12 +11805,12 @@
  },
  "Fileira {row} passa do imóvel (as estantes cadastradas são mais compridas que o desenho?).": {
   "src": [
-   "services/branch_layout.py:566"
+   "services/branch_layout.py:567"
   ]
  },
  "Fileira {row} passa por cima de: {list}.": {
   "src": [
-   "services/branch_layout.py:571"
+   "services/branch_layout.py:572"
   ]
  },
  "Fileiras": {
@@ -11856,7 +11862,7 @@
  },
  "Fileiras {a} e {b} se sobrepõem.": {
   "src": [
-   "services/branch_layout.py:575"
+   "services/branch_layout.py:576"
   ]
  },
  "Fileiras, da frente para o fundo": {
@@ -12095,8 +12101,8 @@
    "routers/branches.py:110",
    "routers/branches.py:135",
    "routers/imports.py:175",
-   "routers/layout.py:307",
-   "routers/layout.py:331"
+   "routers/layout.py:313",
+   "routers/layout.py:337"
   ]
  },
  "Filial onde os endereços serão criados.": {
@@ -12456,7 +12462,7 @@
  },
  "Fora da planta: {u}": {
   "src": [
-   "templates/layout/plan.html:811"
+   "templates/layout/plan.html:812"
   ],
   "js": true
  },
@@ -14986,7 +14992,7 @@
  "Mapa do estoque": {
   "src": [
    "routers/layout.py:17",
-   "routers/layout.py:334",
+   "routers/layout.py:340",
    "routers/map_edit.py:13",
    "services/onboarding.py:148",
    "services/onboarding.py:36",
@@ -17781,7 +17787,7 @@
  },
  "Não dá para desfazer: estante(s) com posição fixa mudariam de lugar ({list}).": {
   "src": [
-   "routers/layout.py:641"
+   "routers/layout.py:653"
   ]
  },
  "Não exceder espaço atual": {
@@ -17881,7 +17887,7 @@
  },
  "Não há rearranjo para desfazer.": {
   "src": [
-   "routers/layout.py:636"
+   "routers/layout.py:648"
   ]
  },
  "Não há recomposição para desfazer.": {
@@ -18677,7 +18683,7 @@
  },
  "O projeto não tem plano válido: ": {
   "src": [
-   "routers/layout.py:198"
+   "routers/layout.py:204"
   ]
  },
  "O projeto é resolvido em ordem: 1º guardar toda a demanda (falta é muito penalizada), 2º o objetivo escolhido, 3º o desempate. Se faltar espaço, o resultado diz quanto não coube.": {
@@ -18824,7 +18830,7 @@
  },
  "O simulador usa a amostra de pedidos do histórico de saídas da filial (aba Pedidos). Envie o histórico na etapa Posição pela saída (Por endereço ou Pool).": {
   "src": [
-   "routers/layout.py:382"
+   "routers/layout.py:394"
   ]
  },
  "O simulador usa a amostra de pedidos do histórico de saídas da filial (aba Pedidos). Envie o histórico — se ele foi enviado antes desta versão, envie de novo.": {
@@ -18855,12 +18861,12 @@
  },
  "O sistema testa as variações da planta (passagens transversais, troca de corredores, largura dos corredores e giro de blocos de fileiras) e, em cada uma, a recomposição das estruturas com as estantes vizinhas daquela planta. Leva mais que as propostas separadas: uma recomposição por variação.": {
   "src": [
-   "routers/layout.py:686"
+   "routers/layout.py:698"
   ]
  },
  "O sistema testa obras na planta desenhada — passagens transversais, troca de corredores de lugar, largura dos corredores e giro de blocos de fileiras para o outro sentido — e percorre os pedidos do histórico em cada uma. Leva alguns segundos (mais em plantas grandes).": {
   "src": [
-   "routers/layout.py:505"
+   "routers/layout.py:517"
   ]
  },
  "O solver não achou solução no tempo limite.": {
@@ -19026,7 +19032,7 @@
  },
  "Obstáculo": {
   "src": [
-   "services/branch_layout.py:1161",
+   "services/branch_layout.py:1198",
    "services/branch_layout.py:280",
    "templates/layout/plan.html:62",
    "templates/layout/plan.html:542",
@@ -20092,7 +20098,7 @@
   "src": [
    "services/slotting.py:573",
    "templates/layout/plan.html:88",
-   "templates/layout/plan.html:848"
+   "templates/layout/plan.html:849"
   ],
   "js": true
  },
@@ -20901,7 +20907,7 @@
  },
  "Plano de obra e movimentação · {label} · {scope}": {
   "src": [
-   "routers/layout.py:820"
+   "routers/layout.py:832"
   ]
  },
  "Plano de ocupação": {
@@ -20970,7 +20976,7 @@
  },
  "Planta carregada no editor: confira e clique em Salvar planta.": {
   "src": [
-   "templates/layout/plan.html:879"
+   "templates/layout/plan.html:880"
   ],
   "js": true
  },
@@ -21015,7 +21021,7 @@
  },
  "Planta removida: a caminhada volta a ser estimada pelo endereço.": {
   "src": [
-   "routers/layout.py:312"
+   "routers/layout.py:318"
   ]
  },
  "Planta salva": {
@@ -21859,7 +21865,7 @@
  },
  "Projeto não encontrado.": {
   "src": [
-   "routers/layout.py:195",
+   "routers/layout.py:201",
    "routers/site.py:236",
    "routers/site.py:250",
    "routers/site.py:372",
@@ -21898,7 +21904,7 @@
  },
  "Prompt copiado: cole no chat de IA e anexe a planta (imagem ou PDF).": {
   "src": [
-   "templates/layout/plan.html:833"
+   "templates/layout/plan.html:834"
   ],
   "js": true
  },
@@ -22009,7 +22015,7 @@
  },
  "Proposta combinada: rearranjo + recomposição": {
   "src": [
-   "routers/layout.py:683",
+   "routers/layout.py:695",
    "templates/layout/combined.html:9"
   ]
  },
@@ -22034,7 +22040,7 @@
  },
  "Proposta de rearranjo das estantes": {
   "src": [
-   "routers/layout.py:502",
+   "routers/layout.py:514",
    "templates/layout/rearrange.html:11",
    "templates/optimization/page.html:474"
   ]
@@ -22784,12 +22790,12 @@
  },
  "Rearranjo aplicado à planta: {label}. Use Desfazer rearranjo para voltar à anterior.": {
   "src": [
-   "routers/layout.py:623"
+   "routers/layout.py:635"
   ]
  },
  "Rearranjo desfeito: a planta voltou a ser a anterior.": {
   "src": [
-   "routers/layout.py:645"
+   "routers/layout.py:657"
   ]
  },
  "Recalcular": {
@@ -22929,7 +22935,7 @@
  },
  "Referência: {label}": {
   "src": [
-   "services/branch_layout.py:727",
+   "services/branch_layout.py:764",
    "templates/site/view3d.html:284"
   ],
   "js": true
@@ -23457,7 +23463,7 @@
  },
  "Roxo tracejado = abertura das portas (vermelho: bate em algo).": {
   "src": [
-   "templates/layout/plan.html:811"
+   "templates/layout/plan.html:812"
   ],
   "js": true
  },
@@ -24292,7 +24298,7 @@
  },
  "Sem estrutura": {
   "src": [
-   "services/branch_layout.py:983"
+   "services/branch_layout.py:1020"
   ]
  },
  "Sem fileiras de estantes: a planta fica com o imóvel, os obstáculos e a referência. Desenhe as fileiras no editor (+ Fileira) ou use Gerar automaticamente.": {
@@ -24852,7 +24858,7 @@
  },
  "Simulador de trajeto": {
   "src": [
-   "routers/layout.py:336",
+   "routers/layout.py:342",
    "routers/site.py:599",
    "services/onboarding.py:248",
    "services/onboarding.py:365",
@@ -25086,19 +25092,19 @@
  },
  "Substituir a planta em edição pela da IA?": {
   "src": [
-   "templates/layout/plan.html:873"
+   "templates/layout/plan.html:874"
   ],
   "js": true
  },
  "Substituir a planta em edição pela do projeto?": {
   "src": [
-   "templates/layout/plan.html:883"
+   "templates/layout/plan.html:884"
   ],
   "js": true
  },
  "Substituir a planta em edição pela gerada automaticamente?": {
   "src": [
-   "templates/layout/plan.html:821"
+   "templates/layout/plan.html:822"
   ],
   "js": true
  },
@@ -25178,7 +25184,7 @@
  },
  "Sugestão pela ordem da leitura (corredores da filial ainda sem fileira). Passe o mouse para ver a fileira no desenho.": {
   "src": [
-   "templates/layout/plan.html:851"
+   "templates/layout/plan.html:852"
   ],
   "js": true
  },
@@ -26294,7 +26300,7 @@
  "Todas": {
   "src": [
    "templates/layout/plan.html:88",
-   "templates/layout/plan.html:848",
+   "templates/layout/plan.html:849",
    "templates/levels/index.html:62",
    "templates/optimization/index.html:77",
    "templates/optimization/page.html:97",
@@ -26320,7 +26326,7 @@
  },
  "Todas as estantes estão na planta.": {
   "src": [
-   "templates/layout/plan.html:811"
+   "templates/layout/plan.html:812"
   ],
   "js": true
  },
@@ -27545,7 +27551,7 @@
  },
  "Voltar": {
   "src": [
-   "routers/layout.py:685",
+   "routers/layout.py:697",
    "routers/levels.py:440",
    "templates/bin_types/form.html:8",
    "templates/branches/form.html:7",
@@ -27597,8 +27603,8 @@
  },
  "Voltar à planta": {
   "src": [
-   "routers/layout.py:333",
-   "routers/layout.py:504",
+   "routers/layout.py:339",
+   "routers/layout.py:516",
    "templates/layout/combined.html:15",
    "templates/layout/rearrange.html:15"
   ]
@@ -28263,7 +28269,7 @@
  },
  "a fileira {aisle}": {
   "src": [
-   "services/branch_layout.py:593"
+   "services/branch_layout.py:594"
   ]
  },
  "a filial nova criada pelo projeto": {
@@ -28280,7 +28286,7 @@
  },
  "a parede": {
   "src": [
-   "services/branch_layout.py:600"
+   "services/branch_layout.py:601"
   ]
  },
  "a peça nas composições dos tipos de estrutura": {
@@ -28308,7 +28314,7 @@
  },
  "a referência": {
   "src": [
-   "services/branch_layout.py:598"
+   "services/branch_layout.py:599"
   ]
  },
  "a remover": {
@@ -28884,6 +28890,11 @@
   ],
   "js": true
  },
+ "corredor(es) {v} fora da planta salva: desenhados numa posição automática, abaixo das outras fileiras — confira e salve em Planta da filial": {
+  "src": [
+   "routers/layout.py:370"
+  ]
+ },
  "criar níveis que faltam": {
   "src": [
    "templates/levels/index.html:116"
@@ -29351,7 +29362,7 @@
   "src": [
    "services/branch_layout.py:233",
    "services/branch_layout.py:290",
-   "services/branch_layout.py:1166",
+   "services/branch_layout.py:1203",
    "services/plan_ai.py:333",
    "templates/layout/plan.html:752",
    "static/field_help.js:170"
@@ -29419,7 +29430,7 @@
  },
  "fora da planta: {v}{v2}": {
   "src": [
-   "routers/layout.py:363"
+   "routers/layout.py:373"
   ]
  },
  "fora das duas": {
@@ -29516,8 +29527,8 @@
  },
  "gira para o outro sentido": {
   "src": [
-   "routers/layout.py:580",
-   "routers/layout.py:749",
+   "routers/layout.py:592",
+   "routers/layout.py:761",
    "templates/layout/combined.html:31",
    "templates/layout/rearrange.html:30"
   ]
@@ -29585,7 +29596,7 @@
  },
  "hoje × proposta": {
   "src": [
-   "routers/layout.py:344"
+   "routers/layout.py:350"
   ]
  },
  "hoje × {v}": {
@@ -30006,8 +30017,8 @@
  },
  "muda de lugar": {
   "src": [
-   "routers/layout.py:580",
-   "routers/layout.py:749",
+   "routers/layout.py:592",
+   "routers/layout.py:761",
    "templates/layout/combined.html:31",
    "templates/layout/rearrange.html:30"
   ]
@@ -30471,7 +30482,7 @@
  },
  "o obstáculo {name}": {
   "src": [
-   "services/branch_layout.py:595"
+   "services/branch_layout.py:596"
   ]
  },
  "o primeiro": {
@@ -31036,12 +31047,12 @@
  },
  "recompor": {
   "src": [
-   "routers/layout.py:748"
+   "routers/layout.py:760"
   ]
  },
  "recompor e mudar de lugar": {
   "src": [
-   "routers/layout.py:748"
+   "routers/layout.py:760"
   ]
  },
  "recomposição em {bays} estante(s) ({created} nível(is) criado(s), {removed} removido(s))": {
@@ -31171,7 +31182,7 @@
  },
  "rode a otimização.": {
   "src": [
-   "routers/layout.py:198"
+   "routers/layout.py:204"
   ]
  },
  "ruas em serpentina": {
@@ -32020,7 +32031,7 @@
  },
  "{aisle} {side}: pega pelos dois lados ignorada — há fileira ou obstáculo encostado atrás (menos de {v} m)": {
   "src": [
-   "services/branch_layout.py:453"
+   "services/branch_layout.py:454"
   ]
  },
  "{assigned} atribuição(ões) produto → endereço": {
@@ -32086,7 +32097,7 @@
  },
  "{bay}: a porta bate em {what} ao abrir": {
   "src": [
-   "services/branch_layout.py:616"
+   "services/branch_layout.py:617"
   ]
  },
  "{bay}: posição fixa": {
@@ -32586,7 +32597,7 @@
  },
  "{len} ímpares": {
   "src": [
-   "services/branch_layout.py:540"
+   "services/branch_layout.py:541"
   ]
  },
  "{levels_free} nível(is) de armazenagem livres": {
@@ -32635,7 +32646,7 @@
  },
  "{m} estante(s) mudam de lugar": {
   "src": [
-   "routers/layout.py:590"
+   "routers/layout.py:602"
   ]
  },
  "{n_pairs} troca(s)": {
@@ -33098,7 +33109,7 @@
  },
  "{n} fileira(s) com corredor; confira no desenho e salve a planta.": {
   "src": [
-   "templates/layout/plan.html:867"
+   "templates/layout/plan.html:868"
   ],
   "js": true
  },
@@ -33119,7 +33130,7 @@
  },
  "{n} giram para o outro sentido": {
   "src": [
-   "routers/layout.py:592",
+   "routers/layout.py:604",
    "templates/layout/combined.html:29"
   ]
  },
@@ -33238,7 +33249,7 @@
  },
  "{n} saem da planta": {
   "src": [
-   "routers/layout.py:594",
+   "routers/layout.py:606",
    "templates/layout/combined.html:29"
   ]
  },
@@ -33363,7 +33374,7 @@
  },
  "{other} sem número": {
   "src": [
-   "services/branch_layout.py:541"
+   "services/branch_layout.py:542"
   ]
  },
  "{out_count} SKU(s) com saída": {
@@ -33397,7 +33408,7 @@
  },
  "{placed} estante(s) na planta · {corridors} corredor(es) de caminhada": {
   "src": [
-   "templates/layout/plan.html:811"
+   "templates/layout/plan.html:812"
   ],
   "js": true
  },
@@ -34036,7 +34047,7 @@
  },
  "Áreas (setores, faixas, avenidas, zonas) só aparecem: não bloqueiam a caminhada.": {
   "src": [
-   "templates/layout/plan.html:811"
+   "templates/layout/plan.html:812"
   ],
   "js": true
  },
@@ -34065,7 +34076,7 @@
  "Ímpares": {
   "src": [
    "templates/layout/plan.html:88",
-   "templates/layout/plan.html:848"
+   "templates/layout/plan.html:849"
   ],
   "js": true
  },
@@ -34323,7 +34334,7 @@
  },
  "— sem corredor —": {
   "src": [
-   "templates/layout/plan.html:849"
+   "templates/layout/plan.html:850"
   ],
   "js": true
  },
@@ -34375,7 +34386,7 @@
  },
  "… e mais {n} aviso(s).": {
   "src": [
-   "services/branch_layout.py:581"
+   "services/branch_layout.py:582"
   ]
  },
  "… e mais {n} corredor(es).": {

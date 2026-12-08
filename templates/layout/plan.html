@@ -808,7 +808,8 @@
   }
   function info() {
     const u = INFO.unplaced || [], d = INFO.dup || [];
-    $('checkInfo').innerHTML = '<div>' + _t('{placed} estante(s) na planta · {corridors} corredor(es) de caminhada', {placed: INFO.placed || 0, corridors: (INFO.corridors || []).length}) + '<\/div>' + ((u.length ? '<div class="text-danger mt-1">' + _t('Fora da planta: {u}', {u: u.map(esc).join('; ')}) + '<\/div><div class="text-muted">' + _t('Endereços dessas estantes usam a caminhada estimada pelo endereço.') + '<\/div>' : '<div class="text-success">' + _t('Todas as estantes estão na planta.') + '<\/div>')) + ((d.length ? '<div class="text-warning-emphasis mt-1">' + _t('Em mais de uma fileira (vale a primeira): {d}', {d: d.map(esc).join(', ')}) + '<\/div>' : '')) + (((INFO.warn || []).length ? `<div class="text-danger mt-1">${INFO.warn.map(esc).join('<br>')}</div>` : '')) + '<div class="text-muted mt-1">' + _t('Faixa laranja = lado do corredor (de onde se pega). Faixas azuis = corredores de caminhada: duas fileiras frente a frente (até 6 m) formam um corredor.') + ((INFO.doors || []).length ? ' ' + _t('Roxo tracejado = abertura das portas (vermelho: bate em algo).') : '') + ((D.areas || []).length ? ' ' + _t('Áreas (setores, faixas, avenidas, zonas) só aparecem: não bloqueiam a caminhada.') : '') + '<\/div>';
+    const added = INFO.added || [];
+    $('checkInfo').innerHTML = (added.length ? '<div class="alert alert-warning py-1 px-2 mb-1">' + _t('Estantes novas (corredor {v}) ganharam fileiras automáticas, abaixo das outras. Arraste-as para o lugar certo e salve a planta.', {v: added.map(esc).join(', ')}) + '<\/div>' : '') + '<div>' + _t('{placed} estante(s) na planta · {corridors} corredor(es) de caminhada', {placed: INFO.placed || 0, corridors: (INFO.corridors || []).length}) + '<\/div>' + ((u.length ? '<div class="text-danger mt-1">' + _t('Fora da planta: {u}', {u: u.map(esc).join('; ')}) + '<\/div><div class="text-muted">' + _t('Endereços dessas estantes usam a caminhada estimada pelo endereço.') + '<\/div>' : '<div class="text-success">' + _t('Todas as estantes estão na planta.') + '<\/div>')) + ((d.length ? '<div class="text-warning-emphasis mt-1">' + _t('Em mais de uma fileira (vale a primeira): {d}', {d: d.map(esc).join(', ')}) + '<\/div>' : '')) + (((INFO.warn || []).length ? `<div class="text-danger mt-1">${INFO.warn.map(esc).join('<br>')}</div>` : '')) + '<div class="text-muted mt-1">' + _t('Faixa laranja = lado do corredor (de onde se pega). Faixas azuis = corredores de caminhada: duas fileiras frente a frente (até 6 m) formam um corredor.') + ((INFO.doors || []).length ? ' ' + _t('Roxo tracejado = abertura das portas (vermelho: bate em algo).') : '') + ((D.areas || []).length ? ' ' + _t('Áreas (setores, faixas, avenidas, zonas) só aparecem: não bloqueiam a caminhada.') : '') + '<\/div>';
   }
   function load(r) {
     D = r.data; D.areas = D.areas || []; INFO = r; BAYS = r.bays || BAYS;
@@ -895,6 +896,7 @@
   fetch(`/layout/plan/data?branch_id=${SCOPE.branch_id}&warehouse_id=${SCOPE.warehouse_id}`).then(r => r.json()).then(r => {
     if (r.error) { $('status').textContent = r.error; return; }
     saved = r.saved; load(r);
+    if ((r.added || []).length) { dirty = true; status(); }  // fileiras automáticas para as estantes novas: salvar
     if (!Object.keys(BAYS).length) $('checkInfo').innerHTML = '<span class="text-danger">' + _t('Esta filial/armazém não tem endereços cadastrados.') + '<\/span>';
   });
   window.nkPlan = { get data() { return D; }, get info() { return INFO; }, select, fit };

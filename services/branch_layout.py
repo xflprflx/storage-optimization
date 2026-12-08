@@ -338,6 +338,7 @@ class Geometry:
     warn: list[str] = field(default_factory=list)
     net: object = None  # rede de caminhada (services/walk_net.WalkNet)
     doors: list = field(default_factory=list)  # portas de giro: {"bay", "pts" (áreas varridas), "hit" (no que bate)}
+    added: list = field(default_factory=list)  # corredores com fileira automática (fora da planta salva): fill_missing
 
     @property
     def ref(self) -> dict:
@@ -646,11 +647,47 @@ def _net(g: Geometry):
     return net
 
 
+def fill_missing(data: dict, bays: dict[str, list[Bay]], aisle_w: float = 300.0) -> tuple[dict, list[str]]:
+    """Estantes sem fileira na planta salva (endereços gerados depois de desenhar a planta, num corredor novo ou fora da
+    lista fixa de uma fileira) ganham fileiras automáticas, montadas como na planta inicial (ímpares frente a frente
+    com as pares) e postas abaixo das fileiras que já existem; o imóvel cresce se precisar. A planta salva não muda:
+    o editor mostra as fileiras novas para conferir e salvar. Volta (planta, corredores que ganharam fileira)."""
+    rows = data.get("rows") or []
+    placed = {(b.aisle, b.bay) for r in rows for b in row_bays(r, bays)}
+    miss = {a: [b for b in bs if (a, b.bay) not in placed] for a, bs in bays.items()}
+    miss = {a: bs for a, bs in miss.items() if bs}
+    if not miss:
+        return data, []
+
+    def far(r):  # até onde a fileira vai em Y
+        return r["y"] + (r["depth"] if r["orient"] == "h" else bay_offsets(row_bays(r, bays), r["bay_w"])[1])
+
+    hx = [r["x"] for r in rows if r["orient"] == "h"]
+    sub = auto_layout(miss, aisle_w=aisle_w, front=min(hx) if hx else 400.0)
+    shift = (max(far(r) for r in rows) + aisle_w - 150.0) if rows else 0.0  # auto_layout começa em y = 150
+    nid = max([r["id"] for r in rows] + [0])
+    new_rows = []
+    for r in sub["rows"]:
+        bl = [b.bay for b in row_bays(r, miss)]
+        if bl:
+            nid += 1
+            new_rows.append({**r, "id": nid, "y": round(r["y"] + shift, 1), "bays": bl})
+    if not new_rows:
+        return data, []
+    out = {**data, "rows": rows + new_rows, "L": max(data.get("L") or 0, sub["L"]),
+           "W": max(data.get("W") or 0, round(sub["W"] + shift))}
+    return out, sorted({r["aisle"] for r in new_rows}, key=natural_key)
+
+
 def geometry(db: Session, branch_id: int, warehouse_id: Optional[int]) -> Optional[Geometry]:
     lay = get_layout(db, branch_id, warehouse_id)
     if lay is None or not (lay.data or {}).get("rows"):
         return None
-    return build(clean(lay.data), scope_bays(db, branch_id, warehouse_id), with_net=True)
+    bays = scope_bays(db, branch_id, warehouse_id)
+    data, added = fill_missing(clean(lay.data), bays)
+    g = build(data, bays, with_net=True)
+    g.added = added
+    return g
 
 
 def walk_m(g: Geometry, node: Node) -> float:

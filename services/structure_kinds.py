@@ -141,13 +141,6 @@ def kind_of(db: Session, st: StructureType) -> Optional[StructureKind]:
     return None
 
 
-def level_beam(db: Session, st: StructureType, kind: Optional[StructureKind] = None) -> Optional[float]:
-    """Espessura de cada nível (cm), o que ele ocupa além do vão útil: a cadastrada no tipo de estrutura. None = sem
-    ela (vale a sobra da altura, repartida entre os níveis: site_planner.level_gap)."""
-    k = kind if kind is not None else kind_of(db, st)
-    return float(k.beam_cm) if k is not None and k.beam_cm is not None else None
-
-
 def column_of(db: Session, st: StructureType, kind: Optional[StructureKind] = None) -> tuple[float, Optional[tuple]]:
     """Coluna da estrutura na planta: (largura em cm, chave de compartilhamento). A frente cadastrada é o espaço livre
     entre as colunas, que ficam por fora dela: a largura vem das laterais do desenho 3D do tipo (sem desenho, o

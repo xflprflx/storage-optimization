@@ -475,7 +475,7 @@
 "Altura da base do 1º nível a partir do piso nesta estante, quando ela foi montada diferente do modelo. Vazio = a do modelo.": "Altura de la base del 1.er nivel desde el piso en esta estantería, cuando se montó distinta del modelo. Vacío = la del modelo.",
 "Altura da caixa": "Alto de la caja",
 "Altura da caixa (cm)": "Alto de la caja (cm)",
-"Altura da longarina ou da prateleira: o que cada nível ocupa além do vão. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis (na planta e no 3D, o último nível termina no topo da estrutura).": "Altura del larguero o del estante: lo que cada nivel ocupa además del hueco. Vacío = el sobrante de la altura total de cada estructura, repartido entre los niveles (en el plano y en 3D, el último nivel termina en lo alto de la estructura).",
+"Altura da longarina ou da prateleira: o que cada nível ocupa além do vão, na recomposição dos níveis. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis. Na planta e no 3D, a sobra é sempre repartida e o último nível termina no topo da estrutura.": "Altura del larguero o del estante: lo que cada nivel ocupa además del hueco, en la recomposición de los niveles. Vacío = el sobrante de la altura total de cada estructura, repartido entre los niveles. En el plano y en 3D, el sobrante siempre se reparte y el último nivel termina en lo alto de la estructura.",
 "Altura da unidade (cm)": "Altura de la unidad (cm)",
 "Altura de uma unidade do produto.": "Altura de una unidad del producto.",
 "Altura do 1º nível": "Altura del 1.er nivel",

@@ -475,7 +475,7 @@
 "Altura da base do 1º nível a partir do piso nesta estante, quando ela foi montada diferente do modelo. Vazio = a do modelo.": "此货架第 1 层底部距地面的高度（当它的安装与型号不同时）。留空 = 型号的值。",
 "Altura da caixa": "箱高",
 "Altura da caixa (cm)": "箱高（cm）",
-"Altura da longarina ou da prateleira: o que cada nível ocupa além do vão. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis (na planta e no 3D, o último nível termina no topo da estrutura).": "横梁或层板的高度：每层在净空之外占用的高度。留空 = 每个结构总高度的剩余部分，平均分配到各层（在平面图和 3D 中，最上层止于结构顶部）。",
+"Altura da longarina ou da prateleira: o que cada nível ocupa além do vão, na recomposição dos níveis. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis. Na planta e no 3D, a sobra é sempre repartida e o último nível termina no topo da estrutura.": "横梁或层板的高度：在层重组中，每层在净空之外占用的高度。留空 = 每个结构总高度的剩余部分，平均分配到各层。在平面图和 3D 中，剩余部分始终平均分配，最上层止于结构顶部。",
 "Altura da unidade (cm)": "单件高度 (cm)",
 "Altura de uma unidade do produto.": "产品单件的高度。",
 "Altura do 1º nível": "第 1 层高度",

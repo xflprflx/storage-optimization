@@ -144,9 +144,13 @@ def _kind_validate(db: Session, form: FormData, kid: int | None):
     data["door_time_s"] = f_dec(form, "door_time_s", errors, _("Tempo da porta"))
     data["pitch_cm"] = f_dec(form, "pitch_cm", errors, _("Passo da furação"))
     data["beam_cm"] = f_dec(form, "beam_cm", errors, _("Espessura do nível"))
-    for k, lbl in (("pitch_cm", _("Passo da furação")), ("beam_cm", _("Espessura do nível"))):
+    data["column_cm"] = f_dec(form, "column_cm", errors, _("Largura da coluna"))
+    for k, lbl in (("pitch_cm", _("Passo da furação")), ("beam_cm", _("Espessura do nível")),
+                   ("column_cm", _("Largura da coluna"))):
         if data[k] is not None and data[k] <= 0 and not errors.get(k):
             errors.add(k, _("{label}: deve ser maior que zero (ou deixe vazio).", label=lbl))
+    if kid and not errors.get("beam_cm"):
+        _check_beam(db, kid, float(data["beam_cm"] or 0), errors)
     rows = []
     pieces = form.getlist("cp_piece") if hasattr(form, "getlist") else []
     qtys = form.getlist("cp_qty") if hasattr(form, "getlist") else []
@@ -175,6 +179,24 @@ def _kind_validate(db: Session, form: FormData, kid: int | None):
     data.update(form_values(form, "struct", errors))
     data["look_code"] = f_str(form, "look_code", 20000) or code_text(data.get("appearance"))
     return errors, data
+
+
+def _check_beam(db: Session, kid: int, beam: float, errors: FormErrors) -> None:
+    """A espessura do nível não pode fazer as estruturas do tipo passarem da altura total (1º nível + vãos + espessuras
+    entre os níveis): bloqueia com a conta da primeira que passa."""
+    from services.site_planner import level_top
+
+    bad = []
+    for st in db.scalars(select(StructureType).where(StructureType.kind_id == kid).order_by(StructureType.code)):
+        base, vs, H = float(st.first_level_cm or 0), st.vaos(), float(st.height)
+        top = level_top(base, vs, beam)
+        if top > H + 1e-6:
+            bad.append(_("{code}: 1º nível {base} + vãos {sum} + {n} × {beam} = {top} cm, altura total {height} cm",
+                         code=st.code, base=f"{base:g}", sum=f"{sum(vs):g}", n=len(vs) - 1, beam=f"{beam:g}",
+                         top=f"{top:g}", height=f"{H:g}"))
+    if bad:
+        errors.add("beam_cm", _("Com esta espessura, {n} estrutura(s) do tipo passam da altura total — corrija as medidas delas antes: {list}.",
+                                n=len(bad), list="; ".join(bad[:5]) + (" …" if len(bad) > 5 else "")))
 
 
 def _kind_ctx(db: Session) -> dict:
@@ -236,7 +258,7 @@ def edit_kind(kid: int, request: Request, db: Session = Depends(get_db)):
     k = db.get(StructureKind, kid)
     if not k:
         return redirect("/structure-kinds", _("Tipo de estrutura não encontrado."), "danger")
-    data = {key: getattr(k, key) for key in ("name", "floor", "shared_sides", "pitch_cm", "beam_cm", "notes", "look_model", "condition",
+    data = {key: getattr(k, key) for key in ("name", "floor", "shared_sides", "pitch_cm", "beam_cm", "column_cm", "notes", "look_model", "condition",
                                               "door_type", "door_leaves", "door_hinge", "door_angle", "door_time_s")}
     data["composition"] = [(p.piece_id, p.qty, p.per, p.color) for p in k.pieces]
     data["look_code"] = code_text(k.appearance)

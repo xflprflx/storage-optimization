@@ -689,6 +689,8 @@ def enrich(db, data: dict) -> dict:
 
             k = kind_of(db, st)
             s["look"] = struct_look(st, k)
+            if k is not None and k.column_cm:
+                s["col"] = float(k.column_cm)  # largura da coluna cadastrada no tipo (cm)
             s["door"] = door_of(k)  # porta: arco no piso e as folhas, que abrem quando o separador para ali
         else:
             s["look"] = None
@@ -719,6 +721,8 @@ def side_band(look: Optional[dict]) -> tuple[float, float]:
 
 def _post(m: dict, st: Optional[dict], side: str) -> float:
     """Largura (cm) da coluna do módulo no lado da planta ("lo"/"hi"); sem aparência, o montante do desenho simples."""
+    if (st or {}).get("col"):
+        return float(st["col"])
     look = (st or {}).get("look")
     if not look:
         return SIMPLE_POST

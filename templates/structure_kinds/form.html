@@ -78,7 +78,7 @@
     </table>
     <button type="button" class="btn btn-sm btn-outline-primary" id="cpAdd"><i class="bi bi-plus-lg"></i> {{ _("Adicionar peça") }}</button>
     <hr class="my-4">
-    <h6 class="text-muted text-uppercase small mb-1"><i class="bi bi-arrows-vertical"></i> {{ _h("Montagem dos níveis <span class=\"text-lowercase fw-normal\">(opcional — usada para reespaçar os níveis na recomposição)</span>") }}</h6>
+    <h6 class="text-muted text-uppercase small mb-1"><i class="bi bi-arrows-vertical"></i> {{ _h("Montagem <span class=\"text-lowercase fw-normal\">(medidas reais: posição dos níveis e colunas na planta e no 3D)</span>") }}</h6>
     <div class="row g-3">
       <div class="col-md-4">
         <label class="form-label">{{ _("Passo da furação (cm)") }}</label>
@@ -88,9 +88,15 @@
       </div>
       <div class="col-md-4">
         <label class="form-label">{{ _("Espessura do nível (cm)") }}</label>
-        <input class="form-control text-end {{ invalid(errors, 'beam_cm') }}" name="beam_cm" data-u="cm" inputmode="decimal" value="{{ data.get('beam_cm')|dec_input }}" placeholder="{{ _("pela estrutura") }}">
+        <input class="form-control text-end {{ invalid(errors, 'beam_cm') }}" name="beam_cm" data-u="cm" inputmode="decimal" value="{{ data.get('beam_cm')|dec_input }}" placeholder="0">
         {{ field_error(errors, 'beam_cm') }}
-        <div class="form-text">{{ _("Altura da longarina ou da prateleira: o que cada nível ocupa além do vão, na recomposição dos níveis. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis. Na planta e no 3D, a sobra é sempre repartida e o último nível termina no topo da estrutura.") }}</div>
+        <div class="form-text">{{ _("Altura da longarina ou da prateleira: o que fica entre o vão útil de um nível e a base do de cima, na planta, no 3D e na recomposição. Vazio = 0 (os níveis encostados). Nada é repartido: o que sobrar da altura fica acima do último nível.") }}</div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">{{ _("Largura da coluna (cm)") }}</label>
+        <input class="form-control text-end {{ invalid(errors, 'column_cm') }}" name="column_cm" data-u="cm" inputmode="decimal" value="{{ data.get('column_cm')|dec_input }}" placeholder="{{ _("pelo desenho 3D") }}">
+        {{ field_error(errors, 'column_cm') }}
+        <div class="form-text">{{ _("Largura do montante ou da coluna, medida de frente. Fica por fora da frente útil de cada estrutura: a planta reserva esse espaço e o 3D desenha a coluna com essa largura. Vazio = a das laterais do desenho 3D do tipo.") }}</div>
       </div>
       <div class="col-md-4">
         <label class="form-label">{{ _("Observações") }}</label>

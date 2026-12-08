@@ -2,6 +2,8 @@
 físicas seguem — no projeto de filial nova e nas estantes dos depósitos existentes."""
 from __future__ import annotations
 
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -92,14 +94,70 @@ def _validate(db: Session, form: FormData, sid: int | None):
     if data["levels"] and len(hs) > data["levels"]:
         errors.add("level_heights", _("Foram informados {len} vãos para {levels} níveis.", len=len(hs), levels=data['levels']))
     data["level_heights"] = hs or None
+    beam = float(kind.beam_cm) if kind is not None and kind.beam_cm else 0.0
+    # o outro jeito de informar os níveis: a altura de cada um a partir do piso (medida na estrutura montada); vira o
+    # 1º nível + o vão de cada um (a distância até o de cima − a espessura do nível do tipo)
+    zs = _levels_z(form, errors)
+    data["level_z"] = [f"{z:g}" for z in zs]
+    if zs and str(form.get("levels_by") or ("z" if not raw.strip() else "vao")) == "z" and not errors.get("level_z"):
+        _from_z(data, zs, beam, errors)
+        hs = data["level_heights"] or []
     base = float(data.get("first_level_cm") or 0)
     if not errors and data["levels"] and data.get("level_height") and data.get("height"):
         vs = [hs[i] if i < len(hs) else float(data["level_height"]) for i in range(data["levels"])]
-        if base + sum(vs) > float(data["height"]) + 1e-6:
+        from services.site_planner import level_top
+
+        top, H = level_top(base, vs, beam), float(data["height"])
+        if top > H + 1e-6:
             what = _("os vãos por nível") if hs else _("{levels} níveis × vão {level_height} cm", levels=data['levels'], level_height=data['level_height'])
-            errors.add("level_heights" if hs else "level_height",
-                       _("1º nível a {base} cm + {what} (= {v} cm) passam da altura total ({height} cm).", base=f"{base:g}", what=what, v=f"{base + sum(vs):g}", height=data['height']))
+            calc = _("1º nível a {base} cm + {what} ({sum} cm) + {n} × espessura do nível {beam} cm = {v} cm: passa da altura total ({height} cm) em {over} cm. Confira as medidas na estrutura montada.",
+                     base=f"{base:g}", what=what, sum=f"{sum(vs):g}", n=len(vs) - 1, beam=f"{beam:g}", v=f"{top:g}",
+                     height=f"{H:g}", over=f"{top - H:g}")
+            errors.add("level_heights" if hs else "level_height", calc)
     return errors, data
+
+
+def _levels_z(form: FormData, errors: FormErrors) -> list[float]:
+    """Altura de cada nível a partir do piso ("6; 30; 54"), de baixo para cima."""
+    raw = f_str(form, "level_z", 600)
+    out: list[float] = []
+    for part in [p_ for p_ in raw.replace(",", ".").replace("/", ";").replace(" ", ";").split(";") if p_.strip()]:
+        try:
+            v = float(part)
+        except ValueError:
+            errors.add("level_z", _("Altura do nível inválida: {part}.", part=f"{part!r}"))
+            return []
+        if v < 0 or (out and v <= out[-1]):
+            errors.add("level_z", _("Altura dos níveis: de baixo para cima, cada uma maior que a de baixo."))
+            return []
+        out.append(round(v, 2))
+    return out
+
+
+def _from_z(data: dict, zs: list[float], beam: float, errors: FormErrors) -> None:
+    """Níveis pela altura de cada um: 1º nível = a altura do primeiro; vão = a distância até o de cima − a espessura do
+    nível; o de cima fica com o vão útil (ou, sem ele, até o topo da estrutura)."""
+    vs = []
+    for a, b in zip(zs, zs[1:]):
+        v = round(b - a - beam, 2)
+        if v <= 0:
+            errors.add("level_z", _("Os níveis a {a} e {b} cm não têm vão: a distância entre eles ({d} cm) não passa da espessura do nível do tipo ({beam} cm).",
+                                    a=f"{a:g}", b=f"{b:g}", d=f"{b - a:g}", beam=f"{beam:g}"))
+            return
+        vs.append(v)
+    H = float(data.get("height") or 0)
+    last = float(data["level_height"]) if data.get("level_height") else round(H - zs[-1], 2)
+    if last <= 0:
+        errors.add("level_z", _("O último nível ({z} cm) está no topo da estrutura ({height} cm) ou acima dele.", z=f"{zs[-1]:g}", height=f"{H:g}"))
+        return
+    vs.append(last)
+    data["first_level_cm"] = Decimal(str(zs[0]))
+    data["levels"] = len(zs)
+    data["level_heights"] = vs
+    if not data.get("level_height"):
+        data["level_height"] = Decimal(str(last))
+    for k in ("levels", "level_height", "level_heights"):
+        errors.pop(k, None)
 
 
 @router.get("")
@@ -132,7 +190,7 @@ def create_structure(request: Request, form: FormData = Depends(form_data), db: 
     if errors:
         return render(request, "structures/form.html", status_code=422, item=None, data=data, errors=errors,
                       kinds=_kinds(db))
-    st = StructureType(**data)
+    st = StructureType(**{k: v for k, v in data.items() if k != "level_z"})
     db.add(st)
     db.commit()
     back = form.get("back") or "/structures"
@@ -146,6 +204,10 @@ def edit_structure(sid: int, request: Request, db: Session = Depends(get_db)):
         return redirect("/structures", _("Estrutura não encontrada."), "danger")
     data = {k: getattr(st, k) for k in ("code", "name", "kind", "kind_id", "notes", "levels", "level_heights")
             + tuple(f[0] for f in NUM_FIELDS)}
+    from services.site_planner import level_bases
+    from services.structure_kinds import beam_of
+
+    data["level_z"] = [f"{z:g}" for z in level_bases(float(st.first_level_cm or 0), st.vaos(), beam_of(db, st))]
     return render(request, "structures/form.html", item=st, data=data, errors={}, kinds=_kinds(db))
 
 
@@ -158,7 +220,8 @@ def update_structure(sid: int, request: Request, form: FormData = Depends(form_d
     if errors:
         return render(request, "structures/form.html", status_code=422, item=st, data=data, errors=errors, kinds=_kinds(db))
     for k, v in data.items():
-        setattr(st, k, v)
+        if k != "level_z":  # só no formulário: vira o 1º nível + os vãos
+            setattr(st, k, v)
     db.flush()
     from services.structure_service import recalc_capacities
 

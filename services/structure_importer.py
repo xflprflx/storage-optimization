@@ -128,6 +128,7 @@ KIND_FIELDS = {
                      ("vizinhoscompartilhamalateral", "compartilhaalateral", "lateralcompartilhada", "sharedsides")),
     "pitch_cm": (N_("Passo da furação (cm)"), False, ("passodafuracao", "passodafuraçao", "passo", "furacao", "pitch")),
     "beam_cm": (N_("Espessura do nível (cm)"), False, ("espessuradonivel", "espessura", "beam")),
+    "column_cm": (N_("Largura da coluna (cm)"), False, ("larguradacoluna", "coluna", "montante", "column")),
     "condition": (N_("Condição de armazenagem"), False, ("condicaodearmazenagem", "condicao", "condição", "temperatura", "condition")),
     "door": (N_("Porta (sem / de giro / de correr)"), False, ("porta", "tipodeporta", "door")),
     "door_leaves": (N_("Folhas da porta"), False, ("folhas", "folhasdaporta", "leaves")),
@@ -187,7 +188,7 @@ def import_kinds(db: Session, path: Path, mapping: dict, opts: MasterOptions) ->
         sh = _yes(row, mapping, "shared_sides")
         if sh is not None:
             vals["shared_sides"] = sh
-        for k in ("pitch_cm", "beam_cm"):
+        for k in ("pitch_cm", "beam_cm", "column_cm"):
             v = _dec(row, mapping, k, labels[k], allow_zero=False)
             if v is not None:
                 vals[k] = v

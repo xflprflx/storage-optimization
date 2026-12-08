@@ -475,7 +475,7 @@
 "Altura da base do 1º nível a partir do piso nesta estante, quando ela foi montada diferente do modelo. Vazio = a do modelo.": "Hauteur de la base du 1er niveau depuis le sol dans cette travée, quand elle a été montée autrement que le modèle. Vide = celle du modèle.",
 "Altura da caixa": "Hauteur du carton",
 "Altura da caixa (cm)": "Hauteur du carton (cm)",
-"Altura da longarina ou da prateleira: o que cada nível ocupa além do vão. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis (na planta e no 3D, o último nível termina no topo da estrutura).": "Hauteur de la lisse ou de la tablette : ce que chaque niveau occupe en plus du vide utile. Vide = le reste de la hauteur totale de chaque structure, réparti entre les niveaux (dans le plan et en 3D, le dernier niveau se termine en haut de la structure).",
+"Altura da longarina ou da prateleira: o que cada nível ocupa além do vão, na recomposição dos níveis. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis. Na planta e no 3D, a sobra é sempre repartida e o último nível termina no topo da estrutura.": "Hauteur de la lisse ou de la tablette : ce que chaque niveau occupe en plus du vide utile, dans la recomposition des niveaux. Vide = le reste de la hauteur totale de chaque structure, réparti entre les niveaux. Dans le plan et en 3D, le reste est toujours réparti et le dernier niveau se termine en haut de la structure.",
 "Altura da unidade (cm)": "Hauteur de l'unité (cm)",
 "Altura de uma unidade do produto.": "Hauteur d'une unité du produit.",
 "Altura do 1º nível": "Hauteur du 1er niveau",

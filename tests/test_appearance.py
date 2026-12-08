@@ -273,9 +273,8 @@ def test_bins_start_in_the_usable_area_of_the_structure():
 
 
 def test_levels_follow_the_registered_clearance_and_beam(db):
-    """O 3D põe cada nível no vão útil cadastrado + a espessura do nível: a do tipo de estrutura (sem passar da altura)
-    ou, sem ela, a sobra da altura repartida entre os níveis, com o último terminando no topo da estrutura — duas
-    estruturas da mesma altura terminam juntas, qualquer que seja o número de níveis."""
+    """O 3D põe cada nível no vão útil cadastrado e reparte a sobra da altura entre os níveis, com o último terminando
+    no topo da estrutura — duas estruturas da mesma altura terminam juntas, qualquer que seja o número de níveis."""
     from decimal import Decimal
 
     from models import StructureType
@@ -297,8 +296,10 @@ def test_levels_follow_the_registered_clearance_and_beam(db):
     assert level_gap(214, [21.5] * 9) == pytest.approx(2.5625)  # (220 − 6 − 193,5) / 8
     st = st_(9, 21.5)
     z = lambda stack: [round(x["z"], 2) for x in stack["levels"]]  # noqa: E731
-    assert z(level_stack(st, [str(i) for i in range(1, 10)], {}, beam=2))[:3] == [6, 29.5, 53]  # espessura do tipo
-    assert level_gap(214, [21.5] * 9, beam=10) == pytest.approx(2.5625)  # a do tipo não passa da altura
+    assert z(level_stack(st, [str(i) for i in range(1, 10)], {}))[:3] == [6, 30.06, 54.12]
+    # endereços com um nível a mais que a estrutura: ele fica com o vão útil e a estante continua terminando no topo
+    lv = level_stack(st_(14, 9.5), [str(i) for i in range(1, 16)], {})["levels"]
+    assert len(lv) == 15 and all(x["h"] == 9.5 for x in lv) and lv[-1]["z"] + lv[-1]["h"] == pytest.approx(220)
     st.level_heights = [30, 20]  # vão por nível; os outros ficam com o vão útil
     lv = level_stack(st, [str(i) for i in range(1, 10)], {})["levels"]
     assert [x["h"] for x in lv[:3]] == [30, 20, 21.5] and lv[-1]["z"] + lv[-1]["h"] == pytest.approx(220)

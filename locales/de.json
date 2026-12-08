@@ -475,7 +475,7 @@
 "Altura da base do 1º nível a partir do piso nesta estante, quando ela foi montada diferente do modelo. Vazio = a do modelo.": "Höhe der Basis der 1. Ebene über dem Boden in diesem Regal, wenn es anders als das Modell montiert wurde. Leer = die des Modells.",
 "Altura da caixa": "Kartonhöhe",
 "Altura da caixa (cm)": "Kartonhöhe (cm)",
-"Altura da longarina ou da prateleira: o que cada nível ocupa além do vão. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis (na planta e no 3D, o último nível termina no topo da estrutura).": "Höhe der Traverse oder des Fachbodens: was jede Ebene zusätzlich zur lichten Höhe belegt. Leer = der Rest der Gesamthöhe jeder Struktur, auf die Ebenen verteilt (im Plan und im 3D endet die oberste Ebene oben an der Struktur).",
+"Altura da longarina ou da prateleira: o que cada nível ocupa além do vão, na recomposição dos níveis. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis. Na planta e no 3D, a sobra é sempre repartida e o último nível termina no topo da estrutura.": "Höhe der Traverse oder des Fachbodens: was jede Ebene zusätzlich zur lichten Höhe belegt, bei der Neuaufteilung der Ebenen. Leer = der Rest der Gesamthöhe jeder Struktur, auf die Ebenen verteilt. Im Plan und im 3D wird der Rest immer verteilt und die oberste Ebene endet oben an der Struktur.",
 "Altura da unidade (cm)": "Höhe der Einheit (cm)",
 "Altura de uma unidade do produto.": "Höhe einer Einheit des Produkts.",
 "Altura do 1º nível": "Höhe der 1. Ebene",

@@ -182,3 +182,20 @@ def test_3d_levels_follow_the_structure_and_neighbors_share_the_side(db):
     assert "share" not in mods["A-01"] and sorted(mods["A-03"]["share"]) == ["hi", "lo"] and "share" not in mods["A-05"]
     assert mods["A-01"]["shared"] == ["hi"] and sorted(mods["A-03"]["shared"]) == ["hi", "lo"]
     assert mods["A-05"]["shared"] == ["lo"]
+    # a frente é o espaço livre entre as colunas: entre os vizinhos abre o vão da coluna compartilhada (a do módulo que
+    # a desenha), e a fileira fica centrada onde estava; as bins andam com o módulo e não invadem as colunas
+    from services.appearance import _post
+
+    fx = mods["A-01"]["fx"]
+    pos, size = ("x", "w") if fx else ("y", "d")
+    g1, g2 = mods["A-01"]["gap"]["hi"], mods["A-05"]["gap"]["lo"]
+    st_of = {s["id"]: s for s in d["structs"]}
+    assert g1 == _post(mods["A-01"], st_of[mods["A-01"]["s"]], "hi") > 0
+    assert g2 == _post(mods["A-05"], st_of[mods["A-05"]["s"]], "lo") > 0
+    assert mods["A-03"]["gap"] == {"lo": g1, "hi": g2}
+    assert mods["A-03"][pos] - (mods["A-01"][pos] + mods["A-01"][size]) == pytest.approx(g1)
+    assert mods["A-05"][pos] - (mods["A-03"][pos] + mods["A-03"][size]) == pytest.approx(g2)
+    a = 0 if fx else 1
+    for i, m in enumerate(d["modules"]):
+        for bn in (x for x in d["bins"] if x[8] == i):
+            assert m[pos] - 0.01 <= bn[a] and bn[a] + bn[3 + a] <= m[pos] + m[size] + 0.01

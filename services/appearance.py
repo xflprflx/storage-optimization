@@ -700,15 +700,47 @@ def enrich(db, data: dict) -> dict:
     return data
 
 
+def side_band(look: Optional[dict]) -> tuple[float, float]:
+    """Largura das laterais do modelo (fração da frente: esquerda, direita): as peças que não são "por nível" e ficam
+    encostadas num lado (montantes, quadros, travessas). Mesma regra de bandOf/sideOf em view3d.html."""
+    if not look:
+        return 0.0, 0.0
+    left = right = 0.0
+    for p in look.get("parts") or []:
+        if p.get("l"):
+            continue
+        x, w = float(p.get("x", 0)), float(p.get("w", 0))
+        if x + w <= 0.15:
+            left = max(left, x + w)
+        elif x >= 0.85:
+            right = max(right, 1 - x)
+    return left, right
+
+
+def _post(m: dict, st: Optional[dict], side: str) -> float:
+    """Largura (cm) da coluna do módulo no lado da planta ("lo"/"hi"); sem aparência, o montante do desenho simples."""
+    look = (st or {}).get("look")
+    if not look:
+        return SIMPLE_POST
+    front = float(m["w"] if m.get("fx") else m["d"])
+    left, right = side_band(look)
+    lo_is_left = bool(m.get("fx")) != bool(m.get("ff"))  # com a frente virada, a esquerda do modelo fica no fim
+    return round((left if (side == "lo") == lo_is_left else right) * front, 1)
+
+
 def share_sides(db, data: dict) -> None:
-    """Laterais compartilhadas no 3D: módulos encostados na mesma fileira, do mesmo tipo com "vizinhos compartilham a
-    lateral" e da mesma profundidade, têm uma lateral só entre eles, centrada na divisa ("shared": os lados
-    compartilhados de cada módulo; "lo"/"hi" = o começo/fim da frente na planta). Ela é desenhada uma vez, pelo módulo
-    mais alto (empate: o de antes na fileira); o outro marca o lado em "share" (não desenha)."""
+    """Colunas entre módulos vizinhos no 3D. A frente cadastrada é o espaço livre entre as colunas, mas a planta encosta
+    os módulos: aqui abre, entre os que se encostam na mesma fileira, o espaço das colunas — uma só, se forem do mesmo
+    tipo com "vizinhos compartilham a lateral" (desenhada pelo módulo mais alto; empate: o de antes na fileira; o
+    outro marca o lado em "share" e não desenha), ou as duas. A fileira cresce para os dois lados por igual ou, se um
+    lado estiver encostado em outro módulo, obstáculo ou parede, para o lado que tem espaço (sem espaço, o vão encolhe
+    até caber); as bins e as caixas andam com o módulo. "shared" = os lados compartilhados; "gap" = {lado: cm} do espaço da coluna compartilhada
+    ("lo"/"hi" = começo/fim da frente na planta)."""
     from collections import defaultdict
 
     from models import StructureKind, StructureType
 
+    structs = {s.get("id"): s for s in data.get("structs") or []}
     kind_of: dict = {}
     for s in data.get("structs") or []:
         st = db.get(StructureType, s.get("id")) if s.get("id") else None
@@ -718,20 +750,91 @@ def share_sides(db, data: dict) -> None:
     mods = data.get("modules") or []
     lines: dict[tuple, list[int]] = defaultdict(list)
     for i, m in enumerate(mods):
-        if m.get("s") in kind_of:
+        st = structs.get(m.get("s"))
+        if st is not None and not st.get("floor"):
             fx = bool(m.get("fx"))
             lines[(fx, round(m["y"] if fx else m["x"]), round(m["d"] if fx else m["w"]))].append(i)
+    shift: dict[int, float] = {}
     for (fx, _c, _d), idx in lines.items():
         idx.sort(key=lambda i: mods[i]["x"] if fx else mods[i]["y"])
+        chain, off = [idx[0]], {idx[0]: 0.0}
         for a, b in zip(idx, idx[1:]):
             ma, mb = mods[a], mods[b]
             end = (ma["x"] + ma["w"]) if fx else (ma["y"] + ma["d"])
-            if abs(end - (mb["x"] if fx else mb["y"])) > 1.0 or kind_of[ma["s"]] != kind_of[mb["s"]]:
+            if abs(end - (mb["x"] if fx else mb["y"])) > 1.0:  # não encostam: a fileira anterior termina aqui
+                _spread(chain, off, shift, mods, structs, data)
+                chain, off = [b], {b: 0.0}
                 continue
-            ma.setdefault("shared", []).append("hi")
-            mb.setdefault("shared", []).append("lo")
-            drop, side = (a, "hi") if float(mb.get("h") or 0) > float(ma.get("h") or 0) + 1e-6 else (b, "lo")
-            mods[drop].setdefault("share", []).append(side)
+            if kind_of.get(ma["s"]) is not None and kind_of.get(ma["s"]) == kind_of.get(mb["s"]):
+                ma.setdefault("shared", []).append("hi")
+                mb.setdefault("shared", []).append("lo")
+                drop, side = (a, "hi") if float(mb.get("h") or 0) > float(ma.get("h") or 0) + 1e-6 else (b, "lo")
+                mods[drop].setdefault("share", []).append(side)
+                gap = _post(ma, structs.get(ma["s"]), "hi") if drop == b else _post(mb, structs.get(mb["s"]), "lo")
+                ma.setdefault("gap", {})["hi"] = gap
+                mb.setdefault("gap", {})["lo"] = gap
+            else:
+                gap = _post(ma, structs.get(ma["s"]), "hi") + _post(mb, structs.get(mb["s"]), "lo")
+            off[b] = off[a] + gap
+            chain.append(b)
+        _spread(chain, off, shift, mods, structs, data)
+    if not shift:
+        return
+    moved = {}
+    for i, b in enumerate(data.get("bins") or []):
+        d = shift.get(b[8])
+        if d:
+            m = mods[b[8]]
+            a = 0 if m.get("fx") else 1
+            b[a] = round(b[a] + d, 1)
+            moved[i] = (a, d)
+    for c in data.get("loads") or []:
+        mv = moved.get(c[6])
+        if mv:
+            c[mv[0]] = round(c[mv[0]] + mv[1], 1)
+
+
+def _spread(chain: list[int], off: dict, shift: dict, mods: list, structs: dict, data: dict) -> None:
+    """Desloca os módulos da fileira pelo espaço das colunas (off = deslocamento de cada um a partir do primeiro): meio
+    a meio, ou para o lado que tiver espaço até o próximo módulo, obstáculo ou parede (contando a coluna de fora da
+    ponta). Sem espaço para tudo, os vãos encolhem por igual: os módulos não se sobrepõem."""
+    total = off[chain[-1]]
+    first, last = mods[chain[0]], mods[chain[-1]]
+    fx = bool(first.get("fx"))
+    p, size, c, csize = ("x", "w", "y", "d") if fx else ("y", "d", "x", "w")
+    s0, s1 = first[p], last[p] + last[size]
+    c0, c1 = min(mods[i][c] for i in chain), max(mods[i][c] + mods[i][csize] for i in chain)
+    b = data.get("building") or {}
+    lo_lim, hi_lim = 0.0, float(b.get("L" if fx else "W") or 1e9)
+    inside = set(chain)
+    others = [m for j, m in enumerate(mods) if j not in inside]
+    others += [o for o in data.get("obstacles") or [] if all(k in o for k in ("x", "y", "w", "d"))]
+    for o in others:
+        if o[c] >= c1 - 0.5 or o[c] + o[csize] <= c0 + 0.5:  # fora da faixa da fileira
+            continue
+        if o[p] + o[size] <= s0 + 0.5:
+            lo_lim = max(lo_lim, o[p] + o[size])
+        elif o[p] >= s1 - 0.5:
+            hi_lim = min(hi_lim, o[p])
+    # quanto a fileira pode crescer para cada lado, já com a coluna de fora da ponta (negativo: a coluna da ponta cai
+    # sobre o vizinho e a fileira precisa recuar)
+    room_lo = s0 - _post(first, structs.get(first.get("s")), "lo") - lo_lim
+    room_hi = hi_lim - s1 - _post(last, structs.get(last.get("s")), "hi")
+    if total > 1e-9 and room_lo + room_hi < total:  # não há lugar para todas as colunas: os vãos encolhem até caber
+        k = max(room_lo + room_hi, 0.0) / total
+        for i in chain:
+            off[i] *= k
+            g = mods[i].get("gap")
+            if g:
+                mods[i]["gap"] = {sd: round(v * k, 1) for sd, v in g.items()}
+        total *= k
+    lo_b, hi_b = total - room_hi, room_lo  # cresce para o começo entre lo_b e hi_b; de preferência meio a meio
+    grow_lo = min(max(total / 2, lo_b), hi_b) if lo_b <= hi_b + 1e-9 else total / 2
+    for i in chain:
+        d = round(off[i] - grow_lo, 1)
+        if abs(d) > 1e-9:
+            shift[i] = d
+            mods[i][p] = round(mods[i][p] + d, 1)  # as fileiras seguintes já veem a posição nova
 
 
 SIMPLE_POST, SIMPLE_PLATE = 4.0, 2.5  # desenho simples do 3D (view3d.html): montante e bandeja de cada nível (cm)
@@ -764,10 +867,9 @@ def usable_insets(look: Optional[dict], front: float, height: float) -> tuple[fl
 
 def fit_bins(data: dict) -> None:
     """Põe as bins de cada nível na área útil da estrutura. A frente cadastrada já é o espaço livre entre as colunas:
-    o 3D desenha a coluna de uma lateral livre por fora do módulo, e a da lateral compartilhada centrada na divisa
-    com o vizinho (meia coluna de cada lado; ver share_sides e view3d.html). As bins começam no começo da frente ou,
-    no lado compartilhado, depois da meia coluna (se a fila não couber, fica centrada no módulo), e apoiam no topo da
-    longarina ou da prateleira. As caixas dos paletes fechados andam junto com a bin."""
+    o 3D desenha as colunas por fora do módulo (entre vizinhos, no vão que share_sides abre; ver view3d.html). As
+    bins ficam dentro da frente (se a fila não couber, centrada no módulo) e apoiam no topo da longarina ou da
+    prateleira. As caixas dos paletes fechados andam junto com a bin."""
     structs = {s.get("id"): s for s in data.get("structs") or []}
     mods, bins = data.get("modules") or [], data.get("bins") or []
     groups: dict[tuple, list[int]] = {}
@@ -781,17 +883,12 @@ def fit_bins(data: dict) -> None:
             continue
         fx = bool(m.get("fx"))
         front = float(m["w"] if fx else m["d"])
-        left, right, floor = usable_insets(st.get("look"), front, float(m.get("h") or st.get("h") or 0))
-        if fx == bool(m.get("ff")):  # no sentido da planta, a esquerda do modelo fica do outro lado
-            left, right = right, left
-        shared = m.get("shared") or []  # coluna por fora na lateral livre; na compartilhada, meia coluna para dentro
-        left = left / 2 if "lo" in shared else 0.0
-        right = right / 2 if "hi" in shared else 0.0
+        floor = usable_insets(st.get("look"), front, float(m.get("h") or st.get("h") or 0))[2]
         a, n = (0, 3) if fx else (1, 4)  # coordenada ao longo da frente e o tamanho da bin nela
         lo = float(m["x"] if fx else m["y"])
         hi = lo + front
         r0, r1 = min(bins[i][a] for i in idx), max(bins[i][a] + bins[i][n] for i in idx)
-        u0, u1 = lo + left, hi - right
+        u0, u1 = lo, hi  # as colunas ficam fora da frente livre (por fora do módulo ou no vão de share_sides)
         if r1 - r0 > u1 - u0 + 1e-6:
             d = (lo + hi) / 2 - (r0 + r1) / 2
         elif r0 < u0 - 1e-6:

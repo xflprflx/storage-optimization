@@ -298,15 +298,24 @@ const POST = 4, PLATE = 2.5, PALLET = 14;
 const sideOf = p => p.l ? '' : (p.x + p.w <= 0.15 ? 'l' : (p.x >= 0.85 ? 'r' : ''));
 // lado do modelo -> lado na planta ('lo' = começo da frente, 'hi' = fim): com a frente virada, a esquerda do modelo fica no fim
 const planSide = (ms, m) => !ms ? '' : ((ms === 'l') === (!!m.fx !== !!m.ff) ? 'lo' : 'hi');
-// a frente cadastrada é o espaço livre entre as colunas: a lateral livre fica por fora do módulo e a compartilhada,
-// centrada na divisa com o vizinho. Largura das laterais do modelo (fração da frente): {l, r}
+// a frente cadastrada é o espaço livre entre as colunas: as colunas ficam por fora do módulo; entre vizinhos, no vão
+// que o servidor abre (appearance.share_sides; m.gap[lado] = cm do vão da coluna compartilhada, que fica centrada
+// nele). Largura das laterais do modelo (fração da frente): {l, r}
 const bandOf = look => look._band || (look._band = look.parts.reduce((b, p) => {
   const s = sideOf(p); if (s === 'l') b.l = Math.max(b.l, p.x + p.w); else if (s === 'r') b.r = Math.max(b.r, 1 - p.x); return b;
 }, { l: 0, r: 0 }));
-function sideShift(p, look, m, W) {  // deslocamento (cm, ao longo da frente na planta) da peça da lateral
-  const ms = sideOf(p); if (!ms) return 0;
-  const ps = planSide(ms, m), w = bandOf(look)[ms] * W * ((m.shared || []).includes(ps) ? 0.5 : 1);
-  return ps === 'lo' ? -w : w;
+// quanto a coluna do lado ('lo'/'hi' da planta) fica afastada do módulo: 0 = encostada; no vão compartilhado, centrada
+const gapOff = (m, ps, post) => { const g = (m.gap || {})[ps]; return g != null ? (g - post) / 2 : 0; };  // vão menor que a coluna: centrada nele
+// largura do modelo -> frente na planta (cm a partir do começo do módulo, no sentido do modelo): as laterais ficam fora
+// da frente livre e o miolo — bandejas, longarinas, fundo — vai de coluna a coluna, para nada ficar solto entre elas
+function frontMap(look, m, W) {
+  const b = bandOf(look), mid = Math.max(1 - b.l - b.r, 1e-6);
+  const oL = gapOff(m, planSide('l', m), b.l * W), oR = gapOff(m, planSide('r', m), b.r * W);
+  return u => u <= b.l ? -oL - (b.l - u) * W : u >= 1 - b.r ? W + oR + (u - 1 + b.r) * W : (u - b.l) / mid * W;
+}
+function fitPart(p, look, m, W) {  // a peça com x/w (fração da frente) refeitos pelo frontMap
+  const f = frontMap(look, m, W), a = f(p.x), z = f(p.x + p.w);
+  return { ...p, x: a / W, w: (z - a) / W };
 }  // cm (PALLET: altura do palete de madeira do "Palete no chão")
 const nPosts = mods.length * 4, nPlates = mods.reduce((s, m) => s + m.levels.length, 0);
 const posts = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), nPosts);
@@ -415,8 +424,7 @@ function updateLooks(showMod, cut, mode, on) {
         const it = { x: m.x, y: m.y, W: m.fx ? m.w : m.d, D: m.fx ? m.d : m.w, H: m.h, fx: m.fx, ff: !!m.ff };
         const shared = m.share && m.share.includes(planSide(sideOf(L.p), m));  // lateral desenhada pelo vizinho
         (L.p.l ? m.levels.map(l => l.z) : [0]).forEach(z => {
-          const o = place(L.p, { ...it, z }), sh = sideShift(L.p, L.look, m, it.W);
-          if (m.fx) o.x += sh; else o.y += sh;
+          const o = place(fitPart(L.p, L.look, m, it.W), { ...it, z });
           const vis = show && !shared && o.z >= -0.01 && o.z < cut;
           setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, Math.max(Math.min(o.z + o.h, cut) - o.z, 0.01), vis);
           L.mesh.setColorAt(k++, partColor(L.p, L.look, colS, col2));
@@ -475,8 +483,8 @@ function rebuild() {
     [[0, 0], [m.w - POST, 0], [0, m.d - POST], [m.w - POST, m.d - POST]].forEach(([dx, dy]) => {
       const lo = m.fx ? dx === 0 : dy === 0;  // montante no começo da frente?
       const shared = m.share && m.share.includes(lo ? 'lo' : 'hi');  // lateral desenhada pelo vizinho
-      // por fora do módulo (a frente é o espaço livre entre as colunas); compartilhada: centrada na divisa
-      const out = ((m.shared || []).includes(lo ? 'lo' : 'hi') ? POST / 2 : POST) * (lo ? -1 : 1);
+      // por fora do módulo (a frente é o espaço livre entre as colunas); compartilhada: centrada no vão entre os dois
+      const out = (POST + gapOff(m, lo ? 'lo' : 'hi', POST)) * (lo ? -1 : 1);
       setBox(posts, ip, m.x + dx + (m.fx ? out : 0), m.y + dy + (m.fx ? 0 : out), 0, POST, POST, hh, show && !floor && !shared);
       posts.setColorAt(ip++, col.set(color).multiplyScalar(0.8));
     });

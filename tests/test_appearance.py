@@ -260,13 +260,13 @@ def test_bins_start_in_the_usable_area_of_the_structure():
                         {"x": 500, "y": 0, "w": 100, "d": 60, "h": 200, "s": 2, "fx": True, "ff": False}],
             "bins": [bin_(100, 0, 2, 30), bin_(130, 0, 2, 30), bin_(100, 0, 52, 30),  # 2 cm acima da base do nível
                      bin_(0, 500, 2, 30, 1),  # frente ao longo de Y, começo compartilhado
-                     bin_(300, 0, 2, 50, 2), bin_(350, 0, 2, 50, 2),  # fila maior que o vão entre as meias colunas
+                     bin_(300, 0, 2, 40, 2), bin_(340, 0, 2, 40, 2), bin_(380, 0, 2, 40, 2),  # fila maior que a frente
                      bin_(500, 0, 14, 30, 3)],  # palete no chão: fica como está
             "loads": [[101, 1, 32, 10, 10, 10, 0, 0], [1, 501, 32, 10, 10, 10, 3, 0]]}
     fit_bins(data)
     b = data["bins"]
     assert [b[0][0], b[1][0], b[2][0]] == [100, 130, 100] and [b[0][2], b[2][2]] == [0, 50]  # em cima da longarina
-    assert b[3][1] == 503 and b[3][0] == 0  # meia coluna (3 cm) no lado compartilhado
-    assert [b[4][0], b[5][0]] == [300, 350]  # não cabe entre as meias colunas: centrada no módulo
-    assert b[6][:3] == [500, 0, 14]
-    assert data["loads"][0][:3] == [101, 1, 30] and data["loads"][1][:3] == [1, 504, 30]  # as caixas andam junto
+    assert b[3][1] == 500 and b[3][0] == 0  # lado compartilhado: a coluna fica no vão entre os módulos
+    assert [b[4][0], b[5][0], b[6][0]] == [290, 330, 370]  # não cabe na frente: centrada no módulo
+    assert b[7][:3] == [500, 0, 14]
+    assert data["loads"][0][:3] == [101, 1, 30] and data["loads"][1][:3] == [1, 501, 30]  # as caixas andam junto

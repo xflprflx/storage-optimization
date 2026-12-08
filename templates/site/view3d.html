@@ -9,8 +9,10 @@
   .nk3d-legend { left: .6rem; bottom: .6rem; max-width: 280px; max-height: 45%; overflow: auto; }
   .nk3d-info { right: .6rem; top: 3rem; width: 280px; display: none; }
   .nk3d-tools { position: absolute; right: .6rem; top: .6rem; display: flex; gap: .35rem; }
-  .nk3d-meas { right: .6rem; top: 3rem; width: 280px; display: none; }
-  .nk3d-meas table td { padding: 0 .35rem 0 0; }
+  .nk3d-tools .btn.active { background: #e7f1ff; color: #0b5ed7; border-color: #9ec5fe !important; }
+  .nk3d-meas { left: 50%; bottom: .6rem; transform: translateX(-50%); display: none; align-items: center; gap: .6rem;
+    white-space: nowrap; padding: .3rem .4rem .3rem .65rem; }
+  .nk3d-meas .btn-close { font-size: .6rem; }
   .nk3d-walk { right: .6rem; bottom: .6rem; width: 340px; max-height: calc(100% - 4rem); overflow: auto; display: none; }
   .nk3d-clock { left: .6rem; top: .6rem; display: none; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .nk3d-clock small { display: block; font-size: .72rem; font-weight: 400; color: #5b6770; }
@@ -28,7 +30,7 @@
   .nk3d-stops .now { font-weight: 700; }
   .nk3d-wrap.nk3d-max { position: fixed; inset: 0; z-index: 1080; height: 100vh; border-radius: 0; }
   .nk3d-wrap:fullscreen { height: 100vh; border-radius: 0; }
-  .nk3d-help { left: .6rem; top: .6rem; color: #5b6770; }
+  .nk3d-help { left: .6rem; top: .6rem; color: #5b6770; max-width: calc(100% - 22rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nk3d-sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: .35rem; }
   .nk3d-grad { height: 10px; border-radius: 3px; background: linear-gradient(90deg, #d73027, #fee08b, #1a9850); }
   .nk3d-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #5b6770; text-align: center; padding: 2rem; }
@@ -83,20 +85,21 @@
 </div></div>
 
 <div class="nk3d-wrap" id="nk3d">
-  <div class="nk3d-panel nk3d-help">{{ _("Arraste para girar · botão direito para mover · roda para aproximar (em direção ao mouse) · duplo clique centraliza no ponto · clique numa bin para ver o endereço") }}</div>
+  <div class="nk3d-panel nk3d-help" title="{{ _("Arraste para girar · botão direito para mover · roda para aproximar (em direção ao mouse) · duplo clique centraliza no ponto · clique numa bin para ver o endereço") }}">{{ _("Arraste para girar · botão direito para mover · roda para aproximar (em direção ao mouse) · duplo clique centraliza no ponto · clique numa bin para ver o endereço") }}</div>
   <div class="nk3d-panel nk3d-legend" id="nkLegend"></div>
   <div class="nk3d-panel nk3d-info" id="nkInfo"></div>
   <div class="nk3d-tools">
     <button type="button" class="btn btn-sm btn-success{{ '' if v3.routes_url else ' d-none' }}" id="nkWalkBtn" title="{{ _("Simula a separação de um pedido da aba Pedidos: a caminhada pela lista de separação, em serpentina e pela rota otimizada (e grava em vídeo)") }}"><i class="bi bi-person-walking"></i> {{ _("Simular caminhada") }}</button>
-    <button type="button" class="btn btn-sm btn-light border" id="nkDimsBtn" aria-pressed="false" title="{{ _("Mostrar medidas: clique numa bin ou numa estante para ver a régua nas 3 dimensões (largura, comprimento e altura)") }}"><i class="bi bi-rulers"></i> {{ _("Medidas") }}</button>
-    <button type="button" class="btn btn-sm btn-light border" id="nkMeasBtn" aria-pressed="false" title="{{ _("Medir: clique em dois pontos para ver a distância entre eles (Esc cancela o ponto)") }}"><i class="bi bi-arrows-angle-expand"></i> {{ _("Medir") }}</button>
+    <div class="btn-group btn-group-sm" role="group">
+      <button type="button" class="btn btn-light border" id="nkDimsBtn" aria-pressed="false" title="{{ _("Mostrar medidas: clique numa bin ou numa estante para ver a régua nas 3 dimensões (largura, comprimento e altura)") }}"><i class="bi bi-rulers"></i></button>
+      <button type="button" class="btn btn-light border" id="nkMeasBtn" aria-pressed="false" title="{{ _("Medir: clique em dois pontos para ver a distância entre eles (Esc cancela o ponto)") }}"><i class="bi bi-arrows-angle-expand"></i></button>
+    </div>
     <button type="button" class="btn btn-sm btn-light border" id="nkFull" title="{{ _("Maximiza a vista 3D (Esc volta)") }}"><i class="bi bi-arrows-fullscreen"></i></button>
   </div>
   <div class="nk3d-panel nk3d-meas" id="nkMeas">
-    <div class="d-flex justify-content-between align-items-center mb-1"><b id="nkMeasHead"></b>
-      <span><button type="button" class="btn btn-sm btn-link p-0 me-2" id="nkMeasClear">{{ _("Limpar") }}</button><button type="button" class="btn-close btn-sm" id="nkMeasClose" aria-label="{{ _("Fechar") }}"></button></span></div>
-    <div class="text-muted small" id="nkMeasHint"></div>
-    <div class="small" id="nkMeasOut"></div>
+    <i class="bi text-secondary" id="nkMeasIco"></i><span id="nkMeasText"></span>
+    <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none" id="nkMeasClear">{{ _("Limpar") }}</button>
+    <button type="button" class="btn-close" id="nkMeasClose" aria-label="{{ _("Fechar") }}"></button>
   </div>
   <div class="nk3d-panel nk3d-hud" id="nkHud">
     <div class="d-flex align-items-start gap-2">
@@ -632,7 +635,7 @@ function dimsHtml(t) {
 // ------------------------------------------------------------------ régua: medidas (3 dimensões) e medir
 // "Medidas": clique numa bin ou estante -> cotas de largura, comprimento (profundidade) e altura em volta dela.
 // "Medir": dois cliques em qualquer ponto -> a distância (e as componentes horizontal e vertical).
-const TOOL = { mode: '', a: null, n: 0 };
+const TOOL = { mode: '', a: null };
 const RUL = new THREE.Group(), MEAS = new THREE.Group();
 scene.add(RUL, MEAS);
 const rulMat = new THREE.LineBasicMaterial({ color: '#0b7285', depthTest: false });
@@ -680,7 +683,7 @@ function showDims(bx, front, names, title) {
   dim(RUL, [x - o, y - o, z], [x - o, y - o, z + h], [1, -1, 0], k, `${names[2]} ${lenTxt(h)}`, [1.05, 0.5]);  // altura: à esquerda
   lines(RUL, rulMat, [P(x, y, z), P(x, y - o, z), P(x + w, y, z), P(x + w, y - o, z), P(x + w, y, z), P(x + w + o, y, z),
     P(x + w, y + d, z), P(x + w + o, y + d, z), P(x, y, z + h), P(x - o, y - o, z + h)]);  // linhas de chamada
-  toolPanel(title, [[names[0], lenTxt(front ? w : d)], [names[1], lenTxt(front ? d : w)], [names[2], lenTxt(h)]]);
+  toolMsg(title);
 }
 const skip = new Set([gold, selBox, RUL, MEAS]);
 function pickPoint() {  // primeiro ponto visível sob o mouse (ignora a zona de ouro e a própria régua)
@@ -707,7 +710,7 @@ function toolClick() {
     }
     const hp = pickPoint();
     const m = hp && moduleAt({ x: hp.point.x * 100, y: hp.point.z * 100, z: hp.point.y * 100 });
-    if (!m) { clearGroup(RUL); toolPanel(null); return; }
+    if (!m) { clearGroup(RUL); toolHint(); return; }
     showDims({ x: m.x, y: m.y, z: 0, w: m.w, d: m.d, h: m.h }, m.fx, [_t('Frente'), _t('Profundidade'), _t('Altura')],
       _t('Estante {code}', {code: m.code}) + (structById[m.s] ? ' · ' + structById[m.s].code : ''));
     return;
@@ -721,37 +724,39 @@ function toolClick() {
   const a = TOOL.a, dist = a.distanceTo(p) * 100, dv = Math.abs(p.y - a.y) * 100, dh = Math.hypot(p.x - a.x, p.z - a.z) * 100;
   lines(MEAS, measMat, [a, p]);
   tag(MEAS, lenTxt(dist), a.clone().add(p).multiplyScalar(0.5), '#d6336c', [0.5, -0.2]);
-  TOOL.a = null; TOOL.n += 1;
-  const row = document.createElement('div');
-  row.innerHTML = `<b>${TOOL.n}.</b> ` + _t('{d} · horizontal {h} · vertical {v}', {d: lenTxt(dist), h: lenTxt(dh), v: lenTxt(dv)});
-  $('nkMeasOut').appendChild(row);
-  toolHint();
+  TOOL.a = null;
+  toolMsg(_t('{d} · horizontal {h} · vertical {v}', {d: lenTxt(dist), h: lenTxt(dh), v: lenTxt(dv)}));
 }
-function toolPanel(title, rows) {
-  if (!title) { $('nkMeasOut').innerHTML = ''; return; }
-  $('nkMeasOut').innerHTML = '<div class="fw-semibold">' + esc(title) + '<\/div><table>' +
-    rows.map(([k, v]) => `<tr><td class="text-muted">${esc(k)}<\/td><td class="mono">${esc(v)}<\/td><\/tr>`).join('') + '<\/table>';
+// a barra da ferramenta: uma linha só, embaixo no meio (a dica ou o último resultado)
+function toolMsg(text, muted) {
+  $('nkMeasText').textContent = text;
+  $('nkMeasText').classList.toggle('text-muted', !!muted);
+  $('nkMeasClear').style.display = RUL.children.length || MEAS.children.length ? '' : 'none';
 }
 function toolHint() {
-  $('nkMeasHint').textContent = TOOL.mode === 'dims' ? _t('Clique numa bin ou numa estante.')
-    : (TOOL.a ? _t('Clique no segundo ponto (Esc cancela).') : _t('Clique no primeiro ponto.'));
+  toolMsg(TOOL.mode === 'dims' ? _t('Clique numa bin ou numa estante.')
+    : (TOOL.a ? _t('Clique no segundo ponto (Esc cancela).') : _t('Clique no primeiro ponto.')), true);
 }
 function setTool(mode) {
   TOOL.mode = TOOL.mode === mode ? '' : mode;
   TOOL.a = null;
   [['nkDimsBtn', 'dims'], ['nkMeasBtn', 'measure']].forEach(([id, md]) => {
     const on = TOOL.mode === md;
-    $(id).classList.toggle('btn-primary', on); $(id).classList.toggle('btn-light', !on); $(id).setAttribute('aria-pressed', on);
+    $(id).classList.toggle('active', on); $(id).setAttribute('aria-pressed', on);
   });
-  clearGroup(RUL); clearGroup(MEAS); TOOL.n = 0; $('nkMeasOut').innerHTML = '';
-  $('nkMeas').style.display = TOOL.mode ? 'block' : 'none';
-  if (TOOL.mode) { select(null); $('nkMeasHead').textContent = TOOL.mode === 'dims' ? _t('Medidas') : _t('Medir'); toolHint(); }
+  clearGroup(RUL); clearGroup(MEAS);
+  $('nkMeas').style.display = TOOL.mode ? 'flex' : 'none';
+  if (TOOL.mode) {
+    select(null);
+    $('nkMeasIco').className = 'bi text-secondary ' + (TOOL.mode === 'dims' ? 'bi-rulers' : 'bi-arrows-angle-expand');
+    toolHint();
+  }
   renderer.domElement.style.cursor = TOOL.mode ? 'crosshair' : '';
 }
 $('nkDimsBtn').addEventListener('click', () => setTool('dims'));
 $('nkMeasBtn').addEventListener('click', () => setTool('measure'));
 $('nkMeasClose').addEventListener('click', () => setTool(TOOL.mode));
-$('nkMeasClear').addEventListener('click', () => { clearGroup(RUL); clearGroup(MEAS); TOOL.a = null; TOOL.n = 0; $('nkMeasOut').innerHTML = ''; toolHint(); });
+$('nkMeasClear').addEventListener('click', () => { clearGroup(RUL); clearGroup(MEAS); TOOL.a = null; toolHint(); });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && TOOL.mode === 'measure' && TOOL.a) {  // cancela o ponto marcado
     TOOL.a = null; const last = MEAS.children[MEAS.children.length - 1]; if (last) MEAS.remove(last); toolHint();

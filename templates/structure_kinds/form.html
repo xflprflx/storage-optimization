@@ -90,7 +90,7 @@
         <label class="form-label">{{ _("Espessura do nível (cm)") }}</label>
         <input class="form-control text-end {{ invalid(errors, 'beam_cm') }}" name="beam_cm" data-u="cm" inputmode="decimal" value="{{ data.get('beam_cm')|dec_input }}" placeholder="{{ _("pela estrutura") }}">
         {{ field_error(errors, 'beam_cm') }}
-        <div class="form-text">{{ _("Altura da longarina ou da prateleira: o que cada nível ocupa além do vão. Vazio = no 3D, a longarina ou prateleira do desenho do tipo; na recomposição (e sem desenho), a sobra da altura total de cada estrutura, repartida entre os níveis.") }}</div>
+        <div class="form-text">{{ _("Altura da longarina ou da prateleira: o que cada nível ocupa além do vão. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis (na planta e no 3D, o último nível termina no topo da estrutura).") }}</div>
       </div>
       <div class="col-md-4">
         <label class="form-label">{{ _("Observações") }}</label>

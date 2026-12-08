@@ -41,7 +41,7 @@ from models import BayStructure, BranchLayout, StorageLocation, StructureType
 from services.addressing import scope_filter
 from services.layout_service import natural_key
 from services.route_sim import Node, dist
-from services.site_planner import col_gap, is_floor, run_offsets
+from services.site_planner import col_gap, is_floor, level_gap, run_offsets
 from services.i18n import N_, _, fmt_num, tr
 
 PALLET_H = 14.0  # altura do palete de madeira (cm): no "Palete no chão" as bins ficam em cima dele
@@ -843,9 +843,8 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam
     (inclusive reservados e dedicados), sem repetir os equivalentes. O 1º nível começa na altura `base` (a da
     estante ou, sem ela, a da estrutura; 0 = no piso). Cada nível com a base (z) e a altura: o vão cadastrado no nível
     ou, sem ele, o vão útil da estrutura para aquele nível (50 cm sem estrutura; níveis além dos da estrutura: a
-    altura acima do 1º nível ÷ níveis). Entre um nível e o de cima, a espessura do nível (`beam`: a do tipo de
-    estrutura ou a do desenho 3D, structure_kinds.level_beam) ou, sem ela, a sobra da altura da estrutura (altura −
-    1º nível − soma dos vãos) repartida. Zona de ouro da pega: o meio do nível dentro da faixa da estrutura.
+    altura acima do 1º nível ÷ níveis). Entre um nível e o de cima, a espessura do nível (site_planner.level_gap: a do
+    tipo de estrutura ou, sem ela, a sobra da altura repartida, com o último nível terminando no topo). Zona de ouro da pega: o meio do nível dentro da faixa da estrutura.
     {"levels": [{"n", "code", "z", "h", "gold"}], "index": {level_id: n}, "h": altura total}."""
     ids: dict = {}
     for c in [c for c in codes if c] + list(shelf):
@@ -896,7 +895,7 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam
         H = pitch * n
     gap = 0.0  # espessura do nível
     if st is not None and all(vao.get(k) for k, _c in order):
-        gap = beam if beam is not None else max(0.0, (H - base - sum(vao[k] for k, _c in order)) / n)
+        gap = level_gap(H - base, [vao[k] for k, _c in order], beam)
     gold = [float(st.golden_from), float(st.golden_to)] if st is not None and st.golden_from is not None \
         and st.golden_to is not None else None
     out, index, acc = [], {}, base
@@ -906,7 +905,8 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam
         out.append({"n": i, "code": c, "z": acc, "h": h, "gold": bool(gold) and gold[0] <= mid <= gold[1]})
         index[k] = i
         acc += h + (gap if vao.get(k) else 0.0)
-    return {"levels": out, "index": index, "h": max(H, acc), "has_gold": bool(gold)}
+    top = out[-1]["z"] + out[-1]["h"] if out else acc  # o topo do último nível (sem a espessura de cima)
+    return {"levels": out, "index": index, "h": max(H, top), "has_gold": bool(gold)}
 
 
 def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[int], abc: Optional[dict] = None) -> dict:
@@ -996,7 +996,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         out_mods.append({"x": round(p.x, 1), "y": round(p.y, 1), "w": round(p.w, 1), "d": round(p.d, 1),
                          "h": round(lv["h"], 1), "s": sid, "code": f"{b.aisle}-{b.bay}", "fx": front_x, "cap": False,
                          "ff": row.get("face") == "+",
-                         "levels": [{"n": x["n"], "z": round(x["z"], 1)} for x in lv["levels"]]})
+                         "levels": [{"n": x["n"], "z": round(x["z"], 1), "h": round(x["h"], 1)} for x in lv["levels"]]})
         # bins de cada nível: as do próprio nível do endereço, as enviadas a um nível extra (ou excedente) e, por
         # último, as de endereços genéricos da estante (sem nível), que preenchem a estante de baixo para cima
         per_level: dict[int, list] = {x["n"]: [] for x in lv["levels"]}

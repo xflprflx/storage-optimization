@@ -475,7 +475,7 @@
 "Altura da base do 1º nível a partir do piso nesta estante, quando ela foi montada diferente do modelo. Vazio = a do modelo.": "Height of the base of the 1st level above the floor in this bay, when it was assembled differently from the model. Empty = the model’s.",
 "Altura da caixa": "Case height",
 "Altura da caixa (cm)": "Case height (cm)",
-"Altura da longarina ou da prateleira: o que cada nível ocupa além do vão. Vazio = no 3D, a longarina ou prateleira do desenho do tipo; na recomposição (e sem desenho), a sobra da altura total de cada estrutura, repartida entre os níveis.": "Height of the beam or shelf: what each level takes up beyond its clearance. Empty = in 3D, the beam or shelf of the type's drawing; in recomposition (and with no drawing), the leftover of each structure's total height, split among the levels.",
+"Altura da longarina ou da prateleira: o que cada nível ocupa além do vão. Vazio = a sobra da altura total de cada estrutura, repartida entre os níveis (na planta e no 3D, o último nível termina no topo da estrutura).": "Height of the beam or shelf: what each level takes up beyond its clearance. Empty = the leftover of each structure's total height, split among the levels (in the plan and in 3D, the top level ends at the top of the structure).",
 "Altura da unidade (cm)": "Unit height (cm)",
 "Altura de uma unidade do produto.": "Height of one unit of the product.",
 "Altura do 1º nível": "1st level height",

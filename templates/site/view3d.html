@@ -313,6 +313,16 @@ function frontMap(look, m, W) {
   const oL = gapOff(m, planSide('l', m), b.l * W), oR = gapOff(m, planSide('r', m), b.r * W);
   return u => u <= b.l ? -oL - (b.l - u) * W : u >= 1 - b.r ? W + oR + (u - 1 + b.r) * W : (u - b.l) / mid * W;
 }
+// peça "por nível" abaixo da base (longarina): cabe no espaço real entre o nível e o de baixo (a espessura que sobra da
+// altura, appearance/level_gap), sem invadir o vão útil do nível de baixo
+function levelFit(p, m, li, H) {
+  const lv = m.levels, below = -p.y * H;
+  if (!(below > 0) || lv[li].h == null || (li && lv[li - 1].h == null)) return p;
+  const room = li ? lv[li].z - (lv[li - 1].z + lv[li - 1].h) : lv[li].z;
+  if (below <= room + 0.01) return p;
+  const f = Math.max(room, 0.5) / below;
+  return { ...p, y: p.y * f, h: p.h * f };
+}
 function fitPart(p, look, m, W) {  // a peça com x/w (fração da frente) refeitos pelo frontMap
   const f = frontMap(look, m, W), a = f(p.x), z = f(p.x + p.w);
   return { ...p, x: a / W, w: (z - a) / W };
@@ -423,8 +433,8 @@ function updateLooks(showMod, cut, mode, on) {
         colS.set(structById[m.s]?.color || '#888');
         const it = { x: m.x, y: m.y, W: m.fx ? m.w : m.d, D: m.fx ? m.d : m.w, H: m.h, fx: m.fx, ff: !!m.ff };
         const shared = m.share && m.share.includes(planSide(sideOf(L.p), m));  // lateral desenhada pelo vizinho
-        (L.p.l ? m.levels.map(l => l.z) : [0]).forEach(z => {
-          const o = place(fitPart(L.p, L.look, m, it.W), { ...it, z });
+        (L.p.l ? m.levels.map((l, li) => [l.z, levelFit(L.p, m, li, it.H)]) : [[0, L.p]]).forEach(([z, p]) => {
+          const o = place(fitPart(p, L.look, m, it.W), { ...it, z });
           const vis = show && !shared && o.z >= -0.01 && o.z < cut;
           setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, Math.max(Math.min(o.z + o.h, cut) - o.z, 0.01), vis);
           L.mesh.setColorAt(k++, partColor(L.p, L.look, colS, col2));

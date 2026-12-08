@@ -110,7 +110,7 @@ def plan_3d(plan: SitePlan) -> dict:
                "fx": front_x, "ff": bool(front_far), "levels": [], "cap": bool(m.rotated)}
         for lv in sorted(m.levels, key=lambda v: v.n):
             z0 = s.z(lv.n)  # 1º nível a partir da altura cadastrada, com o vão de cada nível
-            mod["levels"].append({"n": lv.n, "z": _r(z0), "t": tidx.get(lv.type_id) if lv.type_id is not None else None,
+            mod["levels"].append({"n": lv.n, "z": _r(z0), "h": _r(s.vao(lv.n)), "t": tidx.get(lv.type_id) if lv.type_id is not None else None,
                                   "used": lv.used, "cap": lv.cap, "g": s.is_golden(lv.n)})
             if lv.type_id is None or not lv.positions:
                 continue

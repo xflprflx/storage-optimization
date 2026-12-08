@@ -121,6 +121,17 @@ def run_offsets(items: list) -> tuple[list[float], float]:
     return out, cur + (prev[1] if prev is not None else 0.0)
 
 
+def level_gap(room: float, vaos: list, beam: Optional[float] = None) -> float:
+    """Espessura entre um nível e o de cima (cm): a cadastrada no tipo de estrutura (`beam`) ou, sem ela, a sobra da
+    altura acima do 1º nível (`room` − soma dos vãos) repartida entre os níveis, com o último terminando no topo da
+    estrutura. Nunca passa do que cabe na altura."""
+    n = len(vaos)
+    if n <= 1:
+        return 0.0
+    fit = max(0.0, (room - sum(vaos)) / (n - 1))
+    return min(beam, fit) if beam is not None else fit
+
+
 def col_gap(a, b) -> float:
     """Espaço entre a frente útil de dois módulos vizinhos (StructureSpec): a coluna compartilhada ou as duas."""
     return max(a.col, b.col) if a.share is not None and a.share == b.share else a.col + b.col
@@ -185,11 +196,9 @@ class StructureSpec:
 
     def z(self, n: int) -> float:
         """Base do nível `n` (cm do piso): a altura do 1º nível + os vãos úteis dos níveis de baixo + a espessura de
-        cada nível (a cadastrada no tipo ou a do desenho 3D; sem nenhuma, a sobra da altura repartida entre os
-        níveis)."""
+        cada nível (level_gap)."""
         vs = [self.vao(k) for k in range(1, self.levels + 1)]
-        beam = self.beam if self.beam is not None else max(0.0, (self.height - self.base - sum(vs)) / max(1, self.levels))
-        return self.base + sum(vs[:n - 1]) + beam * (n - 1)
+        return self.base + sum(vs[:n - 1]) + level_gap(self.height - self.base, vs, self.beam) * (n - 1)
 
     def is_golden(self, n: int) -> bool:
         """O nível `n` (1 = de baixo) está na zona de ouro: a altura de pega (meio do vão) cai na faixa."""

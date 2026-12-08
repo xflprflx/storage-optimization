@@ -677,19 +677,6 @@ def struct_look(st, kind=None) -> Optional[dict]:
     return apply_piece_colors(look, kind_comp_colors(kind))
 
 
-def look_beam(look: Optional[dict], height: float) -> Optional[float]:
-    """Espessura do nível pelo desenho 3D (cm): a peça "por nível" mais alta que encosta na base do nível (longarina
-    logo abaixo dela, prateleira, bandeja). None = o desenho não tem peça de nível."""
-    best = None
-    for p in (look or {}).get("parts") or []:
-        if not p.get("l"):
-            continue
-        y, h = float(p.get("y", 0)), float(p.get("h", 0))
-        if y <= 1e-6 and y + h >= -1e-6 and h > 0:
-            best = max(best or 0.0, h * height)
-    return round(best, 1) if best else None
-
-
 def enrich(db, data: dict) -> dict:
     """Payload do 3D: a aparência de cada estrutura e tipo de bin (pelo id do cadastro)."""
     from models import BinType, StructureType

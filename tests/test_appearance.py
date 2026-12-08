@@ -273,31 +273,32 @@ def test_bins_start_in_the_usable_area_of_the_structure():
 
 
 def test_levels_follow_the_registered_clearance_and_beam(db):
-    """O 3D põe cada nível no vão útil cadastrado + a espessura do nível (a do tipo de estrutura ou, sem ela, a da
-    longarina do desenho); sem nenhuma das duas, a sobra da altura repartida entre os níveis."""
+    """O 3D põe cada nível no vão útil cadastrado + a espessura do nível: a do tipo de estrutura (sem passar da altura)
+    ou, sem ela, a sobra da altura repartida entre os níveis, com o último terminando no topo da estrutura — duas
+    estruturas da mesma altura terminam juntas, qualquer que seja o número de níveis."""
     from decimal import Decimal
 
     from models import StructureType
-    from services.appearance import look_beam, look_of
     from services.branch_layout import level_stack
-    from services.site_planner import StructureSpec
+    from services.site_planner import StructureSpec, level_gap
 
-    st = StructureType(code="PP-3N", name="PP", kind="Porta-palete", width=Decimal(270), depth=Decimal(110),
-                       height=Decimal(600), levels=3, level_height=Decimal(170), first_level_cm=None, level_heights=None)
-    z = lambda stack: [x["z"] for x in stack["levels"]]  # noqa: E731
-    assert z(level_stack(st, ["A", "B", "C"], {}, beam=10)) == [0, 180, 360]  # vão 170 + longarina de 10
-    assert z(level_stack(st, ["A", "B", "C"], {})) == [0, 200, 400]  # sem espessura: a sobra (90) repartida
-    assert [x["h"] for x in level_stack(st, ["A", "B", "C"], {}, beam=10)["levels"]] == [170, 170, 170]
-    st.level_heights = [150, 200]  # vão por nível; o 3º fica com o vão útil
-    assert z(level_stack(st, ["1", "2", "3"], {}, beam=10)) == [0, 160, 370]
-    st.first_level_cm = Decimal(20)
-    assert z(level_stack(st, ["1", "2", "3"], {}, beam=10)) == [20, 180, 390]
+    def st_(levels, vao):
+        return StructureType(code=f"E{levels}", name="E", kind="Mini Porta Palete", width=Decimal(100),
+                             depth=Decimal(50), height=Decimal(220), levels=levels, level_height=Decimal(vao),
+                             first_level_cm=Decimal(6), level_heights=None)
 
-    rack = look_of("struct", "rack", None, (270, 600, 110), "Porta-palete", "")
-    assert look_beam(rack, 600) == pytest.approx(10)  # a longarina da biblioteca
-    assert look_beam({"parts": [{"x": 0, "y": 0, "z": 0, "w": 0.1, "h": 1, "d": 1}]}, 600) is None  # sem peça de nível
-
-    spec = StructureSpec(1, "PP", "PP", 270, 110, 600, 3, 170, beam=10)
-    assert [spec.z(n) for n in (1, 2, 3)] == [0, 180, 360]
-    spec.beam = None
-    assert [spec.z(n) for n in (1, 2, 3)] == [0, 200, 400]
+    for levels, vao in ((9, 21.5), (14, 9.5)):  # as duas do mesmo corredor: 220 de altura, 1º nível a 6 cm
+        stk = level_stack(st_(levels, vao), [str(i) for i in range(1, levels + 1)], {})
+        top = stk["levels"][-1]
+        assert stk["levels"][0]["z"] == 6 and top["z"] + top["h"] == pytest.approx(220)  # terminam juntas no topo
+        assert all(x["h"] == vao for x in stk["levels"])
+        spec = StructureSpec(1, "E", "E", 100, 50, 220, levels, vao, base=6)
+        assert [round(spec.z(n), 3) for n in range(1, levels + 1)] == [round(x["z"], 3) for x in stk["levels"]]
+    assert level_gap(214, [21.5] * 9) == pytest.approx(2.5625)  # (220 − 6 − 193,5) / 8
+    st = st_(9, 21.5)
+    z = lambda stack: [round(x["z"], 2) for x in stack["levels"]]  # noqa: E731
+    assert z(level_stack(st, [str(i) for i in range(1, 10)], {}, beam=2))[:3] == [6, 29.5, 53]  # espessura do tipo
+    assert level_gap(214, [21.5] * 9, beam=10) == pytest.approx(2.5625)  # a do tipo não passa da altura
+    st.level_heights = [30, 20]  # vão por nível; os outros ficam com o vão útil
+    lv = level_stack(st, [str(i) for i in range(1, 10)], {})["levels"]
+    assert [x["h"] for x in lv[:3]] == [30, 20, 21.5] and lv[-1]["z"] + lv[-1]["h"] == pytest.approx(220)

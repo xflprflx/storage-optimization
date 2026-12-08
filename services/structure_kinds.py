@@ -142,19 +142,10 @@ def kind_of(db: Session, st: StructureType) -> Optional[StructureKind]:
 
 
 def level_beam(db: Session, st: StructureType, kind: Optional[StructureKind] = None) -> Optional[float]:
-    """Espessura de cada nível (cm), o que ele ocupa além do vão útil: a cadastrada no tipo de estrutura ou, sem ela,
-    a longarina/prateleira do desenho 3D do tipo. None = nenhuma das duas (vale a sobra da altura, repartida)."""
+    """Espessura de cada nível (cm), o que ele ocupa além do vão útil: a cadastrada no tipo de estrutura. None = sem
+    ela (vale a sobra da altura, repartida entre os níveis: site_planner.level_gap)."""
     k = kind if kind is not None else kind_of(db, st)
-    if k is not None and k.beam_cm is not None:
-        return float(k.beam_cm)
-    if k is not None and k.floor:
-        return None
-    from services.appearance import look_beam, struct_look
-
-    try:
-        return look_beam(struct_look(st, k), float(st.height))
-    except Exception:  # desenho inválido: fica com a sobra repartida
-        return None
+    return float(k.beam_cm) if k is not None and k.beam_cm is not None else None
 
 
 def column_of(db: Session, st: StructureType, kind: Optional[StructureKind] = None) -> tuple[float, Optional[tuple]]:

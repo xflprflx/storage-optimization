@@ -33,6 +33,9 @@ NUM_FIELDS = (
     ("max_weight", N_("Capacidade de peso")),
     ("max_volume", N_("Capacidade de volume")),
     ("cost", N_("Custo por bin")),
+    ("ext_height", N_("Altura externa")),
+    ("ext_width", N_("Largura externa")),
+    ("ext_length", N_("Comprimento externo")),
 )
 
 
@@ -78,6 +81,10 @@ def _validate(db: Session, form: FormData, bin_type_id: int | None):
             errors.add("parent_id", _("A bin pai precisa ser uma bin inteira (não um compartimento)."))
         elif bin_type_id and db.scalar(select(BinType.id).where(BinType.parent_id == bin_type_id)):
             errors.add("parent_id", _("Este tipo é bin pai de compartimentos; não pode ser compartimento."))
+    for ext, inner, label in (("ext_height", "height", _("Altura externa")), ("ext_width", "width", _("Largura externa")),
+                              ("ext_length", "length", _("Comprimento externo"))):
+        if data.get(ext) is not None and data.get(inner) is not None and data[ext] < data[inner] and not errors.get(ext):
+            errors.add(ext, _("{label}: não pode ser menor que a medida interna ({v} cm).", label=label, v=f"{float(data[inner]):g}"))
     from services.appearance import form_values
 
     data.update(form_values(form, "bin", errors, (data.get("width"), data.get("height"), data.get("length"))))
@@ -167,7 +174,8 @@ def edit_bin_type(bin_type_id: int, request: Request, db: Session = Depends(get_
         return redirect("/bin-types", _("Tipo de bin não encontrado."), "danger")
     from services.appearance import code_text
 
-    data = {k: getattr(bt, k) for k in ("code", "name", "height", "width", "length", "max_weight", "max_volume", "cost",
+    data = {k: getattr(bt, k) for k in ("code", "name", "height", "width", "length", "ext_height", "ext_width", "ext_length",
+                                        "max_weight", "max_volume", "cost",
                                         "parent_id", "dims_auto", "look_model", "open_top", "over_cm", "store_as",
                                         "allow_split")}
     data["look_code"] = code_text(bt.appearance)

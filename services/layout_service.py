@@ -179,12 +179,12 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
     for i, bt in enumerate(bin_types):
         bt_info[bt.id] = {
             "id": bt.id, "code": bt.code, "name": bt.name, "color": BIN_PALETTE[i % len(BIN_PALETTE)],
-            "w": _f(bt.width), "h": _f(bt.height), "d": _f(bt.length),
+            "w": _f(bt.out_width), "h": _f(bt.out_height), "d": _f(bt.out_length),  # por fora (medidas externas)
             "vol": _f(bt.volume), "max_weight": _f(bt.max_weight), "fw": footprint_width(bt),
             # compartimento: desenhado dentro da bin pai, com as divisórias
             "frac": ({"nx": bt.grid[0], "nz": bt.grid[1], "k": bt.per_parent, "grid": bt.grid_label,
                       "label": bt.fraction_label, "parent": bt.parent.code if bt.parent else "",
-                      "pw": _f(bt.parent.width) if bt.parent else None, "ph": _f(bt.parent.height) if bt.parent else None}
+                      "pw": _f(bt.parent.out_width) if bt.parent else None, "ph": _f(bt.parent.out_height) if bt.parent else None}
                      if bt.is_fraction else None),
         }
 

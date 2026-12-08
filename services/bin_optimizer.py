@@ -114,6 +114,32 @@ class BinSpec:
     over_cm: Optional[float] = None  # máximo acima da borda (cm); None = até o vão do nível
     unit_h: Optional[float] = None  # altura útil para as unidades neste nível (bin aberta); None = a da bin
     store_as: str = "units"  # o que a bin guarda: units | cases | both | pallet (unitização)
+    # medidas EXTERNAS (cm): o espaço na prateleira; None = a interna (h, w, l são as internas, para o conteúdo)
+    ext_h: Optional[float] = None
+    ext_w: Optional[float] = None
+    ext_l: Optional[float] = None
+
+    @property
+    def oh(self) -> Optional[float]:
+        """Altura externa (a bin por fora)."""
+        return self.ext_h if self.ext_h is not None else self.h
+
+    @property
+    def ow(self) -> Optional[float]:
+        """Largura externa, ao longo da frente do nível."""
+        return self.ext_w if self.ext_w is not None else self.w
+
+    @property
+    def ol(self) -> Optional[float]:
+        """Comprimento externo, da frente para o fundo do nível."""
+        return self.ext_l if self.ext_l is not None else self.l
+
+    @property
+    def need_h(self) -> Optional[float]:
+        """Altura que a bin ocupa no nível: a externa + o que a carga sobe acima da borda (bin aberta em cima)."""
+        if self.oh is None:
+            return None
+        return self.oh + max(0.0, (self.uh or 0.0) - (self.h or 0.0))
 
     @property
     def uh(self) -> Optional[float]:
@@ -131,7 +157,7 @@ class BinSpec:
     @property
     def fw(self) -> Optional[float]:
         """Largura que o tipo ocupa na frente do nível (rateada para compartimentos)."""
-        return self.front_w if self.front_w is not None else self.w
+        return self.front_w if self.front_w is not None else self.ow
 
     @property
     def has_dims(self) -> bool:
@@ -416,7 +442,7 @@ def open_height(b: BinSpec, vao: Optional[float]) -> Optional[float]:
     if vao is None:
         extra = b.over_cm or 0.0
     else:
-        room = max(0.0, vao - OPEN_TOP_GAP - b.h)
+        room = max(0.0, vao - OPEN_TOP_GAP - b.oh)  # do topo da bin (por fora) até o nível de cima
         extra = room if b.over_cm is None else min(b.over_cm, room)
     return b.h + extra if extra > EPS else None
 
@@ -577,7 +603,7 @@ def metrics(cfg: dict[int, int], types: dict[int, BinSpec]) -> Metrics:
             m.volume_l += t.unit_volume_cm3 / 1000.0 * n
         if t.fw is not None and t.h is not None:
             m.width_cm += t.fw * n
-            m.height_cm = max(m.height_cm, t.h)
+            m.height_cm = max(m.height_cm, t.oh)
         else:
             m.unknown_dims = True
     return m

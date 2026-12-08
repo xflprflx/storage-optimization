@@ -199,7 +199,7 @@ def rich(client):
         br = Branch(code=f"{P}B", name="Filial ida e volta", unitization="full")
         wh = Warehouse(code=f"{P}W", name="Armazém ida e volta")
         br.warehouses.append(wh)
-        cx = BinType(code=f"{P}-CX", name="Caixa", height=D(30), width=D(40), length=D(60), max_weight=D(25),
+        cx = BinType(code=f"{P}-CX", name="Caixa", height=D(30), width=D(40), length=D(60), ext_height=D(32), ext_width=D(42), ext_length=D(62), max_weight=D(25),
                      max_volume=D(70), cost=D("12.5"), store_as="both", split_axis="grid", look_model="custom",
                      appearance=_look("bin"))
         pal = BinType(code=f"{P}-PAL", name="Palete", height=D(15), width=D(100), length=D(120), max_weight=D(1000),

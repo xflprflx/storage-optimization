@@ -21,11 +21,11 @@ def _f(v) -> Optional[float]:
 
 
 def load_types(db: Session) -> dict[int, BinSpec]:
-    from services.bin_type_service import footprint_width
+    from services.bin_type_service import footprint_width, outer_kw
 
     return {
         bt.id: BinSpec(bt.id, bt.code, _f(bt.height), _f(bt.width), _f(bt.length), _f(bt.volume), _f(bt.max_weight),
-                       front_w=footprint_width(bt), cost=bin_cost(bt), open_top=bool(bt.open_top), over_cm=_f(bt.over_cm),
+                       front_w=footprint_width(bt), cost=bin_cost(bt), **outer_kw(bt), open_top=bool(bt.open_top), over_cm=_f(bt.over_cm),
                        store_as=bt.store_as or "units")
         for bt in db.scalars(select(BinType))
     }
@@ -59,7 +59,7 @@ def derive_caps(caps: dict[int, int], types: dict[int, BinSpec],
     usable = max(widths)
     out, derived = dict(caps), set()
     for t, spec in types.items():
-        if height is not None and spec.h and spec.h > height + 1e-9:
+        if height is not None and spec.oh and spec.oh > height + 1e-9:
             continue
         if t not in out and spec.fw:
             n = int(usable // spec.fw + 1e-9)

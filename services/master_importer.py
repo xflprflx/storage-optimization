@@ -66,6 +66,9 @@ BIN_TYPE_FIELDS = {
     "height": (N_("Altura (cm)"), False, ("altura", "alturacm", "height", "alt")),
     "width": (N_("Largura (cm)"), False, ("largura", "larguracm", "width", "larg")),
     "length": (N_("Comprimento (cm)"), False, ("comprimento", "comprimentocm", "length", "profundidade", "comp")),
+    "ext_height": (N_("Altura externa (cm)"), False, ("alturaexterna", "alturaexternacm", "extheight", "altext")),
+    "ext_width": (N_("Largura externa (cm)"), False, ("larguraexterna", "larguraexternacm", "extwidth", "largext")),
+    "ext_length": (N_("Comprimento externo (cm)"), False, ("comprimentoexterno", "comprimentoexternocm", "extlength", "compext")),
     "max_weight": (N_("Peso máximo (kg)"), False, ("pesomax", "pesomaxkg", "pesomaximo", "pesomaximokg", "maxweight", "capacidadekg", "peso")),
     "max_volume": ("Volume (L)", False, ("volume", "volumel", "volumelitros", "maxvolume", "litros")),
     "cost": (N_("Custo por bin (R$)"), False, ("custo", "custor", "custobin", "custoporbin", "preco", "preço", "valor", "cost")),
@@ -306,7 +309,8 @@ def import_bin_types(db: Session, path: Path, mapping: dict, opts: MasterOptions
             raise ValueError(_("Código vazio"))
         if len(code) > 30:
             raise ValueError(_("Código com mais de 30 caracteres"))
-        vals = {k: _dec(row, mapping, k, labels[k], allow_zero=False) for k in ("height", "width", "length", "max_weight", "max_volume")}
+        vals = {k: _dec(row, mapping, k, labels[k], allow_zero=False) for k in ("height", "width", "length", "max_weight", "max_volume",
+                                                                                "ext_height", "ext_width", "ext_length")}
         vals["cost"] = _dec(row, mapping, "cost", labels["cost"])
         oraw = get_cell(row, mapping.get("open_top")) if mapping.get("open_top") is not None else None
         if oraw is not None and str(oraw).strip():  # aberta em cima: a carga pode passar da borda

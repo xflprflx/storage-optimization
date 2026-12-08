@@ -908,6 +908,10 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam
     return {"levels": out, "index": index, "h": max(H, top), "has_gold": bool(gold)}
 
 
+def _f3(v) -> Optional[float]:
+    return round(float(v), 1) if v is not None else None
+
+
 def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[int], abc: Optional[dict] = None) -> dict:
     """Arranjo 3D do depósito desenhado, no mesmo formato de services/site_3d.plan_3d (visualizador view3d.html):
     cada estante da planta com os níveis (da estrutura cadastrada ou dos endereços) e as bins cadastradas em cada
@@ -1017,9 +1021,10 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             t = types.get(tid)
             if t is None or t.width is None or t.height is None or t.length is None:
                 return
-            bw, bh, bd = float(t.width), float(t.height), float(t.length)
-            if t.is_fraction and t.parent is not None and t.parent.width is not None:
-                bw = float(t.parent.width) / max(1, t.grid[0])
+            # a bin desenhada por fora (medidas externas; vazias = as internas)
+            bw, bh, bd = float(t.out_width), float(t.out_height), float(t.out_length)
+            if t.is_fraction and t.parent is not None and t.parent.out_width is not None:
+                bw = float(t.parent.out_width) / max(1, t.grid[0])
             bl_ = bins_of.get(r.id, [])
             cap = sum((float(types[tt].volume or 0) * qq) for tt, qq, _s in bl_ if tt in types)
             fill = round(vol_of[r.id] / cap * 100, 1) if r.id in vol_of and cap else None
@@ -1047,7 +1052,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                     bx, by, bwx, bdy = p.x + acr, p.y + cur, bd, bw
                 out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + (PALLET_H if floor_kind else 2.0), 1),
                                  round(bwx, 1), round(bdy, 1),
-                                 round(min(bh, x_["h"] - 4), 1), tidx[tid], fill, mi, r.address, sku, x_["gold"],
+                                 round(min(bh, x_["h"]), 1), tidx[tid], fill, mi, r.address, sku, x_["gold"],
                                  abc.get(sku, ""), wgold])
                 fills_by_type.setdefault(tid, []).append(fill)
                 state[n] = [cur + bw, across]
@@ -1064,7 +1069,10 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     for t in used_types:
         fs = [f for f in fills_by_type.get(t, []) if f is not None]
         out_types.append({"id": t, "code": types[t].code, "color": TYPE_PALETTE[tidx[t] % len(TYPE_PALETTE)],
-                          "placed": len(fills_by_type.get(t, [])), "fill": sum(fs) / len(fs) if fs else None})
+                          "placed": len(fills_by_type.get(t, [])), "fill": sum(fs) / len(fs) if fs else None,
+                          # medidas (cm) [largura, comprimento, altura]: interna (conteúdo) e externa (a bin por fora)
+                          "dims": {"in": [_f3(types[t].width), _f3(types[t].length), _f3(types[t].height)],
+                                   "out": [_f3(types[t].out_width), _f3(types[t].out_length), _f3(types[t].out_height)]}})
     allf = [b[7] for b in out_bins if b[7] is not None]
     areas = []
     for c in g.corridors:
@@ -1225,7 +1233,7 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
             t = tdim.get(tid)
             per = 1
             if t is not None and t.width and t.length:
-                per = max(1, int(float(st.width) // float(t.width)) * max(1, int(float(st.depth) // float(t.length))))
+                per = max(1, int(float(st.width) // float(t.out_width)) * max(1, int(float(st.depth) // float(t.out_length))))
             left = q
             for n in sorted(free):
                 if left <= 0:

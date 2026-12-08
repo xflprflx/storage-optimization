@@ -666,7 +666,7 @@ def kind_comp_colors(kind) -> list:
 
 
 def bin_look(bt) -> Optional[dict]:
-    return look_of("bin", bt.look_model or "", bt.appearance, (bt.width, bt.height, bt.length), bt.name, bt.code)
+    return look_of("bin", bt.look_model or "", bt.appearance, (bt.out_width, bt.out_height, bt.out_length), bt.name, bt.code)
 
 
 def struct_look(st, kind=None) -> Optional[dict]:

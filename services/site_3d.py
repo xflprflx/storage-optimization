@@ -94,7 +94,8 @@ def plan_3d(plan: SitePlan) -> dict:
     for i, tl in enumerate(t for t in plan.types if t.placed or t.needed):
         tidx[tl.spec.id] = i
         out["types"].append({"id": tl.spec.id, "code": tl.spec.code, "color": TYPE_PALETTE[i % len(TYPE_PALETTE)],
-                             "placed": tl.placed, "fill": tl.bin_fill})
+                             "placed": tl.placed, "fill": tl.bin_fill,
+                             "dims": {"in": [tl.spec.w, tl.spec.l, tl.spec.h], "out": [tl.spec.ow, tl.spec.ol, tl.spec.oh]}})
     skus = {}
     abc = {d.sku: d.abc for d in plan.demands}
     out["ref"] = (plan.slotting or {}).get("ref")
@@ -120,7 +121,7 @@ def plan_3d(plan: SitePlan) -> dict:
             per = par[1] if par else 1
             if body is None or not body.has_dims:
                 continue
-            bw, bl, bh = body.w, body.l, body.h
+            bw, bl, bh = body.ow, body.ol, body.oh  # a bin por fora (medidas externas)
             deep = max(1, int(math.floor(s.depth / bl + EPS)))
             k = 0
             golden = s.is_golden(lv.n)

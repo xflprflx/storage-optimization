@@ -5763,6 +5763,7 @@
 "{n} nível(is) acima dos níveis do modelo ficaram por ter endereços ou bins.": "{n} level(s) above the model's levels were kept because they have addresses or bins.",
 "{n} nível(is) com mais bins do que a capacidade cadastrada.": "{n} level(s) with more bins than the registered capacity.",
 "{n} nível(is) com vão próprio (ex.: recomposição) mantido(s).": "{n} level(s) with their own clearance (e.g. recomposition) kept.",
+"{n} nível(is) do modelo sem endereço ficaram reservados, para ajustar no mapa do estoque.": "{n} model level(s) without an address were kept as reserved, to adjust in the stock map.",
 "{n} palete(s)": "{n} pallet(s)",
 "{n} passagem(ns) transversal(is) de {gap} m em {axis} = {where}": "{n} cross passage(s) of {gap} m at {axis} = {where}",
 "{n} pausa(s) de 15 min ou mais por dia": "{n} break(s) of 15 min or more per day",

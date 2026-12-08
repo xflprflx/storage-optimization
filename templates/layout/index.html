@@ -186,12 +186,15 @@
     const S = state.zoom;
     return { w: Math.max(G.MIN, lf.w * S), h: Math.max(G.MIN, lf.h * S) };
   }
+  // endereço com todas as bins em outro nível: aparece só lá (bloco ↳ com o endereço), sem repetir no próprio nível
+  const gone = n => !!(n.leaf && !(n.children || []).length && !(n.leaf.bins || []).length && (n.leaf.extra || []).length);
+  const vis = arr => (arr || []).filter(k => !gone(k));
   function gapFor(depth) { return depth === 2 ? G.POS : depth === 3 ? G.COMP : G.POS; }
   function measure(node) {
     if (node.depth === 2 && node.lvl) return measureLevel(node);
-    if (node.leaf) return node._s = leafSize(node.leaf);
-    const kids = node.children || [];
-    kids.forEach(measure);
+    if (node.leaf) return node._s = gone(node) ? { w: 0, h: 0 } : leafSize(node.leaf);
+    (node.children || []).forEach(measure);
+    const kids = vis(node.children);
     let w = 0, h = 0;
     if (node.depth === 1) {          // estante: níveis empilhados
       kids.forEach(k => { w = Math.max(w, k._s.w); h += k._s.h + G.BEAM + G.HEAD; });
@@ -205,8 +208,8 @@
   function measureLevel(node) {
     const S = state.zoom, lv = node.lvl;
     node._stretch = 0;
-    const own = node.leaf ? [{ _s: leafSize(node.leaf) }] : (node.children || []);
-    if (!node.leaf) own.forEach(measure);
+    if (!node.leaf) (node.children || []).forEach(measure);
+    const own = node.leaf ? (gone(node) ? [] : [{ _s: leafSize(node.leaf) }]) : vis(node.children);
     let w = 0, h = 0;
     own.forEach((k, i) => { w += k._s.w + (i ? G.POS : 0); h = Math.max(h, k._s.h + (k.depth === 3 && !k.leaf ? 10 : 0)); });
     if (lv.extra.length) {
@@ -340,10 +343,11 @@
       out.push('</g>');
       cx += es.w + G.POS;
     }
-    if (lv.extra.length && (node.leaf || (node.children || []).length)) cx += G.EXTRA - G.POS;
+    const own = node.leaf ? (gone(node) ? [] : [node]) : vis(node.children);
+    if (lv.extra.length && own.length) cx += G.EXTRA - G.POS;
     // 2) Endereços do próprio nível
-    if (node.leaf) { const ls = leafSize(node.leaf); drawLeaf(out, node.leaf, cx, bottom - ls.h, ls.w, ls.h); cx += ls.w; }
-    else for (const k of (node.children || [])) { drawNode(out, k, cx, bottom); cx += k._s.w + G.POS; }
+    if (node.leaf) { if (own.length) { const ls = leafSize(node.leaf); drawLeaf(out, node.leaf, cx, bottom - ls.h, ls.w, ls.h); cx += ls.w; } }
+    else for (const k of own) { drawNode(out, k, cx, bottom); cx += k._s.w + G.POS; }
     // Uso do nível (fração da capacidade) à direita do montante
     const ux = x + (node._bayW || s.w) + G.UP + 3, uy = bottom - s.h / 2;
     if (lv.fraction != null) {
@@ -380,7 +384,7 @@
       if (s.w > 18) out.push(`<text x="${x + s.w / 2}" y="${bottom - s.h - 3}" font-size="8" text-anchor="middle" fill="#3b5b8c" font-family="ui-monospace,monospace">${esc(node.code)}</text>`);
     }
     let cx = x;
-    for (const k of node.children) { drawNode(out, k, cx, bottom); cx += k._s.w + gapFor(node.depth); }
+    for (const k of vis(node.children)) { drawNode(out, k, cx, bottom); cx += k._s.w + gapFor(node.depth); }
   }
   // Porta-paletes do corredor têm a mesma altura: a estante mais baixa é esticada até a mais alta,
   // aumentando a distância entre os níveis (a estrutura cresce; as bins mantêm o tamanho real).

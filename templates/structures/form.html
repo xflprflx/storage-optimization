@@ -27,7 +27,7 @@
           <label class="form-label">{{ _("Tipo") }}</label>
           <select class="form-select {{ invalid(errors, 'kind_id') }}" name="kind_id">
             {% if not data.get('kind_id') %}<option value="">—</option>{% endif %}
-            {% for k in kinds %}<option value="{{ k.id }}" data-floor="{{ 1 if k.floor else 0 }}" {% if data.get('kind_id') == k.id %}selected{% endif %}>{{ k.name }}</option>{% endfor %}
+            {% for k in kinds %}<option value="{{ k.id }}" data-floor="{{ 1 if k.floor else 0 }}" data-beam="{{ k.beam_cm|dec_input if k.beam_cm else '' }}" {% if data.get('kind_id') == k.id %}selected{% endif %}>{{ k.name }}</option>{% endfor %}
           </select>
           {{ field_error(errors, 'kind_id') }}
           <div class="form-text"><a href="/structure-kinds">{{ _("Tipos de estrutura") }}</a>: {{ _("composição de peças e aparência no 3D.") }}</div>
@@ -70,7 +70,15 @@
           <label class="form-label">{{ _h("Vão de cada nível (cm), de baixo para cima <span class=\"text-muted\">(opcional)</span>") }}</label>
           <input class="form-control mono {{ invalid(errors, 'level_heights') }}" name="level_heights" data-u="cm" value="{{ (data.get('level_heights') or [])|join('; ') }}" placeholder="{{ _("ex.: 45; 40; 40; 35 — vazio = o vão útil em todos os níveis") }}">
           {{ field_error(errors, 'level_heights') }}
-          <div class="form-text">{{ _("Os níveis sem vão informado (os de cima) usam o vão útil. A sobra da altura total vira a espessura das longarinas. Cada nível só recebe bins que cabem no seu vão (projeto de filial nova e Capacidade dos níveis).") }}</div>
+          <div class="form-text">{{ _("Os níveis sem vão informado (os de cima) usam o vão útil. Entre um nível e o de cima entra a espessura do nível do tipo de estrutura; nada é repartido: o que sobrar da altura fica acima do último nível. Cada nível só recebe bins que cabem no seu vão (projeto de filial nova e Capacidade dos níveis).") }}</div>
+        </div>
+        <div class="col-md-12">
+          <label class="form-label">{{ _h("Ou: altura de cada nível a partir do piso (cm), de baixo para cima <span class=\"text-muted\">(opcional)</span>") }}</label>
+          <input class="form-control mono {{ invalid(errors, 'level_z') }}" name="level_z" data-u="cm" value="{{ (data.get('level_z') or [])|join('; ') }}" placeholder="{{ _("ex.: 6; 30; 54; 78 — a base de cada nível, medida na estrutura montada") }}">
+          <input type="hidden" name="levels_by" value="">
+          {{ field_error(errors, 'level_z') }}
+          <div class="form-text">{{ _("Informe os vãos ou as alturas: um é calculado do outro (vão = distância até o nível de cima − espessura do nível do tipo). Não é possível salvar medidas que passam da altura total.") }}</div>
+          <div class="small mt-1" id="lvCalc"></div>
         </div>
         <div class="col-md-3">
           <label class="form-label">{{ _("Carga máx. por nível (kg)") }}</label>
@@ -135,14 +143,51 @@
   function geo() {
     const H = nkU.get(inp('height')) || 200, W = nkU.get(inp('width')) || 100, n = Math.max(1, parseInt(inp('levels').value, 10) || 1);
     const clear = nkU.get(inp('level_height')) || H / n, base = nkU.get(inp('first_level_cm')) || 0;
-    const hs = String(inp('level_heights').value || '').split(/[;/\s]+/).map(v => num(v)).map(v => v == null || !inp('level_heights').dataset.nkU ? v : nkU.toMetric(v, 'cm')).filter(v => v != null && v > 0);
+    const hs = listOf('level_heights').filter(v => v > 0);
     const vao = i => hs[i] || clear;  // vão do nível i (0 = de baixo)
     const vs = Array.from({ length: n }, (_, i) => vao(i));
-    // bases dos níveis: como no servidor (StructureSpec.z): 1º nível + vãos + longarinas (sobra da altura repartida)
-    const beam = hs.length ? Math.max(0, (H - base - vs.reduce((a, b) => a + b, 0)) / n) : 0, pitch = (H - base) / n;
-    const z = i => hs.length ? base + vs.slice(0, i).reduce((a, b) => a + b, 0) + beam * i : base + i * pitch;
+    // bases dos níveis: como no servidor (site_planner.level_bases): o 1º nível e cada um em cima do de baixo (vão +
+    // espessura do nível do tipo); nada é repartido — a sobra fica acima do último nível
+    const beam = beamOf(), pitch = (H - base) / n;
+    const z = i => base + vs.slice(0, i).reduce((a, b) => a + b, 0) + beam * i;
     const ko = inp('kind_id') && inp('kind_id').selectedOptions[0], floor = !!ko && ko.dataset.floor === '1';
-    return { H, W, n, clear, pitch, base, vao, z, floor };
+    const top = z(n - 1) + vs[n - 1];
+    return { H, W, n, clear, pitch, base, vao, z, floor, beam, vs, top };
+  }
+  // os dois jeitos de informar os níveis: vãos (+ 1º nível) ou a altura de cada nível a partir do piso
+  function beamOf() { const o = inp('kind_id') && inp('kind_id').selectedOptions[0]; return (o && num(o.dataset.beam)) || 0; }
+  function listOf(name) {
+    const e = inp(name);
+    return String(e.value || '').split(/[;/\s]+/).map(v => num(v)).filter(v => v != null).map(v => e.dataset.nkU ? nkU.toMetric(v, 'cm') : v);
+  }
+  function setList(name, arr) {
+    const e = inp(name);
+    e.value = arr.map(v => String(Math.round((e.dataset.nkU ? nkU.toDisp(v, 'cm') : v) * 100) / 100).replace('.', NK_I18N.dec || '.')).join('; ');
+  }
+  const mode = () => inp('levels_by').value || (listOf('level_heights').length || !listOf('level_z').length ? 'vao' : 'z');
+  function fromVao() {
+    const g = geo();
+    setList('level_z', Array.from({ length: g.n }, (_, i) => g.z(i)));
+  }
+  function fromZ() {
+    const zs = listOf('level_z');
+    if (!zs.length) return;
+    const beam = beamOf(), H = nkU.get(inp('height')) || 0, clear = nkU.get(inp('level_height'));
+    const vs = zs.slice(1).map((b, i) => Math.round((b - zs[i] - beam) * 100) / 100);
+    vs.push(clear || Math.round((H - zs[zs.length - 1]) * 100) / 100);
+    nkU.set(inp('first_level_cm'), zs[0], 2);
+    inp('levels').value = zs.length;
+    setList('level_heights', vs);
+  }
+  function calc() {
+    const g = geo(), out = document.getElementById('lvCalc');
+    if (!out || g.floor) { if (out) out.innerHTML = ''; return; }
+    const f = v => nkU.text(`${fmt(v)} cm`), left = g.H - g.top;
+    const sum = g.vs.reduce((a, b) => a + b, 0);
+    const txt = _t('1º nível {base} + vãos {sum} + {n} × espessura {beam} = topo do último nível a {top}', { base: f(g.base), sum: f(sum), n: g.n - 1, beam: f(g.beam), top: f(g.top) });
+    out.className = 'small mt-1 ' + (left < -0.005 ? 'text-danger fw-semibold' : 'text-muted');
+    out.textContent = txt + ' · ' + (left < -0.005 ? _t('passa da altura total ({h}) em {over}', { h: f(g.H), over: f(-left) })
+      : _t('sobra {left} acima do último nível (altura total {h})', { left: f(left), h: f(g.H) }));
   }
   function band() { return [nkU.get(inp('golden_from')), nkU.get(inp('golden_to'))]; }
   function setBand(a, b) {
@@ -187,7 +232,7 @@
       if (g.floor) {  // palete de madeira na base de cada nível empilhado
         el('rect', { x: 2, y: Y(z0) - 12, width: g.W - 4, height: 12, fill: '#b8864b', stroke: '#7a5528', 'stroke-width': 1, 'pointer-events': 'none' }, svg);
       } else {
-        el('rect', { x: 0, y: Y(z0) - 3, width: g.W, height: 3, fill: '#5b6770', 'pointer-events': 'none' }, svg);
+        el('rect', { x: 0, y: Y(z0) - (g.beam || 3), width: g.W, height: g.beam || 3, fill: '#5b6770', 'pointer-events': 'none' }, svg);
       }
       const t = el('text', { x: g.W / 2, y: Y(mid) + 3, 'font-size': 10, 'text-anchor': 'middle', fill: isG ? '#8a6d1c' : '#5b6770', 'pointer-events': 'none' }, svg);
       t.textContent = _t('Nível {i}', {i: i + 1});
@@ -204,6 +249,7 @@
     document.getElementById('gzLevels').innerHTML = gf != null && gt != null && gt > gf
       ? (golden.length ? _t('<span class="badge text-bg-warning">Zona de ouro<\/span> nível(is) {golden}', {golden: golden.join(', ')}) : '<span class="text-muted">' + _t('Nenhum nível tem a altura de pega dentro da faixa.') + '<\/span>')
       : '<span class="text-muted">' + _t('Sem zona de ouro.') + '<\/span>';
+    calc();
   }
   // interação (no contêiner, que não é recriado ao redesenhar: a captura do ponteiro continua durante o arraste)
   const zAt = ev => { const svg = host.querySelector('svg'); const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return -p.matrixTransform(svg.getScreenCTM().inverse()).y; };
@@ -229,7 +275,12 @@
     render();
   });
   host.addEventListener('pointerup', () => { drag = null; });
-  ['height', 'width', 'levels', 'level_height', 'golden_from', 'golden_to', 'first_level_cm', 'level_heights', 'kind_id'].forEach(n => inp(n)?.addEventListener(n === 'kind_id' ? 'change' : 'input', () => { if (!drag) render(); }));
+  ['height', 'width', 'levels', 'level_height', 'golden_from', 'golden_to', 'first_level_cm', 'level_heights', 'level_z', 'kind_id'].forEach(n => inp(n)?.addEventListener(n === 'kind_id' ? 'change' : 'input', () => {
+    if (n === 'level_z') inp('levels_by').value = 'z';
+    else if (['levels', 'first_level_cm', 'level_heights'].includes(n)) inp('levels_by').value = 'vao';
+    if (['height', 'levels', 'level_height', 'first_level_cm', 'level_heights', 'level_z', 'kind_id'].includes(n)) (mode() === 'z' ? fromZ : fromVao)();
+    if (!drag) render();
+  }));
   document.getElementById('gzSuggest').addEventListener('click', () => { const g = geo(); setBand(Math.min(75, g.H), Math.min(150, g.H)); render(); });
   document.getElementById('gzClear').addEventListener('click', () => { setBand(null, null); render(); });
   render();

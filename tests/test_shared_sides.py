@@ -177,7 +177,7 @@ def test_3d_levels_follow_the_structure_and_neighbors_share_the_side(db):
     mods = {m["code"]: m for m in d["modules"]}
     assert [len(mods[x]["levels"]) for x in ("A-01", "A-03", "A-05")] == [4, 3, 3]  # sem dobrar os níveis
     assert [mods[x]["h"] for x in ("A-01", "A-03", "A-05")] == [600, 600, 800]  # a altura do modelo
-    assert [lv["z"] for lv in mods["A-03"]["levels"]] == [0, 215, 430]  # o último termina no topo (600)
+    assert [lv["z"] for lv in mods["A-03"]["levels"]] == [0, 170, 340]  # um em cima do outro: a sobra fica no topo
     # A-01|A-03: mesma altura, a lateral fica com o de antes; A-03|A-05: o mais alto (A-05) desenha a lateral
     assert "share" not in mods["A-01"] and sorted(mods["A-03"]["share"]) == ["hi", "lo"] and "share" not in mods["A-05"]
     assert mods["A-01"]["shared"] == ["hi"] and sorted(mods["A-03"]["shared"]) == ["hi", "lo"]

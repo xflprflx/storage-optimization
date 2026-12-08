@@ -273,33 +273,41 @@ def test_bins_start_in_the_usable_area_of_the_structure():
 
 
 def test_levels_follow_the_registered_clearance_and_beam(db):
-    """O 3D põe cada nível no vão útil cadastrado e reparte a sobra da altura entre os níveis, com o último terminando
-    no topo da estrutura — duas estruturas da mesma altura terminam juntas, qualquer que seja o número de níveis."""
+    """A planta e o 3D põem cada nível como na estrutura real: o 1º na altura cadastrada e cada um em cima do de baixo
+    (vão útil + espessura do nível, do tipo). Nada é repartido: o que sobra da altura fica acima do último nível."""
     from decimal import Decimal
 
-    from models import StructureType
+    from models import StructureKind, StructureType
     from services.branch_layout import level_stack
-    from services.site_planner import StructureSpec, level_gap
+    from services.site_planner import StructureSpec, level_bases, level_top
+    from services.structure_kinds import beam_of
 
     def st_(levels, vao):
         return StructureType(code=f"E{levels}", name="E", kind="Mini Porta Palete", width=Decimal(100),
                              depth=Decimal(50), height=Decimal(220), levels=levels, level_height=Decimal(vao),
                              first_level_cm=Decimal(6), level_heights=None)
 
-    for levels, vao in ((9, 21.5), (14, 9.5)):  # as duas do mesmo corredor: 220 de altura, 1º nível a 6 cm
-        stk = level_stack(st_(levels, vao), [str(i) for i in range(1, levels + 1)], {})
+    # medidas reais: 9 níveis de 21,5 e 14 de 9,5 com prateleira de 2,5 cm — terminam juntas porque as medidas fecham
+    for levels, vao in ((9, 21.5), (14, 9.5)):
+        stk = level_stack(st_(levels, vao), [str(i) for i in range(1, levels + 1)], {}, beam=2.5)
         top = stk["levels"][-1]
-        assert stk["levels"][0]["z"] == 6 and top["z"] + top["h"] == pytest.approx(220)  # terminam juntas no topo
-        assert all(x["h"] == vao for x in stk["levels"])
-        spec = StructureSpec(1, "E", "E", 100, 50, 220, levels, vao, base=6)
+        assert stk["levels"][0]["z"] == 6 and all(x["h"] == vao for x in stk["levels"])
+        assert top["z"] + top["h"] == pytest.approx(level_top(6, [vao] * levels, 2.5))
+        spec = StructureSpec(1, "E", "E", 100, 50, 220, levels, vao, base=6, beam=2.5)
         assert [round(spec.z(n), 3) for n in range(1, levels + 1)] == [round(x["z"], 3) for x in stk["levels"]]
-    assert level_gap(214, [21.5] * 9) == pytest.approx(2.5625)  # (220 − 6 − 193,5) / 8
+    assert level_bases(6, [21.5] * 3, 2.5) == [6, 30, 54]
+    assert level_top(6, [21.5] * 9, 2.5) == pytest.approx(219.5)  # 6 + 193,5 + 8 × 2,5: sobra 0,5 cm no topo
     st = st_(9, 21.5)
     z = lambda stack: [round(x["z"], 2) for x in stack["levels"]]  # noqa: E731
-    assert z(level_stack(st, [str(i) for i in range(1, 10)], {}))[:3] == [6, 30.06, 54.12]
-    # endereços com um nível a mais que a estrutura: ele fica com o vão útil e a estante continua terminando no topo
-    lv = level_stack(st_(14, 9.5), [str(i) for i in range(1, 16)], {})["levels"]
-    assert len(lv) == 15 and all(x["h"] == 9.5 for x in lv) and lv[-1]["z"] + lv[-1]["h"] == pytest.approx(220)
+    assert z(level_stack(st, [str(i) for i in range(1, 10)], {}))[:3] == [6, 27.5, 49]  # sem espessura: encostados
+    # endereços com um nível a mais que a estrutura: ele fica com o vão útil, em cima do último
+    lv = level_stack(st_(14, 9.5), [str(i) for i in range(1, 16)], {}, beam=2.5)["levels"]
+    assert len(lv) == 15 and all(x["h"] == 9.5 for x in lv) and lv[-1]["z"] == pytest.approx(6 + 14 * 12)
     st.level_heights = [30, 20]  # vão por nível; os outros ficam com o vão útil
-    lv = level_stack(st, [str(i) for i in range(1, 10)], {})["levels"]
-    assert [x["h"] for x in lv[:3]] == [30, 20, 21.5] and lv[-1]["z"] + lv[-1]["h"] == pytest.approx(220)
+    lv = level_stack(st, [str(i) for i in range(1, 10)], {}, beam=2.5)["levels"]
+    assert [x["h"] for x in lv[:3]] == [30, 20, 21.5] and [x["z"] for x in lv[:3]] == [6, 38.5, 61]
+    # a espessura vem do tipo de estrutura
+    k = StructureKind(name="Mini Porta Palete", floor=False, notes="", beam_cm=Decimal("2.5"))
+    db.add(k)
+    db.flush()
+    assert beam_of(db, st, k) == 2.5 and beam_of(db, None) == 0.0

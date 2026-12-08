@@ -41,7 +41,7 @@ from models import BayStructure, BranchLayout, StorageLocation, StructureType
 from services.addressing import scope_filter
 from services.layout_service import natural_key
 from services.route_sim import Node, dist
-from services.site_planner import col_gap, is_floor, level_gap, run_offsets
+from services.site_planner import col_gap, is_floor, run_offsets
 from services.i18n import N_, _, fmt_num, tr
 
 PALLET_H = 14.0  # altura do palete de madeira (cm): no "Palete no chão" as bins ficam em cima dele
@@ -838,12 +838,12 @@ def shelf_info(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict
     return {"levels": levels, "by_id": by_id}
 
 
-def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> dict:
+def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam: float = 0.0) -> dict:
     """Níveis de uma estante, de baixo para cima: os da estrutura (1..N), os dos endereços e os cadastrados
     (inclusive reservados e dedicados), sem repetir os equivalentes. O 1º nível começa na altura `base` (a da
     estante ou, sem ela, a da estrutura; 0 = no piso). Cada nível com a base (z) e a altura: o vão cadastrado no nível
-    ou, sem ele, o vão útil da estrutura para aquele nível (50 cm sem estrutura). Entre um nível e o de cima, a sobra
-    da altura repartida (site_planner.level_gap): o último nível termina no topo da estrutura. Zona de ouro da pega: o meio do nível dentro da faixa da estrutura.
+    ou, sem ele, o vão útil da estrutura para aquele nível (50 cm sem estrutura). Entre um nível e o de cima, a espessura
+    do nível (`beam`, do tipo de estrutura): nada é repartido, a sobra da altura fica acima do último nível. Zona de ouro da pega: o meio do nível dentro da faixa da estrutura.
     {"levels": [{"n", "code", "z", "h", "gold"}], "index": {level_id: n}, "h": altura total}."""
     ids: dict = {}
     for c in [c for c in codes if c] + list(shelf):
@@ -894,9 +894,7 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> d
     else:
         pitch = DEFAULT_PITCH
         H = pitch * n
-    gap = 0.0  # espessura do nível
-    if st is not None and all(vao.get(k) for k, _c in order):
-        gap = level_gap(H - base, [vao[k] for k, _c in order])
+    gap = float(beam or 0) if st is not None else 0.0  # espessura do nível
     gold = [float(st.golden_from), float(st.golden_to)] if st is not None and st.golden_from is not None \
         and st.golden_to is not None else None
     out, index, acc = [], {}, base
@@ -959,6 +957,9 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     for r in locs:
         by_bay.setdefault((canon(r.aisle or ""), canon(r.bay or "")), []).append(r)
     sh = shelf_info(db, branch_id, warehouse_id)
+    from services.structure_kinds import beam_of
+
+    beams: dict = {}
     back: set = set()
     for key, p in sorted(g.placed.items(), key=lambda kv: (natural_key(kv[0][0]), natural_key(kv[0][1]))):
         b = p.bay
@@ -978,7 +979,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 structs[0] = {"id": 0, "code": _("Sem estrutura"), "name": _("Estante sem estrutura cadastrada"), "qty": 0,
                               "color": "#8a96a0", "golden": None, "golden_levels": []}
         structs[sid]["qty"] += 1
-        lv = level_stack(st, [r.level for r in rows_here], sh["levels"].get(ckey, {}), b.base)
+        lv = level_stack(st, [r.level for r in rows_here], sh["levels"].get(ckey, {}), b.base, beam_of(db, st, cache=beams))
         if structs[sid]["golden"]:
             structs[sid]["golden_levels"] = sorted({*structs[sid]["golden_levels"],
                                                     *[x["n"] for x in lv["levels"] if x["gold"]]})
@@ -1183,6 +1184,9 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
     st_of = {(canon(b.aisle), canon(b.bay)): b.struct for bs in bays.values() for b in bs}
     base_of = {(canon(b.aisle), canon(b.bay)): b.base for bs in bays.values() for b in bs}
     sh = shelf_info(db, branch_id, warehouse_id)
+    from services.structure_kinds import beam_of
+
+    beams: dict = {}
     codes: dict[tuple, list] = {}
     for _i, a, bay, lv, _g in rows:
         codes.setdefault((canon(a), canon(bay)), []).append(lv)
@@ -1205,7 +1209,7 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
             out[lid] = None
             continue
         if k not in stacks:
-            stacks[k] = level_stack(st, codes.get(k, []), sh["levels"].get(k, {}), base_of.get(k))
+            stacks[k] = level_stack(st, codes.get(k, []), sh["levels"].get(k, {}), base_of.get(k), beam_of(db, st, cache=beams))
         stk = stacks[k]
         gold_of = {x["n"]: x["gold"] for x in stk["levels"]}
         yes = no = 0

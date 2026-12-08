@@ -83,9 +83,8 @@ class _Ctx:
 
     def beam(self, st, vaos: list[float], base: float) -> float:
         k = self.kind.get(st.id)
-        if k is not None and k.beam_cm is not None:
-            return float(k.beam_cm)
-        return max(0.0, (float(st.height) - base - sum(vaos)) / max(1, len(vaos)))
+        # a espessura cadastrada no tipo (vazio = 0), como na planta e no 3D: nada de sobra repartida
+        return float(k.beam_cm) if k is not None and k.beam_cm is not None else 0.0
 
     def pitch(self, st) -> Optional[float]:
         k = self.kind.get(st.id)

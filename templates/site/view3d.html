@@ -308,10 +308,13 @@ const bandOf = look => look._band || (look._band = look.parts.reduce((b, p) => {
 const gapOff = (m, ps, post) => { const g = (m.gap || {})[ps]; return g != null ? (g - post) / 2 : 0; };  // vão menor que a coluna: centrada nele
 // largura do modelo -> frente na planta (cm a partir do começo do módulo, no sentido do modelo): as laterais ficam fora
 // da frente livre e o miolo — bandejas, longarinas, fundo — vai de coluna a coluna, para nada ficar solto entre elas
+// coluna cadastrada no tipo (structs[].col, cm): as laterais do modelo ficam com essa largura
 function frontMap(look, m, W) {
-  const b = bandOf(look), mid = Math.max(1 - b.l - b.r, 1e-6);
-  const oL = gapOff(m, planSide('l', m), b.l * W), oR = gapOff(m, planSide('r', m), b.r * W);
-  return u => u <= b.l ? -oL - (b.l - u) * W : u >= 1 - b.r ? W + oR + (u - 1 + b.r) * W : (u - b.l) / mid * W;
+  const b = bandOf(look), mid = Math.max(1 - b.l - b.r, 1e-6), col = structById[m.s]?.col;
+  const cL = col && b.l ? col : b.l * W, cR = col && b.r ? col : b.r * W;
+  const oL = gapOff(m, planSide('l', m), cL), oR = gapOff(m, planSide('r', m), cR);
+  return u => u <= b.l ? -oL - (b.l - u) / (b.l || 1) * cL : u >= 1 - b.r ? W + oR + (u - 1 + b.r) / (b.r || 1) * cR
+    : (u - b.l) / mid * W;
 }
 // peça "por nível" abaixo da base (longarina): cabe no espaço real entre o nível e o de baixo (a espessura que sobra da
 // altura, appearance/level_gap), sem invadir o vão útil do nível de baixo
@@ -490,12 +493,15 @@ function rebuild() {
   mods.forEach(m => {
     const s = structById[m.s], show = showMod(m) && !(useLook && s?.look), color = s?.color || '#888';
     const hh = Math.min(m.h, cut), floor = !!(s && s.floor);  // "Palete no chão": sem montantes nem bandejas
-    [[0, 0], [m.w - POST, 0], [0, m.d - POST], [m.w - POST, m.d - POST]].forEach(([dx, dy]) => {
+    const pw = s?.col || POST;  // largura da coluna ao longo da frente: a cadastrada no tipo ou a do desenho simples
+    const pwx = m.fx ? pw : POST, pwy = m.fx ? POST : pw;
+    [[0, 0], [m.w, 0], [0, m.d - POST], [m.w, m.d - POST]].forEach(([dx, dy], c) => {
+      if (!m.fx) [dx, dy] = [[0, 0], [m.w - POST, 0], [0, m.d], [m.w - POST, m.d]][c];
       const lo = m.fx ? dx === 0 : dy === 0;  // montante no começo da frente?
       const shared = m.share && m.share.includes(lo ? 'lo' : 'hi');  // lateral desenhada pelo vizinho
       // por fora do módulo (a frente é o espaço livre entre as colunas); compartilhada: centrada no vão entre os dois
-      const out = (POST + gapOff(m, lo ? 'lo' : 'hi', POST)) * (lo ? -1 : 1);
-      setBox(posts, ip, m.x + dx + (m.fx ? out : 0), m.y + dy + (m.fx ? 0 : out), 0, POST, POST, hh, show && !floor && !shared);
+      const out = lo ? -(pw + gapOff(m, 'lo', pw)) : gapOff(m, 'hi', pw);
+      setBox(posts, ip, m.x + dx + (m.fx ? out : 0), m.y + dy + (m.fx ? 0 : out), 0, pwx, pwy, hh, show && !floor && !shared);
       posts.setColorAt(ip++, col.set(color).multiplyScalar(0.8));
     });
     m.levels.forEach(l => {

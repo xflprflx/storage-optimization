@@ -711,6 +711,8 @@ class StructureKind(TenantMixin, TimestampMixin, Base):
     # montantes): N módulos seguidos usam N + 1 laterais em vez de 2N (peças "por lateral" da composição)
     shared_sides: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     beam_cm: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)  # espessura do nível (cm)
+    # largura da coluna / montante (cm), por fora da frente útil; vazio = a das laterais do desenho 3D
+    column_cm: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     look_model: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     appearance: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")

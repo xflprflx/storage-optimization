@@ -33,7 +33,17 @@ def spec_of(st: StructureType) -> StructureSpec:
     return StructureSpec(st.id, st.code, st.name, float(st.width), float(st.depth), float(st.height), int(st.levels),
                          float(st.level_height), f(st.max_load), f(st.cost), golden_from=f(st.golden_from),
                          golden_to=f(st.golden_to), base=float(st.first_level_cm or 0), kind=st.kind or "",
-                         level_hs=st.vaos() if st.level_heights else None)
+                         level_hs=st.vaos() if st.level_heights else None, beam=_beam(st))
+
+
+def _beam(st: StructureType) -> float:
+    """Espessura do nível do tipo da estrutura (0 sem sessão ou sem tipo)."""
+    from sqlalchemy.orm import object_session
+
+    from services.structure_kinds import beam_of
+
+    db = object_session(st)
+    return beam_of(db, st) if db is not None else 0.0
 
 
 def _scope(stmt, model, branch_id, warehouse_id):

@@ -214,7 +214,7 @@ def rich(client):
         piece = StructurePiece(code=f"{P}-COL", name="Coluna", cost=D("80.5"), notes="peça com nota")
         db.add(piece)
         db.flush()
-        kind = StructureKind(name=f"{P} câmara", floor=False, pitch_cm=D(5), shared_sides=True, beam_cm=D(10),
+        kind = StructureKind(name=f"{P} câmara", floor=False, pitch_cm=D(5), shared_sides=True, beam_cm=D(10), column_cm=D(8),
                              look_model="custom", appearance=_look("struct"), notes="tipo com nota",
                              condition="refrigerado", door_type="swing", door_leaves=2, door_hinge="left", door_angle=90,
                              door_time_s=D(6),

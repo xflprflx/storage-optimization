@@ -141,6 +141,19 @@ def kind_of(db: Session, st: StructureType) -> Optional[StructureKind]:
     return None
 
 
+def beam_of(db: Session, st: Optional[StructureType], kind: Optional[StructureKind] = None, cache: Optional[dict] = None) -> float:
+    """Espessura do nível da estrutura (cm): a cadastrada no tipo (longarina/prateleira); vazio = 0."""
+    if st is None:
+        return 0.0
+    if cache is not None and st.id in cache:
+        return cache[st.id]
+    k = kind if kind is not None else kind_of(db, st)
+    out = float(k.beam_cm) if k is not None and k.beam_cm else 0.0
+    if cache is not None:
+        cache[st.id] = out
+    return out
+
+
 def column_of(db: Session, st: StructureType, kind: Optional[StructureKind] = None) -> tuple[float, Optional[tuple]]:
     """Coluna da estrutura na planta: (largura em cm, chave de compartilhamento). A frente cadastrada é o espaço livre
     entre as colunas, que ficam por fora dela: a largura vem das laterais do desenho 3D do tipo (sem desenho, o
@@ -151,6 +164,9 @@ def column_of(db: Session, st: StructureType, kind: Optional[StructureKind] = No
     k = kind if kind is not None else kind_of(db, st)
     if (k is not None and k.floor) or (k is None and is_floor(st.kind)):
         return 0.0, None
+    share = (k.id, float(st.depth)) if k is not None and k.shared_sides else None
+    if k is not None and k.column_cm:
+        return float(k.column_cm), share
     from services.appearance import SIMPLE_POST, side_band, struct_look
 
     try:

@@ -1060,7 +1060,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         seen_addr: set = set()
         lv_of = {x["n"]: x for x in lv["levels"]}
 
-        opens: dict = {}  # (nível, tipo do compartimento) -> bin pai em uso: posição e células ocupadas
+        opens: dict = {}  # (nível, tipo do compartimento, posição) -> bin pai em uso: lugar e células ocupadas
 
         def place(n, bw, bd, spill):
             """Vaga da próxima bin no nível n (bw ao longo da frente, bd de profundidade): (nível, frente, fundo)."""
@@ -1103,10 +1103,12 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             for _x in range(q):
                 o = None
                 if pt is not None:
-                    o = opens.get((n, tid))
-                    if o is None or o["used"] >= cols * rows:  # bin pai nova (as irmãs dividem a mesma)
+                    # só os compartimentos da mesma posição (endereço sem o compartimento) dividem a bin pai
+                    pk = (canon(r.level or ""), canon(r.position or "")) if (r.level or r.position) else r.address
+                    o = opens.get((n, tid, pk))
+                    if o is None or o["used"] >= cols * rows:  # bin pai nova
                         n2, c0, a0 = place(n, pw, pd, spill)
-                        o = opens[(n2, tid)] = {"n": n2, "cur": c0, "across": a0, "used": 0, "pb": None}
+                        o = opens[(n2, tid, pk)] = {"n": n2, "cur": c0, "across": a0, "used": 0, "pb": None}
                     n = o["n"]
                     k, o["used"] = o["used"], o["used"] + 1
                     cur, across = o["cur"] + (k % cols) * bw, o["across"] + (k // cols) * bd

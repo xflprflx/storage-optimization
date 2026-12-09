@@ -945,6 +945,7 @@ class LevelPlaced:
     used: int = 0
     load: float = 0.0
     positions: list[Position] = field(default_factory=list)
+    pad: int = 0  # células vazias nas bins pai: cada posição usa as suas bins pai (compartimentos não se misturam)
 
 
 @dataclass
@@ -1160,7 +1161,7 @@ class SitePlan:
 VT = 10 ** 7  # tipo "virtual" = tipo + condição × VT (o solver separa a demanda por condição de armazenagem)
 
 
-def _solve_by_condition(floor, active, demands, choices, fixed_need, caps, prm, types):
+def _solve_by_condition(floor, active, demands, choices, fixed_need, caps, prm, types, cells=lambda t, n: n):
     """Sem condição de armazenagem, o solver de sempre. Com condição (em algum SKU ou estrutura), cada tipo de bin vira
     um tipo por condição que só cabe nas estruturas da mesma condição: a demanda refrigerada só conta com estruturas
     refrigeradas (e a ambiente, com as ambiente). A solução volta aos tipos reais (cada estrutura tem uma condição)."""
@@ -1174,7 +1175,7 @@ def _solve_by_condition(floor, active, demands, choices, fixed_need, caps, prm, 
     for d in demands:
         if id(d) not in chosen:
             for t, n in (d.bins or {}).items():
-                need[vt(t, d.condition)] = need.get(vt(t, d.condition), 0) + n
+                need[vt(t, d.condition)] = need.get(vt(t, d.condition), 0) + cells(t, n)
     ch = [(d, [{vt(t, d.condition): n for t, n in o.items()} for o in opts]) for d, opts in choices]
     cond_of = {s.id: s.condition for s in active}
     caps_v = {(vt(t, c), sid): (v if cond_of.get(sid, "") == c else 0) for (t, sid), v in caps.items() for c in conds}
@@ -1300,13 +1301,19 @@ def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpe
             # critério que depende das bins (custo, nº de bins): o solver escolhe entre as melhores opções de bins do
             # SKU (inclui a mais barata), pesando-as contra as estruturas que elas ocupam
             choices.append((d, [dict(o) for o in opts[:OPTIONS_COST]]))
+    def cells(t, n):  # compartimentos: arredonda para bins pai inteiras (posições diferentes não dividem bin pai)
+        per = parents[t][1] if t in parents else 1
+        return -(-n // per) * per if per > 1 else n
+
     fixed_need: dict[int, int] = {}
     chosen = {id(d) for d, _x in choices}
     for d in demands:
         if id(d) in chosen:
             continue
         for t, n in (d.bins or {}).items():
-            fixed_need[t] = fixed_need.get(t, 0) + n
+            fixed_need[t] = fixed_need.get(t, 0) + cells(t, n)
+    # o solver conta as células das bins pai: cada SKU usa as suas (a sobra da última fica vazia)
+    solve_choices = [(d, [{t: cells(t, n) for t, n in o.items()} for o in opts]) for d, opts in choices]
 
     # ---- quantidade de estruturas (e, no custo total, as bins de cada SKU) ----
     # Peso: o solver usa a capacidade efetiva de cada nível (bins que cabem sem passar da carga máxima, pelo peso
@@ -1321,7 +1328,7 @@ def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpe
                 if d.status == "falta":
                     d.status, d.note = "ok", ""
         solve_caps = _weight_caps(caps, demands, choices, active, stat)
-        sol = _solve_by_condition(floor, active, demands, choices, fixed_need, solve_caps, prm, types)
+        sol = _solve_by_condition(floor, active, demands, solve_choices, fixed_need, solve_caps, prm, types, cells)
         for (d, opts), k in zip(choices, sol.get("picks") or []):
             d.bins = opts[k]
         _finish(plan, floor, structs, active, sol, caps, types, demands, prm, parents)
@@ -1427,7 +1434,9 @@ def _finish(plan, floor, structs, active, sol, caps, types, demands, prm, parent
         if t in parents:
             pspec, per = parents[t]
             line.parent_code = pspec.code
-            line.parents = -(-line.needed // per)
+            # cada posição usa as suas bins pai; o que não coube conta como se dividisse as bins pai
+            own = [p_.bins for m in plan.modules for lv in m.levels if lv.type_id == t for p_ in lv.positions]
+            line.parents = sum(-(-b_ // per) for b_ in own) + -(-max(0, line.needed - sum(own)) // per)
             line.parent_cost = pspec.cost
     plan.types = list(by_t.values())
     plan.demands = demands
@@ -1823,6 +1832,7 @@ def _place(plan: SitePlan, floor: Layout, active: list[StructureSpec], seg_mods:
             # seguidas na lista sejam vizinhas na planta (itens que saem juntos ficam lado a lado)
             slots.sort(key=lambda lv: (math.floor(ease(lv) / SLOT_BUCKET_M), _bay_key(owner[id(lv)]), lv.n))
             order = _slot_order(order, sl.get("affinity") or {})
+        per_cells = (plan.parents or {}).get(t, (None, 1))[1] or 1  # compartimentos por bin pai
         si = 0
         for d in order:
             k = d.bins[t]
@@ -1833,14 +1843,14 @@ def _place(plan: SitePlan, floor: Layout, active: list[StructureSpec], seg_mods:
             w_bin = math.ceil(per_bin_units - EPS) * unit_w  # peso máximo de uma bin (unidades arredondadas para cima)
 
             def room(lv) -> int:  # bins que ainda cabem no nível (capacidade e carga máxima)
-                free = lv.cap - lv.used
+                free = lv.cap - lv.used - lv.pad
                 s_ = owner[id(lv)].struct
                 if prm.enforce_weight and s_.max_load and w_bin > 0:
                     free = min(free, max(0, int((s_.max_load - lv.load) // w_bin)))
                 return free
 
             while k > 0:
-                while si < len(slots) and slots[si].used >= slots[si].cap:  # níveis cheios saem da frente
+                while si < len(slots) and slots[si].used + slots[si].pad >= slots[si].cap:  # níveis cheios saem da frente
                     si += 1
                 # 1º nível (a partir do primeiro não cheio) que comporta a bin: um nível barrado só pelo peso continua
                 # disponível para bins mais leves
@@ -1881,6 +1891,7 @@ def _place(plan: SitePlan, floor: Layout, active: list[StructureSpec], seg_mods:
                                              s.code, t, take, d.sku, d.name, units, units * unit_w,
                                              dist_m=round(mdist[id(mod)], 1), golden=s.is_golden(lv.n)))
                 lv.used += take
+                lv.pad += (-take) % per_cells  # a bin pai da posição não recebe compartimentos de outra posição
                 lv.load += units * unit_w
                 placed_pts.setdefault(d.sku, []).append(mpt[id(mod)])
                 d.placed_bins += take

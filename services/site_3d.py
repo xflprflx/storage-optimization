@@ -7,7 +7,8 @@ cima), Z para cima a partir do piso.
 
 Posição das bins num nível: as colunas correm ao longo da frente do módulo (largura da bin + folga lateral) e, se a
 bin couber mais de uma vez na profundidade, as linhas vão da frente (lado do corredor) para o fundo. Cada endereço
-ocupa as vagas seguintes do nível, na ordem das posições. Compartimentos são desenhados como fatias da bin pai.
+ocupa as vagas seguintes do nível, na ordem das posições. Compartimentos são desenhados como fatias da bin pai; cada
+posição tem as suas bins pai.
 """
 from __future__ import annotations
 
@@ -152,6 +153,7 @@ def plan_3d(plan: SitePlan) -> dict:
             k = 0
             golden = s.is_golden(lv.n)
             for pos in lv.positions:
+                k = -(-k // per) * per  # posição nova: bin pai nova (compartimentos de posições diferentes não se misturam)
                 skus.setdefault(pos.sku, pos.name)
                 upb = pos.units / pos.bins if pos.bins else 0
                 for _ in range(pos.bins):

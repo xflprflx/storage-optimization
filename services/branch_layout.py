@@ -983,6 +983,10 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 vol_of[lid] = vol_of.get(lid, 0.0) + uv * float(q)
     types = {t.id: t for t in db.scalars(select(BinType))}
     used_types = sorted({tid for bs in bins_of.values() for tid, _q, _s in bs if tid in types}, key=lambda t: types[t].code)
+    # compartimentos: a bin pai é desenhada (com a aparência dela e as divisórias); o tipo dela entra na lista
+    shells = sorted({types[t].parent_id for t in used_types if types[t].is_fraction and types[t].parent_id in types}
+                    - set(used_types), key=lambda t: types[t].code)
+    used_types += shells
     tidx = {t: i for i, t in enumerate(used_types)}
     # zona de ouro da caminhada: as 20% estantes mais perto da referência
     ref = g.ref_node()
@@ -991,6 +995,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
 
     structs: dict[int, dict] = {}
     out_mods, out_bins, mod_idx = [], [], {}
+    out_pbins: list = []  # bins pai dos compartimentos (ver site_3d.pbin_entry)
+    from services.site_3d import pbin_entry
     fills_by_type: dict[int, list] = {}
     from services.app_settings import canon
 
@@ -1054,45 +1060,77 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         seen_addr: set = set()
         lv_of = {x["n"]: x for x in lv["levels"]}
 
+        opens: dict = {}  # (nível, tipo do compartimento) -> bin pai em uso: posição e células ocupadas
+
+        def place(n, bw, bd, spill):
+            """Vaga da próxima bin no nível n (bw ao longo da frente, bd de profundidade): (nível, frente, fundo)."""
+            cur, across = state[n]
+            if cur + bw > front + 1e-6 and cur > 0:
+                cur, across = 0.0, across + bd
+            if across + bd > depth + 1e-6:
+                nxt = [m for m in sorted(state) if m > n]
+                if spill and nxt:  # endereço genérico: passa para o nível de cima
+                    state[n] = [cur, across]
+                    n = nxt[0]
+                    cur, across = state[n]
+                else:
+                    across = 0.0  # não cabe: sobrepõe (desenho aproximado)
+            state[n] = [cur + bw, across]
+            return n, cur, across
+
+        def rect(cur, across, bw, bd):  # (x, y, largura em x, profundidade em y) na planta; across = a partir da frente
+            acr = (depth - across - bd) if row["face"] == "+" else across  # frente da bin no lado do corredor
+            return (p.x + cur, p.y + acr, bw, bd) if front_x else (p.x + acr, p.y + cur, bd, bw)
+
         def put(n, r, tid, q, spill):
             t = types.get(tid)
             if t is None or t.width is None or t.height is None or t.length is None:
                 return
             # a bin desenhada por fora (medidas externas; vazias = as internas)
             bw, bh, bd = float(t.out_width), float(t.out_height), float(t.out_length)
-            if t.is_fraction and t.parent is not None and t.parent.out_width is not None:
-                bw = float(t.parent.out_width) / max(1, t.grid[0])
+            pt = t.parent if t.is_fraction else None
+            if pt is not None and pt.out_width is None:
+                pt = None
+            if pt is not None:  # compartimento: célula da bin pai (colunas na frente × fileiras da frente ao fundo)
+                cols, rows = t.grid
+                pw, pd = float(pt.out_width), float(pt.out_length) if pt.out_length is not None else bd * rows
+                bh = float(pt.out_height) if pt.out_height is not None else bh
+                bw, bd = pw / cols, pd / rows
             bl_ = bins_of.get(r.id, [])
             cap = sum((float(types[tt].volume or 0) * qq) for tt, qq, _s in bl_ if tt in types)
             fill = round(vol_of[r.id] / cap * 100, 1) if r.id in vol_of and cap else None
             sku = sku_of.get(r.id, ("", ""))[0]
             for _x in range(q):
-                cur, across = state[n]
-                if cur + bw > front + 1e-6 and cur > 0:
-                    cur, across = 0.0, across + bd
-                if across + bd > depth + 1e-6:
-                    nxt = [m for m in sorted(state) if m > n]
-                    if spill and nxt:  # endereço genérico: passa para o nível de cima
-                        state[n] = [cur, across]
-                        n = nxt[0]
-                        cur, across = state[n]
-                    else:
-                        across = 0.0  # não cabe: sobrepõe (desenho aproximado)
+                o = None
+                if pt is not None:
+                    o = opens.get((n, tid))
+                    if o is None or o["used"] >= cols * rows:  # bin pai nova (as irmãs dividem a mesma)
+                        n2, c0, a0 = place(n, pw, pd, spill)
+                        o = opens[(n2, tid)] = {"n": n2, "cur": c0, "across": a0, "used": 0, "pb": None}
+                    n = o["n"]
+                    k, o["used"] = o["used"], o["used"] + 1
+                    cur, across = o["cur"] + (k % cols) * bw, o["across"] + (k // cols) * bd
+                else:
+                    n, cur, across = place(n, bw, bd, spill)
                 x_ = lv_of[n]
-                if both and r.address not in seen_addr and across > 1e-6:
+                a_first = o["across"] if o is not None else across
+                if both and r.address not in seen_addr and a_first > 1e-6:
                     back.add(r.address)  # a 1ª bin do endereço ficou no fundo: atendido pela face de trás
                 seen_addr.add(r.address)
-                acr = (depth - across - bd) if row["face"] == "+" else across  # frente da bin no lado do corredor
-                if front_x:
-                    bx, by, bwx, bdy = p.x + cur, p.y + acr, bw, bd
-                else:
-                    bx, by, bwx, bdy = p.x + acr, p.y + cur, bd, bw
+                bx, by, bwx, bdy = rect(cur, across, bw, bd)
+                bi = len(out_bins)
                 out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + (PALLET_H if floor_kind else 2.0), 1),
                                  round(bwx, 1), round(bdy, 1),
                                  round(min(bh, x_["h"]), 1), tidx[tid], fill, mi, r.address, sku, x_["gold"],
                                  abc.get(sku, ""), wgold])
+                if o is not None:
+                    if o["pb"] is None:
+                        o["pb"] = len(out_pbins)
+                        px, py, pwx, pdy = rect(o["cur"], o["across"], pw, pd)
+                        out_pbins.append(pbin_entry(bi, (bx, by), (px, py, pwx, pdy, min(bh, x_["h"])), tidx[pt.id],
+                                                    cols, rows, t.div_thick))
+                    out_pbins[o["pb"]][10].append(bi)
                 fills_by_type.setdefault(tid, []).append(fill)
-                state[n] = [cur + bw, across]
 
         for n, items in per_level.items():
             for r, tid, q in items:
@@ -1103,10 +1141,12 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 put(first, r, tid, q, True)
     g.back_addrs = back
     out_types = []
+    shell_set = set(shells)
     for t in used_types:
         fs = [f for f in fills_by_type.get(t, []) if f is not None]
         out_types.append({"id": t, "code": types[t].code, "color": TYPE_PALETTE[tidx[t] % len(TYPE_PALETTE)],
                           "placed": len(fills_by_type.get(t, [])), "fill": sum(fs) / len(fs) if fs else None,
+                          **({"shell": True} if t in shell_set else {}),
                           # medidas (cm) [largura, comprimento, altura]: interna (conteúdo) e externa (a bin por fora)
                           "dims": {"in": [_f3(types[t].width), _f3(types[t].length), _f3(types[t].height)],
                                    "out": [_f3(types[t].out_width), _f3(types[t].out_length), _f3(types[t].out_height)]}})
@@ -1131,6 +1171,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     return {"building": {"L": d["L"], "W": d["W"], "H": hmax + 60, "name": ""}, "areas": areas,
             "obstacles": [{**o, "h": min(300.0, hmax)} for o in d["obstacles"]], "sectors": [], "zones": [],
             "structs": list(structs.values()), "types": out_types, "modules": out_mods, "bins": out_bins,
+            "pbins": out_pbins,
             "aisles": aisles, "skus": names, "ref": d["ref"],
             "kpis": {"modules": len(out_mods), "bins": len(out_bins), "bin_fill": sum(allf) / len(allf) if allf else None,
                      "level_fill": None}}

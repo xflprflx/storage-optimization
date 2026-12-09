@@ -58,9 +58,20 @@ def _unitization(unit, spec, upb: float, bwx: float, bdy: float):
     return "p", text, (best, pk.h, min(layer, grid) if grid else 0, n)
 
 
+def pbin_entry(c0: int, cxy: tuple, box: tuple, ti: int, cols: int, rows: int, thick) -> list:
+    """Bin pai dos compartimentos para o 3D: desenhada uma vez, com a aparência do tipo pai e as divisórias da grade,
+    e os compartimentos (as bins de `data["bins"]`) nas células. A posição é relativa à 1ª célula (c0), que pode andar
+    com o módulo (appearance.share_sides/fit_bins): [c0, dx, dy, largura em x, profundidade em y, altura, índice do
+    tipo pai, colunas, fileiras, espessura da divisória (cm), [células]]."""
+    x, y, w, d, h = box
+    return [c0, _r(x - cxy[0]), _r(y - cxy[1]), _r(w), _r(d), _r(h), ti, int(cols), int(rows),
+            _r(float(thick or 0)), []]
+
+
 def plan_3d(plan: SitePlan) -> dict:
     b, fl = plan.building, plan.floor
     specs, parents, prm = plan.specs or {}, plan.parents or {}, plan.params
+    grids = getattr(plan, "grids", None) or {}
     side_gap = prm.side_gap_cm if prm else 0.0
     clear_h = b.clear_height_m * 100.0
     out: dict = {
@@ -96,6 +107,15 @@ def plan_3d(plan: SitePlan) -> dict:
         out["types"].append({"id": tl.spec.id, "code": tl.spec.code, "color": TYPE_PALETTE[i % len(TYPE_PALETTE)],
                              "placed": tl.placed, "fill": tl.bin_fill,
                              "dims": {"in": [tl.spec.w, tl.spec.l, tl.spec.h], "out": [tl.spec.ow, tl.spec.ol, tl.spec.oh]}})
+    for tid in list(tidx):  # compartimentos: o tipo da bin pai (desenhada com a aparência dela) entra na lista
+        par = parents.get(tid)
+        if par and par[0].id not in tidx:
+            ps = par[0]
+            tidx[ps.id] = len(out["types"])
+            out["types"].append({"id": ps.id, "code": ps.code, "color": TYPE_PALETTE[tidx[ps.id] % len(TYPE_PALETTE)],
+                                 "placed": 0, "fill": None, "shell": True,
+                                 "dims": {"in": [ps.w, ps.l, ps.h], "out": [ps.ow, ps.ol, ps.oh]}})
+    out["pbins"] = []
     skus = {}
     abc = {d.sku: d.abc for d in plan.demands}
     out["ref"] = (plan.slotting or {}).get("ref")
@@ -123,6 +143,12 @@ def plan_3d(plan: SitePlan) -> dict:
                 continue
             bw, bl, bh = body.ow, body.ol, body.oh  # a bin por fora (medidas externas)
             deep = max(1, int(math.floor(s.depth / bl + EPS)))
+            # compartimento: célula da bin pai (colunas ao longo da frente × fileiras da frente para o fundo)
+            cols, rows, thick = grids.get(lv.type_id) or (per, 1, 0.0)
+            if cols * rows != per:
+                cols, rows = per, 1
+            cw, cd = bw / cols, bl / rows
+            pb = None
             k = 0
             golden = s.is_golden(lv.n)
             for pos in lv.positions:
@@ -131,17 +157,24 @@ def plan_3d(plan: SitePlan) -> dict:
                 for _ in range(pos.bins):
                     slot, part = divmod(k, per)
                     col, row = divmod(slot, deep)
-                    along = col * (bw + side_gap) + part * bw / per  # ao longo da frente
-                    across = row * bl  # da frente para o fundo
-                    across = (s.depth - across - bl) if front_far else across
-                    cw = bw / per
+                    pc, pr = part % cols, part // cols
+                    along = col * (bw + side_gap) + pc * cw  # ao longo da frente
+                    across = row * bl + pr * cd  # da frente para o fundo
+                    across = (s.depth - across - cd) if front_far else across
                     if front_x:
-                        bx, by, bwx, bdy = X + along, Y + across, cw, bl
+                        bx, by, bwx, bdy = X + along, Y + across, cw, cd
                     else:
-                        bx, by, bwx, bdy = X + across, Y + along, bl, cw
+                        bx, by, bwx, bdy = X + across, Y + along, cd, cw
                     bz = z0 + (PALLET_H if is_floor(s.kind) else 2.0)
                     how, text, load = _unitization(units.get(pos.sku), spec, upb, bwx, bdy)
                     bi = len(out["bins"])
+                    if par:  # a bin pai: uma por grupo de `per` compartimentos
+                        if part == 0:
+                            a0, p0 = col * (bw + side_gap), (s.depth - row * bl - bl) if front_far else row * bl
+                            box = (X + a0, Y + p0, bw, bl) if front_x else (X + p0, Y + a0, bl, bw)
+                            pb = pbin_entry(bi, (bx, by), (*box, bh), tidx[par[0].id], cols, rows, thick)
+                            out["pbins"].append(pb)
+                        pb[10].append(bi)
                     out["bins"].append([_r(bx), _r(by), _r(bz), _r(bwx), _r(bdy), _r(bh), tidx.get(lv.type_id, 0),
                                         None if pos.fill is None else round(pos.fill, 1), mi, pos.address, pos.sku,
                                         golden, abc.get(pos.sku, ""), bool(pos.walk_golden), how, text])

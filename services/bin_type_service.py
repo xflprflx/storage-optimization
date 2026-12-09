@@ -46,12 +46,33 @@ def parse_grid(cols: str, rows: str, fraction: str = "", axis: str = "width") ->
     return (c, r), ""
 
 
-def derived_dims(parent: BinType, cols: int, rows: int) -> dict:
-    """Dimensões internas do compartimento a partir da bin pai (grade cols × rows)."""
+def derived_dims(parent: BinType, cols: int, rows: int, thick=None) -> dict:
+    """Dimensões internas do compartimento a partir da bin pai (grade cols × rows). `thick` = espessura das
+    divisórias (cm), nos dois sentidos: a largura desconta as cols − 1 divisórias e o comprimento as rows − 1. O volume
+    informado na bin pai é rateado pela área que sobra para cada compartimento; o peso, pelo nº de compartimentos."""
     n = Decimal(cols * rows)
+    t = Decimal(str(thick)) if thick else Decimal(0)
     q = lambda v, d: (v / Decimal(d)).quantize(Q) if v is not None else None  # noqa: E731
-    return {"height": parent.height, "width": q(parent.width, cols), "length": q(parent.length, rows),
-            "max_weight": q(parent.max_weight, n), "max_volume": q(parent.max_volume, n)}
+
+    def cell(v, k):  # medida de um compartimento: (pai − divisórias) ÷ partes
+        return ((v - (k - 1) * t) / Decimal(k)).quantize(Q) if v is not None else None
+
+    w, ln = cell(parent.width, cols), cell(parent.length, rows)
+    vol = q(parent.max_volume, n)
+    if vol is not None and t and parent.width and parent.length and w and ln:
+        vol = (vol * (w * cols / parent.width) * (ln * rows / parent.length)).quantize(Q)
+    return {"height": parent.height, "width": w, "length": ln, "max_weight": q(parent.max_weight, n), "max_volume": vol}
+
+
+def thick_error(parent: Optional[BinType], cols: int, rows: int, thick) -> str:
+    """Mensagem se as divisórias não deixam espaço no compartimento ('' = ok)."""
+    if not thick or parent is None:
+        return ""
+    t = Decimal(str(thick))
+    for v, k, lbl in ((parent.width, cols, _("largura")), (parent.length, rows, _("comprimento"))):
+        if v is not None and k > 1 and v - (k - 1) * t <= 0:
+            return _("Divisórias grossas demais: não sobra espaço na {lbl} da bin pai ({v} cm).", lbl=lbl, v=f"{float(v):g}")
+    return ""
 
 
 def refresh_children(db: Session, parent: BinType) -> int:
@@ -59,7 +80,7 @@ def refresh_children(db: Session, parent: BinType) -> int:
     n = 0
     for c in db.scalars(select(BinType).where(BinType.parent_id == parent.id)):
         if c.dims_auto and c.is_fraction:
-            for k, v in derived_dims(parent, *c.grid).items():
+            for k, v in derived_dims(parent, *c.grid, c.div_thick).items():
                 setattr(c, k, v)
             n += 1
     return n

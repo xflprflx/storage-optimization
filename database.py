@@ -192,7 +192,8 @@ def _add_missing_columns(conn) -> None:
                      ("dims_auto", "BOOLEAN NOT NULL DEFAULT FALSE"), ("div_w", "INTEGER"), ("div_l", "INTEGER"),
                      ("cost", "BIGINT"), ("open_top", "BOOLEAN NOT NULL DEFAULT FALSE"), ("over_cm", "BIGINT"),
                      ("allow_split", "BOOLEAN NOT NULL DEFAULT FALSE"), ("store_as", "VARCHAR(10) NOT NULL DEFAULT 'units'"),
-                     ("ext_height", "BIGINT"), ("ext_width", "BIGINT"), ("ext_length", "BIGINT")):  # medidas externas
+                     ("ext_height", "BIGINT"), ("ext_width", "BIGINT"), ("ext_length", "BIGINT"),
+                     ("div_thick", "BIGINT")):  # medidas externas
         if "bin_types" in tables and col not in btcols:
             conn.execute(text(f"ALTER TABLE bin_types ADD COLUMN {col} {ddl}"))
     if "bin_types" in tables and "div_w" not in btcols:

@@ -235,6 +235,9 @@ class BinType(TenantMixin, TimestampMixin, Base):
     # Ex.: "1/2 P" = 2×1; 6 compartimentos = 2×3. As dimensões podem vir da bin pai (dims_auto) ou ser informadas.
     div_w: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     div_l: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # espessura das divisórias (cm), nos dois sentidos: nas dimensões automáticas, o espaço de cada compartimento
+    # desconta as divisórias entre eles (largura: colunas − 1 divisórias; comprimento: fileiras − 1)
+    div_thick: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     parent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("bin_types.id", ondelete="RESTRICT"), nullable=True)
     fraction_num: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     fraction_den: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)

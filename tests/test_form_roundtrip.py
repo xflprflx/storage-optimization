@@ -206,8 +206,8 @@ def rich(client):
                       store_as="pallet", open_top=True, over_cm=D(150), split_axis="grid")
         db.add_all([br, cx, pal])
         db.flush()
-        half = BinType(code=f"{P}-CX/2", name="Meia caixa", height=D(30), width=D(20), length=D(60), parent_id=cx.id,
-                       max_weight=D("12.5"), max_volume=D(35),  # metade da caixa (medidas automáticas)
+        half = BinType(code=f"{P}-CX/2", name="Meia caixa", height=D(30), width=D("19.75"), length=D(60), parent_id=cx.id, div_thick=D("0.5"),
+                       max_weight=D("12.5"), max_volume=D("34.5625"),  # metade da caixa (medidas automáticas)
                        div_w=2, div_l=1, fraction_num=1, fraction_den=2, split_axis="grid", dims_auto=True,
                        allow_split=True)
         db.add(half)

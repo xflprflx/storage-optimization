@@ -358,6 +358,32 @@ scene.add(posts, plates, bins, gold);
 const LOADS = data.loads || [];
 const loads = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, LOADS.length));
 scene.add(loads);
+// compartimentos (services/site_3d.pbin_entry): a bin pai desenhada uma vez, com a aparência do tipo pai e as
+// divisórias do cadastro; os compartimentos (data.bins) ficam nas células
+const PB = data.pbins || [], CELL = {};
+PB.forEach((pb, k) => pb[10].forEach(i => { CELL[i] = k; }));
+const pbox = pb => { const c = data.bins[pb[0]]; return { x: c[0] + pb[1], y: c[1] + pb[2], z: c[2], w: pb[3], d: pb[4], h: pb[5], mi: c[8] }; };
+const shellLook = (pb, on) => on && !!data.types[pb[6]]?.look;
+const nDivs = PB.reduce((a, pb) => a + Math.max(0, pb[7] - 1) + Math.max(0, pb[8] - 1), 0);
+const divs = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#8f9ba3' }), Math.max(1, nDivs));
+scene.add(divs);
+function updateDivs(showMod, cut, on) {  // divisórias: colunas ao longo da frente, fileiras da frente para o fundo
+  let k = 0;
+  PB.forEach(pb => {
+    const b = pbox(pb), m = mods[b.mi], vis = shellLook(pb, on) && showMod(m) && b.z + b.h <= cut + 0.1;
+    const t = Math.max(pb[9] || 0, 0.4), ins = 1.2, hh = Math.max(b.h - 1.5, 0.5);
+    const [cols, rows] = [pb[7], pb[8]];
+    for (let i = 1; i < cols; i++) {  // ao longo da frente
+      if (m.fx) setBox(divs, k++, b.x + b.w * i / cols - t / 2, b.y + ins, b.z + 1, t, b.d - 2 * ins, hh, vis);
+      else setBox(divs, k++, b.x + ins, b.y + b.d * i / cols - t / 2, b.z + 1, b.w - 2 * ins, t, hh, vis);
+    }
+    for (let j = 1; j < rows; j++) {  // da frente para o fundo
+      if (m.fx) setBox(divs, k++, b.x + ins, b.y + b.d * j / rows - t / 2, b.z + 1, b.w - 2 * ins, t, hh, vis);
+      else setBox(divs, k++, b.x + b.w * j / rows - t / 2, b.y + ins, b.z + 1, t, b.d - 2 * ins, hh, vis);
+    }
+  });
+  divs.count = k; divs.instanceMatrix.needsUpdate = true; divs.computeBoundingSphere();
+}
 if (!LOADS.length) document.getElementById('nkLoadsWrap').style.display = 'none';
 if (!data.bins.some(b => b[14] && b[14] !== 'u')) document.querySelector('#nkColor option[value=unit]')?.remove();
 // aparência (services/appearance.py): cada peça de um modelo é um InstancedMesh com todos os itens daquele cadastro
@@ -366,10 +392,11 @@ const lookStructs = new THREE.Group(), lookBins = new THREE.Group(), LG = geomet
 scene.add(binsPick, lookStructs, lookBins);
 (function buildLooks() {
   const group = (arr, key) => arr.reduce((acc, x, i) => { (acc[key(x)] ||= []).push(i); return acc; }, {});
-  const modsBy = group(mods, m => m.s), binsBy = group(data.bins, b => b[6]);
+  const modsBy = group(mods, m => m.s), binsBy = {}, pbBy = group(PB, pb => pb[6]);
+  data.bins.forEach((b, i) => { if (CELL[i] == null) (binsBy[b[6]] ||= []).push(i); });  // compartimentos: a bin pai
   const add = (look, of, items, grp) => {
     [true, false].forEach(fx => {
-      const its = items.filter(i => !!(of === 'mod' ? mods[i] : mods[data.bins[i][8]]).fx === fx);
+      const its = items.filter(i => !!(of === 'mod' ? mods[i] : of === 'pbin' ? mods[pbox(PB[i]).mi] : mods[data.bins[i][8]]).fx === fx);
       if (!its.length) return;
       look.parts.forEach(p => {
         const n = p.l && of === 'mod' ? its.reduce((a, i) => a + mods[i].levels.length, 0) : its.length;
@@ -382,6 +409,7 @@ scene.add(binsPick, lookStructs, lookBins);
   };
   data.structs.forEach(s => { if (s.look && modsBy[s.id]) add(s.look, 'mod', modsBy[s.id], lookStructs); });
   data.types.forEach((t, ti) => { if (t.look && binsBy[ti]) add(t.look, 'bin', binsBy[ti], lookBins); });
+  data.types.forEach((t, ti) => { if (t.look && pbBy[ti]) add(t.look, 'pbin', pbBy[ti], lookBins); });
   const total = LOOKS.reduce((a, L) => a + L.mesh.instanceMatrix.count, 0);
   if (!LOOKS.length) $('nkLookWrap').style.display = 'none';
   else if (total > 300000) { $('nkLook').checked = false; $('nkLookWrap').title += ' ' + _t('Desligada ao abrir: a planta tem muitas peças ({n}).', { n: total.toLocaleString(NK_I18N.locale) }); }
@@ -455,6 +483,12 @@ function updateLooks(showMod, cut, mode, on) {
           setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, Math.max(Math.min(o.z + o.h, cut) - o.z, 0.01), vis);
           L.mesh.setColorAt(k++, partColor(L.p, L.look, colS, col2));
         });
+      } else if (L.of === 'pbin') {  // a bin pai dos compartimentos, na cor do tipo pai
+        const b = pbox(PB[i]), m = mods[b.mi];
+        const it = { x: b.x + 0.5, y: b.y + 0.5, z: b.z, W: (m.fx ? b.w : b.d) - 1, D: (m.fx ? b.d : b.w) - 1, H: b.h, fx: m.fx, ff: !!m.ff };
+        const o = place(L.p, it);
+        setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, o.h, showMod(m) && b.z + b.h <= cut + 0.1);
+        L.mesh.setColorAt(k++, partColor(L.p, L.look, colS.set(data.types[PB[i][6]]?.color || '#888'), col2));
       } else {
         const b = data.bins[i], m = mods[b[8]];
         const it = { x: b[0] + 0.5, y: b[1] + 0.5, z: b[2], W: (m.fx ? b[3] : b[4]) - 1, D: (m.fx ? b[4] : b[3]) - 1, H: b[5], fx: m.fx, ff: !!m.ff };
@@ -534,7 +568,10 @@ function rebuild() {
   gold.instanceMatrix.needsUpdate = true; gold.computeBoundingSphere();
   data.bins.forEach((b, i) => {
     const m = mods[b[8]], vis = showMod(m) && b[2] + b[5] <= cut + 0.1;
-    setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && !(useLook && data.types[b[6]]?.look));
+    const pb = PB[CELL[i]];
+    if (pb && shellLook(pb, useLook)) {  // compartimento dentro da bin pai desenhada: o fundo da célula, na cor
+      setBox(bins, i, b[0] + 1, b[1] + 1, b[2] + 0.5, b[3] - 2, b[4] - 2, Math.min(b[5], 1.2), vis);
+    } else setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && (pb || !(useLook && data.types[b[6]]?.look)));
     setBox(binsPick, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis);  // clique: vale também com a aparência
     bins.setColorAt(i, binColor(b, mode));
   });
@@ -549,6 +586,7 @@ function rebuild() {
   [posts, plates, bins, binsPick].forEach(x => { x.instanceMatrix.needsUpdate = true; if (x.instanceColor) x.instanceColor.needsUpdate = true; });
   bins.computeBoundingSphere(); posts.computeBoundingSphere(); plates.computeBoundingSphere(); binsPick.computeBoundingSphere();
   updateLooks(showMod, cut, mode, useLook);
+  updateDivs(showMod, cut, useLook);
   DOORS.forEach(D => { D.g.visible = showMod(mods[D.mi]); });
   legend(mode);
 }
@@ -577,7 +615,7 @@ function legend(mode) {
   } else if (mode === 'sku') {
     el.innerHTML = '<b>SKU<\/b> <span class="text-muted">' + _t('uma cor por SKU · {keys} SKUs', {keys: Object.keys(data.skus).length}) + '<\/span>';
   } else {
-    el.innerHTML = _t('<b>Tipos de bin<\/b>{types}', {types: data.types.map(t => '<div><span class="nk3d-sw" style="background:' + t.color + '"><\/span>' + _t('{esc} · {placed} bins · ocupação {fmt}%', {esc: esc(t.code), placed: t.placed, fmt: fmt(t.fill)}) + '<\/div>').join('')});
+    el.innerHTML = _t('<b>Tipos de bin<\/b>{types}', {types: data.types.filter(t => !t.shell).map(t => '<div><span class="nk3d-sw" style="background:' + t.color + '"><\/span>' + _t('{esc} · {placed} bins · ocupação {fmt}%', {esc: esc(t.code), placed: t.placed, fmt: fmt(t.fill)}) + '<\/div>').join('')});
   }
 }
 

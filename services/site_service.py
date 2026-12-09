@@ -392,6 +392,12 @@ def parents_of(db: Session, types: dict[int, BinSpec]) -> dict:
     return out
 
 
+def grids_of(db: Session) -> dict:
+    """Grade de cada compartimento (para o 3D): tipo -> (colunas, fileiras, espessura da divisória em cm)."""
+    return {bt.id: (*bt.grid, float(bt.div_thick or 0))
+            for bt in db.scalars(select(BinType).where(BinType.parent_id.is_not(None))) if bt.is_fraction}
+
+
 def _factor(dc: dict) -> float:
     try:
         return float(parse_decimal(str(dc.get("factor") or "100")) or 100) / 100
@@ -563,6 +569,7 @@ def run_project(db: Session, cfg: dict) -> tuple[Optional[SitePlan], list[str]]:
 
     notes.extend(pallet_notes([d.unit for d in demands], types.values(), unit_mode(cfg["demand"])))
     plan = plan_site(b, structs, types, demands, prm, parents_of(db, types))
+    plan.grids = grids_of(db)
     plan.notes = notes + plan.notes
     return plan, []
 

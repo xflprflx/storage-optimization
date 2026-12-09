@@ -1057,6 +1057,7 @@ class SitePlan:
     # entradas do cálculo, para as vistas (3D): tipos de bin, compartimentos (tipo -> (bin pai, nº por pai)) e regras
     specs: dict = field(default_factory=dict, repr=False)
     parents: dict = field(default_factory=dict, repr=False)
+    grids: dict = field(default_factory=dict, repr=False)  # compartimento -> (colunas, fileiras, espessura da divisória)
     params: Optional[SiteParams] = field(default=None, repr=False)
 
     @property

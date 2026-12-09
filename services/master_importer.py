@@ -76,6 +76,7 @@ BIN_TYPE_FIELDS = {
     "over_cm": (N_("Máximo acima da borda (cm)"), False, ("maximoacimadaborda", "maximoacimadabordacm", "acimadaborda", "maxacima", "overhang", "sobreborda")),
     "parent": (N_("Bin pai"), False, ("binpai", "pai", "parent", "tipopai", "bininteira")),
     "div_w": (N_("Divisões na largura"), False, ("divisoesnalargura", "divisoeslargura", "colunas", "nalargura", "divlargura", "divisoesl")),
+    "div_thick": (N_("Espessura da divisória (cm)"), False, ("espessuradadivisoria", "espessuradivisoria", "divisoria", "espessuradivisoriacm", "divthick")),
     "div_l": (N_("Divisões no comprimento"), False, ("divisoesnocomprimento", "divisoescomprimento", "fileiras", "nocomprimento", "divcomprimento", "divisoesc")),
     "fraction": (N_("Fração (ex.: 1/2) — alternativa às divisões"), False, ("fracao", "fração", "fraction", "compartimento")),
     "split_axis": (N_("Divisão (largura/comprimento)"), False, ("divisao", "divisão", "eixo", "split", "dividirna")),
@@ -294,7 +295,7 @@ def import_warehouses(db: Session, path: Path, mapping: dict, opts: MasterOption
 # Tipos de bin
 # --------------------------------------------------------------------------- #
 def import_bin_types(db: Session, path: Path, mapping: dict, opts: MasterOptions) -> MasterResult:
-    from services.bin_type_service import derived_dims, parse_grid
+    from services.bin_type_service import derived_dims, parse_grid, thick_error
     from services.level_service import fit_structure, structure_message
 
     res = MasterResult(counters={N_("Tipos criados"): 0, N_("Tipos atualizados"): 0})
@@ -333,10 +334,13 @@ def import_bin_types(db: Session, path: Path, mapping: dict, opts: MasterOptions
         if bool(frac) != bool(parent):
             raise ValueError(_("Bin pai e divisão (ou fração) precisam ser informadas juntas"))
         if parent is not None:
+            thick = _dec(row, mapping, "div_thick", labels["div_thick"], allow_zero=True)
+            if (msg_t := thick_error(parent, *frac, thick)):
+                raise ValueError(msg_t)
             vals.update(parent_id=parent.id, div_w=frac[0], div_l=frac[1], fraction_num=1, fraction_den=frac[0] * frac[1],
-                        split_axis="grid")
+                        split_axis="grid", div_thick=thick or None)
             if all(vals.get(k) is None for k in ("height", "width", "length")):
-                d = derived_dims(parent, *frac)
+                d = derived_dims(parent, *frac, thick)
                 vals.update(dims_auto=True, height=d["height"], width=d["width"], length=d["length"])
                 for k in ("max_weight", "max_volume"):
                     if vals.get(k) is None:

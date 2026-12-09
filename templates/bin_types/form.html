@@ -29,7 +29,7 @@
       <hr class="my-4">
       <h6 class="text-muted text-uppercase small mb-3"><i class="bi bi-grid-3x2"></i> {{ _h("Compartimento de uma bin inteira <span class=\"text-lowercase fw-normal\">— opcional</span>") }}</h6>
       <div class="row g-3 align-items-start">
-        <div class="col-md-4">
+        <div class="col-md-3">
           <label class="form-label">{{ _("Bin pai") }}</label>
           <select class="form-select {{ invalid(errors, 'parent_id') }}" name="parent_id" id="parent_id">
             <option value="">{{ _("— nenhuma (bin inteira) —") }}</option>
@@ -45,11 +45,15 @@
           <label class="form-label" title="{{ _("Fileiras, da frente para o fundo") }}">{{ _("No comprimento") }}</label>
           <input class="form-control text-end" name="div_l" id="div_l" inputmode="numeric" maxlength="3" value="{{ data.get('div_l_txt') or '' }}" placeholder="1">
         </div>
-        <div class="col-md-4">
+        <div class="col-md-2">
+          <label class="form-label" title="{{ _("Espessura de cada divisória entre os compartimentos, nos dois sentidos (largura e comprimento)") }}">{{ _("Divisória (cm)") }}</label>
+          <input class="form-control text-end {{ invalid(errors, 'div_thick') }}" name="div_thick" id="div_thick" data-u="cm" inputmode="decimal" value="{{ data.get('div_thick')|dec_input }}" placeholder="0">
+        </div>
+        <div class="col-md-3">
           <label class="form-label">{{ _("Vista de cima") }}</label>
           <div class="d-flex align-items-center gap-2"><svg id="gridPrev" width="90" height="70"></svg><div class="small" id="gridTxt"></div></div>
         </div>
-        <div class="col-12">{{ field_error(errors, 'div_w') }}</div>
+        <div class="col-12">{{ field_error(errors, 'div_w') }}{{ field_error(errors, 'div_thick') }}</div>
         <div class="col-12" id="splitBox">
           <div class="form-check">
             <input class="form-check-input" type="checkbox" name="allow_split" id="allow_split" value="1" {% if data.get('allow_split') %}checked{% endif %}>
@@ -57,7 +61,7 @@
           </div>
         </div>
       </div>
-      <div class="form-text" id="fracHint">{{ _("Divide a bin pai numa grade: colunas na largura (lado a lado) × fileiras no comprimento (da frente para o fundo). Ex.: 2 × 1 = meia bin (1/2); 2 × 3 = 6 compartimentos (1/6). Com as dimensões vazias, elas vêm da bin pai (largura ÷ colunas, comprimento ÷ fileiras; peso e volume ÷ compartimentos) e acompanham se ela mudar.") }}</div>
+      <div class="form-text" id="fracHint">{{ _("Divide a bin pai numa grade: colunas na largura (lado a lado) × fileiras no comprimento (da frente para o fundo). Ex.: 2 × 1 = meia bin (1/2); 2 × 3 = 6 compartimentos (1/6). Com as dimensões vazias, elas vêm da bin pai (largura ÷ colunas, comprimento ÷ fileiras, descontando a espessura das divisórias nos dois sentidos; peso e volume ÷ compartimentos) e acompanham se ela mudar.") }}</div>
       <hr class="my-4">
       <h6 class="text-muted text-uppercase small mb-3"><i class="bi bi-rulers"></i> {{ _("Dimensões internas (cm)") }}</h6>
       <div class="row g-3">
@@ -154,13 +158,13 @@
   }
   document.getElementById('binForm').addEventListener('input', upd); upd();
   // Compartimento: prévia da grade (vista de cima) e das dimensões que virão da bin pai
-  const par = document.getElementById('parent_id'), dw = document.getElementById('div_w'), dl = document.getElementById('div_l');
+  const par = document.getElementById('parent_id'), dw = document.getElementById('div_w'), dl = document.getElementById('div_l'), dt = document.getElementById('div_thick');
   const gp = document.getElementById('gridPrev'), gt = document.getElementById('gridTxt');
   function grid() {
     const c = Math.max(1, parseInt(dw.value) || 1), r = Math.max(1, parseInt(dl.value) || 1), o = par.selectedOptions[0];
     document.getElementById('splitBox').style.display = (o && o.value && c * r >= 2) ? '' : 'none';  // só compartimentos
     if (!o || !o.value || c * r < 2) { gp.innerHTML = ''; gt.innerHTML = '<span class="text-muted">' + _t('bin inteira') + '<\/span>'; return; }
-    const w = num(o.dataset.w), l = num(o.dataset.l), h = num(o.dataset.h);
+    const w = num(o.dataset.w), l = num(o.dataset.l), h = num(o.dataset.h), t = nkU.get(dt) || 0;
     const sc = Math.min(86 / (w || 1), 66 / (l || 1)), W = (w || 40) * sc, L = (l || 30) * sc;
     let svg = `<rect x="2" y="2" width="${W}" height="${L}" fill="#f7f9fa" stroke="#1f2d33"/>`;
     svg += `<rect x="2" y="2" width="${W / c}" height="${L / r}" fill="#cfe2ff"/>`;
@@ -169,9 +173,9 @@
     svg += '<text x="' + (2 + W / 2) + '" y="' + (L + 2) + '" font-size="7" text-anchor="middle" dy="-2" fill="#6b7780">' + _t('frente') + '<\/text>';
     gp.setAttribute('height', L + 4); gp.innerHTML = svg;
     const fmt = v => isNaN(v) ? '?' : v.toLocaleString(NK_I18N.locale, { maximumFractionDigits: 2 });
-    gt.innerHTML = _t('<b>{c} × {r} = {c2}<\/b> compartimentos (<b>1/{c2}<\/b>)<br>cada: {fmt} × {fmt2} × {fmt3} cm<br><span class="text-muted">A × L × C<\/span>', {c, r, c2: c * r, fmt: fmt(h), fmt2: fmt(w / c), fmt3: fmt(l / r)});
+    gt.innerHTML = _t('<b>{c} × {r} = {c2}<\/b> compartimentos (<b>1/{c2}<\/b>)<br>cada: {fmt} × {fmt2} × {fmt3} cm<br><span class="text-muted">A × L × C<\/span>', {c, r, c2: c * r, fmt: fmt(h), fmt2: fmt((w - (c - 1) * t) / c), fmt3: fmt((l - (r - 1) * t) / r)});
   }
-  [par, dw, dl].forEach(e => e.addEventListener('input', grid)); grid();
+  [par, dw, dl, dt].forEach(e => e.addEventListener('input', grid)); grid();
 })();
 </script>
 {{ look_scripts('bin') }}

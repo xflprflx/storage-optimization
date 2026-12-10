@@ -194,7 +194,9 @@
     if (node.depth === 2 && node.lvl) return measureLevel(node);
     if (node.leaf) return node._s = gone(node) ? { w: 0, h: 0 } : leafSize(node.leaf);
     (node.children || []).forEach(measure);
-    const kids = vis(node.children);
+    // os níveis da estante sempre ocupam a altura deles (um nível cujo endereço mandou as bins para outro continua
+    // lá, vazio); só endereços soltos que foram para outro nível somem
+    const kids = node.depth === 1 ? (node.children || []).filter(k => k.lvl || !gone(k)) : vis(node.children);
     let w = 0, h = 0;
     if (node.depth === 1) {          // estante: níveis empilhados
       kids.forEach(k => { w = Math.max(w, k._s.w); h += k._s.h + G.BEAM + G.HEAD; });
@@ -221,7 +223,7 @@
     if (lv.height) h = Math.max(h, lv.height * S);
     else if (lv.usable_h) h = Math.max(h, lv.usable_h * S);
     if (!own.length && !lv.extra.length) {     // nível reservado vazio
-      w = Math.max(w, G.RES_W * S); h = Math.max(h, G.RES_H * S);
+      w = Math.max(w, G.RES_W * S); if (!lv.height) h = Math.max(h, G.RES_H * S);  // com vão cadastrado, o vão
     }
     return node._s = { w: Math.max(w, G.MIN), h: Math.max(h, G.MIN) };
   }
@@ -368,7 +370,7 @@
     if (node.leaf) { drawLeaf(out, node.leaf, x, bottom - s.h, s.w, s.h); return; }
     if (node.depth === 1) {            // estante: níveis de baixo para cima, com longarinas
       let y = bottom;
-      for (const lv of node.children) {
+      for (const lv of node.children.filter(k => k.lvl || !gone(k))) {
         lv._bayW = s.w;
         out.push(`<rect x="${x - G.UP}" y="${y - G.BEAM}" width="${s.w + 2 * G.UP}" height="${G.BEAM}" fill="#e07a1f" opacity=".9"/>`);
         drawNode(out, lv, x, y - G.BEAM);
@@ -392,6 +394,7 @@
   function equalizeBays(bays, target) {
     for (const b of bays) {
       if (b.depth !== 1 || b.leaf || !b.children) continue;
+      if (b.struct) continue;  // modelo de estrutura cadastrado: a altura é a dele (fiel ao modelo), sem esticar
       const lvls = b.children.filter(k => k.lvl);
       const extra = target - b._s.h;
       if (extra < 0.5 || !lvls.length) continue;

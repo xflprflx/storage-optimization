@@ -49,7 +49,7 @@
  },
  " As estruturas com quantidade fixa não cabem.": {
   "src": [
-   "services/site_planner.py:1452"
+   "services/site_planner.py:1461"
   ]
  },
  " Atenção: ainda não há endereços na estante {aisle}-{bay}.": {
@@ -196,7 +196,7 @@
  },
  " · cabeceira girada 90°, de frente para {faces}": {
   "src": [
-   "services/site_planner.py:2284"
+   "services/site_planner.py:2295"
   ]
  },
  " · endereço padrão": {
@@ -268,13 +268,13 @@
  " ímp.": {
   "src": [
    "services/branch_layout.py:756",
-   "services/branch_layout.py:1164",
+   "services/branch_layout.py:1166",
    "services/branch_layout.py:558"
   ]
  },
  " — na posição dos SKUs": {
   "src": [
-   "services/site_planner.py:1336"
+   "services/site_planner.py:1343"
   ]
  },
  " — no nível extra {level}": {
@@ -321,7 +321,7 @@
  },
  "% das saídas": {
   "src": [
-   "services/site_planner.py:1337",
+   "services/site_planner.py:1344",
    "services/slotting.py:562",
    "templates/insights/branch.html:150"
   ]
@@ -447,7 +447,7 @@
  },
  "(início presumido às 08:00)": {
   "src": [
-   "templates/site/view3d.html:1157"
+   "templates/site/view3d.html:1173"
   ],
   "js": true
  },
@@ -496,7 +496,7 @@
  "(o histórico não tem a coluna Liberação)": {
   "src": [
    "templates/optimization/page.html:273",
-   "templates/site/view3d.html:882"
+   "templates/site/view3d.html:898"
   ],
   "js": true
  },
@@ -588,7 +588,7 @@
  },
  "(volume dos produtos ÷ volume da bin)": {
   "src": [
-   "templates/site/view3d.html:598"
+   "templates/site/view3d.html:614"
   ],
   "js": true
  },
@@ -601,13 +601,13 @@
  },
  "({n} com saldo: pede confirmação)": {
   "src": [
-   "templates/layout/index.html:743"
+   "templates/layout/index.html:746"
   ],
   "js": true
  },
  "({n} estantes)": {
   "src": [
-   "templates/layout/index.html:777"
+   "templates/layout/index.html:780"
   ],
   "js": true
  },
@@ -630,7 +630,7 @@
  },
  "+ capacidade de outro tipo…": {
   "src": [
-   "templates/layout/index.html:710"
+   "templates/layout/index.html:713"
   ],
   "js": true
  },
@@ -642,7 +642,7 @@
  },
  "+{n}": {
   "src": [
-   "templates/site/view3d.html:1121"
+   "templates/site/view3d.html:1137"
   ],
   "js": true
  },
@@ -838,7 +838,7 @@
  },
  "1º nível (cm do piso)": {
   "src": [
-   "templates/layout/index.html:782"
+   "templates/layout/index.html:785"
   ],
   "js": true
  },
@@ -849,7 +849,7 @@
  },
  "1º nível a {base} cm + {what} ({sum} cm) + {n} × espessura do nível {beam} cm = {v} cm: passa da altura total ({height} cm) em {over} cm. Confira as medidas na estrutura montada.": {
   "src": [
-   "routers/structures.py:113"
+   "routers/structures.py:118"
   ]
  },
  "1º nível a {first_level_cm} cm": {
@@ -1028,7 +1028,7 @@
  },
  "80% das saídas": {
   "src": [
-   "templates/site/view3d.html:603"
+   "templates/site/view3d.html:619"
   ],
   "js": true
  },
@@ -1146,7 +1146,7 @@
  },
  "<b>Busca:</b> {findSet} bin(s) encontradas <span class=\"nk3d-sw\" style=\"background:#e11d48\"></span>": {
   "src": [
-   "templates/site/view3d.html:596"
+   "templates/site/view3d.html:612"
   ],
   "js": true
  },
@@ -1188,13 +1188,13 @@
  },
  "<b>Curva ABC</b> <span class=\"text-muted\">(pela saída)</span>{v}{some}": {
   "src": [
-   "templates/site/view3d.html:603"
+   "templates/site/view3d.html:619"
   ],
   "js": true
  },
  "<b>Dia {day}</b> · {n} pedidos em sequência (saída e volta na referência a cada pedido)": {
   "src": [
-   "templates/site/view3d.html:1025"
+   "templates/site/view3d.html:1041"
   ],
   "js": true
  },
@@ -1212,7 +1212,7 @@
  },
  "<b>Estruturas</b>{structs}": {
   "src": [
-   "templates/site/view3d.html:600"
+   "templates/site/view3d.html:616"
   ],
   "js": true
  },
@@ -1272,7 +1272,7 @@
  },
  "<b>Hoje × proposta do solver</b> · {orders} pedidos · média por pedido na rota otimizada: <span style=\"color:#d6604d\">hoje {a} m</span> → <span style=\"color:#1a9850\">proposta {b} m</span>. O cenário mostra as bins de hoje; as paradas da proposta acendem os endereços para onde os SKUs iriam.": {
   "src": [
-   "templates/site/view3d.html:886"
+   "templates/site/view3d.html:902"
   ],
   "js": true
  },
@@ -1296,7 +1296,7 @@
  },
  "<b>Novo</b> — será criado pelo lote": {
   "src": [
-   "templates/layout/index.html:544"
+   "templates/layout/index.html:547"
   ],
   "js": true
  },
@@ -1338,7 +1338,7 @@
  },
  "<b>Pedido {esc}</b> · {lines} linha(s) · {stops} parada(s){units}<br>{kinds}{gain}<br><span class=\"text-muted\">Vídeo ≈ {mmss} na velocidade escolhida.</span>": {
   "src": [
-   "templates/site/view3d.html:1027"
+   "templates/site/view3d.html:1043"
   ],
   "js": true
  },
@@ -1404,7 +1404,7 @@
  },
  "<b>Tipos de bin</b>{types}": {
   "src": [
-   "templates/site/view3d.html:618"
+   "templates/site/view3d.html:634"
   ],
   "js": true
  },
@@ -1440,49 +1440,49 @@
  },
  "<b>{fmt}</b> acima de 100%": {
   "src": [
-   "templates/layout/index.html:501"
+   "templates/layout/index.html:504"
   ],
   "js": true
  },
  "<b>{fmt}</b> alocação(ões) em nível extra": {
   "src": [
-   "templates/layout/index.html:503"
+   "templates/layout/index.html:506"
   ],
   "js": true
  },
  "<b>{fmt}</b> endereços": {
   "src": [
-   "templates/layout/index.html:496"
+   "templates/layout/index.html:499"
   ],
   "js": true
  },
  "<b>{fmt}</b> livres": {
   "src": [
-   "templates/layout/index.html:498"
+   "templates/layout/index.html:501"
   ],
   "js": true
  },
  "<b>{fmt}</b> nível(is) acima da capacidade": {
   "src": [
-   "templates/layout/index.html:502"
+   "templates/layout/index.html:505"
   ],
   "js": true
  },
  "<b>{fmt}</b> nível(is) com bin mais alta que o vão": {
   "src": [
-   "templates/layout/index.html:504"
+   "templates/layout/index.html:507"
   ],
   "js": true
  },
  "<b>{fmt}</b> ocupados": {
   "src": [
-   "templates/layout/index.html:497"
+   "templates/layout/index.html:500"
   ],
   "js": true
  },
  "<b>{fmt}</b> sem dimensão": {
   "src": [
-   "templates/layout/index.html:499"
+   "templates/layout/index.html:502"
   ],
   "js": true
  },
@@ -1529,6 +1529,12 @@
    "templates/_macros.html:149"
   ]
  },
+ "<kbd>↑</kbd><kbd>↓</kbd> andam · <kbd>←</kbd><kbd>→</kbd> viram · <kbd>A</kbd><kbd>D</kbd> de lado · arraste o mouse para olhar · roda avança · <kbd>Shift</kbd> corre · <kbd>Esc</kbd> sai": {
+  "src": [
+   "templates/site/view3d.html:115"
+  ],
+  "html": true
+ },
  "<span class=\"badge text-bg-success\">Planta desenhada</span> a caminhada é medida na planta, pelos corredores, desde o ponto de referência dela (os campos de corredor e distâncias abaixo valem só para estantes fora da planta).": {
   "src": [
    "templates/optimization/page.html:231"
@@ -1568,25 +1574,25 @@
  },
  "<span class=\"nk-legend-swatch\" style=\"background:#f4f7f9;border:1px dashed #aeb8c0\"></span>capacidade do nível": {
   "src": [
-   "templates/layout/index.html:519"
+   "templates/layout/index.html:522"
   ],
   "js": true
  },
  "<span class=\"nk-legend-swatch\" style=\"background:#fff;border:1px dashed #9aa5ad\"></span>sem dimensão": {
   "src": [
-   "templates/layout/index.html:517"
+   "templates/layout/index.html:520"
   ],
   "js": true
  },
  "<span class=\"nk-legend-swatch\" style=\"background:repeating-linear-gradient(45deg,#cfe2ff 0 3px,#fff 3px 6px);border:1px dashed #0d6efd\"></span>bins em outro nível": {
   "src": [
-   "templates/layout/index.html:518"
+   "templates/layout/index.html:521"
   ],
   "js": true
  },
  "<span class=\"nk3d-sw\" style=\"background:#b8c0c6\"></span>sem dimensões · média {fmt}%": {
   "src": [
-   "templates/site/view3d.html:598"
+   "templates/site/view3d.html:614"
   ],
   "js": true
  },
@@ -2034,7 +2040,7 @@
  },
  "A planta não tem fileiras disponíveis.": {
   "src": [
-   "services/site_planner.py:1452"
+   "services/site_planner.py:1461"
   ]
  },
  "A posição dos SKUs pela saída está desligada no projeto, mas foi ligada em todas as variações para o trajeto ser comparável.": {
@@ -2055,13 +2061,13 @@
  },
  "A proposta anda <b>{fmt}%</b> mais que hoje.": {
   "src": [
-   "templates/site/view3d.html:1024"
+   "templates/site/view3d.html:1040"
   ],
   "js": true
  },
  "A proposta anda <b>{fmt}%</b> menos que hoje.": {
   "src": [
-   "templates/site/view3d.html:1024"
+   "templates/site/view3d.html:1040"
   ],
   "js": true
  },
@@ -2126,7 +2132,7 @@
  },
  "A rota otimizada anda <b>{fmt}%</b> menos que a lista.": {
   "src": [
-   "templates/site/view3d.html:1024"
+   "templates/site/view3d.html:1040"
   ],
   "js": true
  },
@@ -2327,7 +2333,7 @@
  },
  "Abrir cadastro": {
   "src": [
-   "templates/layout/index.html:666"
+   "templates/layout/index.html:669"
   ],
   "js": true
  },
@@ -2486,7 +2492,7 @@
  },
  "Agora": {
   "src": [
-   "templates/site/view3d.html:1186"
+   "templates/site/view3d.html:1202"
   ],
   "js": true
  },
@@ -2656,7 +2662,7 @@
  "Altura até": {
   "src": [
    "services/field_help.py:57",
-   "templates/site/view3d.html:71"
+   "templates/site/view3d.html:79"
   ],
   "help": true
  },
@@ -2749,7 +2755,7 @@
  },
  "Altura do nível inválida: {part}.": {
   "src": [
-   "routers/structures.py:128"
+   "routers/structures.py:133"
   ]
  },
  "Altura do vão de {height} cm definida em {n} nível(is).": {
@@ -2774,7 +2780,7 @@
  },
  "Altura dos níveis: de baixo para cima, cada uma maior que a de baixo.": {
   "src": [
-   "routers/structures.py:131"
+   "routers/structures.py:136"
   ]
  },
  "Altura externa": {
@@ -2956,7 +2962,7 @@
  },
  "Amostra sem quantidades: cada linha conta como 1 peça (reenvie o histórico de pedidos para usar as quantidades).": {
   "src": [
-   "templates/site/view3d.html:1066"
+   "templates/site/view3d.html:1082"
   ],
   "js": true
  },
@@ -3105,7 +3111,7 @@
  "Apagar os limites manuais": {
   "src": [
    "services/field_help.py:200",
-   "templates/layout/index.html:786"
+   "templates/layout/index.html:789"
   ],
   "help": true,
   "js": true
@@ -3131,7 +3137,7 @@
  "Aparência detalhada": {
   "src": [
    "services/field_help.py:61",
-   "templates/site/view3d.html:78"
+   "templates/site/view3d.html:86"
   ],
   "help": true
  },
@@ -3259,7 +3265,7 @@
  },
  "Aplicar modelo": {
   "src": [
-   "templates/layout/index.html:787",
+   "templates/layout/index.html:790",
    "templates/levels/index.html:118"
   ],
   "js": true
@@ -3278,7 +3284,7 @@
  },
  "Aplicar o modelo {code} em {n} estante(s)? Vão e capacidade dos níveis são recalculados. Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:798"
+   "templates/layout/index.html:801"
   ],
   "js": true
  },
@@ -3677,7 +3683,7 @@
  },
  "Arranjo 3D — {name}": {
   "src": [
-   "templates/site/view3d.html:44"
+   "templates/site/view3d.html:52"
   ],
   "html": true
  },
@@ -3723,7 +3729,7 @@
  },
  "Arraste para avançar ou voltar": {
   "src": [
-   "templates/site/view3d.html:139"
+   "templates/site/view3d.html:155"
   ]
  },
  "Arraste para avançar ou voltar a caminhada.": {
@@ -3740,7 +3746,7 @@
  },
  "Arraste para girar · botão direito para mover · roda para aproximar (em direção ao mouse) · duplo clique centraliza no ponto · clique numa bin para ver o endereço": {
   "src": [
-   "templates/site/view3d.html:88"
+   "templates/site/view3d.html:96"
   ]
  },
  "Arraste para girar · roda do mouse para zoom · botão direito para mover": {
@@ -4265,7 +4271,7 @@
  },
  "Bin <span class=\"mono\">{esc}</span> · {same} bin(s) no endereço": {
   "src": [
-   "templates/site/view3d.html:658"
+   "templates/site/view3d.html:674"
   ],
   "js": true
  },
@@ -4288,7 +4294,7 @@
  },
  "Bin mais alta que o vão: {esc}": {
   "src": [
-   "templates/layout/index.html:362"
+   "templates/layout/index.html:364"
   ],
   "js": true
  },
@@ -4328,7 +4334,7 @@
  },
  "Bin {code} (por fora)": {
   "src": [
-   "templates/site/view3d.html:746"
+   "templates/site/view3d.html:762"
   ],
   "js": true
  },
@@ -4350,7 +4356,7 @@
  },
  "Bins <b>{esc}× {esc2}</b> deste endereço alocadas no <b>nível {esc3}</b>": {
   "src": [
-   "templates/layout/index.html:540"
+   "templates/layout/index.html:543"
   ],
   "js": true
  },
@@ -4437,7 +4443,7 @@
  },
  "Bins de um endereço alocadas em outro nível da mesma estante": {
   "src": [
-   "templates/layout/index.html:518"
+   "templates/layout/index.html:521"
   ],
   "js": true
  },
@@ -4755,7 +4761,7 @@
  "Buscar SKU ou endereço": {
   "src": [
    "services/field_help.py:58",
-   "templates/site/view3d.html:73"
+   "templates/site/view3d.html:81"
   ],
   "help": true
  },
@@ -4850,7 +4856,7 @@
  },
  "Cabem": {
   "src": [
-   "templates/layout/index.html:709",
+   "templates/layout/index.html:712",
    "templates/packaging_models/form.html:47"
   ],
   "js": true
@@ -4869,7 +4875,7 @@
  },
  "Cabem = limite manual; vazio volta à capacidade calculada pela estrutura (quando houver).": {
   "src": [
-   "templates/layout/index.html:715"
+   "templates/layout/index.html:718"
   ],
   "js": true
  },
@@ -5056,7 +5062,7 @@
  },
  "Cadastre uma filial e endereços para ver o mapa.": {
   "src": [
-   "templates/layout/index.html:978"
+   "templates/layout/index.html:981"
   ],
   "js": true
  },
@@ -5146,7 +5152,7 @@
  "Caixas nos paletes": {
   "src": [
    "services/field_help.py:60",
-   "templates/site/view3d.html:77"
+   "templates/site/view3d.html:85"
   ],
   "help": true
  },
@@ -5227,13 +5233,13 @@
  },
  "Calculando as rotas do dia…": {
   "src": [
-   "templates/site/view3d.html:912"
+   "templates/site/view3d.html:928"
   ],
   "js": true
  },
  "Calculando as rotas…": {
   "src": [
-   "templates/site/view3d.html:901"
+   "templates/site/view3d.html:917"
   ],
   "js": true
  },
@@ -5290,7 +5296,7 @@
    "services/field_help.py:77",
    "services/field_help.py:85",
    "templates/optimization/page.html:264",
-   "templates/site/view3d.html:146",
+   "templates/site/view3d.html:162",
    "templates/slotting/routes.html:47"
   ],
   "help": true
@@ -5315,6 +5321,11 @@
  "Caminhada estimada {how}; referência: corredor {ref}.": {
   "src": [
    "templates/insights/branch.html:158"
+  ]
+ },
+ "Caminhada livre: ande pelo local em primeira pessoa com as setas (ou W A S D) e olhe em volta arrastando o mouse": {
+  "src": [
+   "templates/site/view3d.html:101"
   ]
  },
  "Caminhada média": {
@@ -5395,7 +5406,7 @@
    "templates/bin_types/form.html:142",
    "templates/branches/form.html:50",
    "templates/imports/mapping_history.html:43",
-   "templates/layout/index.html:857",
+   "templates/layout/index.html:860",
    "templates/locations/form.html:63",
    "templates/locations/list.html:157"
   ],
@@ -5513,7 +5524,7 @@
  },
  "Capacidade dos níveis recalculada nas estantes com este modelo ({n} alteração(ões)).": {
   "src": [
-   "routers/structures.py:251"
+   "routers/structures.py:256"
   ]
  },
  "Capacidade dos níveis, largura/altura máximas e \"remover bins de vazios\" não se aplicam ao pool: as bins não mudam de lugar nem de tipo.": {
@@ -5607,19 +5618,19 @@
  },
  "Carregando o plano…": {
   "src": [
-   "templates/site/view3d.html:45"
+   "templates/site/view3d.html:53"
   ]
  },
  "Carregando os pedidos…": {
   "src": [
-   "templates/site/view3d.html:876"
+   "templates/site/view3d.html:892"
   ],
   "js": true
  },
  "Carregando…": {
   "src": [
    "templates/layout/plan.html:42",
-   "templates/site/view3d.html:172"
+   "templates/site/view3d.html:188"
   ]
  },
  "Carregar no editor": {
@@ -5719,13 +5730,13 @@
  },
  "Clique no primeiro ponto.": {
   "src": [
-   "templates/site/view3d.html:776"
+   "templates/site/view3d.html:792"
   ],
   "js": true
  },
  "Clique no segundo ponto (Esc cancela).": {
   "src": [
-   "templates/site/view3d.html:776"
+   "templates/site/view3d.html:792"
   ],
   "js": true
  },
@@ -5736,7 +5747,7 @@
  },
  "Clique numa bin ou numa estante.": {
   "src": [
-   "templates/site/view3d.html:775"
+   "templates/site/view3d.html:791"
   ],
   "js": true
  },
@@ -5748,13 +5759,13 @@
  },
  "Clique para abrir o endereço": {
   "src": [
-   "templates/layout/index.html:552"
+   "templates/layout/index.html:555"
   ],
   "js": true
  },
  "Clique para editar · arraste para levar bins a outro nível ou endereço · Shift + clique seleciona vários": {
   "src": [
-   "templates/layout/index.html:552"
+   "templates/layout/index.html:555"
   ],
   "js": true
  },
@@ -6024,7 +6035,7 @@
  },
  "Com o horário de liberação: o dia começa às {h} (1º pedido liberado); o separador espera na referência quando não há pedido liberado.": {
   "src": [
-   "templates/site/view3d.html:1030"
+   "templates/site/view3d.html:1046"
   ],
   "js": true
  },
@@ -6032,7 +6043,7 @@
   "src": [
    "templates/optimization/page.html:274",
    "templates/settings.html:36",
-   "templates/site/view3d.html:158",
+   "templates/site/view3d.html:174",
    "templates/slotting/routes.html:59"
   ]
  },
@@ -6253,7 +6264,7 @@
  },
  "Comparar as 4 ao mesmo tempo": {
   "src": [
-   "templates/site/view3d.html:130"
+   "templates/site/view3d.html:146"
   ]
  },
  "Comparar resultados": {
@@ -6291,7 +6302,7 @@
    "services/field_help.py:34",
    "services/map_edit.py:457",
    "services/master_importer.py:98",
-   "templates/layout/index.html:662"
+   "templates/layout/index.html:665"
   ],
   "lazy": true,
   "js": true
@@ -6309,7 +6320,7 @@
  },
  "Compartimento {s} de {k} ({esc}) vazio nesta {esc2}": {
   "src": [
-   "templates/layout/index.html:293"
+   "templates/layout/index.html:295"
   ],
   "js": true
  },
@@ -6704,7 +6715,7 @@
    "services/field_help.py:63",
    "services/field_help.py:88",
    "services/field_help.py:361",
-   "templates/site/view3d.html:123",
+   "templates/site/view3d.html:139",
    "templates/slotting/routes.html:63"
   ],
   "help": true
@@ -6855,7 +6866,7 @@
  },
  "Cor das bins:": {
   "src": [
-   "templates/site/view3d.html:51"
+   "templates/site/view3d.html:59"
   ]
  },
  "Cor no 3D": {
@@ -7023,12 +7034,12 @@
  },
  "Corredor {code}": {
   "src": [
-   "services/site_planner.py:2129"
+   "services/site_planner.py:2140"
   ]
  },
  "Corredor {esc}": {
   "src": [
-   "templates/layout/index.html:467"
+   "templates/layout/index.html:470"
   ],
   "js": true
  },
@@ -7052,7 +7063,7 @@
  },
  "Corredor:": {
   "src": [
-   "templates/site/view3d.html:61"
+   "templates/site/view3d.html:69"
   ]
  },
  "Corredores": {
@@ -7171,7 +7182,7 @@
  },
  "Cria um modelo com a estante como está — {n} níveis: {v} cm (de cima para baixo) —, com frente e profundidade do {code}; a estante passa a usá-lo.": {
   "src": [
-   "templates/layout/index.html:830"
+   "templates/layout/index.html:833"
   ],
   "js": true
  },
@@ -7205,7 +7216,7 @@
  "Criar": {
   "src": [
    "templates/companies/list.html:13",
-   "templates/layout/index.html:826"
+   "templates/layout/index.html:829"
   ],
   "js": true
  },
@@ -7246,7 +7257,7 @@
  "Criar os níveis que faltam": {
   "src": [
    "services/field_help.py:199",
-   "templates/layout/index.html:785"
+   "templates/layout/index.html:788"
   ],
   "help": true,
   "js": true
@@ -7334,7 +7345,7 @@
  },
  "Curva ABC (saída)": {
   "src": [
-   "templates/site/view3d.html:58"
+   "templates/site/view3d.html:66"
   ]
  },
  "Custo": {
@@ -7453,7 +7464,7 @@
  "Câmera": {
   "src": [
    "services/field_help.py:76",
-   "templates/site/view3d.html:144"
+   "templates/site/view3d.html:160"
   ],
   "help": true
  },
@@ -7620,7 +7631,7 @@
  "Código do endereço": {
   "src": [
    "services/field_help.py:193",
-   "templates/layout/index.html:661"
+   "templates/layout/index.html:664"
   ],
   "help": true,
   "js": true
@@ -7639,7 +7650,7 @@
  },
  "Código do modelo novo": {
   "src": [
-   "templates/layout/index.html:832"
+   "templates/layout/index.html:835"
   ],
   "js": true
  },
@@ -7651,7 +7662,7 @@
  },
  "Código do nível; vazio = o próximo acima do último": {
   "src": [
-   "templates/layout/index.html:824"
+   "templates/layout/index.html:827"
   ],
   "js": true
  },
@@ -7848,7 +7859,7 @@
  },
  "De <b class=\"mono\">{a}</b> (nível {l}) para {w}.": {
   "src": [
-   "templates/layout/index.html:853"
+   "templates/layout/index.html:856"
   ],
   "js": true
  },
@@ -7861,7 +7872,7 @@
  "De cima (rota toda)": {
   "src": [
    "templates/settings.html:53",
-   "templates/site/view3d.html:145"
+   "templates/site/view3d.html:161"
   ]
  },
  "De correr": {
@@ -7963,7 +7974,7 @@
  },
  "Deixar cada um só com N bins do tipo": {
   "src": [
-   "templates/layout/index.html:741"
+   "templates/layout/index.html:744"
   ],
   "js": true
  },
@@ -8165,12 +8176,12 @@
  },
  "Desenha as caixas empilhadas nos paletes fechados (lastro × camadas).": {
   "src": [
-   "templates/site/view3d.html:77"
+   "templates/site/view3d.html:85"
   ]
  },
  "Desenha bins e estruturas com a aparência do cadastro (modelo da biblioteca ou código gerado por IA). Desligado: caixas e montantes simples, mais leve em plantas muito grandes.": {
   "src": [
-   "templates/site/view3d.html:78"
+   "templates/site/view3d.html:86"
   ]
  },
  "Desenha bins e estruturas com a aparência do cadastro (modelo da biblioteca ou código gerado por IA: palete, caixa plástica, porta-palete, câmara fria…). Desligado: caixas e montantes simples, mais leve. Em plantas com muitas peças, abre desligado.": {
@@ -8268,7 +8279,7 @@
  },
  "Desfazer: {label} (Ctrl+Z)": {
   "src": [
-   "templates/layout/index.html:588"
+   "templates/layout/index.html:591"
   ],
   "js": true
  },
@@ -8304,7 +8315,7 @@
  },
  "Desligada ao abrir: a planta tem muitas peças ({n}).": {
   "src": [
-   "templates/site/view3d.html:415"
+   "templates/site/view3d.html:431"
   ],
   "js": true
  },
@@ -8420,19 +8431,19 @@
   "src": [
    "services/field_help.py:72",
    "templates/optimization/page.html:558",
-   "templates/site/view3d.html:126",
+   "templates/site/view3d.html:142",
    "templates/slotting/routes.html:159"
   ],
   "help": true
  },
  "Dia inteiro: os pedidos na ordem em que foram liberados; sem pedido liberado, o separador espera na referência. Pedido sem horário = início do dia. No lote, só junta pedidos já liberados.": {
   "src": [
-   "templates/site/view3d.html:121"
+   "templates/site/view3d.html:137"
   ]
  },
  "Dia {day} · {n} pedidos · {lines} linha(s){pcs}": {
   "src": [
-   "templates/site/view3d.html:1154"
+   "templates/site/view3d.html:1170"
   ],
   "js": true
  },
@@ -8455,7 +8466,7 @@
  },
  "Dica: arraste o endereço (ou as bins dele em outro nível) para outro nível da estante ou para outro endereço.": {
   "src": [
-   "templates/layout/index.html:668"
+   "templates/layout/index.html:671"
   ],
   "js": true
  },
@@ -8677,7 +8688,7 @@
  },
  "Distância entre níveis compensada para o porta-palete ter a mesma altura das outras estantes do corredor ({fmt} cm)": {
   "src": [
-   "templates/layout/index.html:360"
+   "templates/layout/index.html:362"
   ],
   "js": true
  },
@@ -8726,7 +8737,7 @@
  },
  "Dividido em mais de uma posição.": {
   "src": [
-   "services/site_planner.py:1895"
+   "services/site_planner.py:1906"
   ]
  },
  "Divisão (largura/comprimento)": {
@@ -8780,7 +8791,7 @@
  },
  "Do início": {
   "src": [
-   "templates/site/view3d.html:138"
+   "templates/site/view3d.html:154"
   ]
  },
  "Do piso ao topo. Precisa caber no pé-direito útil do imóvel.": {
@@ -9480,7 +9491,7 @@
  },
  "Enchimento: <b>{fmt}%</b> <span class=\"text-muted\">(vol. {fmt2}%{fill_w}){fill_partial}</span>": {
   "src": [
-   "templates/layout/index.html:550"
+   "templates/layout/index.html:553"
   ],
   "js": true
  },
@@ -9559,7 +9570,7 @@
  },
  "Endereço com saldo: ao renomear, o sistema pede confirmação; o saldo continua neste endereço.": {
   "src": [
-   "templates/layout/index.html:665"
+   "templates/layout/index.html:668"
   ],
   "js": true
  },
@@ -9646,7 +9657,7 @@
  },
  "Endereço ocupado: o sistema pede confirmação e o saldo vai para Saldos sem endereço": {
   "src": [
-   "templates/layout/index.html:667"
+   "templates/layout/index.html:670"
   ],
   "js": true
  },
@@ -9889,7 +9900,7 @@
  },
  "Endereços sem bin (ou bin sem dimensões): desenhados com tamanho padrão e borda tracejada": {
   "src": [
-   "templates/layout/index.html:499"
+   "templates/layout/index.html:502"
   ],
   "js": true
  },
@@ -10036,7 +10047,7 @@
  },
  "Erro": {
   "src": [
-   "templates/layout/index.html:608"
+   "templates/layout/index.html:611"
   ],
   "js": true
  },
@@ -10164,7 +10175,7 @@
   "src": [
    "routers/levels.py:357",
    "services/map_edit.py:749",
-   "templates/layout/index.html:796"
+   "templates/layout/index.html:799"
   ],
   "js": true
  },
@@ -10246,7 +10257,7 @@
  },
  "Esconde o que fica acima desta altura, para ver os níveis de dentro": {
   "src": [
-   "templates/site/view3d.html:70"
+   "templates/site/view3d.html:78"
   ]
  },
  "Esconde os registros com quantidade zero (atribuições sem saldo).": {
@@ -10382,7 +10393,7 @@
  "Espera p/ agrupar (min)": {
   "src": [
    "templates/optimization/page.html:274",
-   "templates/site/view3d.html:158",
+   "templates/site/view3d.html:174",
    "templates/slotting/routes.html:59"
   ]
  },
@@ -10487,7 +10498,7 @@
  },
  "Estante": {
   "src": [
-   "routers/structures.py:182",
+   "routers/structures.py:187",
    "services/batch_generator.py:54",
    "services/field_help.py:487",
    "services/field_help.py:31",
@@ -10546,7 +10557,7 @@
    "routers/map_edit.py:90",
    "routers/map_edit.py:115",
    "routers/map_edit.py:124",
-   "templates/layout/index.html:815"
+   "templates/layout/index.html:818"
   ],
   "js": true
  },
@@ -10569,19 +10580,19 @@
  },
  "Estante {b}": {
   "src": [
-   "templates/layout/index.html:820"
+   "templates/layout/index.html:823"
   ],
   "js": true
  },
  "Estante {code}": {
   "src": [
-   "templates/site/view3d.html:753"
+   "templates/site/view3d.html:769"
   ],
   "js": true
  },
  "Estante {esc} · {esc2}{cap} · altura {fmt} m": {
   "src": [
-   "templates/site/view3d.html:658"
+   "templates/site/view3d.html:674"
   ],
   "js": true
  },
@@ -10726,13 +10737,13 @@
  },
  "Este navegador não grava vídeo (use Chrome, Edge ou Firefox).": {
   "src": [
-   "templates/site/view3d.html:1245"
+   "templates/site/view3d.html:1261"
   ],
   "js": true
  },
  "Este nível ainda não tem cadastro (capacidade e vão). Cadastre em Capacidade dos níveis.": {
   "src": [
-   "templates/layout/index.html:698"
+   "templates/layout/index.html:701"
   ],
   "js": true
  },
@@ -10811,9 +10822,9 @@
  },
  "Estrutura não encontrada.": {
   "src": [
-   "routers/structures.py:204",
-   "routers/structures.py:219",
-   "routers/structures.py:265"
+   "routers/structures.py:209",
+   "routers/structures.py:224",
+   "routers/structures.py:270"
   ]
  },
  "Estrutura sobe para acomodar a bin (vão): ": {
@@ -10832,7 +10843,7 @@
  },
  "Estrutura {code} ({height} cm) é mais alta que o pé-direito útil ({v} cm): descartada.": {
   "src": [
-   "services/site_planner.py:1234"
+   "services/site_planner.py:1235"
   ]
  },
  "Estrutura {code} não cadastrada": {
@@ -11240,7 +11251,7 @@
  },
  "Excluir endereço": {
   "src": [
-   "templates/layout/index.html:667",
+   "templates/layout/index.html:670",
    "templates/locations/list.html:142",
    "templates/locations/list.html:229"
   ],
@@ -11272,7 +11283,7 @@
  },
  "Excluir nível": {
   "src": [
-   "templates/layout/index.html:717"
+   "templates/layout/index.html:720"
   ],
   "js": true
  },
@@ -11294,7 +11305,7 @@
  },
  "Excluir o endereço {a}? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:687"
+   "templates/layout/index.html:690"
   ],
   "js": true
  },
@@ -11320,7 +11331,7 @@
  },
  "Excluir o nível {n}? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:727"
+   "templates/layout/index.html:730"
   ],
   "js": true
  },
@@ -11353,7 +11364,7 @@
  },
  "Excluir os endereços": {
   "src": [
-   "templates/layout/index.html:743"
+   "templates/layout/index.html:746"
   ],
   "js": true
  },
@@ -11455,7 +11466,7 @@
  },
  "Excluir {n} endereço(s)? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:749"
+   "templates/layout/index.html:752"
   ],
   "js": true
  },
@@ -11558,7 +11569,7 @@
  },
  "Faixa de altura da zona de ouro de cada estrutura": {
   "src": [
-   "templates/site/view3d.html:76"
+   "templates/site/view3d.html:84"
   ]
  },
  "Faixa de altura mais fácil de pegar (entre a cintura e o ombro, tipicamente 75–150 cm a partir do piso). Arraste no desenho para marcar, puxe as bordas para ajustar ou arraste a faixa para mover (de 5 em 5 cm). Os níveis cuja altura de pega (meio do vão) cai na faixa ficam marcados como zona de ouro no plano e no 3D.": {
@@ -11628,25 +11639,25 @@
  },
  "Falha ao carregar o dia.": {
   "src": [
-   "templates/site/view3d.html:915"
+   "templates/site/view3d.html:931"
   ],
   "js": true
  },
  "Falha ao carregar o pedido.": {
   "src": [
-   "templates/site/view3d.html:904"
+   "templates/site/view3d.html:920"
   ],
   "js": true
  },
  "Falha ao carregar o plano.": {
   "src": [
-   "templates/site/view3d.html:195"
+   "templates/site/view3d.html:211"
   ],
   "js": true
  },
  "Falha ao carregar os pedidos.": {
   "src": [
-   "templates/site/view3d.html:877"
+   "templates/site/view3d.html:893"
   ],
   "js": true
  },
@@ -11662,8 +11673,8 @@
  },
  "Falta de bins (guardar toda a demanda)": {
   "src": [
-   "services/site_planner.py:1625",
-   "services/site_planner.py:1594"
+   "services/site_planner.py:1634",
+   "services/site_planner.py:1603"
   ]
  },
  "Faltam bins no escopo para corrigir (bins existentes) — simule com recurso infinito.": {
@@ -11732,9 +11743,9 @@
    "templates/base.html:207",
    "templates/layout/index.html:114",
    "templates/layout/plan.html:84",
-   "templates/site/view3d.html:102",
-   "templates/site/view3d.html:115",
-   "templates/site/view3d.html:658"
+   "templates/site/view3d.html:111",
+   "templates/site/view3d.html:131",
+   "templates/site/view3d.html:674"
   ],
   "js": true
  },
@@ -12403,7 +12414,7 @@
    "services/field_help.py:271",
    "services/field_help.py:500",
    "services/structure_importer.py:415",
-   "templates/layout/index.html:780",
+   "templates/layout/index.html:783",
    "templates/site/project.html:364"
   ],
   "help": true,
@@ -12534,19 +12545,19 @@
  "Fora do ouro (s/item)": {
   "src": [
    "templates/optimization/page.html:266",
-   "templates/site/view3d.html:152",
+   "templates/site/view3d.html:168",
    "templates/slotting/routes.html:53"
   ]
  },
  "Fora do ouro (s/peça)": {
   "src": [
-   "templates/site/view3d.html:154",
+   "templates/site/view3d.html:170",
    "templates/slotting/routes.html:55"
   ]
  },
  "Foram informados {len} vãos para {levels} níveis.": {
   "src": [
-   "routers/structures.py:95",
+   "routers/structures.py:100",
    "services/structure_importer.py:345"
   ]
  },
@@ -12623,8 +12634,8 @@
   "src": [
    "templates/packing/case.html:62",
    "templates/packing/view3d.html:23",
-   "templates/site/view3d.html:83",
-   "templates/site/view3d.html:752",
+   "templates/site/view3d.html:91",
+   "templates/site/view3d.html:768",
    "templates/structures/list.html:27"
   ],
   "js": true
@@ -12912,7 +12923,7 @@
  },
  "Grava a simulação do início ao fim e baixa o vídeo (.webm)": {
   "src": [
-   "templates/site/view3d.html:162"
+   "templates/site/view3d.html:178"
   ]
  },
  "Grava esta orientação e estes transversais no projeto e otimiza de novo": {
@@ -12922,7 +12933,7 @@
  },
  "Grava exatamente o que está marcado (desmarcado = sem essa trava)": {
   "src": [
-   "templates/layout/index.html:793"
+   "templates/layout/index.html:796"
   ],
   "js": true
  },
@@ -12975,8 +12986,8 @@
  },
  "Gravar vídeo": {
   "src": [
-   "templates/site/view3d.html:162",
-   "templates/site/view3d.html:1274"
+   "templates/site/view3d.html:178",
+   "templates/site/view3d.html:1290"
   ],
   "js": true
  },
@@ -13021,7 +13032,7 @@
  },
  "Grupos de bins alocados em outro nível da estante": {
   "src": [
-   "templates/layout/index.html:503"
+   "templates/layout/index.html:506"
   ],
   "js": true
  },
@@ -13266,12 +13277,12 @@
  },
  "Hora do dia na simulação": {
   "src": [
-   "templates/site/view3d.html:111"
+   "templates/site/view3d.html:127"
   ]
  },
  "Hora {h} · simulação {t}": {
   "src": [
-   "templates/site/view3d.html:1157"
+   "templates/site/view3d.html:1173"
   ],
   "js": true
  },
@@ -13303,7 +13314,7 @@
  },
  "Há bins de tipo sem capacidade cadastrada neste nível": {
   "src": [
-   "templates/layout/index.html:356"
+   "templates/layout/index.html:358"
   ],
   "js": true
  },
@@ -13777,7 +13788,7 @@
  },
  "Iniciar / pausar (barra de espaço)": {
   "src": [
-   "templates/site/view3d.html:137"
+   "templates/site/view3d.html:153"
   ]
  },
  "Insights": {
@@ -13799,7 +13810,7 @@
  },
  "Inverter": {
   "src": [
-   "templates/site/view3d.html:66"
+   "templates/site/view3d.html:74"
   ]
  },
  "Inverter numeração": {
@@ -14407,21 +14418,21 @@
  },
  "Levar": {
   "src": [
-   "templates/layout/index.html:856"
+   "templates/layout/index.html:859"
   ],
   "js": true
  },
  "Levar 1 bin para o nível {l}": {
   "src": [
-   "templates/layout/index.html:648",
-   "templates/layout/index.html:649"
+   "templates/layout/index.html:651",
+   "templates/layout/index.html:652"
   ],
   "js": true
  },
  "Levar bins": {
   "src": [
    "services/field_help.py:205",
-   "templates/layout/index.html:852"
+   "templates/layout/index.html:855"
   ],
   "help": true,
   "js": true
@@ -14596,7 +14607,7 @@
  },
  "Limitado a {cap} un. (redução da demanda).": {
   "src": [
-   "services/site_planner.py:1281"
+   "services/site_planner.py:1282"
   ]
  },
  "Limite (un.)": {
@@ -14664,13 +14675,13 @@
  },
  "Limpar": {
   "src": [
-   "templates/site/view3d.html:101",
+   "templates/site/view3d.html:110",
    "templates/structures/form.html:109"
   ]
  },
  "Limpar a seleção": {
   "src": [
-   "templates/layout/index.html:744"
+   "templates/layout/index.html:747"
   ],
   "js": true
  },
@@ -14810,22 +14821,22 @@
  },
  "Lista de separação (ordem dos endereços)": {
   "src": [
-   "templates/site/view3d.html:131"
+   "templates/site/view3d.html:147"
   ]
  },
  "Livre": {
   "src": [
    "templates/_macros.html:80",
-   "templates/layout/index.html:510",
-   "templates/layout/index.html:547",
-   "templates/layout/index.html:654"
+   "templates/layout/index.html:513",
+   "templates/layout/index.html:550",
+   "templates/layout/index.html:657"
   ],
   "js": true
  },
  "Livre (mouse)": {
   "src": [
    "templates/settings.html:53",
-   "templates/site/view3d.html:145"
+   "templates/site/view3d.html:161"
   ]
  },
  "Livres": {
@@ -14886,7 +14897,7 @@
  },
  "Lote (vários pedidos por trajeto)": {
   "src": [
-   "templates/site/view3d.html:134"
+   "templates/site/view3d.html:150"
   ]
  },
  "Lote ({n} pedidos por trajeto)": {
@@ -14945,7 +14956,7 @@
  },
  "Lote: o separador faz o trajeto inteiro, com os pedidos {orders} (mesmo dia).": {
   "src": [
-   "templates/site/view3d.html:1034"
+   "templates/site/view3d.html:1050"
   ],
   "js": true
  },
@@ -14962,7 +14973,7 @@
  },
  "Lote: {n} trajetos no dia, um depois do outro (saída e volta na referência a cada trajeto).": {
   "src": [
-   "templates/site/view3d.html:1035"
+   "templates/site/view3d.html:1051"
   ],
   "js": true
  },
@@ -15411,7 +15422,7 @@
  },
  "Maximiza a vista 3D (Esc volta)": {
   "src": [
-   "templates/site/view3d.html:97"
+   "templates/site/view3d.html:106"
   ]
  },
  "Medida": {
@@ -15453,7 +15464,7 @@
  },
  "Medidas (L × C × A): externa {out}": {
   "src": [
-   "templates/site/view3d.html:669"
+   "templates/site/view3d.html:685"
   ],
   "js": true
  },
@@ -15464,7 +15475,7 @@
  },
  "Medidas ao longo da planta": {
   "src": [
-   "services/site_planner.py:2141"
+   "services/site_planner.py:2152"
   ],
   "lazy": true
  },
@@ -15530,7 +15541,7 @@
  },
  "Medir: clique em dois pontos para ver a distância entre eles (Esc cancela o ponto)": {
   "src": [
-   "templates/site/view3d.html:95"
+   "templates/site/view3d.html:104"
   ]
  },
  "Melhor trajeto: <b>{label}</b>": {
@@ -15915,7 +15926,7 @@
    "services/field_help.py:195",
    "services/field_help.py:499",
    "services/onboarding.py:77",
-   "templates/layout/index.html:778"
+   "templates/layout/index.html:781"
   ],
   "help": true,
   "lazy": true,
@@ -15978,7 +15989,7 @@
  },
  "Modelo {code} atualizado.": {
   "src": [
-   "routers/structures.py:235"
+   "routers/structures.py:240"
   ]
  },
  "Modelo {code} criado a partir da estante {aisle}-{bay} ({n} níveis: {v} cm) e aplicado a ela.": {
@@ -15988,12 +15999,12 @@
  },
  "Modelo {code} criado.": {
   "src": [
-   "routers/structures.py:197"
+   "routers/structures.py:202"
   ]
  },
  "Modelo {code} excluído.": {
   "src": [
-   "routers/structures.py:274"
+   "routers/structures.py:279"
   ]
  },
  "Modelos atualizados": {
@@ -16191,7 +16202,7 @@
  },
  "Mostra só os corredores marcados (um ou vários)": {
   "src": [
-   "templates/site/view3d.html:64"
+   "templates/site/view3d.html:72"
   ]
  },
  "Mostra só os níveis com este código (o andar da estante, contado de baixo para cima).": {
@@ -16291,7 +16302,7 @@
  },
  "Mostrar medidas: clique numa bin ou numa estante para ver a régua nas 3 dimensões (largura, comprimento e altura)": {
   "src": [
-   "templates/site/view3d.html:94"
+   "templates/site/view3d.html:103"
   ]
  },
  "Mostrar paredes": {
@@ -16622,7 +16633,7 @@
  },
  "Mínimo de {code} ({min_qty}) maior que o que cabe ({hi}).": {
   "src": [
-   "services/site_planner.py:1513"
+   "services/site_planner.py:1522"
   ]
  },
  "Módulos de estrutura": {
@@ -16752,7 +16763,7 @@
  },
  "Nada para desfazer": {
   "src": [
-   "templates/layout/index.html:588"
+   "templates/layout/index.html:591"
   ],
   "js": true
  },
@@ -16895,7 +16906,7 @@
  },
  "Nenhum endereço neste depósito. <a href=\"/locations/batch\">Gerar endereços em lote</a>": {
   "src": [
-   "templates/layout/index.html:463"
+   "templates/layout/index.html:466"
   ],
   "js": true
  },
@@ -16999,7 +17010,7 @@
  },
  "Nenhum pedido da amostra tem SKUs no plano.": {
   "src": [
-   "templates/site/view3d.html:889"
+   "templates/site/view3d.html:905"
   ],
   "js": true
  },
@@ -17104,12 +17115,12 @@
  },
  "Nenhum tipo de bin permitido (que caiba nas estruturas) comporta uma unidade.": {
   "src": [
-   "services/site_planner.py:1293"
+   "services/site_planner.py:1294"
   ]
  },
  "Nenhum tipo de bin permitido cabe nos níveis das estruturas ativas (confira altura/vão, profundidade e frente).": {
   "src": [
-   "services/site_planner.py:1271"
+   "services/site_planner.py:1272"
   ]
  },
  "Nenhum tipo de bin permitido.": {
@@ -17221,7 +17232,7 @@
  },
  "Nenhuma estrutura ativa que caiba no imóvel. Cadastre estruturas e marque ao menos uma como \"Otimizar quantidade\" ou \"Quantidade fixa\".": {
   "src": [
-   "services/site_planner.py:1237"
+   "services/site_planner.py:1238"
   ]
  },
  "Nenhuma estrutura cadastrada.": {
@@ -17305,7 +17316,7 @@
  },
  "No dia": {
   "src": [
-   "templates/site/view3d.html:1147"
+   "templates/site/view3d.html:1163"
   ],
   "js": true
  },
@@ -17328,7 +17339,7 @@
  },
  "No pedido": {
   "src": [
-   "templates/site/view3d.html:1147"
+   "templates/site/view3d.html:1163"
   ],
   "js": true
  },
@@ -17359,7 +17370,7 @@
  },
  "No trajeto": {
   "src": [
-   "templates/site/view3d.html:1147"
+   "templates/site/view3d.html:1163"
   ],
   "js": true
  },
@@ -17500,7 +17511,7 @@
  },
  "Nome do modelo novo": {
   "src": [
-   "templates/layout/index.html:831"
+   "templates/layout/index.html:834"
   ],
   "js": true
  },
@@ -17874,7 +17885,7 @@
  },
  "Não foi possível iniciar a gravação.": {
   "src": [
-   "templates/site/view3d.html:1252"
+   "templates/site/view3d.html:1268"
   ],
   "js": true
  },
@@ -17892,7 +17903,7 @@
  },
  "Não foi possível montar um plano com essas restrições (confira as quantidades fixas/mínimas e o tamanho do imóvel).": {
   "src": [
-   "services/site_planner.py:1615"
+   "services/site_planner.py:1624"
   ]
  },
  "Não foi possível rodar o plano.": {
@@ -17903,19 +17914,19 @@
  },
  "Não foi possível salvar: {e}": {
   "src": [
-   "templates/layout/index.html:603"
+   "templates/layout/index.html:606"
   ],
   "js": true
  },
  "Não há nível abaixo": {
   "src": [
-   "templates/layout/index.html:649"
+   "templates/layout/index.html:652"
   ],
   "js": true
  },
  "Não há nível acima": {
   "src": [
-   "templates/layout/index.html:648"
+   "templates/layout/index.html:651"
   ],
   "js": true
  },
@@ -17943,7 +17954,7 @@
  },
  "Não recompor (níveis e estrutura)": {
   "src": [
-   "templates/layout/index.html:791"
+   "templates/layout/index.html:794"
   ],
   "js": true
  },
@@ -18005,7 +18016,7 @@
  },
  "Níveis (de cima para baixo):": {
   "src": [
-   "templates/layout/index.html:822"
+   "templates/layout/index.html:825"
   ],
   "js": true
  },
@@ -18032,7 +18043,7 @@
  },
  "Níveis com bin mais alta que o vão cadastrado": {
   "src": [
-   "templates/layout/index.html:504"
+   "templates/layout/index.html:507"
   ],
   "js": true
  },
@@ -18045,7 +18056,7 @@
  },
  "Níveis com mais bins do que a capacidade cadastrada": {
   "src": [
-   "templates/layout/index.html:502"
+   "templates/layout/index.html:505"
   ],
   "js": true
  },
@@ -18197,7 +18208,7 @@
  "Nível novo (reservado)": {
   "src": [
    "services/field_help.py:202",
-   "templates/layout/index.html:823"
+   "templates/layout/index.html:826"
   ],
   "help": true,
   "js": true
@@ -18211,7 +18222,7 @@
  },
  "Nível onde as bins ficam": {
   "src": [
-   "templates/layout/index.html:658"
+   "templates/layout/index.html:661"
   ],
   "js": true
  },
@@ -18285,8 +18296,8 @@
  },
  "Nível {n}": {
   "src": [
-   "templates/layout/index.html:698",
-   "templates/layout/index.html:707"
+   "templates/layout/index.html:701",
+   "templates/layout/index.html:710"
   ],
   "js": true
  },
@@ -18452,7 +18463,7 @@
  },
  "O endereço {a} não tem bins no próprio nível para levar.": {
   "src": [
-   "templates/layout/index.html:849"
+   "templates/layout/index.html:852"
   ],
   "js": true
  },
@@ -18553,7 +18564,7 @@
  },
  "O modelo {code} está em {n} estante(s). Remova-o das estantes em Capacidade dos níveis → Aplicar modelo → remover, antes de excluir.": {
   "src": [
-   "routers/structures.py:270"
+   "routers/structures.py:275"
   ]
  },
  "O modelo {code} está repetido na lista.": {
@@ -18911,7 +18922,7 @@
  },
  "O solver não encontrou nenhum plano no tempo limite. Aumente o tempo ou marque \"Sem limite de tempo\" (etapa Objetivo).": {
   "src": [
-   "services/site_planner.py:1612"
+   "services/site_planner.py:1621"
   ]
  },
  "O solver roda até comprovar a melhor solução. Pode demorar.": {
@@ -18983,14 +18994,14 @@
  },
  "O último nível ({z} cm) está no topo da estrutura ({height} cm) ou acima dele.": {
   "src": [
-   "routers/structures.py:151"
+   "routers/structures.py:156"
   ]
  },
  "OR-Tools não está instalado (pip install ortools).": {
   "src": [
    "services/or_engine.py:147",
    "services/or_engine.py:608",
-   "services/site_planner.py:1458"
+   "services/site_planner.py:1467"
   ]
  },
  "Objetivo": {
@@ -19041,7 +19052,7 @@
    "services/site_report.py:350",
    "services/site_report.py:604",
    "services/structure_importer.py:65",
-   "templates/layout/index.html:714"
+   "templates/layout/index.html:717"
   ],
   "lazy": true,
   "js": true
@@ -19066,7 +19077,7 @@
  },
  "Obstáculo": {
   "src": [
-   "services/branch_layout.py:1239",
+   "services/branch_layout.py:1241",
    "services/branch_layout.py:280",
    "templates/layout/plan.html:62",
    "templates/layout/plan.html:542",
@@ -19164,7 +19175,7 @@
  },
  "Ocultar medidas": {
   "src": [
-   "services/site_planner.py:2141"
+   "services/site_planner.py:2152"
   ],
   "lazy": true
  },
@@ -19182,9 +19193,9 @@
  "Ocupado": {
   "src": [
    "templates/_macros.html:79",
-   "templates/layout/index.html:510",
-   "templates/layout/index.html:547",
-   "templates/layout/index.html:654"
+   "templates/layout/index.html:513",
+   "templates/layout/index.html:550",
+   "templates/layout/index.html:657"
   ],
   "js": true
  },
@@ -19263,7 +19274,7 @@
    "routers/site.py:192",
    "services/site_report.py:343",
    "services/site_report.py:349",
-   "templates/site/view3d.html:54"
+   "templates/site/view3d.html:62"
   ],
   "lazy": true
  },
@@ -19279,7 +19290,7 @@
  },
  "Ocupação das bins: <b>{fmt}%</b>": {
   "src": [
-   "templates/site/view3d.html:658"
+   "templates/site/view3d.html:674"
   ],
   "js": true
  },
@@ -19624,7 +19635,7 @@
  },
  "Os níveis a {a} e {b} cm não têm vão: a distância entre eles ({d} cm) não passa da espessura do nível do tipo ({beam} cm).": {
   "src": [
-   "routers/structures.py:144"
+   "routers/structures.py:149"
   ]
  },
  "Os níveis da estante não são numéricos: informe o código do nível novo.": {
@@ -19703,7 +19714,7 @@
   "src": [
    "services/route_sim.py:704",
    "services/route_sim.py:703",
-   "templates/site/view3d.html:133"
+   "templates/site/view3d.html:149"
   ],
   "lazy": true
  },
@@ -20043,7 +20054,7 @@
  },
  "Para levar bins a outra estante, solte sobre um endereço dela (as bins de um endereço só vão para níveis da estante dele).": {
   "src": [
-   "templates/layout/index.html:924"
+   "templates/layout/index.html:927"
   ],
   "js": true
  },
@@ -20090,7 +20101,7 @@
  "Paradas de": {
   "src": [
    "services/field_help.py:64",
-   "templates/site/view3d.html:167"
+   "templates/site/view3d.html:183"
   ],
   "help": true
  },
@@ -20101,7 +20112,7 @@
  },
  "Paradas — {esc}:": {
   "src": [
-   "templates/site/view3d.html:1063"
+   "templates/site/view3d.html:1079"
   ],
   "js": true
  },
@@ -20119,13 +20130,13 @@
  },
  "Parar e salvar": {
   "src": [
-   "templates/site/view3d.html:1267"
+   "templates/site/view3d.html:1283"
   ],
   "js": true
  },
  "Paredes": {
   "src": [
-   "templates/site/view3d.html:79"
+   "templates/site/view3d.html:87"
   ]
  },
  "Pares": {
@@ -20249,13 +20260,13 @@
  },
  "Pedido <span class=\"text-muted\">(maiores caminhadas primeiro)</span>": {
   "src": [
-   "templates/site/view3d.html:124"
+   "templates/site/view3d.html:140"
   ],
   "html": true
  },
  "Pedido {k} de {n}: {order} ({lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1061"
+   "templates/site/view3d.html:1077"
   ],
   "js": true
  },
@@ -20266,7 +20277,7 @@
  },
  "Pedido {order} · {lines} linha(s) · {stops} parada(s){pcs}": {
   "src": [
-   "templates/site/view3d.html:1155"
+   "templates/site/view3d.html:1171"
   ],
   "js": true
  },
@@ -20342,7 +20353,7 @@
    "services/field_help.py:518",
    "templates/optimization/page.html:268",
    "templates/settings.html:35",
-   "templates/site/view3d.html:156"
+   "templates/site/view3d.html:172"
   ],
   "help": true
  },
@@ -21117,7 +21128,7 @@
  },
  "Ponto de referência: {label}": {
   "src": [
-   "services/site_planner.py:2303"
+   "services/site_planner.py:2314"
   ]
  },
  "Ponto marcado na planta": {
@@ -21214,7 +21225,7 @@
  },
  "Por dentro (em cada zona e obstáculo)": {
   "src": [
-   "services/site_planner.py:2171"
+   "services/site_planner.py:2182"
   ],
   "lazy": true
  },
@@ -21270,7 +21281,7 @@
  },
  "Por fora da planta": {
   "src": [
-   "services/site_planner.py:2171"
+   "services/site_planner.py:2182"
   ],
   "lazy": true
  },
@@ -21370,7 +21381,7 @@
    "services/field_help.py:33",
    "services/map_edit.py:456",
    "services/master_importer.py:97",
-   "templates/layout/index.html:662",
+   "templates/layout/index.html:665",
    "templates/locations/form.html:31"
   ],
   "lazy": true,
@@ -21477,7 +21488,7 @@
  },
  "Posição fixa (não sai do lugar no rearranjo)": {
   "src": [
-   "templates/layout/index.html:790"
+   "templates/layout/index.html:793"
   ],
   "js": true
  },
@@ -21572,7 +21583,7 @@
  "Primeira pessoa": {
   "src": [
    "templates/settings.html:53",
-   "templates/site/view3d.html:145"
+   "templates/site/view3d.html:161"
   ]
  },
  "Primeira vez por aqui?": {
@@ -21808,7 +21819,7 @@
  "Profundidade": {
   "src": [
    "routers/structures.py:30",
-   "templates/site/view3d.html:752"
+   "templates/site/view3d.html:768"
   ],
   "lazy": true,
   "js": true
@@ -22222,19 +22233,19 @@
  },
  "Pôr": {
   "src": [
-   "templates/layout/index.html:660"
+   "templates/layout/index.html:663"
   ],
   "js": true
  },
  "Pôr N bins do tipo em cada um": {
   "src": [
-   "templates/layout/index.html:739"
+   "templates/layout/index.html:742"
   ],
   "js": true
  },
  "Pôr bins": {
   "src": [
-   "templates/layout/index.html:656"
+   "templates/layout/index.html:659"
   ],
   "js": true
  },
@@ -22246,7 +22257,7 @@
  },
  "Pôr mais 1 bin": {
   "src": [
-   "templates/layout/index.html:647"
+   "templates/layout/index.html:650"
   ],
   "js": true
  },
@@ -22580,7 +22591,7 @@
  },
  "Quantidade fixa de {code} ({qty}) não cabe na planta (máximo {floor_cap}).": {
   "src": [
-   "services/site_planner.py:1508"
+   "services/site_planner.py:1517"
   ]
  },
  "Quantidade inválida (de 0 a {max}).": {
@@ -22857,12 +22868,12 @@
  },
  "Recolher / expandir as opções": {
   "src": [
-   "templates/site/view3d.html:114"
+   "templates/site/view3d.html:130"
   ]
  },
  "Recolher / expandir o painel dos separadores": {
   "src": [
-   "templates/site/view3d.html:107"
+   "templates/site/view3d.html:123"
   ]
  },
  "Recomposição": {
@@ -22970,7 +22981,7 @@
  "Referência: {label}": {
   "src": [
    "services/branch_layout.py:764",
-   "templates/site/view3d.html:284"
+   "templates/site/view3d.html:300"
   ],
   "js": true
  },
@@ -23138,7 +23149,7 @@
  },
  "Remover modelo": {
   "src": [
-   "templates/layout/index.html:788"
+   "templates/layout/index.html:791"
   ],
   "js": true
  },
@@ -23161,7 +23172,7 @@
  },
  "Remover o modelo de estrutura de {n} estante(s)? As capacidades ficam como limites manuais. Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:804"
+   "templates/layout/index.html:807"
   ],
   "js": true
  },
@@ -23191,7 +23202,7 @@
  },
  "Renomear": {
   "src": [
-   "templates/layout/index.html:664"
+   "templates/layout/index.html:667"
   ],
   "js": true
  },
@@ -23354,7 +23365,7 @@
  },
  "Resumo (C × L)": {
   "src": [
-   "services/site_planner.py:2141"
+   "services/site_planner.py:2152"
   ],
   "lazy": true
  },
@@ -23408,7 +23419,7 @@
  "Rota": {
   "src": [
    "services/field_help.py:73",
-   "templates/site/view3d.html:128"
+   "templates/site/view3d.html:144"
   ],
   "help": true
  },
@@ -23427,7 +23438,7 @@
  "Rota indisponível para este pedido.": {
   "src": [
    "services/route_compare.py:173",
-   "templates/site/view3d.html:940"
+   "templates/site/view3d.html:956"
   ],
   "js": true
  },
@@ -23503,12 +23514,12 @@
  },
  "Rua ": {
   "src": [
-   "services/site_planner.py:2128"
+   "services/site_planner.py:2139"
   ]
  },
  "Ruas ": {
   "src": [
-   "services/site_planner.py:2128"
+   "services/site_planner.py:2139"
   ]
  },
  "Ruas em serpentina": {
@@ -23593,7 +23604,7 @@
  },
  "SKU sem altura, largura ou comprimento.": {
   "src": [
-   "services/site_planner.py:1287"
+   "services/site_planner.py:1288"
   ]
  },
  "SKU sem dimensões: ": {
@@ -23781,6 +23792,11 @@
    "templates/base.html:191"
   ]
  },
+ "Sair da caminhada livre": {
+  "src": [
+   "templates/site/view3d.html:117"
+  ]
+ },
  "Saldo": {
   "src": [
    "services/occupancy_plan.py:249",
@@ -23937,7 +23953,7 @@
  "Salvar como novo modelo": {
   "src": [
    "services/field_help.py:203",
-   "templates/layout/index.html:828"
+   "templates/layout/index.html:831"
   ],
   "help": true,
   "js": true
@@ -23966,7 +23982,7 @@
  },
  "Salvar nível": {
   "src": [
-   "templates/layout/index.html:716"
+   "templates/layout/index.html:719"
   ],
   "js": true
  },
@@ -23979,7 +23995,7 @@
  },
  "Salvar travas": {
   "src": [
-   "templates/layout/index.html:793",
+   "templates/layout/index.html:796",
    "templates/levels/index.html:140"
   ],
   "js": true
@@ -24071,7 +24087,7 @@
  "Seguir o separador": {
   "src": [
    "templates/settings.html:53",
-   "templates/site/view3d.html:145"
+   "templates/site/view3d.html:161"
   ]
  },
  "Segundos por bin": {
@@ -24115,7 +24131,7 @@
  },
  "Selecionar os endereços": {
   "src": [
-   "templates/layout/index.html:834"
+   "templates/layout/index.html:837"
   ],
   "js": true
  },
@@ -24278,7 +24294,7 @@
  },
  "Sem bins.": {
   "src": [
-   "templates/layout/index.html:655"
+   "templates/layout/index.html:658"
   ],
   "js": true
  },
@@ -24299,7 +24315,7 @@
  },
  "Sem dados de saída no projeto.": {
   "src": [
-   "templates/site/view3d.html:604"
+   "templates/site/view3d.html:620"
   ],
   "js": true
  },
@@ -24310,7 +24326,7 @@
  },
  "Sem dimensão (tamanho padrão no desenho)": {
   "src": [
-   "templates/layout/index.html:548"
+   "templates/layout/index.html:551"
   ],
   "js": true
  },
@@ -24404,7 +24420,7 @@
  },
  "Sem modelo de estrutura": {
   "src": [
-   "templates/layout/index.html:821"
+   "templates/layout/index.html:824"
   ],
   "js": true
  },
@@ -24704,7 +24720,7 @@
  },
  "Separação em lote (4º separador): quantos pedidos do mesmo dia vão no mesmo trajeto": {
   "src": [
-   "templates/site/view3d.html:156"
+   "templates/site/view3d.html:172"
   ]
  },
  "Separação em lote na simulação hoje × proposta: quantos pedidos por trajeto": {
@@ -24753,7 +24769,7 @@
   "src": [
    "services/route_sim.py:702",
    "templates/optimization/page.html:527",
-   "templates/site/view3d.html:132"
+   "templates/site/view3d.html:148"
   ],
   "lazy": true
  },
@@ -24838,13 +24854,13 @@
  },
  "Shift + clique no nome da estante soma os endereços dela à seleção (lote em várias estantes).": {
   "src": [
-   "templates/layout/index.html:836"
+   "templates/layout/index.html:839"
   ],
   "js": true
  },
  "Shift + clique soma ou tira um endereço; Shift + arrastar seleciona uma área; Esc limpa.": {
   "src": [
-   "templates/layout/index.html:746"
+   "templates/layout/index.html:749"
   ],
   "js": true
  },
@@ -24866,7 +24882,7 @@
  },
  "Simula a separação de um pedido da aba Pedidos: a caminhada pela lista de separação, em serpentina e pela rota otimizada (e grava em vídeo)": {
   "src": [
-   "templates/site/view3d.html:92"
+   "templates/site/view3d.html:100"
   ]
  },
  "Simula o separador montando um pedido ou um dia inteiro, com a rota e o tempo de cada parada. Dá para gravar em vídeo.": {
@@ -24917,13 +24933,13 @@
    "services/field_help.py:71",
    "templates/simulator/index.html:17",
    "templates/simulator/index.html:49",
-   "templates/site/view3d.html:118"
+   "templates/site/view3d.html:134"
   ],
   "help": true
  },
  "Simular caminhada": {
   "src": [
-   "templates/site/view3d.html:92"
+   "templates/site/view3d.html:100"
   ]
  },
  "Simular o dia em 3D": {
@@ -24944,7 +24960,7 @@
  },
  "Simulação de caminhada": {
   "src": [
-   "templates/site/view3d.html:113"
+   "templates/site/view3d.html:129"
   ]
  },
  "Simulação de separação": {
@@ -24969,7 +24985,7 @@
  },
  "Simulação {t}": {
   "src": [
-   "templates/site/view3d.html:1158"
+   "templates/site/view3d.html:1174"
   ],
   "js": true
  },
@@ -25570,7 +25586,7 @@
  },
  "Tempo a mais por item (linha) num nível fora da zona de ouro da pega": {
   "src": [
-   "templates/site/view3d.html:152"
+   "templates/site/view3d.html:168"
   ]
  },
  "Tempo a mais por item pego num nível fora da zona de ouro da pega": {
@@ -25592,7 +25608,7 @@
  },
  "Tempo a mais por peça num nível fora da zona de ouro da pega": {
   "src": [
-   "templates/site/view3d.html:154"
+   "templates/site/view3d.html:170"
   ]
  },
  "Tempo a mais por peça pega fora da zona de ouro da pega.": {
@@ -25676,7 +25692,7 @@
  },
  "Tempo fixo parado em cada endereço (chegar, localizar, conferir)": {
   "src": [
-   "templates/site/view3d.html:148"
+   "templates/site/view3d.html:164"
   ]
  },
  "Tempo hoje": {
@@ -25795,7 +25811,7 @@
  },
  "Tempo para pegar cada peça: a parada dura o tempo fixo + peças × este tempo": {
   "src": [
-   "templates/site/view3d.html:150"
+   "templates/site/view3d.html:166"
   ]
  },
  "Tempo para pegar cada peça: a parada dura o tempo fixo mais as peças vezes este tempo.": {
@@ -25822,7 +25838,7 @@
    "services/field_help.py:89",
    "services/field_help.py:520",
    "templates/settings.html:31",
-   "templates/site/view3d.html:148"
+   "templates/site/view3d.html:164"
   ],
   "help": true
  },
@@ -25832,7 +25848,7 @@
    "services/field_help.py:90",
    "services/field_help.py:521",
    "templates/settings.html:32",
-   "templates/site/view3d.html:150"
+   "templates/site/view3d.html:166"
   ],
   "help": true
  },
@@ -25942,7 +25958,7 @@
    "services/field_help.py:531",
    "services/site_import.py:319",
    "services/site_import.py:1238",
-   "templates/layout/index.html:709",
+   "templates/layout/index.html:712",
    "templates/layout/plan.html:135"
   ],
   "help": true,
@@ -26271,13 +26287,13 @@
  },
  "Tirar 1 bin": {
   "src": [
-   "templates/layout/index.html:646"
+   "templates/layout/index.html:649"
   ],
   "js": true
  },
  "Tirar N bins do tipo de cada um": {
   "src": [
-   "templates/layout/index.html:740"
+   "templates/layout/index.html:743"
   ],
   "js": true
  },
@@ -26304,13 +26320,13 @@
  },
  "Tirar todas as bins": {
   "src": [
-   "templates/layout/index.html:742"
+   "templates/layout/index.html:745"
   ],
   "js": true
  },
  "Tirar todas as bins de {n} endereço(s)? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:749"
+   "templates/layout/index.html:752"
   ],
   "js": true
  },
@@ -26437,7 +26453,7 @@
  },
  "Topo": {
   "src": [
-   "templates/site/view3d.html:82"
+   "templates/site/view3d.html:90"
   ]
  },
  "Total": {
@@ -26499,13 +26515,13 @@
  },
  "Trajeto {k} de {n}: {orders} ({c} pedido(s), {lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1057"
+   "templates/site/view3d.html:1073"
   ],
   "js": true
  },
  "Trajeto/pega no objetivo: sem dados de saída (aba Pedidos ou coluna Saída), a posição dos SKUs não tem como priorizar os mais procurados; o trajeto vale só para a posição das estruturas.": {
   "src": [
-   "services/site_planner.py:1255"
+   "services/site_planner.py:1256"
   ]
  },
  "Transforme a planta baixa anexada (depósito/armazém) numa descrição para um software de armazém. Responda SOMENTE com um JSON, sem texto antes ou depois, neste formato:\n{{\"building\": {{\"length\": 60, \"width\": 35}},\n \"rows\": [{{\"aisle\": \"A\", \"bays\": \"odd\", \"x\": 4, \"y\": 2, \"direction\": \"horizontal\", \"length\": 20, \"depth\": 1.1, \"corridor_side\": \"below\", \"numbering_from\": \"start\"}}],\n \"obstacles\": [{{\"name\": \"Pilar\", \"x\": 10, \"y\": 10, \"length\": 0.4, \"width\": 0.4}}],\n \"reference\": {{\"x\": 1, \"y\": 17, \"label\": \"Expedição\"}}}}\n\nRegras:\n- Todas as medidas em METROS. Use as cotas da planta; sem cotas, estime pela escala ou pelas medidas das estantes abaixo.\n- Origem no canto de cima à esquerda do imóvel, como a planta aparece: x cresce para a direita, y para baixo. building.length = tamanho em x; building.width = tamanho em y.\n- rows: cada fileira de estantes encostadas lado a lado. x, y = canto de cima à esquerda do retângulo da fileira. direction \"horizontal\" (a fileira corre ao longo de x: length em x, depth em y) ou \"vertical\" (length em y, depth em x).\n- corridor_side = de que lado fica o corredor de onde se pegam os produtos: \"above\" ou \"below\" nas fileiras horizontais, \"left\" ou \"right\" nas verticais. Duas fileiras costas com costas são DUAS rows, cada uma com o seu lado de corredor.\n- aisle = o código do corredor (lista abaixo). bays = \"odd\" (estantes ímpares), \"even\" (pares), \"all\" (todas do corredor) ou a lista dos códigos das estantes daquela fileira, ex.: [\"01\", \"03\", \"05\"]. Normalmente as ímpares ficam de um lado do corredor e as pares do outro.\n- numbering_from = \"start\" se os números das estantes crescem com x (horizontal) ou com y (vertical); \"end\" se crescem no sentido contrário.\n- obstacles: pilares, paredes internas, escritórios, rampas, docas, áreas sem estantes (retângulos: x, y do canto de cima à esquerda, length em x, width em y).\n- reference: o ponto de onde a separação sai e para onde volta (expedição, doca, mesa de conferência).\n- Use só os corredores da lista. Se a planta não mostrar os códigos dos corredores, use \"aisle\": \"?\" e liste as fileiras na ordem da leitura (de cima para baixo, da esquerda para a direita): o software pede para o usuário escolher o corredor de cada uma. Não invente códigos.\n- Se a planta não tiver estantes, devolva \"rows\": [] com o imóvel, os obstáculos e a referência.\n\nCorredores e estantes cadastrados:\n{aisles}": {
@@ -26538,7 +26554,7 @@
  },
  "Travas": {
   "src": [
-   "templates/layout/index.html:789"
+   "templates/layout/index.html:792"
   ],
   "js": true
  },
@@ -26653,7 +26669,7 @@
  },
  "Um dia inteiro (todos os pedidos do dia, em sequência)": {
   "src": [
-   "templates/site/view3d.html:119"
+   "templates/site/view3d.html:135"
   ]
  },
  "Um dos modelos que podem ir dentro deste, na ordem de preferência (ex.: o MASTER contém 4 CX-P ou 2 CX-M). Ao aplicar este modelo num produto, vale o 1º que o produto já tem; se não tiver nenhum, o 1º é criado nele.": {
@@ -26695,7 +26711,7 @@
  },
  "Um pedido": {
   "src": [
-   "templates/site/view3d.html:119"
+   "templates/site/view3d.html:135"
   ]
  },
  "Um pedido por vez ou um dia inteiro: todos os pedidos do dia, um depois do outro, saindo e voltando à referência a cada pedido. Aparece quando o histórico de pedidos tem a coluna Data.": {
@@ -26971,7 +26987,7 @@
  },
  "Unitização (unidades, caixas, palete fechado)": {
   "src": [
-   "templates/site/view3d.html:59"
+   "templates/site/view3d.html:67"
   ]
  },
  "Unitização da rodada": {
@@ -27184,7 +27200,7 @@
  },
  "Uso do nível: {fmt}% da capacidade": {
   "src": [
-   "templates/layout/index.html:354"
+   "templates/layout/index.html:356"
   ],
   "js": true
  },
@@ -27195,7 +27211,7 @@
  },
  "Uso: <b>{p}</b> da capacidade": {
   "src": [
-   "templates/layout/index.html:708"
+   "templates/layout/index.html:711"
   ],
   "js": true
  },
@@ -27366,7 +27382,7 @@
  },
  "Vazio = o do modelo de estrutura (ou o do nível de baixo)": {
   "src": [
-   "templates/layout/index.html:825"
+   "templates/layout/index.html:828"
   ],
   "js": true
  },
@@ -27399,7 +27415,7 @@
  "Velocidade de caminhada do separador": {
   "src": [
    "templates/optimization/page.html:264",
-   "templates/site/view3d.html:146"
+   "templates/site/view3d.html:162"
   ]
  },
  "Velocidade de caminhada do separador, usada para transformar metros em tempo.": {
@@ -27417,7 +27433,7 @@
  "Velocidade do vídeo": {
   "src": [
    "services/field_help.py:75",
-   "templates/site/view3d.html:142"
+   "templates/site/view3d.html:158"
   ],
   "help": true
  },
@@ -27514,7 +27530,7 @@
  "Vista de cima": {
   "src": [
    "templates/bin_types/form.html:53",
-   "templates/site/view3d.html:82"
+   "templates/site/view3d.html:90"
   ]
  },
  "Vista de cima e de frente": {
@@ -27524,12 +27540,12 @@
  },
  "Vista de frente (pelas docas)": {
   "src": [
-   "templates/site/view3d.html:83"
+   "templates/site/view3d.html:91"
   ]
  },
  "Vista em perspectiva": {
   "src": [
-   "templates/site/view3d.html:81"
+   "templates/site/view3d.html:89"
   ]
  },
  "Visual por endereço (antes × depois)": {
@@ -27678,7 +27694,7 @@
  },
  "Volume das unidades ÷ volume das bins (produtos com dimensões)": {
   "src": [
-   "templates/layout/index.html:500"
+   "templates/layout/index.html:503"
   ],
   "js": true
  },
@@ -27727,7 +27743,7 @@
   "src": [
    "services/master_importer.py:111",
    "services/site_report.py:333",
-   "templates/layout/index.html:712"
+   "templates/layout/index.html:715"
   ],
   "lazy": true,
   "js": true
@@ -27758,20 +27774,20 @@
  },
  "Vão do nível (distância até o nível de cima)": {
   "src": [
-   "templates/layout/index.html:362"
+   "templates/layout/index.html:364"
   ],
   "js": true
  },
  "Vão do nível: {fmt} cm": {
   "src": [
-   "templates/layout/index.html:317"
+   "templates/layout/index.html:319"
   ],
   "js": true
  },
  "Vão dos níveis = o do modelo": {
   "src": [
    "services/field_help.py:198",
-   "templates/layout/index.html:784"
+   "templates/layout/index.html:787"
   ],
   "help": true,
   "js": true
@@ -27823,12 +27839,12 @@
  },
  "Vão por nível inválido: {part}.": {
   "src": [
-   "routers/structures.py:88"
+   "routers/structures.py:93"
   ]
  },
  "Vão por nível: os valores devem ser maiores que zero.": {
   "src": [
-   "routers/structures.py:91",
+   "routers/structures.py:96",
    "services/structure_importer.py:330"
   ]
  },
@@ -27900,7 +27916,7 @@
  },
  "Vídeo salvo ({fmt} MB).": {
   "src": [
-   "templates/site/view3d.html:1263"
+   "templates/site/view3d.html:1279"
   ],
   "js": true
  },
@@ -28054,7 +28070,7 @@
  },
  "Zona de ouro da caminhada: até {m} m da referência": {
   "src": [
-   "services/site_planner.py:2301",
+   "services/site_planner.py:2312",
    "templates/layout/plan.html:403"
   ],
   "js": true
@@ -28185,14 +28201,14 @@
  "Zonas de ouro": {
   "src": [
    "services/onboarding.py:295",
-   "templates/site/view3d.html:606"
+   "templates/site/view3d.html:622"
   ],
   "lazy": true,
   "js": true
  },
  "Zonas de ouro (pega e caminhada)": {
   "src": [
-   "templates/site/view3d.html:57"
+   "templates/site/view3d.html:65"
   ]
  },
  "Zonas e circulação": {
@@ -28382,19 +28398,19 @@
  },
  "agora": {
   "src": [
-   "templates/site/view3d.html:1166"
+   "templates/site/view3d.html:1182"
   ],
   "js": true
  },
  "aguardando a liberação de {order} ({h})": {
   "src": [
-   "templates/site/view3d.html:1136"
+   "templates/site/view3d.html:1152"
   ],
   "js": true
  },
  "aguardando completar o lote (sai às {h})": {
   "src": [
-   "templates/site/view3d.html:1136"
+   "templates/site/view3d.html:1152"
   ],
   "js": true
  },
@@ -28444,7 +28460,7 @@
  },
  "andando para {key}": {
   "src": [
-   "templates/site/view3d.html:1140"
+   "templates/site/view3d.html:1156"
   ],
   "js": true
  },
@@ -28570,7 +28586,7 @@
  },
  "até 95%": {
   "src": [
-   "templates/site/view3d.html:603"
+   "templates/site/view3d.html:619"
   ],
   "js": true
  },
@@ -28661,7 +28677,7 @@
  },
  "bins": {
   "src": [
-   "templates/layout/index.html:711"
+   "templates/layout/index.html:714"
   ],
   "js": true
  },
@@ -28747,7 +28763,7 @@
  },
  "caixa": {
   "src": [
-   "services/site_3d.py:45",
+   "services/site_3d.py:46",
    "services/site_import.py:1262"
   ]
  },
@@ -29029,7 +29045,7 @@
  },
  "difere do modelo": {
   "src": [
-   "templates/layout/index.html:829"
+   "templates/layout/index.html:832"
   ],
   "js": true
  },
@@ -29062,7 +29078,7 @@
  },
  "docas (centro da faixa da frente)": {
   "src": [
-   "services/site_planner.py:1930"
+   "services/site_planner.py:1941"
   ]
  },
  "dupla": {
@@ -29169,7 +29185,7 @@
  },
  "embalagens inteiras (caixas)": {
   "src": [
-   "templates/site/view3d.html:612"
+   "templates/site/view3d.html:628"
   ],
   "js": true
  },
@@ -29192,7 +29208,7 @@
  },
  "enchimento médio <b>{fill_avg}</b>": {
   "src": [
-   "templates/layout/index.html:500"
+   "templates/layout/index.html:503"
   ],
   "js": true
  },
@@ -29397,7 +29413,7 @@
   "src": [
    "services/branch_layout.py:233",
    "services/branch_layout.py:290",
-   "services/branch_layout.py:1244",
+   "services/branch_layout.py:1246",
    "services/plan_ai.py:333",
    "templates/layout/plan.html:752",
    "static/field_help.js:170"
@@ -29429,7 +29445,7 @@
  },
  "fileiras ao longo do {v}": {
   "src": [
-   "services/site_planner.py:2352",
+   "services/site_planner.py:2363",
    "services/site_report.py:425"
   ]
  },
@@ -29470,7 +29486,7 @@
  },
  "fora das duas": {
   "src": [
-   "templates/site/view3d.html:608"
+   "templates/site/view3d.html:624"
   ],
   "js": true
  },
@@ -29518,7 +29534,7 @@
  },
  "frente do imóvel (meio da parede das docas)": {
   "src": [
-   "services/site_planner.py:1931"
+   "services/site_planner.py:1942"
   ]
  },
  "frente livre": {
@@ -29619,13 +29635,13 @@
  },
  "hoje {a} km → proposta {b} km": {
   "src": [
-   "templates/site/view3d.html:885"
+   "templates/site/view3d.html:901"
   ],
   "js": true
  },
  "hoje {a} m → proposta {b} m": {
   "src": [
-   "templates/site/view3d.html:879"
+   "templates/site/view3d.html:895"
   ],
   "js": true
  },
@@ -29696,7 +29712,7 @@
  },
  "indisponível": {
   "src": [
-   "services/site_planner.py:1457"
+   "services/site_planner.py:1466"
   ]
  },
  "informado": {
@@ -29706,7 +29722,7 @@
  },
  "interna {inn}": {
   "src": [
-   "templates/site/view3d.html:670"
+   "templates/site/view3d.html:686"
   ],
   "js": true
  },
@@ -29718,10 +29734,10 @@
  },
  "inviável": {
   "src": [
-   "services/site_planner.py:1451",
-   "services/site_planner.py:1507",
-   "services/site_planner.py:1614",
-   "services/site_planner.py:1512"
+   "services/site_planner.py:1460",
+   "services/site_planner.py:1516",
+   "services/site_planner.py:1623",
+   "services/site_planner.py:1521"
   ]
  },
  "início da faixa": {
@@ -29732,7 +29748,7 @@
  },
  "início presumido às 08:00": {
   "src": [
-   "templates/site/view3d.html:1178"
+   "templates/site/view3d.html:1194"
   ],
   "js": true
  },
@@ -29855,13 +29871,13 @@
  },
  "lista {a} km → otim. {b} km": {
   "src": [
-   "templates/site/view3d.html:885"
+   "templates/site/view3d.html:901"
   ],
   "js": true
  },
  "lista {a} m → otim. {b} m": {
   "src": [
-   "templates/site/view3d.html:879"
+   "templates/site/view3d.html:895"
   ],
   "js": true
  },
@@ -29915,7 +29931,7 @@
  },
  "m por saída": {
   "src": [
-   "services/site_planner.py:1337",
+   "services/site_planner.py:1344",
    "templates/site/layout_proposal.html:40"
   ]
  },
@@ -29992,7 +30008,7 @@
  },
  "melhor solução no tempo limite (não comprovada ótima)": {
   "src": [
-   "services/site_planner.py:1647"
+   "services/site_planner.py:1656"
   ]
  },
  "melhor trajeto": {
@@ -30114,7 +30130,7 @@
  },
  "nas duas (pega e caminhada)": {
   "src": [
-   "templates/site/view3d.html:607"
+   "templates/site/view3d.html:623"
   ],
   "js": true
  },
@@ -30330,7 +30346,7 @@
  },
  "não recompor": {
   "src": [
-   "templates/layout/index.html:818",
+   "templates/layout/index.html:821",
    "templates/levels/index.html:131",
    "templates/levels/index.html:146",
    "templates/levels/index.html:183"
@@ -30412,7 +30428,7 @@
  },
  "nível reservado": {
   "src": [
-   "templates/layout/index.html:323"
+   "templates/layout/index.html:325"
   ],
   "js": true
  },
@@ -30439,7 +30455,7 @@
  },
  "nível {l}": {
   "src": [
-   "templates/layout/index.html:645"
+   "templates/layout/index.html:648"
   ],
   "js": true
  },
@@ -30477,13 +30493,13 @@
  },
  "o do modelo": {
   "src": [
-   "templates/layout/index.html:783"
+   "templates/layout/index.html:786"
   ],
   "js": true
  },
  "o endereço {a} (no nível dele)": {
   "src": [
-   "templates/layout/index.html:851"
+   "templates/layout/index.html:854"
   ],
   "js": true
  },
@@ -30512,7 +30528,7 @@
  },
  "o nível {l} da estante": {
   "src": [
-   "templates/layout/index.html:851"
+   "templates/layout/index.html:854"
   ],
   "js": true
  },
@@ -30540,7 +30556,7 @@
  },
  "o resto": {
   "src": [
-   "templates/site/view3d.html:603"
+   "templates/site/view3d.html:619"
   ],
   "js": true
  },
@@ -30625,7 +30641,7 @@
  },
  "os vãos por nível": {
   "src": [
-   "routers/structures.py:112"
+   "routers/structures.py:117"
   ]
  },
  "otimizada": {
@@ -30675,7 +30691,7 @@
   "src": [
    "routers/locations.py:227",
    "routers/optimization.py:388",
-   "templates/layout/index.html:543",
+   "templates/layout/index.html:546",
    "templates/site/project.html:157",
    "templates/site/project.html:240"
   ],
@@ -30685,24 +30701,24 @@
   "src": [
    "templates/insights/branch.html:60",
    "templates/insights/branch.html:173",
-   "templates/site/view3d.html:612"
+   "templates/site/view3d.html:628"
   ],
   "js": true
  },
  "palete fechado: {n} × {code} de {k} un. — {a} por camada × {b} camada(s) ({src})": {
   "src": [
-   "services/site_3d.py:56"
+   "services/site_3d.py:57"
   ]
  },
  "palete no chao": {
   "src": [
-   "services/site_planner.py:2205"
+   "services/site_planner.py:2216"
   ],
   "lazy": true
  },
  "palete no chão": {
   "src": [
-   "services/site_planner.py:2205"
+   "services/site_planner.py:2216"
   ],
   "lazy": true
  },
@@ -30719,12 +30735,12 @@
  },
  "paletização cadastrada": {
   "src": [
-   "services/site_3d.py:55"
+   "services/site_3d.py:56"
   ]
  },
  "paletização calculada pelas medidas": {
   "src": [
-   "services/site_3d.py:55"
+   "services/site_3d.py:56"
   ]
  },
  "paradas do pedido": {
@@ -30746,7 +30762,7 @@
  },
  "pedido {k} de {n} · {order} ({lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1125"
+   "templates/site/view3d.html:1141"
   ],
   "js": true
  },
@@ -30763,7 +30779,7 @@
  },
  "pega = altura por estrutura · caminhada = perto da referência": {
   "src": [
-   "templates/site/view3d.html:606"
+   "templates/site/view3d.html:622"
   ],
   "js": true
  },
@@ -30781,7 +30797,7 @@
  },
  "pegando {grpOf} ({fmt} pç)": {
   "src": [
-   "templates/site/view3d.html:1138"
+   "templates/site/view3d.html:1154"
   ],
   "js": true
  },
@@ -30991,7 +31007,7 @@
  },
  "posição fixa": {
   "src": [
-   "templates/layout/index.html:818",
+   "templates/layout/index.html:821",
    "templates/levels/index.html:130"
   ],
   "js": true
@@ -31036,7 +31052,7 @@
  },
  "próximo acima": {
   "src": [
-   "templates/layout/index.html:824"
+   "templates/layout/index.html:827"
   ],
   "js": true
  },
@@ -31182,7 +31198,7 @@
  },
  "reservado (sem endereços)": {
   "src": [
-   "templates/layout/index.html:819"
+   "templates/layout/index.html:822"
   ],
   "js": true
  },
@@ -31233,7 +31249,7 @@
  },
  "s por saída": {
   "src": [
-   "services/site_planner.py:1337"
+   "services/site_planner.py:1344"
   ]
  },
  "saldo hoje {cur}": {
@@ -31287,14 +31303,14 @@
  },
  "sem bin": {
   "src": [
-   "templates/layout/index.html:515",
-   "templates/layout/index.html:542"
+   "templates/layout/index.html:518",
+   "templates/layout/index.html:545"
   ],
   "js": true
  },
  "sem bin / sem dados": {
   "src": [
-   "templates/layout/index.html:512"
+   "templates/layout/index.html:515"
   ],
   "js": true
  },
@@ -31395,7 +31411,7 @@
  },
  "sem saldo": {
   "src": [
-   "templates/layout/index.html:651",
+   "templates/layout/index.html:654",
    "templates/optimization/page.html:720",
    "templates/optimization/pool.html:212"
   ],
@@ -31408,7 +31424,7 @@
  },
  "sem solução no tempo limite": {
   "src": [
-   "services/site_planner.py:1611"
+   "services/site_planner.py:1620"
   ]
  },
  "sem tempo": {
@@ -31441,8 +31457,8 @@
  },
  "setor {name}": {
   "src": [
-   "services/site_planner.py:1923",
-   "services/site_planner.py:1928"
+   "services/site_planner.py:1934",
+   "services/site_planner.py:1939"
   ]
  },
  "setores": {
@@ -31529,7 +31545,7 @@
  },
  "só caminhada (perto da referência)": {
   "src": [
-   "templates/site/view3d.html:608"
+   "templates/site/view3d.html:624"
   ],
   "js": true
  },
@@ -31565,7 +31581,7 @@
  },
  "só pega (altura)": {
   "src": [
-   "templates/site/view3d.html:607"
+   "templates/site/view3d.html:623"
   ],
   "js": true
  },
@@ -31588,7 +31604,7 @@
  },
  "tem {n}": {
   "src": [
-   "templates/layout/index.html:854"
+   "templates/layout/index.html:857"
   ],
   "js": true
  },
@@ -31619,7 +31635,7 @@
  "tempo real": {
   "src": [
    "templates/settings.html:46",
-   "templates/site/view3d.html:143"
+   "templates/site/view3d.html:159"
   ]
  },
  "termina com": {
@@ -31726,7 +31742,7 @@
  },
  "trajeto com {orders}": {
   "src": [
-   "templates/site/view3d.html:1127"
+   "templates/site/view3d.html:1143"
   ],
   "js": true
  },
@@ -31745,7 +31761,7 @@
  },
  "trajeto {k} de {n} · {orders} ({c} pedido(s), {lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1122"
+   "templates/site/view3d.html:1138"
   ],
   "js": true
  },
@@ -31783,7 +31799,7 @@
  },
  "uma cor por SKU · {keys} SKUs": {
   "src": [
-   "templates/site/view3d.html:616"
+   "templates/site/view3d.html:632"
   ],
   "js": true
  },
@@ -31830,8 +31846,8 @@
  },
  "unidades soltas": {
   "src": [
-   "services/site_3d.py:43",
-   "templates/site/view3d.html:612"
+   "services/site_3d.py:44",
+   "templates/site/view3d.html:628"
   ],
   "js": true
  },
@@ -31854,7 +31870,7 @@
  },
  "usa {n}": {
   "src": [
-   "templates/layout/index.html:704"
+   "templates/layout/index.html:707"
   ],
   "js": true
  },
@@ -31961,7 +31977,7 @@
  },
  "voltando à referência": {
   "src": [
-   "templates/site/view3d.html:1142"
+   "templates/site/view3d.html:1158"
   ],
   "js": true
  },
@@ -32006,7 +32022,7 @@
  },
  "vão (cm)": {
   "src": [
-   "templates/layout/index.html:825",
+   "templates/layout/index.html:828",
    "templates/levels/index.html:92"
   ],
   "js": true
@@ -32128,7 +32144,7 @@
  },
  "{bays} módulo(s) com este modelo atualizados na planta e no 3D: {updated} nível(is) com o vão novo, {created} criado(s), {removed} removido(s).": {
   "src": [
-   "routers/structures.py:238"
+   "routers/structures.py:243"
   ]
  },
  "{bay}: a porta bate em {what} ao abrir": {
@@ -32214,7 +32230,7 @@
  },
  "{code}: a porta abre {leaf} cm no corredor e precisa de corredor de pelo menos {need} cm (folha + {p} cm de passagem): nenhum corredor comporta, a estrutura não foi usada.": {
   "src": [
-   "services/site_planner.py:1218"
+   "services/site_planner.py:1219"
   ]
  },
  "{code}: escolha o endereço padrão na lista (ou deixe vazio).": {
@@ -32234,7 +32250,7 @@
  },
  "{code}: só nas zonas com corredor de pelo menos {need} cm (porta de giro: folha + {p} cm de passagem).": {
   "src": [
-   "services/site_planner.py:1222"
+   "services/site_planner.py:1223"
   ]
  },
  "{code}: {v} de {v2} módulo(s)": {
@@ -32259,7 +32275,7 @@
  },
  "{c} · {t} · {n} bins": {
   "src": [
-   "templates/site/view3d.html:604"
+   "templates/site/view3d.html:620"
   ],
   "js": true
  },
@@ -32292,25 +32308,25 @@
  },
  "{d} · horizontal {h} · vertical {v}": {
   "src": [
-   "templates/site/view3d.html:766"
+   "templates/site/view3d.html:782"
   ],
   "js": true
  },
  "{esc} · {placed} bins · ocupação {fmt}%": {
   "src": [
-   "templates/site/view3d.html:618"
+   "templates/site/view3d.html:634"
   ],
   "js": true
  },
  "{esc} — frente {fmt} cm, prof. {fmt2} cm, altura {fmt3} cm, {levels} níveis × {fmt4} cm": {
   "src": [
-   "templates/layout/index.html:433"
+   "templates/layout/index.html:436"
   ],
   "js": true
  },
  "{esc}: {fmt}–{fmt2} m · níveis {golden_levels}": {
   "src": [
-   "templates/site/view3d.html:607"
+   "templates/site/view3d.html:623"
   ],
   "js": true
  },
@@ -32321,7 +32337,7 @@
  },
  "{fmt} de {fmt2} m · paradas {picked} de {keys} · peças {fmt3} de {fmt4}": {
   "src": [
-   "templates/site/view3d.html:1148"
+   "templates/site/view3d.html:1164"
   ],
   "js": true
  },
@@ -32332,7 +32348,7 @@
  },
  "{fmt} endereço(s) · {fmt2} ocupado(s) · {fmt3} livre(s)": {
   "src": [
-   "templates/layout/index.html:467"
+   "templates/layout/index.html:470"
   ],
   "js": true
  },
@@ -32358,7 +32374,7 @@
  },
  "{fmt} × {fmt2} m · pé-direito {fmt3} m · {modules} estantes · {bins} bins · ocupação das bins {fmt4}%{level_fill}{note}": {
   "src": [
-   "templates/site/view3d.html:203"
+   "templates/site/view3d.html:219"
   ],
   "js": true
  },
@@ -32649,12 +32665,12 @@
  },
  "{levels} níveis × vão {level_height} cm": {
   "src": [
-   "routers/structures.py:112"
+   "routers/structures.py:117"
   ]
  },
  "{lines} linha(s) · {stops} parada(s){units}<br>{kinds}{gain}<br><span class=\"text-muted\">Vídeo ≈ {mmss} na velocidade escolhida.</span>": {
   "src": [
-   "templates/site/view3d.html:1026"
+   "templates/site/view3d.html:1042"
   ],
   "js": true
  },
@@ -32721,7 +32737,7 @@
  },
  "{name} (estante {b})": {
   "src": [
-   "templates/layout/index.html:831"
+   "templates/layout/index.html:834"
   ],
   "js": true
  },
@@ -32737,7 +32753,7 @@
  },
  "{name} · caminhada {fmt} m/s · {fmt2} s por parada + {fmt3} s por peça + {fmt4} s/item e {fmt5} s/peça fora do ouro · vídeo {speed}×": {
   "src": [
-   "templates/site/view3d.html:1290"
+   "templates/site/view3d.html:1306"
   ],
   "js": true
  },
@@ -32912,12 +32928,12 @@
  },
  "{n} SKU(s) exigem a condição {c}, mas nenhuma estrutura ativa tem essa condição (tipo de estrutura): ficam sem lugar.": {
   "src": [
-   "services/site_planner.py:1250"
+   "services/site_planner.py:1251"
   ]
  },
  "{n} SKU(s) no endereço": {
   "src": [
-   "templates/layout/index.html:651"
+   "templates/layout/index.html:654"
   ],
   "js": true
  },
@@ -32969,7 +32985,7 @@
  },
  "{n} caixas desenhadas nos paletes": {
   "src": [
-   "templates/site/view3d.html:614"
+   "templates/site/view3d.html:630"
   ],
   "js": true
  },
@@ -33061,7 +33077,7 @@
  },
  "{n} endereço(s) selecionado(s)": {
   "src": [
-   "templates/layout/index.html:734"
+   "templates/layout/index.html:737"
   ],
   "js": true
  },
@@ -33156,12 +33172,12 @@
  },
  "{n} fileira(s) da planta acompanharam a profundidade nova.": {
   "src": [
-   "routers/structures.py:245"
+   "routers/structures.py:250"
   ]
  },
  "{n} fileira(s) da planta estão mais rasas que a estrutura: ajuste a profundidade delas na planta.": {
   "src": [
-   "routers/structures.py:247"
+   "routers/structures.py:252"
   ]
  },
  "{n} giram para o outro sentido": {
@@ -33172,7 +33188,7 @@
  },
  "{n} grupo(s) de bins de outros endereços": {
   "src": [
-   "templates/layout/index.html:708"
+   "templates/layout/index.html:711"
   ],
   "js": true
  },
@@ -33195,7 +33211,7 @@
  },
  "{n} lin.": {
   "src": [
-   "templates/site/view3d.html:879"
+   "templates/site/view3d.html:895"
   ],
   "js": true
  },
@@ -33216,7 +33232,7 @@
  },
  "{n} módulo(s) com este modelo atualizados na planta e no 3D.": {
   "src": [
-   "routers/structures.py:241"
+   "routers/structures.py:246"
   ]
  },
  "{n} módulo(s) com este tipo atualizados na planta e no 3D.": {
@@ -33226,13 +33242,13 @@
  },
  "{n} níveis × {h} cm": {
   "src": [
-   "templates/layout/index.html:776"
+   "templates/layout/index.html:779"
   ],
   "js": true
  },
  "{n} nível(is) acima dos níveis do modelo ficaram por ter endereços ou bins.": {
   "src": [
-   "routers/structures.py:249"
+   "routers/structures.py:254"
   ]
  },
  "{n} nível(is) com mais bins do que a capacidade cadastrada.": {
@@ -33242,7 +33258,7 @@
  },
  "{n} nível(is) com vão próprio (ex.: recomposição) mantido(s).": {
   "src": [
-   "routers/structures.py:243"
+   "routers/structures.py:248"
   ]
  },
  "{n} nível(is) do modelo sem endereço ficaram reservados, para ajustar no mapa do estoque.": {
@@ -33268,7 +33284,7 @@
  },
  "{n} pedidos": {
   "src": [
-   "templates/site/view3d.html:885"
+   "templates/site/view3d.html:901"
   ],
   "js": true
  },
@@ -33369,7 +33385,7 @@
  },
  "{n} × {code} de {k} un. (embalagens inteiras)": {
   "src": [
-   "services/site_3d.py:48"
+   "services/site_3d.py:49"
   ]
  },
  "{occupied} ocupados": {
@@ -33386,7 +33402,7 @@
  },
  "{orders} pedidos na amostra · média por pedido: <span style=\"color:#d62728\">lista {fmt} m</span> · <span style=\"color:#2f6db5\">serpentina {fmt2} m</span> · <span style=\"color:#1a9850\">otimizada {fmt3} m</span>": {
   "src": [
-   "templates/site/view3d.html:887"
+   "templates/site/view3d.html:903"
   ],
   "js": true
  },
@@ -33483,7 +33499,7 @@
  },
  "{qty}× <b>{esc}</b> <span class=\"text-primary\">↳ nível {esc2}</span>": {
   "src": [
-   "templates/layout/index.html:541"
+   "templates/layout/index.html:544"
   ],
   "js": true
  },
@@ -33521,7 +33537,7 @@
  },
  "{shortage} bin(s) ficaram sem lugar: aumente as estruturas (ou libere o modo \"Otimizar quantidade\"), o imóvel ou reduza a demanda.": {
   "src": [
-   "services/site_planner.py:1340"
+   "services/site_planner.py:1347"
   ]
  },
  "{size}{desc} · amarelo = docas/áreas reservadas · azul = avenidas · verde = setores · preto = obstáculos · tracejado = cabeceiras": {
@@ -33658,13 +33674,13 @@
  },
  "{t} · {bins} bins": {
   "src": [
-   "templates/site/view3d.html:609"
+   "templates/site/view3d.html:625"
   ],
   "js": true
  },
  "{t} · {n} bins": {
   "src": [
-   "templates/site/view3d.html:613"
+   "templates/site/view3d.html:629"
   ],
   "js": true
  },
@@ -33731,13 +33747,13 @@
  },
  "{v} m (comprimento)": {
   "src": [
-   "services/site_planner.py:2328",
+   "services/site_planner.py:2339",
    "services/site_report.py:460"
   ]
  },
  "{v} m (largura)": {
   "src": [
-   "services/site_planner.py:2330",
+   "services/site_planner.py:2341",
    "services/site_report.py:469"
   ]
  },
@@ -33813,7 +33829,13 @@
  },
  "{w} × {h} cm (L×A) · prof. {d} cm": {
   "src": [
-   "templates/layout/index.html:548"
+   "templates/layout/index.html:551"
+  ],
+  "js": true
+ },
+ "{x} × {y} m": {
+  "src": [
+   "templates/site/view3d.html:1459"
   ],
   "js": true
  },
@@ -33842,7 +33864,7 @@
  },
  "· <b>{fmt} pç</b>": {
   "src": [
-   "templates/site/view3d.html:1065"
+   "templates/site/view3d.html:1081"
   ],
   "js": true
  },
@@ -33866,7 +33888,7 @@
  },
  "· <span class=\"text-warning-emphasis\">{out} fora do ouro</span>": {
   "src": [
-   "templates/site/view3d.html:1065"
+   "templates/site/view3d.html:1081"
   ],
   "js": true
  },
@@ -33913,13 +33935,13 @@
  },
  "· ocupação dos níveis {fmt}%": {
   "src": [
-   "templates/site/view3d.html:203"
+   "templates/site/view3d.html:219"
   ],
   "js": true
  },
  "· parcial: há produto sem dimensão/peso": {
   "src": [
-   "templates/layout/index.html:550"
+   "templates/layout/index.html:553"
   ],
   "js": true
  },
@@ -33973,8 +33995,8 @@
  },
  "· {fmt} peça(s)": {
   "src": [
-   "templates/site/view3d.html:1024",
-   "templates/site/view3d.html:1153"
+   "templates/site/view3d.html:1040",
+   "templates/site/view3d.html:1169"
   ],
   "js": true
  },
@@ -34033,7 +34055,7 @@
  },
  "Área = capacidade cadastrada do nível; % à direita = uso": {
   "src": [
-   "templates/layout/index.html:519"
+   "templates/layout/index.html:522"
   ],
   "js": true
  },
@@ -34212,7 +34234,7 @@
  },
  "ótimo comprovado": {
   "src": [
-   "services/site_planner.py:1647"
+   "services/site_planner.py:1656"
   ]
  },
  "Δ bins": {
@@ -34284,7 +34306,7 @@
  "— escolha —": {
   "src": [
    "templates/imports/history.html:21",
-   "templates/layout/index.html:779",
+   "templates/layout/index.html:782",
    "templates/packagings/apply.html:23",
    "templates/product_packagings/form.html:16"
   ],
@@ -34308,7 +34330,7 @@
  },
  "— motivo —": {
   "src": [
-   "templates/layout/index.html:792",
+   "templates/layout/index.html:795",
    "templates/levels/index.html:135"
   ],
   "js": true
@@ -34460,13 +34482,13 @@
  },
  "✓ terminou em {t}": {
   "src": [
-   "templates/site/view3d.html:1132"
+   "templates/site/view3d.html:1148"
   ],
   "js": true
  },
  "✓ terminou às {h}": {
   "src": [
-   "templates/site/view3d.html:1132"
+   "templates/site/view3d.html:1148"
   ],
   "js": true
  }

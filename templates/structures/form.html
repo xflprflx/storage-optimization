@@ -76,7 +76,7 @@
         <div class="col-md-12">
           <label class="form-label">{{ _h("Ou: altura de cada nível a partir do piso (cm), de baixo para cima <span class=\"text-muted\">(opcional)</span>") }}</label>
           <input class="form-control mono {{ invalid(errors, 'level_z') }}" name="level_z" data-u="cm" value="{{ (data.get('level_z') or [])|join('; ') }}" placeholder="{{ _("ex.: 6; 30; 54; 78 — a base de cada nível, medida na estrutura montada") }}">
-          <input type="hidden" name="levels_by" value="">
+          <input type="hidden" name="levels_by" value="{{ data.get('levels_by') or '' }}">
           {{ field_error(errors, 'level_z') }}
           <div class="form-text">{{ _("Informe os vãos ou as alturas: um é calculado do outro (vão = distância até o nível de cima − espessura do nível do tipo). Não é possível salvar medidas que passam da altura total.") }}</div>
           <div class="small mt-1" id="lvCalc"></div>

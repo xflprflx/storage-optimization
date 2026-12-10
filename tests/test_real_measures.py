@@ -62,6 +62,17 @@ def test_levels_can_be_given_by_their_height_from_the_floor(client, db):
         # níveis mais perto que a espessura: sem vão
         r = client.post(f"/structures/{st.id}/edit", data=_form(k, level_z="6; 8; 50", levels_by="z"), follow_redirects=False)
         assert r.status_code == 422
+        # a tela manda junto os vãos que calculou das alturas (aqui, um negativo): o erro é só das alturas, e o vão por
+        # nível (opcional, calculado) não acusa nada
+        r = client.post(f"/structures/{st.id}/edit", data=_form(k, level_z="6; 8; 50", level_heights="-0.5; 39.5; 21.5",
+                                                                   levels_by="z"), follow_redirects=False)
+        assert r.status_code == 422 and "não têm vão" in r.text and "devem ser maiores que zero" not in r.text
+        assert 'name="levels_by" value="z"' in r.text  # continua no modo das alturas
+        # o vão por nível vazio no modo dos vãos: salva com o vão útil em todos os níveis
+        r = client.post(f"/structures/{st.id}/edit", data=_form(k, level_heights="", levels_by="vao"), follow_redirects=False)
+        assert r.status_code == 303
+        db.expire_all()
+        assert db.get(StructureType, st.id).level_heights is None
     finally:
         db.query(StructureType).filter_by(code="MED-1").delete()
         db.delete(db.get(StructureKind, k.id))

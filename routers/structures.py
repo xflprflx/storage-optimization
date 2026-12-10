@@ -80,18 +80,23 @@ def _validate(db: Session, form: FormData, sid: int | None):
         errors.add("golden_to", _("Zona de ouro: o fim passa da altura total ({height} cm).", height=data['height']))
     # vão de cada nível (opcional): "40; 40; 35" de baixo para cima; faltando, o vão útil vale para os de cima
     raw = f_str(form, "level_heights", 400)
+    by = str(form.get("levels_by") or "")
+    by_z = (by or ("z" if not raw.strip() else "vao")) == "z" and bool(f_str(form, "level_z", 600).strip())
+    data["levels_by"] = by
+    # pela altura de cada nível, os vãos são calculados na tela a partir delas: um vão inválido é erro das alturas
+    vao_errors = FormErrors() if by_z else errors
     hs = []
     for part in [p_ for p_ in raw.replace(",", ".").replace("/", ";").replace(" ", ";").split(";") if p_.strip()]:
         try:
             v = float(part)
         except ValueError:
-            errors.add("level_heights", _("Vão por nível inválido: {part}.", part=f"{part!r}"))
+            vao_errors.add("level_heights", _("Vão por nível inválido: {part}.", part=f"{part!r}"))
             break
         if v <= 0:
-            errors.add("level_heights", _("Vão por nível: os valores devem ser maiores que zero."))
+            vao_errors.add("level_heights", _("Vão por nível: os valores devem ser maiores que zero."))
             break
         hs.append(round(v, 2))
-    if data["levels"] and len(hs) > data["levels"]:
+    if not by_z and data["levels"] and len(hs) > data["levels"]:
         errors.add("level_heights", _("Foram informados {len} vãos para {levels} níveis.", len=len(hs), levels=data['levels']))
     data["level_heights"] = hs or None
     beam = float(kind.beam_cm) if kind is not None and kind.beam_cm else 0.0
@@ -99,7 +104,7 @@ def _validate(db: Session, form: FormData, sid: int | None):
     # 1º nível + o vão de cada um (a distância até o de cima − a espessura do nível do tipo)
     zs = _levels_z(form, errors)
     data["level_z"] = [f"{z:g}" for z in zs]
-    if zs and str(form.get("levels_by") or ("z" if not raw.strip() else "vao")) == "z" and not errors.get("level_z"):
+    if zs and by_z and not errors.get("level_z"):
         _from_z(data, zs, beam, errors)
         hs = data["level_heights"] or []
     base = float(data.get("first_level_cm") or 0)
@@ -113,7 +118,7 @@ def _validate(db: Session, form: FormData, sid: int | None):
             calc = _("1º nível a {base} cm + {what} ({sum} cm) + {n} × espessura do nível {beam} cm = {v} cm: passa da altura total ({height} cm) em {over} cm. Confira as medidas na estrutura montada.",
                      base=f"{base:g}", what=what, sum=f"{sum(vs):g}", n=len(vs) - 1, beam=f"{beam:g}", v=f"{top:g}",
                      height=f"{H:g}", over=f"{top - H:g}")
-            errors.add("level_heights" if hs else "level_height", calc)
+            errors.add("level_z" if by_z and zs else "level_heights" if hs else "level_height", calc)
     return errors, data
 
 
@@ -190,7 +195,7 @@ def create_structure(request: Request, form: FormData = Depends(form_data), db: 
     if errors:
         return render(request, "structures/form.html", status_code=422, item=None, data=data, errors=errors,
                       kinds=_kinds(db))
-    st = StructureType(**{k: v for k, v in data.items() if k != "level_z"})
+    st = StructureType(**{k: v for k, v in data.items() if k not in ("level_z", "levels_by")})
     db.add(st)
     db.commit()
     back = form.get("back") or "/structures"
@@ -223,7 +228,7 @@ def update_structure(sid: int, request: Request, form: FormData = Depends(form_d
                       kinds=_kinds(db), affected=_affected(db, st.id))
     old_vaos, old_depth = st.vaos(), float(st.depth)
     for k, v in data.items():
-        if k != "level_z":  # só no formulário: vira o 1º nível + os vãos
+        if k not in ("level_z", "levels_by"):  # só no formulário: vira o 1º nível + os vãos
             setattr(st, k, v)
     db.flush()
     from services.structure_service import recalc_capacities, sync_structure

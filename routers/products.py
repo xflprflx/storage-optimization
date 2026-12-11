@@ -73,6 +73,20 @@ def _pack_fields(db: Session, form: FormData, errors: FormErrors, data: dict) ->
     unit = str(form.get("unitization") or "branch")
     data["unitization"] = unit if unit in ("branch", "never") else "branch"
     data["mixed_packs"] = str(form.get("mixed_packs") or "") in ("1", "on", "true")
+    _climate_fields(form, errors, data)
+
+
+def _climate_fields(form: FormData, errors: FormErrors, data: dict) -> None:
+    """Faixa que o produto exige (conformidade com as cercas de condição da planta): vazios = sem exigência."""
+    data["temp_min"] = f_dec(form, "temp_min", errors, _("Temperatura mínima"), allow_negative=True)
+    data["temp_max"] = f_dec(form, "temp_max", errors, _("Temperatura máxima"), allow_negative=True)
+    if data["temp_min"] is not None and data["temp_max"] is not None and data["temp_min"] > data["temp_max"]:
+        errors.add("temp_max", _("Temperatura: a máxima deve ser maior ou igual à mínima."))
+    data["rh_max"] = f_dec(form, "rh_max", errors, _("Umidade máxima"))
+    if data["rh_max"] is not None and data["rh_max"] > 100:
+        errors.add("rh_max", _("Umidade máxima: de 0 a 100%."))
+    data["light_protect"] = str(form.get("light_protect") or "") in ("1", "on", "true")
+    data["hazard_class"] = f_str(form, "hazard_class", 20).upper()
 
 
 def _policy_rows(db: Session, form: FormData, errors: FormErrors) -> list[dict]:
@@ -403,7 +417,8 @@ def edit_product(product_id: int, request: Request, db: Session = Depends(get_db
     if not prod:
         return redirect("/products", _("Produto não encontrado."), "danger")
     data = {k: getattr(prod, k) for k in ("sku", "name", "material_type", "storage_condition", "height", "width", "length",
-                                          "weight", "store_pref", "unitization", "mixed_packs")}
+                                          "weight", "store_pref", "unitization", "mixed_packs", "temp_min",
+                                          "temp_max", "rh_max", "light_protect", "hazard_class")}
     data["policies"] = _policy_form_rows(db, prod)
     return _form(request, db, prod, data, {})
 

@@ -9,6 +9,7 @@
   .nk-obs { cursor: move; }
   .nk-obs.sel rect { stroke: #e11d48; stroke-width: 3; }
   .nk-area { cursor: move; }
+  #wrap.fence-mode, #wrap.fence-mode * { cursor: crosshair !important; }
   .nk-area.sel rect { stroke: #e11d48 !important; stroke-width: 3; }
   .nk-plan-wrap.ref-mode svg { cursor: crosshair; }
   .nk-plan-side { max-height: calc(100vh - 230px); min-height: 480px; overflow: auto; }
@@ -61,6 +62,7 @@
         <button class="btn btn-sm btn-outline-primary" id="addRow"><i class="bi bi-plus-lg"></i> {{ _("Fileira") }}</button>
         <button class="btn btn-sm btn-outline-dark" id="addObs"><i class="bi bi-plus-lg"></i> {{ _("Obstáculo") }}</button>
         <button class="btn btn-sm btn-outline-success" id="addArea" title="{{ _("Setor, faixa reservada, avenida ou zona: só aparece na planta, não bloqueia a caminhada") }}"><i class="bi bi-plus-lg"></i> {{ _("Área") }}</button>
+        <button class="btn btn-sm btn-outline-info" id="addFence" title="{{ _("Cerca de condição: arraste na planta para cercar a área; os endereços dentro recebem a faixa de temperatura, umidade, luz e risco da cerca") }}"><i class="bi bi-thermometer-half"></i> {{ _("Cerca") }}</button>
         <button class="btn btn-sm btn-outline-danger" id="refMode" title="{{ _("Clique na planta para marcar o ponto de referência (expedição)") }}"><i class="bi bi-geo-alt"></i> {{ _("Referência") }}</button>
         <button class="btn btn-sm btn-outline-secondary" id="fit" title="{{ _("Enquadrar") }}"><i class="bi bi-arrows-angle-expand"></i></button>
       </div>
@@ -139,6 +141,17 @@
         <div class="col-6"><label class="form-label mb-0">Y (m)</label><input class="form-control form-control-sm" id="aY" type="number" step="0.1"></div>
         <div class="col-6"><label class="form-label mb-0">{{ _("Comprimento (m)") }}</label><input class="form-control form-control-sm" id="aW" type="number" step="0.1" min="0.1"></div>
         <div class="col-6"><label class="form-label mb-0">{{ _("Largura (m)") }}</label><input class="form-control form-control-sm" id="aD" type="number" step="0.1" min="0.1"></div>
+        <div class="col-12" id="fenceProps">
+          <div class="row g-1">
+            <div class="col-6"><label class="form-label mb-0" for="fTmin">{{ _("Temp. mínima (°C)") }}</label><input class="form-control form-control-sm" id="fTmin" type="number" step="0.5"></div>
+            <div class="col-6"><label class="form-label mb-0" for="fTmax">{{ _("Temp. máxima (°C)") }}</label><input class="form-control form-control-sm" id="fTmax" type="number" step="0.5"></div>
+            <div class="col-6"><label class="form-label mb-0" for="fRh">{{ _("Umidade máx. (%)") }}</label><input class="form-control form-control-sm" id="fRh" type="number" step="1" min="0" max="100"></div>
+            <div class="col-6 d-flex align-items-end"><div class="form-check mb-1"><input class="form-check-input" type="checkbox" id="fDark"><label class="form-check-label" for="fDark">{{ _("Protegido da luz") }}</label></div></div>
+            <div class="col-12"><label class="form-label mb-0" for="fHaz" title="{{ _("Classes de risco que podem ficar nesta área (ex.: 3, 8). Vazio = só produtos sem classe de risco.") }}">{{ _("Classes de risco permitidas") }}</label><input class="form-control form-control-sm" id="fHaz" placeholder="{{ _("ex.: 3, 8") }}"></div>
+            <div class="col-6"><label class="form-label mb-0" for="fZ0" title="{{ _("Vale para os níveis com a base a partir desta altura (vazio = do piso)") }}">{{ _("Altura de (m)") }}</label><input class="form-control form-control-sm" id="fZ0" type="number" step="0.1" min="0"></div>
+            <div class="col-6"><label class="form-label mb-0" for="fZ1" title="{{ _("Vale para os níveis com a base abaixo desta altura (vazio = até o topo)") }}">{{ _("Altura até (m)") }}</label><input class="form-control form-control-sm" id="fZ1" type="number" step="0.1" min="0"></div>
+          </div>
+        </div>
         <div class="col-12 text-muted" id="aInfo"></div>
         <div class="col-12 d-flex flex-wrap gap-1 mt-1">
           <button class="btn btn-sm btn-outline-danger" id="aRef"><i class="bi bi-geo-alt"></i> {{ _("Usar como referência") }}</button>
@@ -317,6 +330,11 @@
         const t = el('text', { x: a.x + fs * 0.3, y: a.y > fs ? a.y - fs * 0.25 : a.y + fs, 'font-size': fs * 0.7, fill: '#4a6a94', 'pointer-events': 'none' }, g);
         t.textContent = a.name; return;
       }
+      if (a.kind === 'fence') {  // cerca de condição: fundo azul-claro, nome e faixa no canto
+        rc.setAttribute('fill', '#0dcaf0'); rc.setAttribute('fill-opacity', 0.07);
+        const t = el('text', { x: a.x + fs * 0.3, y: a.y + fs, 'font-size': fs * 0.6, fill: '#0b6f8a', 'pointer-events': 'none' }, g);
+        t.textContent = a.name + ' · ' + fenceText(a); return;
+      }
       const cx = a.x + a.w / 2, cy = a.y + a.d / 2, rot = a.d > a.w * (a.kind === 'sector' ? 1.6 : 1);
       const t = el('text', { x: cx, y: cy, 'font-size': fs * 0.7, 'text-anchor': 'middle', 'dominant-baseline': 'middle', 'pointer-events': 'none',
                              fill: { sector: '#24613a', reserved: '#8a6d1c' }[a.kind] || '#3b5b8c', ...(a.kind === 'sector' ? { 'font-weight': 600 } : {}),
@@ -432,6 +450,7 @@
     if (e.target.dataset.handle) {  // alça do imóvel
       drag = { handle: e.target.dataset.handle, moved: false }; svg.setPointerCapture(e.pointerId); return;
     }
+    if (fenceMode) { drag = { fence: true }; band = { x0: snap(p.x), y0: snap(p.y), x1: snap(p.x), y1: snap(p.y) }; svg.setPointerCapture(e.pointerId); return; }
     if (refMode) { delete D.ref.area; D.ref.x = Math.round(Math.min(D.L, Math.max(0, p.x))); D.ref.y = Math.round(Math.min(D.W, Math.max(0, p.y))); setRefMode(false); refAreas(); draw(); changed(); return; }
     const g = e.target.closest('[data-kind]');
     if (g && (e.ctrlKey || e.metaKey) && g.dataset.kind === 'row' && e.target.dataset.bay) {  // Ctrl+clique: marca a estante
@@ -468,7 +487,7 @@
       if (drag.handle.includes('s')) D.W = Math.max(100, snap(p.y, e));
       $('bL').value = mv(D.L); $('bW').value = mv(D.W); drag.moved = true; draw(); return;
     }
-    if (drag.band) { band.x1 = p.x; band.y1 = p.y; draw(); return; }
+    if (drag.band || drag.fence) { band.x1 = drag.fence ? snap(p.x) : p.x; band.y1 = drag.fence ? snap(p.y) : p.y; draw(); return; }
     if (drag.pan) {
       const r = svg.getBoundingClientRect();
       vb.x = drag.vx - (e.clientX - drag.sx) / r.width * vb.w; vb.y = drag.vy - (e.clientY - drag.sy) / r.height * vb.h;
@@ -480,6 +499,17 @@
     draw(); props();
   });
   svg.addEventListener('pointerup', () => {
+    if (drag && drag.fence) {  // cerca nova: o retângulo arrastado
+      const x0 = Math.max(0, Math.min(band.x0, band.x1)), y0 = Math.max(0, Math.min(band.y0, band.y1));
+      const x1 = Math.min(D.L, Math.max(band.x0, band.x1)), y1 = Math.min(D.W, Math.max(band.y0, band.y1));
+      band = null; drag = null; setFenceMode(false);
+      if (x1 - x0 < 20 || y1 - y0 < 20) { draw(); return; }
+      const names = new Set(D.areas.map(a => a.name));
+      let k = 1, nm; do { nm = _t('Cerca {n}', { n: k++ }); } while (names.has(nm));
+      D.areas.push({ kind: 'fence', x: x0, y: y0, w: x1 - x0, d: y1 - y0, name: nm });
+      if (!areasShown()) { $('areasOn').checked = true; saveAreasOn(); }
+      select('area', D.areas.length - 1); refAreas(); changed(); return;
+    }
     if (drag && drag.band) {  // seleciona o que o retângulo toca
       const x0 = Math.min(band.x0, band.x1), x1 = Math.max(band.x0, band.x1), y0 = Math.min(band.y0, band.y1), y1 = Math.max(band.y0, band.y1);
       const hit = [...D.rows.map((_r, i) => ({ kind: 'row', i })), ...D.obstacles.map((_o, i) => ({ kind: 'obs', i })),
@@ -536,7 +566,13 @@
       const a = D.areas[sel.i];
       $('propTitle').textContent = $('aKind').querySelector(`option[value="${a.kind}"]`)?.textContent || _t('Área');
       $('aKind').value = a.kind; $('aName').value = a.name; $('aX').value = mv(a.x); $('aY').value = mv(a.y); $('aW').value = mv(a.w); $('aD').value = mv(a.d);
-      $('aInfo').textContent = nkU.text(fmt(a.w * a.d / 1e4, 2) + ' m²') + ' · ' + (D.ref.area === a.name ? _t('é a referência') : _t('só aparece na planta: não bloqueia a caminhada'));
+      const fen = a.kind === 'fence';
+      $('fenceProps').style.display = fen ? '' : 'none';
+      if (fen) {
+        $('fTmin').value = a.t_min ?? ''; $('fTmax').value = a.t_max ?? ''; $('fRh').value = a.rh_max ?? ''; $('fDark').checked = !!a.dark;
+        $('fHaz').value = (a.haz || []).join(', '); $('fZ0').value = a.z_from != null ? mv(a.z_from) : ''; $('fZ1').value = a.z_to != null ? mv(a.z_to) : '';
+      }
+      $('aInfo').textContent = nkU.text(fmt(a.w * a.d / 1e4, 2) + ' m²') + ' · ' + (fen ? _t('{n} estante(s) com o centro dentro da cerca', {n: fenceBays(a).length}) : D.ref.area === a.name ? _t('é a referência') : _t('só aparece na planta: não bloqueia a caminhada'));
     } else {
       const o = D.obstacles[sel.i];
       $('propTitle').textContent = _t('Obstáculo');
@@ -664,6 +700,15 @@
   bind('aY', a => { if (!isNaN(cm($('aY').value))) a.y = cm($('aY').value); });
   bind('aW', a => { const v = cm($('aW').value); if (v > 0) a.w = v; });
   bind('aD', a => { const v = cm($('aD').value); if (v > 0) a.d = v; });
+  const num = v => { const t = String(v).trim().replace(',', '.'); if (t === '') return null; const n = parseFloat(t); return isNaN(n) ? null : n; };
+  const setOpt = (a, k, v) => { if (v == null) delete a[k]; else a[k] = v; };
+  bind('fTmin', a => setOpt(a, 't_min', num($('fTmin').value)));
+  bind('fTmax', a => setOpt(a, 't_max', num($('fTmax').value)));
+  bind('fRh', a => { const v = num($('fRh').value); setOpt(a, 'rh_max', v == null ? null : Math.min(100, Math.max(0, v))); });
+  bind('fDark', a => setOpt(a, 'dark', $('fDark').checked ? true : null));
+  bind('fHaz', a => { const h = [...new Set($('fHaz').value.split(/[;,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean))]; setOpt(a, 'haz', h.length ? h : null); });
+  bind('fZ0', a => setOpt(a, 'z_from', num($('fZ0').value) == null ? null : cm($('fZ0').value)));
+  bind('fZ1', a => setOpt(a, 'z_to', num($('fZ1').value) == null ? null : cm($('fZ1').value)));
   $('aRef').addEventListener('click', () => { if (sel && sel.kind === 'area') refTo(D.areas[sel.i].name); });
   // girar / trocar o lado valem para todas as fileiras selecionadas
   const act = fn => () => {
@@ -747,6 +792,33 @@
   const saveAreasOn = () => { try { localStorage.setItem('nkPlanAreas', $('areasOn').checked ? '1' : '0'); } catch (e) { /* sem armazenamento local */ } };
   $('areasOn').addEventListener('change', () => { saveAreasOn(); if (sel && sel.kind === 'area') select(null); else draw(); });
   try { if (localStorage.getItem('nkPlanAreas') === '0') $('areasOn').checked = false; } catch (e) { /* sem armazenamento local */ }
+  let fenceMode = false;
+  function setFenceMode(on) { fenceMode = on; $('wrap').classList.toggle('fence-mode', on); $('addFence').classList.toggle('active', on); if (on) setRefMode(false); }
+  $('addFence').addEventListener('click', () => setFenceMode(!fenceMode));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && fenceMode) { setFenceMode(false); band = null; drag = null; draw(); } });
+  // faixa da cerca em texto (espelho de services/climate.Range.text)
+  function fenceText(a) {
+    const p = [], f1 = v => fmt(v, 1);
+    if (a.t_min != null && a.t_max != null) p.push(_t('{a} a {b} °C', { a: f1(a.t_min), b: f1(a.t_max) }));
+    else if (a.t_min != null) p.push(_t('a partir de {a} °C', { a: f1(a.t_min) }));
+    else if (a.t_max != null) p.push(_t('até {b} °C', { b: f1(a.t_max) }));
+    if (a.rh_max != null) p.push(_t('umidade até {v}%', { v: fmt(a.rh_max, 0) }));
+    if (a.dark) p.push(_t('protegido da luz'));
+    if ((a.haz || []).length) p.push(_t('classes de risco {c}', { c: a.haz.join(', ') }));
+    if (a.z_from != null || a.z_to != null) p.push(nkU.text(_t('altura {a}–{b} m', { a: fmt((a.z_from || 0) / 100, 1), b: a.z_to != null ? fmt(a.z_to / 100, 1) : '∞' })));
+    return p.join(' · ') || _t('sem limites informados');
+  }
+  // estantes da planta (centro de cada uma), para saber quais ficam dentro de alguma cerca
+  function bayCenters() {
+    const out = [];
+    D.rows.forEach(r => rowGeom(r).bays.forEach(b => {
+      const [x, y, w, d] = r.orient === 'h' ? [r.x + b.off, r.y, b.w, r.depth] : [r.x, r.y + b.off, r.depth, b.w];
+      out.push({ code: r.aisle + '-' + b.bay, x: x + w / 2, y: y + d / 2 });
+    }));
+    return out;
+  }
+  const inFence = (a, c) => c.x >= a.x && c.x <= a.x + a.w && c.y >= a.y && c.y <= a.y + a.d;
+  const fenceBays = a => bayCenters().filter(c => inFence(a, c));
   function setRefMode(on) { refMode = on; $('wrap').classList.toggle('ref-mode', on); $('refMode').classList.toggle('active', on); }
   $('refMode').addEventListener('click', () => setRefMode(!refMode));
   $('refLabel').addEventListener('change', () => { D.ref.label = $('refLabel').value || _t('expedição'); draw(); changed(); });
@@ -767,7 +839,9 @@
       INFO = r;
       // ids novos atribuídos pelo servidor (fileiras sem id) voltam para o editor
       (r.data.rows || []).forEach((sr, i) => { if (D.rows[i] && !D.rows[i].id) D.rows[i].id = sr.id; });
-      draw(); info(); if (!drag) props();
+      // não repreenche o painel enquanto o usuário digita num campo dele (o valor ainda não foi confirmado)
+      const typing = document.activeElement && document.activeElement.closest('#rowProps, #obsProps, #areaProps');
+      draw(); info(); if (!drag && !typing) props();
       if ($('walkOn').checked) loadWalk();
     }, 400);
   }
@@ -809,7 +883,12 @@
   function info() {
     const u = INFO.unplaced || [], d = INFO.dup || [];
     const added = INFO.added || [];
-    $('checkInfo').innerHTML = (added.length ? '<div class="alert alert-warning py-1 px-2 mb-1">' + _t('Estantes novas (corredor {v}) ganharam fileiras automáticas, abaixo das outras. Arraste-as para o lugar certo e salve a planta.', {v: added.map(esc).join(', ')}) + '<\/div>' : '') + '<div>' + _t('{placed} estante(s) na planta · {corridors} corredor(es) de caminhada', {placed: INFO.placed || 0, corridors: (INFO.corridors || []).length}) + '<\/div>' + ((u.length ? '<div class="text-danger mt-1">' + _t('Fora da planta: {u}', {u: u.map(esc).join('; ')}) + '<\/div><div class="text-muted">' + _t('Endereços dessas estantes usam a caminhada estimada pelo endereço.') + '<\/div>' : '<div class="text-success">' + _t('Todas as estantes estão na planta.') + '<\/div>')) + ((d.length ? '<div class="text-warning-emphasis mt-1">' + _t('Em mais de uma fileira (vale a primeira): {d}', {d: d.map(esc).join(', ')}) + '<\/div>' : '')) + (((INFO.warn || []).length ? `<div class="text-danger mt-1">${INFO.warn.map(esc).join('<br>')}</div>` : '')) + '<div class="text-muted mt-1">' + _t('Faixa laranja = lado do corredor (de onde se pega). Faixas azuis = corredores de caminhada: duas fileiras frente a frente (até 6 m) formam um corredor.') + ((INFO.doors || []).length ? ' ' + _t('Roxo tracejado = abertura das portas (vermelho: bate em algo).') : '') + ((D.areas || []).length ? ' ' + _t('Áreas (setores, faixas, avenidas, zonas) só aparecem: não bloqueiam a caminhada.') : '') + '<\/div>';
+    const fences = (D.areas || []).filter(x => x.kind === 'fence'), allB = bayCenters();
+    const outB = allB.filter(c => !fences.some(f => inFence(f, c)));
+    const fenceMsg = !allB.length ? '' : !outB.length ? '<div class="text-success mt-1"><i class="bi bi-thermometer-half"><\/i> ' + _t('Todas as estantes estão dentro de uma cerca de condição.') + '<\/div>'
+      : '<div class="text-warning-emphasis mt-1"><i class="bi bi-thermometer-half"><\/i> ' + (fences.length ? _t('{n} estante(s) fora das cercas de condição (endereços sem faixa): {list}', {n: outB.length, list: outB.slice(0, 12).map(c => esc(c.code)).join(', ') + (outB.length > 12 ? '…' : '')})
+        : _t('Nenhuma cerca de condição: os endereços estão sem faixa de temperatura. Use o botão Cerca e arraste na planta.')) + '<\/div>';
+    $('checkInfo').innerHTML = fenceMsg + (added.length ? '<div class="alert alert-warning py-1 px-2 mb-1">' + _t('Estantes novas (corredor {v}) ganharam fileiras automáticas, abaixo das outras. Arraste-as para o lugar certo e salve a planta.', {v: added.map(esc).join(', ')}) + '<\/div>' : '') + '<div>' + _t('{placed} estante(s) na planta · {corridors} corredor(es) de caminhada', {placed: INFO.placed || 0, corridors: (INFO.corridors || []).length}) + '<\/div>' + ((u.length ? '<div class="text-danger mt-1">' + _t('Fora da planta: {u}', {u: u.map(esc).join('; ')}) + '<\/div><div class="text-muted">' + _t('Endereços dessas estantes usam a caminhada estimada pelo endereço.') + '<\/div>' : '<div class="text-success">' + _t('Todas as estantes estão na planta.') + '<\/div>')) + ((d.length ? '<div class="text-warning-emphasis mt-1">' + _t('Em mais de uma fileira (vale a primeira): {d}', {d: d.map(esc).join(', ')}) + '<\/div>' : '')) + (((INFO.warn || []).length ? `<div class="text-danger mt-1">${INFO.warn.map(esc).join('<br>')}</div>` : '')) + '<div class="text-muted mt-1">' + _t('Faixa laranja = lado do corredor (de onde se pega). Faixas azuis = corredores de caminhada: duas fileiras frente a frente (até 6 m) formam um corredor.') + ((INFO.doors || []).length ? ' ' + _t('Roxo tracejado = abertura das portas (vermelho: bate em algo).') : '') + ((D.areas || []).length ? ' ' + _t('Áreas (setores, faixas, avenidas, zonas) só aparecem: não bloqueiam a caminhada.') : '') + '<\/div>';
   }
   function load(r) {
     D = r.data; D.areas = D.areas || []; INFO = r; BAYS = r.bays || BAYS;

@@ -244,6 +244,25 @@ def propose(db: Session, branch_id: int, wid: Optional[int], pieces: str = "exis
     geo = geo if geo is not None else geo_now
     geo_have = geo_have if geo_have is not None else geo_now
     door_blocked = 0
+    # faixa de armazenagem (cercas da planta): uma opção que leva o conteúdo de um nível para outra faixa é descartada
+    from services.climate import fences_of, resolve
+
+    fen_have = fences_of(geo_have.data) if geo_have is not None else []
+    fen_new = fences_of(geo.data) if geo is not None else []
+    clim_blocked = 0
+
+    def clim_sig(g_, fen, t, vaos, base, b):
+        """(nível, estado, faixa) dos níveis com conteúdo, pela base de cada nível no centro da estante."""
+        pb = g_.placed.get((b["aisle"], b["bay"])) if g_ is not None else None
+        if pb is None:
+            return None
+        cx, cy, bm, z, out = pb.x + pb.w / 2, pb.y + pb.d / 2, ctx.beam(t, vaos, base), base or 0.0, []
+        for i, v in enumerate(vaos):
+            if i < len(b["content"]) and b["content"][i]:
+                st_, rg, _n = resolve(fen, cx, cy, z)
+                out.append((i, st_, rg))
+            z += v + bm
+        return tuple(out)
     prog(1, 4, _("Montando as opções de cada estante"))
 
     def parts(t, nlev: int) -> dict:
@@ -301,6 +320,10 @@ def propose(db: Session, branch_id: int, wid: Optional[int], pieces: str = "exis
                 seen.add((t.id, tuple(vaos)))
                 free = _evaluate(ctx, t, vaos, base, b["content"], ref)
                 if free is None or free - cur_free < min_gain:
+                    continue
+                if (fen_have or fen_new) and clim_sig(geo, fen_new, t, vaos, base, b) != \
+                        clim_sig(geo_have, fen_have, st, b["vaos"], b["base"], b):
+                    clim_blocked += 1
                     continue
                 cands.append({"st": t, "vaos": vaos, "base": base, "gain": free - cur_free,
                               "kind": "respace" if t.id == st.id else "swap", **parts(t, len(vaos))})
@@ -476,7 +499,7 @@ def propose(db: Session, branch_id: int, wid: Optional[int], pieces: str = "exis
             "levels_added": sum(c["levels_to"] - c["levels_from"] for c in changes), "pieces": plist,
             "cost": total_cost if any(p["bought"] for p in plist) else (0.0 if any_cost else None),
             "status": status if ok else "infeasible", "no_structure": _count_no_structure(db, branch_id, wid),
-            "door_blocked": door_blocked, "door_checked": geo is not None,
+            "door_blocked": door_blocked, "clim_blocked": clim_blocked, "door_checked": geo is not None,
             "neighbors": nb_source, "shared_pairs": sum(1 for a_, b_ in pairs if share(final[a_], final[b_]))}
 
 

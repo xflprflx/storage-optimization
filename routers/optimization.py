@@ -301,6 +301,23 @@ def _sku_assign(db: Session, location_ids: list[int]) -> dict[str, list[tuple[in
     return out
 
 
+def _climate_keys(db: Session, location_ids: list[int]) -> dict:
+    """Faixa de cada endereço pelas cercas da planta (só nos depósitos cuja planta tem cerca)."""
+    from services.climate import address_climate
+
+    scopes: dict[tuple, list] = {}
+    for i in range(0, len(location_ids), 900):
+        for lid, b, w in db.execute(select(StorageLocation.id, StorageLocation.branch_id, StorageLocation.warehouse_id)
+                                    .where(StorageLocation.id.in_(location_ids[i:i + 900]))):
+            scopes.setdefault((b, w), []).append(lid)
+    out = {}
+    for (b, w), ids in scopes.items():
+        cl = address_climate(db, b, w, ids)
+        if cl.active:
+            out.update({l: cl.key(l) for l in ids})
+    return out
+
+
 def _address_slotting(db: Session, slot: dict, location_ids: list[int], results) -> dict:
     """Modo Por endereço: os produtos ficam onde estão, então a posição pela saída vira SUGESTÃO DE TROCAS — entre
     endereços com um único SKU e exatamente as mesmas bins (troca sempre viável: as bins já estão lá), os mais
@@ -317,10 +334,11 @@ def _address_slotting(db: Session, slot: dict, location_ids: list[int], results)
     from services.structure_kinds import location_conditions
 
     cond = location_conditions(db, list(by_loc))  # trocas só entre endereços da mesma condição de armazenagem
+    clim = _climate_keys(db, list(by_loc))  # ... e da mesma faixa (cercas da planta)
     groups: dict[tuple, list] = {}
     for l, items in by_loc.items():
         if len(items) == 1 and l in sig and l in geo:
-            groups.setdefault((sig[l], cond.get(l, "")), []).append(l)
+            groups.setdefault((sig[l], cond.get(l, ""), clim.get(l)), []).append(l)
     # trocas aos pares, dentro de cada grupo (mesmas bins): do mais procurado para o menos, o SKU troca com o do
     # endereço mais fácil que esteja com um SKU bem menos procurado, se ganhar ao menos MIN_GAIN de caminhada
     min_gain = max(2.0, 2 * slot["spec"]["bay_m"])

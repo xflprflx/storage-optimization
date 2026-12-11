@@ -522,6 +522,13 @@ class Product(TenantMixin, TimestampMixin, Base):
     material_type: Mapped[str] = mapped_column(String(60), nullable=False, default="", server_default="", index=True)
     # condição de armazenagem que o produto exige ("" = ambiente; refrigerado, congelado, controlado)
     storage_condition: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    # faixa que o produto exige (conformidade com as cercas da planta, services/climate): temperatura (°C), umidade
+    # máxima (%), proteção da luz e classe de risco. Vazios = sem exigência
+    temp_min: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    temp_max: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    rh_max: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    light_protect: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    hazard_class: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     height: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)

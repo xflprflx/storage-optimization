@@ -302,6 +302,19 @@ def _loc(db: Session, loc_id) -> Optional[object]:
         return None
 
 
+def _climate_warn(db: Session, res: tuple[str, str], loc, ids: list) -> tuple[str, str]:
+    """Depois de gravar: se algum item desses endereços ficou fora da faixa de armazenagem (cercas da planta), avisa."""
+    try:
+        from services.climate import warn_moved
+
+        w = warn_moved(db, loc.branch_id, loc.warehouse_id, ids)
+    except Exception:  # noqa: BLE001 — o aviso é auxiliar: a mudança já foi gravada
+        w = ""
+    if not w:
+        return res
+    return res[0] + " " + w, ("warning" if res[1] in ("success", "info") else res[1])
+
+
 def adjust_bins(db: Session, loc_id, type_id, level: str, delta: int) -> tuple[str, str]:
     """+n / −n bins de um tipo num nível do endereço (o próprio ou outro nível da estante)."""
     from models import BinType
@@ -329,7 +342,7 @@ def adjust_bins(db: Session, loc_id, type_id, level: str, delta: int) -> tuple[s
     res = _finish(db, keys, lbl + ".")
     _push(lbl, snap)
     db.commit()
-    return res
+    return _climate_warn(db, res, loc, [loc.id])
 
 
 def move_bins(db: Session, loc_id, type_id, from_level: str, to_loc_id, to_level: str, qty: int) -> tuple[str, str]:
@@ -388,7 +401,7 @@ def move_bins(db: Session, loc_id, type_id, from_level: str, to_loc_id, to_level
                  "Nada foi alterado.", n=qty, code=bt.code, w=where), "danger"
     _push(lbl, snap)
     db.commit()
-    return res
+    return _climate_warn(db, res, src, [src.id, dst.id])
 
 
 def _unaddress(db: Session, loc) -> tuple[list[int], int]:

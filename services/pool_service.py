@@ -170,6 +170,7 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
     notes.extend(pallet_notes([d.unit for grp in groups.values() for d in grp["demands"].values()], types.values()))
     results: list[PoolResult] = []
     groups = _split_by_condition(db, groups)
+    groups = _split_by_climate(db, groups, notes)
     for gk, grp in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0, kv[0][2:] if len(kv[0]) > 2 else ())):
         gtypes, open_note = _open_types(db, types, grp["bins"], prm.unlimited)
         if open_note and open_note not in notes:
@@ -247,6 +248,57 @@ def _split_by_condition(db: Session, groups: dict) -> dict:
                 sub["secondary"] = [d for d in grp["secondary"] if pcnd.get(d.product_id, "") == c]
             if sub["bins"] or sub["demands"]:
                 out[tuple(gk) + ((c,) if c else ())] = sub
+    return out
+
+
+def _split_by_climate(db: Session, groups: dict, notes: list) -> dict:
+    """Faixa de armazenagem (cercas da planta): só vale quando a planta do pool tem cerca. Cada pool vira um pool por
+    faixa de endereço; cada SKU vai para UMA faixa que atende a exigência dele — a dos endereços onde ele já está, se
+    servir, senão a com mais bins. SKU sem faixa compatível fica num pool sem bins (falta de bin, com aviso)."""
+    from services.climate import address_climate, fits, product_reqs
+
+    out = {}
+    for gk, grp in groups.items():
+        lids = {b.location_id for b in grp["bins"]} | {l for d in grp["demands"].values() for l in d.current}
+        cl = address_climate(db, gk[0], gk[1], lids) if lids else None
+        if cl is None or not cl.active:
+            out[gk] = grp
+            continue
+        dem = list(grp["demands"].values()) + list(grp.get("secondary") or [])
+        reqs = product_reqs(db, [d.product_id for d in dem])
+        n_bins: dict = {}
+        for b in grp["bins"]:
+            k = cl.key(b.location_id)
+            n_bins[k] = n_bins.get(k, 0) + 1
+        order = sorted(n_bins, key=lambda k: -n_bins[k])
+
+        def pick(d):
+            req = reqs.get(d.product_id)
+            ok = [k for k in order if fits(k, req)]
+            if not ok:
+                return ("!", req)
+            here: dict = {}
+            for lid, q in d.current.items():
+                k = cl.key(lid)
+                if k in ok:
+                    here[k] = here.get(k, 0) + float(q or 0)
+            return max(here, key=lambda k: here[k]) if here else ok[0]
+
+        cls = {d.product_id: pick(d) for d in dem}
+        miss = sorted({d.sku for d in grp["demands"].values() if isinstance(cls[d.product_id], tuple)})
+        if miss:
+            notes.append(_("{n} SKU(s) sem endereço com a faixa de armazenagem exigida neste escopo (ficam com falta "
+                           "de bin): {v}", n=len(miss), v=", ".join(miss[:10]) + ("…" if len(miss) > 10 else "")) + ".")
+        keys = list(dict.fromkeys(order + list(cls.values())))
+        for k in keys:
+            sub = dict(grp)
+            sub["bins"] = [b for b in grp["bins"] if not isinstance(k, tuple) and cl.key(b.location_id) == k]
+            sub["demands"] = {pk: d for pk, d in grp["demands"].items() if cls[d.product_id] == k}
+            if grp.get("secondary"):
+                sub["secondary"] = [d for d in grp["secondary"] if cls[d.product_id] == k]
+            if sub["bins"] or sub["demands"]:
+                lbl = ("!" + (k[1].text() if k[1] else "")) if isinstance(k, tuple) else (k.text() if k else "-")
+                out[tuple(gk) + (lbl,)] = sub
     return out
 
 

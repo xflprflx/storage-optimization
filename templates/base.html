@@ -213,6 +213,7 @@
       {{ nk_item("/layout/plan", "bi-map", _("Planta da filial"), p.startswith('/layout/plan')) }}
       {{ nk_item("/insights", "bi-clipboard-data", _("Raio-X da filial"), p.startswith('/insights')) }}
       {{ nk_item("/stock", "bi-boxes", _("Saldos"), p.startswith('/stock'), tour="nav-stock") }}
+      {{ nk_item("/conformity", "bi-thermometer-half", _("Conformidade"), p.startswith('/conformity')) }}
       <div class="nk-sec">{{ _("Planejamento") }}</div>
       {{ nk_group("nkGrpOpt", "bi-sliders", _("Otimização de bins"), is_opt, "nav-opt") }}
       <div class="collapse{% if is_opt %} show{% endif %}" id="nkGrpOpt">

@@ -246,7 +246,8 @@ def rich(client):
         mst.contents.append(PackagingModelContent(inner_model=dsp, qty=4, sort=1))
         pr = Product(sku=f"{P}-SKU", name="Produto ida e volta", material_type="Material", storage_condition="refrigerado",
                      height=D(8), width=D(5), length=D(5), weight=D("0.35"), unitization="never", mixed_packs=True,
-                     store_pref="cases")
+                     store_pref="cases", temp_min=D("-2.5"), temp_max=D(8), rh_max=D(65), light_protect=True,
+                     hazard_class="3")
         db.add(pr)
         db.flush()
         k1 = ProductPackaging(product_id=pr.id, name=dsp.code, model_id=dsp.id, inner_qty=6, weight=D("2.3"), sort=1)

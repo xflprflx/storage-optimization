@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Conformidade de armazenagem") }}{% endblock %}
+{% block content %}
+{% macro kpi(icon, label, value, cls='', sub='') -%}
+<div class="col-6 col-lg-3 col-xl"><div class="card h-100"><div class="card-body py-2">
+  <div class="small text-muted"><i class="bi bi-{{ icon }}"></i> {{ label }}</div>
+  <div class="fs-4 fw-semibold {{ cls }}">{{ value }}</div>
+  {% if sub %}<div class="small text-muted">{{ sub }}</div>{% endif %}
+</div></div></div>
+{%- endmacro %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-thermometer-half"></i> {{ _("Conformidade de armazenagem") }}</h1>
+    <div class="small text-muted">{{ _("A faixa de cada endereço vem das cercas de condição desenhadas na planta da filial (temperatura, umidade, luz e classes de risco, com a altura). Cada item do estoque é conferido com a faixa que o produto exige.") }}</div>
+  </div>
+  <form class="d-flex flex-wrap gap-2" method="get">
+    <select class="form-select" name="branch_id" onchange="this.form.warehouse_id.value=''; this.form.submit()" style="min-width:220px">
+      {% for b in branches %}<option value="{{ b.id }}" {% if branch and b.id == branch.id %}selected{% endif %}>{{ b.code }} — {{ b.name }}</option>{% endfor %}
+    </select>
+    <select class="form-select" name="warehouse_id" onchange="this.form.submit()" style="min-width:180px">
+      <option value="none" {% if not wid %}selected{% endif %}>{{ _("— Sem armazém —") }}</option>
+      {% for w in warehouses %}<option value="{{ w.id }}" {% if w.id == wid %}selected{% endif %}>{{ w.code }} — {{ w.name }}</option>{% endfor %}
+    </select>
+  </form>
+</div>
+{% if not d %}
+<div class="alert alert-info">{{ _h("Nenhuma filial cadastrada. <a href=\"/branches/new\">Cadastrar filial</a>") }}</div>
+{% else %}
+{% set c = d.counts %}
+{% set no_range = c.none + c.unplaced + c.conflict %}
+{% if not d.climate.has_layout %}
+<div class="alert alert-warning">{{ _h("Esta filial/armazém ainda não tem planta desenhada: nenhum endereço tem faixa. <a href=\"/layout/plan?{qs}\">Desenhar a planta e as cercas</a>", qs=qs) }}</div>
+{% elif not d.climate.fences %}
+<div class="alert alert-warning">{{ _h("A planta não tem cercas de condição: nenhum endereço tem faixa. Na <a href=\"/layout/plan?{qs}\">planta da filial</a>, use o botão <b>Cerca</b> e arraste sobre a área.", qs=qs) }}</div>
+{% endif %}
+<div class="row g-2 mb-3">
+  {{ kpi('check2-circle', _('Endereços com faixa'), c.ok, 'text-success') }}
+  {{ kpi('exclamation-triangle', _('Endereços sem faixa'), no_range, 'text-warning' if no_range else '', _('fora das cercas: {a} · fora da planta: {b} · conflito: {c}', a=c.none, b=c.unplaced, c=c.conflict)) }}
+  {{ kpi('x-octagon', _('Itens fora da faixa'), d.bad|length, 'text-danger' if d.bad else '') }}
+  {{ kpi('question-circle', _('Itens não verificados'), d.unv|length, 'text-warning' if d.unv else '', _('o produto exige faixa e o endereço não tem')) }}
+  {{ kpi('box-seam', _('Itens conformes'), d.ok, '', _('de {n} itens com saldo', n=d.n_items)) }}
+</div>
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <a class="btn btn-sm btn-outline-secondary" href="/layout/plan?{{ qs }}"><i class="bi bi-vector-pen"></i> {{ _("Cercas na planta") }}</a>
+  <a class="btn btn-sm btn-outline-secondary" href="/layout?{{ qs }}&color=climate"><i class="bi bi-bricks"></i> {{ _("Ver no mapa do estoque") }}</a>
+  <a class="btn btn-sm btn-outline-secondary" href="/layout/plan/3d?{{ qs }}&color=climate"><i class="bi bi-box"></i> {{ _("Ver no 3D") }}</a>
+</div>
+{% if d.climate.fences %}
+<div class="card mb-3"><div class="card-header bg-white"><strong>{{ _("Cercas de condição") }}</strong></div>
+  <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead class="small"><tr><th>{{ _("Cerca") }}</th><th>{{ _("Faixa garantida") }}</th><th>{{ _("Altura") }}</th></tr></thead>
+    <tbody>{% for f in d.climate.fences %}<tr><td>{{ f.name }}</td><td>{{ f.rng.text() }}</td>
+      <td class="small text-muted">{% if f.z_from is none and f.z_to is none %}{{ _("do piso ao topo") }}{% else %}{{ _("{a} a {b} m", a=fmt_num((f.z_from or 0) / 100, 1), b=fmt_num(f.z_to / 100, 1) if f.z_to is not none else '∞') }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+{% endif %}
+{% macro items_table(rows, title, cls, empty) -%}
+<div class="card mb-3"><div class="card-header bg-white d-flex justify-content-between"><strong class="{{ cls }}">{{ title }}</strong><span class="small text-muted">{{ rows|length }}</span></div>
+  {% if rows %}
+  <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead class="small"><tr><th>{{ _("Endereço") }}</th><th>SKU</th><th>{{ _("Produto exige") }}</th><th>{{ _("Local garante") }}</th><th>{{ _("Motivo") }}</th></tr></thead>
+    <tbody>{% for r in rows[:max_rows] %}<tr>
+      <td class="mono"><a href="/layout?{{ qs }}&aisle={{ r.aisle|urlencode }}&color=climate&highlight={{ r.address|urlencode }}">{{ r.address }}</a></td>
+      <td class="mono">{{ r.sku }}<div class="small text-muted">{{ r.name }}</div></td>
+      <td class="small">{{ r.req }}</td><td class="small">{{ r.where or '—' }}{% if r.fences %}<div class="text-muted">{{ r.fences }}</div>{% endif %}</td>
+      <td class="small">{{ r.why|join('; ') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if rows|length > max_rows %}<div class="small text-muted p-2">{{ _("Mostrando {a} de {b}.", a=max_rows, b=rows|length) }}</div>{% endif %}
+  {% else %}<div class="card-body small text-muted">{{ empty }}</div>{% endif %}
+</div>
+{%- endmacro %}
+{{ items_table(d.bad, _("Itens fora da faixa"), 'text-danger', _("Nenhum item fora da faixa.")) }}
+{{ items_table(d.unv, _("Itens não verificados (endereço sem faixa)"), 'text-warning-emphasis', _("Nenhum item sem verificação.")) }}
+<div class="card mb-3"><div class="card-header bg-white d-flex justify-content-between"><strong>{{ _("Endereços sem faixa") }}</strong><span class="small text-muted">{{ d.no_range|length }}</span></div>
+  {% if d.no_range %}
+  <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead class="small"><tr><th>{{ _("Endereço") }}</th><th>{{ _("Situação") }}</th><th>{{ _("Cercas") }}</th></tr></thead>
+    <tbody>{% for r in d.no_range[:max_rows] %}<tr><td class="mono"><a href="/layout?{{ qs }}&aisle={{ r.aisle|urlencode }}&color=climate&highlight={{ r.address|urlencode }}">{{ r.address }}</a></td>
+      <td class="small">{{ state_label(r.state) }}</td><td class="small text-muted">{{ r.fences }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if d.no_range|length > max_rows %}<div class="small text-muted p-2">{{ _("Mostrando {a} de {b}.", a=max_rows, b=d.no_range|length) }}</div>{% endif %}
+  {% else %}<div class="card-body small text-success">{{ _("Todos os endereços têm faixa definida.") }}</div>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -326,6 +326,21 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
              "bin_volume_l": 0.0, "used_volume_l": 0.0, "over": 0, "levels_over": 0, "extra_blocks": 0,
              "levels_tall": 0}
 
+    # Condição de armazenagem (cercas da planta): faixa do endereço e conformidade dos itens
+    clim: dict = {}
+    has_fences = False
+    try:
+        from services.climate import address_climate, conformity
+
+        cl = address_climate(db, branch_id, warehouse_id, [i for i in ids if i > 0])
+        has_fences = cl.active
+        if has_fences:
+            bc = conformity(db, branch_id, warehouse_id, cl)["by_loc_conf"]
+            for lid, (st, rng, names) in cl.by_loc.items():
+                clim[lid] = [st, rng.text() if rng else "", bc.get(lid, ""), ", ".join(names)]
+    except Exception:  # a cor por condição é auxiliar: nunca derruba o mapa
+        clim, has_fences = {}, False
+
     def leaf_json(leaf: LeafData) -> dict:
         bins = []
         width = height = depth = 0.0
@@ -407,6 +422,7 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
             "fill_w": None if fill_w is None else round(fill_w, 1),
             "fill_partial": not (vol_complete and w_complete),
             "cap_vol": round(cap_vol, 2), "used_vol": round(used_vol, 2), "mark": leaf.mark, "raw": list(leaf.raw),
+            "clim": clim.get(leaf.id),
         }
 
     def level_json(key: tuple, reserved: bool) -> dict:
@@ -468,5 +484,5 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
     stats["used_volume_l"] = round(stats["used_volume_l"], 1)
     return {"too_many": False, "total": total, "aisles_all": aisles_all, "aisles": aisles,
             "bin_types": list(bt_info.values()), "stats": stats, "default_size": DEFAULT_SIZE_CM,
-            "level_names": LEVEL_NAMES}
+            "level_names": LEVEL_NAMES, "has_fences": has_fences}
 

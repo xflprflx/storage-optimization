@@ -335,7 +335,10 @@ const box = new THREE.BoxGeometry(1, 1, 1);
 box.translate(0.5, 0.5, 0.5);  // origem no canto: escala = tamanho
 const POST = 4, PLATE = 2.5, PALLET = 14;
 // peça da lateral do modelo (montantes e travessas encostados num lado): 'l' | 'r' | ''
-const sideOf = p => p.l ? '' : (p.x + p.w <= 0.15 ? 'l' : (p.x >= 0.85 ? 'r' : ''));
+// lateral: peça fixa na faixa de 15% de um lado, encostada na borda ou alta (montante, quadro, porta); divisórias baixas
+// do miolo (nichos, gavetas) que só estão perto da borda não são lateral (appearance.side_band: a mesma regra)
+const sideOf = p => p.l || !(p.h >= 0.5 || p.x <= 0.02 || p.x + p.w >= 0.98) ? ''
+  : (p.x + p.w <= 0.15 ? 'l' : (p.x >= 0.85 ? 'r' : ''));
 // lado do modelo -> lado na planta ('lo' = começo da frente, 'hi' = fim): com a frente virada, a esquerda do modelo fica no fim
 const planSide = (ms, m) => !ms ? '' : ((ms === 'l') === (!!m.fx !== !!m.ff) ? 'lo' : 'hi');
 // a frente cadastrada é o espaço livre entre as colunas: as colunas ficam por fora do módulo; entre vizinhos, no vão

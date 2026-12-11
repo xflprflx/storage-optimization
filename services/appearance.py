@@ -286,6 +286,10 @@ def parse(text: str, dims: Optional[tuple] = None, structure: bool = True) -> tu
         return None, _("Código inválido: {exc}.", exc=missing) + " " + _(
             "Cada peça precisa do tamanho (w, h, d) e do canto (x, y, z), em fração das medidas do item."), []
     obj = {"parts": parts}
+    if structure and not any(isinstance(q, dict) and q.get("each_level") for q in parts):
+        notes.append(_("nenhuma peça usa \"each_level\": o desenho fica fixo na altura do modelo e não acompanha os "
+                       "níveis cadastrados (1º nível, vão e quantidade). Peça à IA prateleiras, divisórias e fundos com "
+                       "\"each_level\": true"))
     _look, err = normalize(obj, structure=structure)
     if err and notes and any("cm" in n for n in notes):
         err += " " + _("(As medidas vieram em cm e passam do tamanho do item: confira as medidas do cadastro ou peça à "
@@ -703,15 +707,18 @@ def enrich(db, data: dict) -> dict:
 
 
 def side_band(look: Optional[dict]) -> tuple[float, float]:
-    """Largura das laterais do modelo (fração da frente: esquerda, direita): as peças que não são "por nível" e ficam
-    encostadas num lado (montantes, quadros, travessas). Mesma regra de bandOf/sideOf em view3d.html."""
+    """Largura das laterais do modelo (fração da frente: esquerda, direita): as peças que não são "por nível", ficam na
+    faixa de 15% de um lado e são altas ou encostadas na borda (montantes, quadros, portas). Mesma regra de
+    bandOf/sideOf em view3d.html."""
     if not look:
         return 0.0, 0.0
     left = right = 0.0
     for p in look.get("parts") or []:
         if p.get("l"):
             continue
-        x, w = float(p.get("x", 0)), float(p.get("w", 0))
+        x, w, h = float(p.get("x", 0)), float(p.get("w", 0)), float(p.get("h", 0))
+        if not (h >= 0.5 or x <= 0.02 or x + w >= 0.98):
+            continue  # divisória baixa do miolo (nicho, gaveta) perto da borda: não é lateral
         if x + w <= 0.15:
             left = max(left, x + w)
         elif x >= 0.85:
@@ -969,6 +976,9 @@ def prompt(kind: str) -> str:
             "(longarinas, prateleiras, braços); nesse caso y é medido a partir da base do nível (ex.: longarina logo "
             "abaixo da base: \"y\": -0.04). Montantes, colunas e paredes não usam each_level. Não desenhe a carga: o "
             "software desenha as bins.\n")
+        base += _("- Tudo o que se repete por nível (prateleiras, divisórias de nichos, fundos) usa \"each_level\": true, "
+                  "com a altura da peça até o vão do nível: o software põe cada nível na altura cadastrada. Não desenhe "
+                  "os níveis um por um.\n")
     base += _("- Em cada peça, use exatamente as chaves x, y, z, w, h e d (não use position, size, center nem "
               "coordenadas a partir do centro).\n")
     base += _("- Use no máximo 50 peças, contando as repetições. Reproduza a forma e as cores reais; ignore etiquetas, "

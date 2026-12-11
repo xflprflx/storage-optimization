@@ -214,6 +214,69 @@ def _donor_bins(db: Session, ids: list[int], codes: dict) -> dict[int, list]:
     return {lid: [(b.type_id, b.seq, cont.get((lid, b.type_id, b.seq), {})) for b in bl] for lid, bl in phys.items()}
 
 
+def _in_order(results: list, ids: list[int]) -> list:
+    pos = {i: k for k, i in enumerate(ids)}
+    return sorted(results, key=lambda r: pos.get(r.id, len(pos)))
+
+
+def _direct_split(db: Session, addresses: list, types: dict) -> tuple[list, list]:
+    """Direto na estrutura (services/direct_store): endereços de níveis diretos e SKUs "só direto" não recebem bins.
+    Retorna (endereços que seguem para a otimização, resultados "direto" — não aplicáveis, com o motivo). Os níveis
+    diretos também saem de "outros níveis da estante"."""
+    from models import Product, ShelfLevel
+    from services.app_settings import canon
+    from services.bin_optimizer import AddressResult, metrics
+
+    def key(k):
+        return (k[0], k[1], canon(k[2] or ""), canon(k[3] or ""), canon(k[4] or ""))
+
+    branches = {a.own_level[0] for a in addresses if a.own_level is not None}
+    dkeys = {key((sl.branch_id, sl.warehouse_id, sl.aisle, sl.bay, sl.level))
+             for sl in db.scalars(select(ShelfLevel).where(ShelfLevel.direct.is_(True),
+                                                           ShelfLevel.branch_id.in_(branches or {-1})))}
+    skus = sorted({p.sku for a in addresses for p in a.items})
+    hand: dict[str, str] = {}
+    for i in range(0, len(skus), 900):
+        hand.update({s: h for s, h in db.execute(select(Product.sku, Product.handling)
+                                                  .where(Product.sku.in_(skus[i:i + 900]),
+                                                         Product.handling.in_(("bin", "direct"))))})
+    if not dkeys and not hand:
+        return addresses, []
+
+    def short(v):
+        return ", ".join(v[:5]) + ("…" if len(v) > 5 else "")
+
+    keep, out = [], []
+    for a in addresses:
+        on_direct = a.own_level is not None and key(a.own_level) in dkeys
+        only = [p.sku for p in a.items if hand.get(p.sku) == "direct"]
+        if on_direct or (only and len(only) == len(a.items)):
+            r = AddressResult(a.id, a.address, "direto", dict(a.current), metrics(a.current, types))
+            r.own_level = a.own_level
+            r.current_placement = {k: dict(v) for k, v in a.current_placement.items()}
+            r.notes.extend(a.notes)
+            if on_direct:
+                r.notes.append(_("Nível direto na estrutura: não leva bins; o Pool de bins planeja este nível."))
+                need = [p.sku for p in a.items if hand.get(p.sku) == "bin"]
+                if need:
+                    r.notes.append(_("Exigem bin e estão soltos aqui: {v}. O Pool leva para bins.", v=short(need)))
+                if a.current:
+                    r.notes.append(_("Há {n} bin(s) cadastrada(s) num nível sem bin.", n=sum(a.current.values())))
+            else:
+                r.notes.append(_("Só direto na estrutura: {v}. Use o Pool de bins para levar a um nível direto.",
+                                 v=short(only)))
+            out.append(r)
+            continue
+        if only:
+            a.items = [p for p in a.items if hand.get(p.sku) != "direct"]
+            a.notes.append(_("Fora do cálculo (só direto na estrutura): {v}. Use o Pool de bins para levar a um nível "
+                             "direto.", v=short(only)))
+        if dkeys and a.bay_levels:
+            a.bay_levels = [k for k in a.bay_levels if key(k) not in dkeys or (a.own_level and key(k) == key(a.own_level))]
+        keep.append(a)
+    return keep, out
+
+
 def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[list[int]] = None):
     import copy
     import dataclasses
@@ -227,14 +290,20 @@ def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[lis
         prm.allowed_types = {t for t in prm.allowed_types if t in types}
     if not donors:
         addresses, ledger = load_addresses(db, location_ids, prm.basis, types, prm.unitization)
+        addresses, direct = _direct_split(db, addresses, types)
         results, summary = optimize(addresses, types, prm, ledger)
         summary.splits = split_report(results, prm)
+        if direct:
+            results = _in_order(results + direct, location_ids)
+            solver, splits = summary.solver, summary.splits
+            summary = summarize(results)
+            summary.solver, summary.splits = solver, splits
         return results, summary, types
     # foco: os endereços filtrados podem usar as bins dos doadores (outros endereços do escopo)
     focus = set(location_ids)
     every, ledger0 = load_addresses(db, list(location_ids) + [i for i in donors if i not in focus], prm.basis, types,
                                    prm.unitization)
-    addresses = [a for a in every if a.id in focus]
+    addresses, direct = _direct_split(db, [a for a in every if a.id in focus], types)
     dn = [Donor(a) for a in every if a.id not in focus and a.current]
     pbins = _donor_bins(db, [d.a.id for d in dn if d.stocked], {})
     for d in dn:
@@ -249,7 +318,7 @@ def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[lis
             break
         # doadores com saldo que não conseguiram ceder: tira do estoque disponível e refaz
         extra = {t: max(0, n - uncovered.get(t, 0)) for t, n in extra.items()}
-    all_res = results + dres
+    all_res = _in_order(results + direct, location_ids) + dres
     s = summarize(all_res)
     s.solver = summary.solver
     s.splits = split_report(results, dataclasses.replace(prm, extra_inventory=extra))

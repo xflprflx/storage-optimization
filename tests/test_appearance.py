@@ -311,3 +311,28 @@ def test_levels_follow_the_registered_clearance_and_beam(db):
     db.add(k)
     db.flush()
     assert beam_of(db, st, k) == 2.5 and beam_of(db, None) == 0.0
+
+
+def test_niche_dividers_are_not_sides_and_fixed_models_are_flagged():
+    """Nicho: as divisórias do miolo perto da borda não são lateral (só as encostadas na borda ou altas); um modelo de
+    estrutura sem nenhuma peça "por nível" é avisado (não acompanha os níveis cadastrados)."""
+    import json
+
+    from services.appearance import normalize, parse, side_band
+
+    fixed = {"parts": [{"shape": "box", "x": 0, "y": 0.6, "z": 0, "w": 1, "h": 0.015, "d": 1, "color": "#d8dadc"},
+                       {"shape": "box", "x": 0, "y": 0.615, "z": 0, "w": 0.01, "h": 0.37, "d": 1, "color": "#d8dadc",
+                        "repeat": {"count": 10, "dx": 0.11, "dy": 0, "dz": 0}}]}
+    look, _e = normalize(fixed, structure=True)
+    left, right = side_band(look)
+    assert round(left, 3) == 0.01 and round(right, 3) == 0.01  # antes: 0,12 (dois nichos espremidos na coluna)
+    obj, err, notes = parse(json.dumps(fixed), (41.4, 227, 32.5), True)
+    assert not err and any("each_level" in n for n in notes)
+    per_level = {"parts": [dict(p, each_level=True, y=0) for p in fixed["parts"]]}
+    _o, err, notes = parse(json.dumps(per_level), (41.4, 227, 32.5), True)
+    assert not err and not any("each_level" in n for n in notes)
+    # montante alto encostado na borda e porta alta perto da borda (câmara fria) continuam lateral
+    tall = {"parts": [{"shape": "box", "x": 0.88, "y": 0, "z": 0, "w": 0.05, "h": 0.97, "d": 0.01, "color": "#a8d8f0"},
+                      {"shape": "box", "x": 0, "y": 0, "z": 0, "w": 0.06, "h": 1, "d": 1, "color": "#eef2f4"}]}
+    left, right = side_band(normalize(tall, structure=True)[0])
+    assert round(left, 2) == 0.06 and round(right, 2) == 0.12

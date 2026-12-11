@@ -47,7 +47,8 @@ def two(client):
 
 
 def test_nothing_of_company_1_shows_in_the_other(two, client):
-    assert MARK in client.get("/products").text and MARK in client.get("/branches").text  # empresa 1 vê
+    # empresa 1 vê (busca pelo SKU: a 1ª página de produtos depende de quantos a suíte já criou)
+    assert MARK in client.get(f"/products?q={MARK}").text and MARK in client.get("/branches").text
     for who in ("sa", "badm"):
         c = two[who]
         for page in PAGES:

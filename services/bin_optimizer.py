@@ -50,6 +50,7 @@ STATUS_LABELS = {
     "sem_saldo": N_("Sem saldo"),
     "realocar": N_("Cede bins e é rearranjado"),
     "orfao": N_("Cede bins: itens ficam fora de bin"),
+    "direto": N_("Direto na estrutura (sem bin)"),
 }
 APPLICABLE = {"melhoria", "corrigir", "liberar", "realocar", "orfao"}
 

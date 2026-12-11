@@ -168,3 +168,34 @@ def test_handling_issues_and_insights(client, db):
 
     txt = json.dumps(load_layout(db, br.id, None))
     assert '"direct": true' in txt and '"lane": 1.3' in txt  # 3 un. × 1 L ÷ (50 × 45 cm) ≈ 1,3 cm de frente
+
+
+def test_address_optimizer_skips_direct_levels_and_direct_only_skus(client, db):
+    """Otimização por endereço: endereço de nível direto e endereço só com SKUs "só direto" não recebem bins
+    (situação "direto", não aplicável); SKU "só direto" misturado sai do cálculo; o nível direto não é "outro nível"."""
+    from models import LocationBin, StockItem, StorageLocation
+    from services.bin_optimizer import Params
+    from services.optimization_service import apply, run
+
+    br, locs, prods = _site(db, "DSA")
+    db.add_all([StockItem(location_id=locs[("2", "1")], product_id=prods["bin"].id, quantity=Decimal(3)),
+                StockItem(location_id=locs[("1", "1")], product_id=prods["d1"].id, quantity=Decimal(3)),
+                StockItem(location_id=locs[("3", "1")], product_id=prods["d2"].id, quantity=Decimal(3)),
+                StockItem(location_id=locs[("3", "1")], product_id=prods["any"].id, quantity=Decimal(60)),
+                StockItem(location_id=locs[("4", "1")], product_id=prods["any"].id, quantity=Decimal(90))])
+    db.commit()
+    ids = [i for i, in db.query(StorageLocation.id).filter_by(branch_id=br.id).all()]
+    prm = Params(fill_limit=1.0, objective="min_volume", limit_inventory=False, allow_other_levels=True)
+    results, summary, _t = run(db, ids, prm)
+    by = {r.id: r for r in results}
+    assert len(results) == len(ids) and summary.by_status.get("direto") == 4  # 3 endereços do nível 2 + o d1 sozinho
+    r = by[locs[("2", "1")]]
+    assert r.status == "direto" and not r.applicable and any("Exigem bin" in n and "DSA-bin" in n for n in r.notes)
+    r = by[locs[("1", "1")]]
+    assert r.status == "direto" and any("DSA-d1" in n for n in r.notes)
+    r = by[locs[("3", "1")]]
+    assert r.status != "direto" and any("Fora do cálculo" in n and "DSA-d2" in n for n in r.notes)
+    level2 = {(k[4] if k else None) for rr in results for k in (rr.placement or {})}
+    assert "2" not in level2  # o nível direto não recebe bins de outros endereços
+    apply(db, ids, prm, results=results)
+    assert not db.query(LocationBin).filter(LocationBin.location_id.in_([locs[("2", p)] for p in "123"])).count()

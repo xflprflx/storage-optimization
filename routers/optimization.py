@@ -160,7 +160,7 @@ def _scope_ids(db: Session, filters: dict) -> list[int]:
 
 STATUS_CLS = {"melhoria": "primary", "corrigir": "danger", "liberar": "info", "ok": "success",
               "inviavel": "warning", "sem_dados": "secondary", "sem_saldo": "light", "realocar": "warning",
-              "orfao": "dark"}
+              "orfao": "dark", "direto": "warning"}
 POOL_STATUS = {"mover": (N_("Mover"), "primary"), "sem_bin": (N_("Sem bin"), "danger"), "dimensionado": (N_("Dimensionado"), "info"),
                "realocado": (N_("Desalojado e realocado"), "warning"), "manter": (N_("Fica onde está"), "success")}
 

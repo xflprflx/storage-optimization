@@ -139,7 +139,7 @@ Detalhes do login:
 
 - **Barra do topo:** a marca (volta ao Painel), o idioma e as unidades, o **Guia**, o usuário e a **ajuda nos campos**.
 - **Menu lateral** (sidenav), por assunto:
-  - *Estoque*: Mapa do estoque, Planta da filial e Saldos;
+  - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Saldos e Conformidade;
   - *Planejamento*: **Otimização de bins** (Por endereço, Pool, Projeto de filial nova, Resultados salvos) e
     **Simulador** (Simular trajeto e 3D, Histórico de pedidos, Tempos padrão);
   - *Dados*: Cadastros e Importações;
@@ -897,6 +897,34 @@ O serviço fica em `services/appearance.py` e o desenho em `static/look3d.js`.
   voltada para o corredor. A opção **Aparência detalhada** volta ao desenho simples. Plantas com mais de 300 mil
   peças abrem com ela desligada. Os tipos com *Paletes no piso* mantêm o desenho próprio. O clique numa bin continua mostrando o
   endereço.
+- **Laterais da estrutura** (modelo colado): só contam como lateral as peças fixas na faixa de 15% de um lado que
+  são altas (altura ≥ 50% da estrutura, como montante, quadro ou porta) ou encostadas na borda. As outras, como as
+  divisórias e os blocos dos primeiros e últimos nichos, mantêm a posição e não são espremidas na coluna. A mesma
+  regra está em `appearance.side_band` e no `sideOf` do 3D.
+- **Modelo colado fixo:** um código de estrutura sem nenhuma peça `each_level` gera um aviso. O desenho fica fixo e
+  não acompanha os níveis cadastrados (1º nível, vão, quantidade). O app não reencaixa as peças sozinho. O prompt da
+  IA pede `each_level` para prateleiras, divisórias de nicho e fundos.
+
+### Caminhada livre no 3D
+
+No 3D da filial e do projeto de filial nova, o botão com o ícone de pessoa, ao lado da régua, abre a **caminhada
+livre**. É uma visita em primeira pessoa, na altura dos olhos, sem simular pedidos.
+
+| Comando | Ação |
+|---|---|
+| <kbd>↑</kbd>/<kbd>↓</kbd> ou <kbd>W</kbd>/<kbd>S</kbd> | andar para a frente e para trás |
+| <kbd>←</kbd>/<kbd>→</kbd> | virar |
+| <kbd>A</kbd>/<kbd>D</kbd> | andar de lado |
+| <kbd>Q</kbd>/<kbd>E</kbd> | olhar para cima e para baixo |
+| <kbd>Shift</kbd> | correr |
+| arrastar o mouse / roda | olhar em volta / um passo para a frente ou para trás |
+| <kbd>Esc</kbd> ou X | sair; a câmera volta para onde estava |
+
+- Começa na referência (expedição) ou no ponto livre mais perto dela, olhando para o centro do imóvel.
+- Anda na velocidade de caminhada configurada (m/s).
+- Não atravessa estantes, obstáculos nem paredes: desliza ao longo deles.
+- O clique numa bin continua mostrando o endereço.
+- Abrir a caminhada livre fecha a simulação de pedidos, e vice-versa.
 
 ## 6.0.9 Tipos de estrutura, peças e recomposição das estruturas
 
@@ -1037,6 +1065,54 @@ dividida pelas folhas. A porta de giro varre, no corredor, um setor de círculo 
   uma abertura). No lote, uma vez por trajeto, dividida entre os pedidos. O cabeçalho mostra os segundos de porta por
   pedido.
 - **3D**: o arco no piso e as folhas da porta, que abrem quando um separador para na estante.
+
+## 6.0.10.1 Cercas de condição na planta e conformidade
+
+A condição do tipo de estrutura (6.0.10) é uma categoria. As **cercas de condição** dizem a faixa que cada *local*
+garante. Assim, o mesmo tipo de estrutura pode ficar em lugares com condições diferentes. O serviço fica em
+`services/climate.py`.
+
+**Cerca na planta:** na *Planta da filial*, o botão **Cerca** desenha um retângulo arrastando o mouse. Cada cerca tem:
+- temperatura mínima e máxima (°C, aceita negativos);
+- umidade máxima (%);
+- protegido da luz;
+- classes de risco permitidas (ex.: `3, 8`);
+- faixa de altura opcional (a partir de / até, em cm do piso), por exemplo para separar os níveis altos de um salão quente.
+
+**Faixa de cada endereço:** vem do centro da estante e da altura da base do nível. Ela é calculada na hora e não fica
+gravada no endereço: mover a cerca ou a estante muda a faixa junto.
+- Cerca dentro de outra (ex.: câmara fria dentro do salão): vale a de dentro.
+- Cercas sobrepostas com faixas diferentes: o endereço fica **em conflito**.
+- Endereço com bins em níveis de faixas diferentes: vale o que todos os níveis garantem juntos.
+- Estados: com faixa, fora das cercas, estante fora da planta ou em conflito. O painel *Situação* da planta lista as
+  estantes fora das cercas.
+
+**Faixa exigida no produto:** temperatura mínima e máxima, umidade máxima, proteger da luz e classe de risco. Os campos
+estão no cadastro e na importação de produtos, nas colunas opcionais *Temperatura mínima (°C)*, *Temperatura máxima
+(°C)*, *Umidade máxima (%)*, *Proteger da luz (sim/não)* e *Classe de risco*.
+
+Um item é **conforme** quando a faixa do local fica dentro da exigida pelo produto. Além disso, a umidade não pode
+passar da máxima, o produto que pede proteção da luz precisa ficar em local protegido e a classe de risco precisa ser
+permitida. Produto sem exigência é conforme em qualquer lugar. Produto com exigência num endereço sem faixa fica
+**não verificado**, nunca conforme por omissão.
+
+**Onde aparece:**
+- **Conformidade** (menu *Estoque*, `/conformity`): endereços com e sem faixa, itens fora da faixa com o motivo, itens
+  não verificados e itens conformes.
+- **Mapa do estoque**: cor *Condição* e a faixa no tooltip. Aceita `?color=climate&highlight=ENDEREÇO`, usado pelos
+  links do relatório.
+- **3D**: cor *Condição*, com as cercas como volumes translúcidos (`?color=climate`).
+- **Raio-X**: itens fora da faixa, endereços sem faixa e itens não verificados. Sem cercas, sugere desenhá-las.
+- **Editar no mapa**: mover ou ajustar bins avisa quando um item fica fora da faixa.
+
+**Otimizadores:** as regras só valem quando a planta tem pelo menos uma cerca. Sem cercas, nada muda.
+- **Pool de bins**: cada pool é dividido por faixa. O SKU vai para uma faixa compatível, de preferência a dos endereços
+  onde já está. Sem faixa compatível no escopo, fica com falta de bin e um aviso; nunca vai para fora da faixa.
+- **Posição pela saída (trocas)**: só entre endereços da mesma faixa.
+- **Recomposição**: descarta a opção que levaria o conteúdo de um nível para outra faixa (ex.: um nível que sai da
+  cerca de altura). A tela mostra quantas opções foram descartadas.
+- **Projeto de filial nova**: continua com a condição do tipo de estrutura (6.0.10), porque a filial nova ainda não tem
+  cercas.
 
 ## 6.0.11 Bins abertas em cima (a carga passa da borda)
 
@@ -1290,6 +1366,63 @@ Com a estrutura aplicada à estante, ninguém precisa digitar a capacidade dos n
 
 Vários tipos no mesmo nível continuam somando frações (2 de 6 CX-P + 1 de 3 CX-G = 67%); a soma das larguras, mais
 exata, não é usada.
+
+### 7.2 Armazenagem direto na estrutura (sem bin)
+
+Alguns itens ficam soltos no nível, sem bin (caixas grandes, fardos). O serviço fica em `services/direct_store.py`.
+
+**Cadastros:**
+- **Produto → Acondicionamento**:
+  - *Em bin ou direto na estrutura* (padrão);
+  - *Exige bin*;
+  - *Só direto na estrutura (sem bin)*.
+
+  Na importação de produtos, a coluna opcional *Acondicionamento* aceita `bin`, `estrutura` ou `qualquer`.
+- **Capacidade dos níveis → Direto na estrutura**: marca o nível como sem bins. A marcação é feita por nível, não no
+  tipo de estrutura.
+
+**Pool de bins:** só o Pool planeja os níveis diretos.
+- O espaço do nível faz o papel da bin: **frente útil × profundidade da estrutura × vão do nível**. O produto empilha
+  até a altura do vão, sem folga abaixo dele.
+- Cada SKU fica num **endereço próprio do nível, lado a lado**. Ele ocupa a **faixa** mínima da frente, em cm inteiros,
+  em que a quantidade cabe. O encaixe é o mesmo das bins (rotação, caixas, enchimento máximo). A soma das faixas não
+  passa da frente útil.
+- Quem vai para os níveis diretos:
+  - os SKUs *Só direto*;
+  - os SKUs *Em bin ou direto* que já estão num nível direto. Os outros ficam em bin.
+- Os *Exige bin* nunca vão para um nível direto. As bins em endereços de níveis diretos saem do pool.
+- Os SKUs que já estão num nível direto e cabem ali ficam onde estão.
+- O estoque de outro produto num endereço direto bloqueia a faixa que ele ocupa.
+- As cercas de condição (6.0.10.1) e a condição do tipo de estrutura continuam valendo.
+- O quadro **Direto na estrutura (sem bin)** mostra, por SKU, a situação de hoje, o plano, a faixa da frente e a
+  situação. *Aplicar* move o saldo. Quando falta espaço, o plano fica incompleto, e *Aplicar só os completos* deixa
+  esses SKUs de fora.
+
+**Otimização por endereço:**
+- O endereço de um nível direto não recebe sugestão de bins. Ele aparece com a situação **Direto na estrutura (sem
+  bin)**, que não é aplicável, com o motivo "o Pool de bins planeja este nível". Há aviso quando existem SKUs *Exige
+  bin* soltos nele ou bins cadastradas no nível.
+- O endereço que só tem SKUs *Só direto* recebe a mesma situação, com a indicação de usar o Pool.
+- O SKU *Só direto* misturado com outros sai do cálculo das bins do endereço e aparece numa observação.
+- Com *Outros níveis da estante*, um nível direto não recebe bins de outros endereços.
+
+**Recomposição:** os níveis diretos não contam bins livres no ganho. Um nível direto com produto não fica com vão nem
+profundidade menores que os atuais.
+
+**Mapa, 3D e Raio-X:**
+- **Mapa**: o nível direto tem fundo âmbar e o rótulo "direto na estrutura". O endereço com produto mostra a faixa
+  aproximada que ocupa, também no tooltip. O endereço vazio aparece como um marcador estreito e não conta como "sem
+  dimensão".
+- **3D**: cada endereço direto com produto vira um bloco *Direto na estrutura* do tamanho da faixa, com legenda e
+  painel próprios.
+- **Raio-X**: alerta para SKUs *Exige bin* soltos num nível direto e para SKUs *Só direto* fora dos níveis diretos.
+
+**Limitações:**
+- O slotting (curva ABC) não reposiciona as faixas diretas.
+- No mapa e no 3D, a faixa é estimada por volume ÷ (profundidade × vão). A faixa do Pool usa o encaixe geométrico, por
+  isso os números podem diferir um pouco.
+- O Pool não muda a quantidade de bins dos endereços comuns: só redistribui o saldo e junta ou separa compartimentos.
+  Quem aumenta ou diminui bins é a Otimização por endereço.
 
 ---
 

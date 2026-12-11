@@ -332,7 +332,7 @@
     if (lv.usable_w || lv.reserved) {
       const aw = lv.usable_w ? lv.usable_w * S : s.w;
       out.push(`<rect x="${x}" y="${bottom - s.h}" width="${aw}" height="${s.h}" fill="${lv.reserved ? '#f1f3f5' : lv.direct ? '#fdf3e1' : '#f4f7f9'}" stroke="${over ? COLORS.over : '#aeb8c0'}" stroke-width="${over ? 1.5 : 1}" stroke-dasharray="4 3" pointer-events="none"/>`);
-      if (lv.direct) out.push('<text x="' + (x + 3) + '" y="' + (bottom - s.h + 8) + '" font-size="7" fill="#9a6b16" pointer-events="none"><title>' + _t('Nível direto na estrutura (sem bin): o produto fica solto no nível, cada SKU numa faixa da frente') + '<\/title>' + _t('direto na estrutura') + '<\/text>');
+      if (lv.direct) out.push('<text x="' + (x + aw - 3) + '" y="' + (bottom - s.h + 8) + '" font-size="7" text-anchor="end" fill="#9a6b16" pointer-events="none"><title>' + _t('Nível direto na estrutura (sem bin): o produto fica solto no nível, cada SKU numa faixa da frente') + '<\/title>' + _t('direto na estrutura') + '<\/text>');
       if (lv.reserved && !lv.extra.length) out.push('<text x="' + (x + aw / 2) + '" y="' + (bottom - s.h / 2) + '" font-size="9" text-anchor="middle" dominant-baseline="central" fill="#8a96a0" font-style="italic" pointer-events="none">' + _t('nível reservado') + '<\/text>');
     }
     let cx = x;

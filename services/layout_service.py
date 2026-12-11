@@ -376,7 +376,7 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
                 cap_w_known = False
         has_dims = bool(bins) and known_w and width > 0 and height > 0
         # Direto na estrutura (sem bin): a caixa é a faixa da frente que o produto ocupa — volume ÷ (prof. × vão)
-        lane = None
+        lane = mark_w = None
         dkey = leaf.seg[:3] if len(leaf.seg) >= 3 and not leaf.generic else None
         if dkey and not bins and (levels_info.get(dkey) or {}).get("direct"):
             st_ = bay_st.get(dkey[:2])
@@ -385,7 +385,11 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
             if st_ and lh and st_["depth"] and vol > 0:
                 lane = min(st_["width"], vol * 1000.0 / (st_["depth"] * lh))
                 width, height, depth, has_dims = max(lane, 1.0), lh, st_["depth"], True
-        if not has_dims:
+            elif st_ and lh and not leaf.items:  # endereço vazio do nível direto: marcador estreito na altura do vão
+                mark_w = (DEFAULT_SIZE_CM[0] / 4, lh * 0.6, st_["depth"])
+        if mark_w:
+            width, height, depth = mark_w  # sem bin por definição: não conta como "sem dimensão"
+        elif not has_dims:
             width, height, depth = DEFAULT_SIZE_CM
             if not extra:
                 stats["no_dims"] += 1

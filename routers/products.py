@@ -65,6 +65,10 @@ def _validate(db: Session, form: FormData, product_id: int | None):
     return errors, data
 
 
+HANDLING = {"any": N_("Em bin ou direto na estrutura"), "bin": N_("Exige bin"),
+            "direct": N_("Só direto na estrutura (sem bin)")}
+
+
 def _pack_fields(db: Session, form: FormData, errors: FormErrors, data: dict) -> None:
     """Unitização do SKU: conforme a filial ou nunca; embalagens diferentes por bin; como guardar nas bins de
     unidades ou caixas. As embalagens ficam na tela Embalagens do produto."""
@@ -73,6 +77,8 @@ def _pack_fields(db: Session, form: FormData, errors: FormErrors, data: dict) ->
     unit = str(form.get("unitization") or "branch")
     data["unitization"] = unit if unit in ("branch", "never") else "branch"
     data["mixed_packs"] = str(form.get("mixed_packs") or "") in ("1", "on", "true")
+    hd = str(form.get("handling") or "any")
+    data["handling"] = hd if hd in HANDLING else "any"
     _climate_fields(form, errors, data)
 
 
@@ -417,7 +423,7 @@ def edit_product(product_id: int, request: Request, db: Session = Depends(get_db
     if not prod:
         return redirect("/products", _("Produto não encontrado."), "danger")
     data = {k: getattr(prod, k) for k in ("sku", "name", "material_type", "storage_condition", "height", "width", "length",
-                                          "weight", "store_pref", "unitization", "mixed_packs", "temp_min",
+                                          "weight", "store_pref", "unitization", "mixed_packs", "handling", "temp_min",
                                           "temp_max", "rh_max", "light_protect", "hazard_class")}
     data["policies"] = _policy_form_rows(db, prod)
     return _form(request, db, prod, data, {})

@@ -62,6 +62,7 @@ PRODUCT_FIELDS: dict[str, tuple[str, bool, tuple[str, ...]]] = {
     "pallet_layer": (N_("Caixas por camada"), False, ("caixasporcamada", "lastro", "casesperlayer", "ti")),
     "pallet_layers": (N_("Camadas"), False, ("camadas", "layers", "hi", "alturadopalete")),
     "store_pref": (N_("Guardar em (automático/unidades/caixa)"), False, ("guardarem", "storepref", "guardar")),
+    "handling": (N_("Acondicionamento (bin/estrutura/qualquer)"), False, ("acondicionamento", "handling", "acondicionar")),
     "unitization": (N_("Unitização do SKU (conforme a filial/nunca)"), False, ("unitizacaodosku", "unitizacao", "unitization")),
     "mixed_packs": (N_("Embalagens diferentes por bin (sim/não)"), False, ("embalagensdiferentesporbin", "embalagensdiferentes",
                                                                            "mixedpacks")),
@@ -78,6 +79,9 @@ PRODUCT_DECIMALS = ("height", "width", "length", "weight")
 INT_FIELDS = ("case_qty", "pallet_layer", "pallet_layers")
 PREF_WORDS = {"units": ("unidade", "unit", "solta", "un"), "cases": ("caixa", "case", "box", "caja"),
               "auto": ("auto", "automatico", "automático")}
+# acondicionamento: "exige bin", "só direto na estrutura", "qualquer"
+HANDLING_WORDS = {"bin": ("bin", "exige", "caixa plast"), "direct": ("estrutura", "direto", "sem bin", "structure", "direct"),
+                  "any": ("qualquer", "ambos", "any", "both", "tanto")}
 POLICY_DECIMALS = ("min_level", "max_level")  # política de estoque do produto na filial
 
 
@@ -165,6 +169,10 @@ def _parse_row(line: int, row: list[str], mapping: dict[str, Optional[int]], opt
     data["store_pref"] = next((k for k, ws in PREF_WORDS.items() if any(pref.startswith(w) for w in ws)), None) if pref else None
     if pref and data["store_pref"] is None:
         raise ValueError(_("Guardar em inválido: {raw} (use automático, unidades ou caixa)", raw=pref))
+    hd = get_cell(row, mapping.get("handling")).strip().casefold()
+    data["handling"] = next((k for k, ws in HANDLING_WORDS.items() if any(hd.startswith(w) for w in ws)), None) if hd else None
+    if hd and data["handling"] is None:
+        raise ValueError(_("Acondicionamento inválido: {raw} (use bin, estrutura ou qualquer)", raw=hd))
     un = get_cell(row, mapping.get("unitization")).strip().casefold()
     data["unitization"] = ("never" if un.startswith(("nunca", "never", "nao", "não", "no")) else "branch") if un else None
     mx = get_cell(row, mapping.get("mixed_packs")).strip().casefold()
@@ -294,6 +302,8 @@ def _process_chunk(
                 setattr(prod, f, p[f])
         if p.get("hazard_class"):
             prod.hazard_class = p["hazard_class"]
+        if p.get("handling"):
+            prod.handling = p["handling"]
         if p.get("case_model") and p["case_model"] not in pk_models:
             result.warn(p["line"], _("Modelo de embalagem {code} não cadastrado (ignorado).", code=p["case_model"]))
         if p.get("pallet_type") and p["pallet_type"] not in pk_pallets:

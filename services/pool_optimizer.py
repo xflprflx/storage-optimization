@@ -259,11 +259,12 @@ class PoolResult:
     focus: Optional[dict] = None  # foco nos SKUs filtrados: {"skus": n, "locked_bins": n, "free_bins": n}
     solver: Optional[dict] = None  # pesquisa operacional: status, tempo, valores por critério, comparação c/ heurística
     reshape: list = field(default_factory=list)  # bins pai fracionadas / compartimentos juntados (services/pool_family)
+    direct: list = field(default_factory=list)  # SKUs direto na estrutura (services/direct_store.DirectPlan)
     notes: list = field(default_factory=list)
 
     @property
     def shortage(self) -> bool:
-        return any(p.shortage for p in self.plans)
+        return any(p.shortage for p in self.plans) or any(dp.short for dp in self.direct)
 
     @property
     def freed_bins(self) -> int:

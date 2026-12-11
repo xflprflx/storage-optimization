@@ -774,6 +774,23 @@
       </div>
     </form>
 
+{% if POOL and direct %}
+<div class="card mb-3" id="direct">
+  <div class="card-header bg-white"><b><i class="bi bi-bookshelf"></i> {{ _("Direto na estrutura (sem bin)") }}</b>
+    <span class="text-muted small">{{ _("— o espaço do nível (frente útil × profundidade × vão) é o contêiner; cada SKU ocupa a faixa da frente de que precisa, num endereço do nível") }}</span></div>
+  <div class="table-responsive"><table class="table table-sm mb-0 small align-middle">
+    <thead><tr><th>SKU</th><th class="text-end">{{ _("Quantidade") }}</th><th>{{ _("Hoje") }}</th><th>{{ _("Plano") }}</th><th class="text-end">{{ _("Faixa da frente") }}</th><th>{{ _("Situação") }}</th></tr></thead>
+    <tbody>{% for dp in direct %}<tr>
+      <td class="mono">{{ dp.sku }}</td><td class="text-end">{{ dp.qty|dec }}</td>
+      <td>{% for l, q in dp.current.items() if q > 0 %}<div class="mono">{{ (locs.get(l) or [l])[0] }} <span class="text-muted">· {{ q|dec }}</span></div>{% else %}<span class="text-muted">—</span>{% endfor %}</td>
+      <td class="mono">{{ dp.dst_address or '—' }}</td>
+      <td class="text-end">{% if dp.width is not none %}{{ _h("{w} de {t} cm", w=(dp.width|dec), t=(dp.level_width|dec)) }}{% else %}—{% endif %}</td>
+      <td>{% if dp.status == 'short' %}<span class="badge text-bg-warning">{{ _("Sem espaço") }}</span> <span class="text-muted">{{ dp.note }}</span>
+          {% elif dp.status == 'move' %}<span class="badge text-bg-primary">{{ _("Mover") }}</span>{% else %}<span class="badge text-bg-light border">{{ _("Fica onde está") }}</span>{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endif %}
     {% if POOL and freed_addr and not unlimited %}
     <div class="card mb-3"><div class="card-body small">{{ _h("<b>{freed_addr} endereço(s) ficam vazios</b> (todas as bins livres): <span class=\"mono\">{v}</span>", freed_addr=(freed_addr|length), v=(freed_addr[:60]|join(', '))) }}{% if freed_addr|length > 60 %}…{% endif %}</div></div>
     {% endif %}

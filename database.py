@@ -180,6 +180,8 @@ def _add_missing_columns(conn) -> None:
     tables = insp.get_table_names()
     if "shelf_levels" in tables and "height_cm" not in {c["name"] for c in insp.get_columns("shelf_levels")}:
         conn.execute(text("ALTER TABLE shelf_levels ADD COLUMN height_cm BIGINT"))
+    if "shelf_levels" in tables and "direct" not in {c["name"] for c in insp.get_columns("shelf_levels")}:
+        conn.execute(text("ALTER TABLE shelf_levels ADD COLUMN direct BOOLEAN NOT NULL DEFAULT FALSE"))
     pcols = {c["name"] for c in insp.get_columns("products")} if "products" in tables else set()
     # min/max level ficavam no produto (versões anteriores; agora na política de estoque por filial): a coluna é
     # criada em bancos bem antigos só para a migração de políticas encontrar o formato esperado
@@ -242,7 +244,8 @@ def _add_missing_columns(conn) -> None:
     for col, ddl in (("store_pref", "VARCHAR(10) NOT NULL DEFAULT 'auto'"),
                      ("unitization", "VARCHAR(10) NOT NULL DEFAULT 'branch'"), ("mixed_packs", "BOOLEAN NOT NULL DEFAULT FALSE"),
                      ("temp_min", "BIGINT"), ("temp_max", "BIGINT"), ("rh_max", "BIGINT"),  # faixa exigida (cercas)
-                     ("light_protect", "BOOLEAN NOT NULL DEFAULT FALSE"), ("hazard_class", "VARCHAR(20) NOT NULL DEFAULT ''")):
+                     ("light_protect", "BOOLEAN NOT NULL DEFAULT FALSE"), ("hazard_class", "VARCHAR(20) NOT NULL DEFAULT ''"),
+                     ("handling", "VARCHAR(10) NOT NULL DEFAULT 'any'")):
         if "products" in tables and pc2 and col not in pc2:  # unitização do SKU
             conn.execute(text(f"ALTER TABLE products ADD COLUMN {col} {ddl}"))
     mcols = {c["name"] for c in insp.get_columns("packaging_models")} if "packaging_models" in tables else set()

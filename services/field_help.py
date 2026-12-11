@@ -95,6 +95,7 @@ R(PROUTES, "#ordFilter", "Filtrar pedidos", "Mostra na tabela só os pedidos cuj
 # =========================================================================== planta da filial (editor)
 PPLAN = r"/layout/plan"
 PPROD_PK = r"/products/(new|\d+/edit)"
+R(PPROD_PK, "handling", "Acondicionamento", "Em bin ou direto na estrutura: vai para bins; se já estiver num nível marcado como direto na estrutura, fica nesse tipo de nível. Exige bin: nunca fica solto na prateleira. Só direto na estrutura: vai para os níveis marcados como direto na estrutura (Capacidade dos níveis), um endereço por SKU, lado a lado no nível; o espaço é a frente útil × a profundidade da estrutura × o vão do nível, e o produto empilha até a altura do vão.", "bin:h")
 R(PPROD_PK, "store_pref", "Guardar nas bins de unidades ou caixas", "Automático: caixas inteiras + o resto solto. Sempre em unidades: abre a caixa. Sempre na caixa: o produto não vai para bin que só guarda unidades.", "bin:h")
 R(PPROD_PK, "unitization", "Unitização do SKU", "Conforme a filial: as embalagens valem onde a filial (e a rodada) ligam a unitização. Nunca: o SKU fica sempre em unidades soltas, mesmo nas filiais com unitização.", "bin:h")
 R(PPROD_PK, "mixed_packs", "Embalagens diferentes por bin", "Desmarcado: o SKU usa só a 1ª embalagem habilitada (onde ela não serve, fica em unidades). Marcado: onde ela não cabe, usa a próxima habilitada (ex.: caixa no picking, master no palete).", "bin:h")
@@ -514,6 +515,7 @@ R(PLEV, "r_bay", "Estante do nível reservado", "Estante que ganha um nível sem
 R(PLEV, "r_level", "Código do nível reservado", "Nível sem endereço próprio: só recebe bins de outros níveis da estante.", "rack:extra")
 R(PLEV, r"cap_\d+_\d+", "Cabem (bins do tipo)", "Quantas bins deste tipo cabem neste nível. Com estrutura, o número é calculado; digitar um menor cria um limite manual (em amarelo) e apagar volta ao calculado. Sem estrutura, vazio = sem capacidade para o tipo.", "rack:cap")
 R(PLEV, r"height_\d+", "Vão do nível (cm)", "Distância até o nível de cima. Nunca fica menor que a bin mais alta do nível.", "rack:vao")
+R(PLEV, r"direct_\d+", "Direto na estrutura", "Nível sem bins: os produtos ficam soltos na prateleira, um endereço do nível por SKU, lado a lado. Na otimização, o espaço do nível (frente útil × profundidade da estrutura × vão) faz o papel da bin: cada SKU ocupa a largura de que precisa e empilha até o vão. Recebe os produtos com acondicionamento \"Só direto na estrutura\" e mantém os \"Em bin ou direto\" que já estão nele.", "rack:vao")
 R(PLEV, r"notes_\d+", "Observação do nível", "Texto livre sobre o nível (ex.: reservado para itens pesados). Só para consulta.", "tag:notes")
 R(PLEV, "branch_id", "Filial", "Filial dos níveis mostrados.", "scope:branch")
 R(PLEV, "warehouse_id", "Armazém", "Armazém dos níveis mostrados.", "scope:wh")

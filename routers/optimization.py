@@ -1036,7 +1036,10 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                            focus_info=({k: sum((r.focus or {}).get(k, 0) for r in results)
                                         for k in ("skus", "locked_bins", "free_bins", "fixed_skus")}
                                        if any(r.focus for r in results) else None), types=types, notes=notes, freed_addr=freed_addr, shortage=shortage, tot=tot,
-                           n_applicable=0 if prm.unlimited else sum(1 for m in rows_all if m["status"] == "mover"),
+                           direct=[dp for r in results for dp in (r.direct or [])],
+                           n_applicable=0 if prm.unlimited else (sum(1 for m in rows_all if m["status"] == "mover")
+                                                                 + sum(1 for r in results for dp in (r.direct or [])
+                                                                       if dp.status == "move")),
                            can_apply=not prm.unlimited)
                 ctx["run_id"] = _save_run(db, request, "pool", filters, kpis, [
                     {"SKU": m["sku"], N_("Situação"): POOL_STATUS.get(m["status"], (m["status"], ""))[0],

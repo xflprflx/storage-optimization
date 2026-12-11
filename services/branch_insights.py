@@ -241,6 +241,9 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
         cf = conformity(db, branch_id, warehouse_id)
         out["climate"] = {"active": cf["climate"].active, "bad": len(cf["bad"]), "unv": len(cf["unv"]),
                           "no_range": len(cf["no_range"])}
+    from services.direct_store import handling_issues
+
+    out["handling"] = handling_issues(db, branch_id, warehouse_id)
     out["insights"] = _insights(out, br, warehouse_id)
     return out
 
@@ -339,6 +342,18 @@ def _insights(d: dict, br, warehouse_id) -> list[dict]:
                 _("{n} item(ns) exigem faixa de armazenagem, mas a planta não tem cercas de condição: desenhe as cercas "
                   "para verificar.", n=CL["unv"]), f"/conformity?{scope}" if CL["active"] else f"/layout/plan?{scope}",
                 _("Conformidade") if CL["active"] else _("Planta da filial"))
+    HD = d.get("handling") or {}
+    if HD.get("bin_on_direct"):
+        v = HD["bin_on_direct"]
+        add("danger", "bookshelf", _("{n} SKU(s) que exigem bin estão soltos num nível direto na estrutura: {v}. O Pool "
+                                     "leva para bins.", n=len(v), v=", ".join(v[:6]) + ("…" if len(v) > 6 else "")),
+            f"/optimization/pool?{scope}", _("Pool de bins"))
+    if HD.get("direct_off"):
+        v = HD["direct_off"]
+        add("warning", "bookshelf", _("{n} SKU(s) \"só direto na estrutura\" estão fora dos níveis diretos: {v}. "
+                                      "Marque níveis como diretos em Capacidade dos níveis e rode o Pool.",
+                                      n=len(v), v=", ".join(v[:6]) + ("…" if len(v) > 6 else "")),
+            f"/optimization/pool?{scope}", _("Pool de bins"))
     if L["idle"]:
         add("warning", "inbox", _("{n} endereço(s) sem saldo ainda têm {b} bin(s): espaço parado que o Pool pode "
                                   "reaproveitar.", n=L["idle"], b=L["idle_bins"]), f"/optimization/pool?{scope}",

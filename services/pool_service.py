@@ -169,6 +169,7 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
 
     notes.extend(pallet_notes([d.unit for grp in groups.values() for d in grp["demands"].values()], types.values()))
     results: list[PoolResult] = []
+    groups, direct = _split_direct(db, groups, prm, set(location_ids), notes)
     groups = _split_by_condition(db, groups)
     groups = _split_by_climate(db, groups, notes)
     for gk, grp in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0, kv[0][2:] if len(kv[0]) > 2 else ())):
@@ -187,7 +188,62 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
                        "free_bins": sum(1 for b in avail if not b.locked and not b.orig),
                        "fixed_skus": len(grp.get("fixed", {}))}
         results.append(r)
+    if direct:
+        if not results:
+            results.append(PoolResult([], [], [], set()))
+        results[0].direct = direct
     return results, locs, types, notes
+
+
+def _split_direct(db: Session, groups: dict, prm: PoolParams, scope: set, notes: list) -> tuple[dict, list]:
+    """Direto na estrutura (services/direct_store.py): os SKUs "só direto na estrutura" e os "bin ou direto" que já
+    estão num nível direto saem do pool de bins e são distribuídos nos níveis diretos do escopo (o vão do nível é o
+    contêiner). Bins que estejam num nível direto não entram no pool. Retorna (grupos, planos diretos)."""
+    from services.direct_store import blocked_widths, direct_levels, plan_direct, product_handling
+
+    pids = [d.product_id for g in groups.values() for d in g["demands"].values()]
+    hand = product_handling(db, pids) if pids else {}
+    plans = []
+    params = prm.as_params()
+    for gk, grp in groups.items():
+        levels, dn = direct_levels(db, gk[0], gk[1], scope)
+        for n_ in dn:
+            if n_ not in notes:
+                notes.append(n_)
+        dlocs = {lid for lv in levels for lid, _a in lv.locs}
+        if dlocs:
+            grp["bins"] = [b for b in grp["bins"] if b.location_id not in dlocs]
+        mine = [d for d in grp["demands"].values()
+                if hand.get(d.product_id) == "direct"
+                or (hand.get(d.product_id) == "any" and any(q > 0 and l in dlocs for l, q in d.current.items()))]
+        if not mine:
+            continue
+        out_ids = {d.product_id for d in mine}
+        grp["demands"] = {k: d for k, d in grp["demands"].items() if d.product_id not in out_ids}
+        allowed = _direct_allowed(db, gk, dlocs, mine)
+        blocked = blocked_widths(db, levels, {d.product_id for d in mine}, params)
+        plans += plan_direct(levels, mine, params, blocked, allowed)
+    return groups, plans
+
+
+def _direct_allowed(db: Session, gk: tuple, dlocs: set, demands: list):
+    """O endereço do nível direto serve ao SKU: a mesma condição de armazenagem (tipo de estrutura) e, com cercas na
+    planta, a faixa do endereço atende a exigida pelo produto."""
+    from services.climate import address_climate, fits, product_reqs
+    from services.structure_kinds import location_conditions, product_conditions
+
+    lc = location_conditions(db, list(dlocs)) if dlocs else {}
+    pc = product_conditions(db, [d.product_id for d in demands])
+    cl = address_climate(db, gk[0], gk[1], dlocs) if dlocs else None
+    reqs = product_reqs(db, [d.product_id for d in demands]) if cl is not None and cl.active else {}
+
+    def ok(d, lid) -> bool:
+        if lc.get(lid, "") != pc.get(d.product_id, ""):
+            return False
+        if cl is None or not cl.active:
+            return True
+        return fits(cl.key(lid), reqs.get(d.product_id))
+    return ok
 
 
 def _open_types(db: Session, types: dict, bins: list, unlimited: bool) -> tuple[dict, str]:
@@ -417,12 +473,14 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     if prm.unlimited:
         raise ValueError(_("Com bins como recurso infinito o plano é só um dimensionamento e não pode ser aplicado."))
     all_skus = {p.sku for r in results for p in r.plans}
+    dplans = [dp for r in results for dp in (r.direct or [])]  # direto na estrutura
+    sel = only_skus  # a seleção da tela (antes de "só os completos")
     left_out: dict = {}
     if complete_only:
         good, left_out = pool_blocked(results)
         if not left_out:
             only_skus = None  # nada com falta: é o plano inteiro
-        elif not good:
+        elif not good and not any(not dp.short for dp in dplans):
             raise ValueError(_("Nenhum SKU completo para aplicar: todos têm falta de bin ou dependem de um que tem ({why}).",
                                why=short_reasons(results, [s_ for s_, (k, _o) in left_out.items() if k == "short"])))
         else:
@@ -433,7 +491,16 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                     if s in all_skus}
         applied |= {p.sku for r in results for p in r.plans
                     if any(b.id in {c.id for op in (r.reshape or []) for c in op["created"]} for b, _n in p.allocations)}
-    if not applied:
+    d_apply = [dp for dp in dplans if sel is None or dp.sku in sel]
+    d_short = sorted(dp.sku for dp in d_apply if dp.short)
+    if d_short and not complete_only:
+        raise ValueError(_("O plano está incompleto — nada foi alterado. {n} SKU(s) sem espaço nos níveis direto na "
+                           "estrutura: {v}. Use \"Aplicar só os completos\" para aplicar o resto.", n=len(d_short),
+                           v=", ".join(d_short[:8]) + ("…" if len(d_short) > 8 else "")))
+    for s_ in d_short:
+        left_out[s_] = ("short", None)
+    d_apply = [dp for dp in d_apply if not dp.short]
+    if not applied and not d_apply:
         raise ValueError(_("Nenhum SKU selecionado."))
     short = sorted(p.sku for r in results for p in r.plans if p.sku in applied and p.shortage)
     if short and complete_only:  # só pela mudança de forma das bins (fracionar/juntar), que vale para o plano todo
@@ -448,6 +515,10 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     for r in results:  # produtos fora do foco: continuam nas bins de hoje
         for sku, pid in (r.fixed_pids or {}).items():
             pid_of.setdefault(sku, pid)
+    moved_direct = {dp.sku for dp in d_apply if dp.moves}
+    for dp in dplans:  # direto na estrutura: o que não sai do lugar continua registrado nas bins de hoje
+        if dp.sku not in moved_direct:
+            pid_of.setdefault(dp.sku, dp.product_id)
     reshaped = _reshape_bins(db, results)  # bins pai fracionadas / compartimentos juntados (LocationBin)
     changed, touched_locs, touched_prods = 0, set(), set()
     applied_entries: dict[int, list] = {}  # endereço -> [(tipo, nº, produto, qtd)] dos SKUs aplicados
@@ -505,6 +576,21 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                 else:
                     si.quantity = Decimal(str(round(q, 4)))
             touched_locs |= set(cur) | set(new)
+    for dp in d_apply:  # direto na estrutura: o saldo vai todo para o endereço do nível direto
+        if not dp.moves:
+            continue
+        dst = db.scalar(select(StockItem).where(StockItem.product_id == dp.product_id, StockItem.location_id == dp.dst))
+        add = Decimal(str(round(sum(q for _l, q in dp.moves), 4)))
+        if dst is None:
+            db.add(StockItem(product_id=dp.product_id, location_id=dp.dst, quantity=add))
+        else:
+            dst.quantity = (dst.quantity or 0) + add
+        for l, _q in dp.moves:
+            db.execute(delete(StockItem).where(StockItem.product_id == dp.product_id, StockItem.location_id == l))
+            affected.add(l)
+        touched_locs |= {dp.dst} | {l for l, _q in dp.moves}
+        touched_prods.add(dp.product_id)
+        changed += 1
     db.flush()
     refresh_occupancy(db, touched_locs)
     sync_default_locations(db, touched_prods)

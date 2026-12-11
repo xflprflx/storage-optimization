@@ -350,6 +350,9 @@ class ShelfLevel(TenantMixin, TimestampMixin, Base):
     # igual em toda a estrutura. Define a altura do nível no mapa e a altura máxima das bins nele.
     height_cm: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    # nível sem bins: os produtos ficam direto na estrutura, cada um num endereço do nível, lado a lado; o espaço
+    # (frente útil × profundidade × vão) é o contêiner (services/direct_store.py)
+    direct: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
 
     branch: Mapped[Branch] = relationship()
     warehouse: Mapped[Optional[Warehouse]] = relationship()
@@ -529,6 +532,9 @@ class Product(TenantMixin, TimestampMixin, Base):
     rh_max: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     light_protect: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
     hazard_class: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    # acondicionamento: "any" (bin ou direto na estrutura), "bin" (exige bin), "direct" (só direto na estrutura, num
+    # nível marcado "direto na estrutura": o vão do nível é o contêiner)
+    handling: Mapped[str] = mapped_column(String(10), nullable=False, default="any", server_default="any")
     height: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)

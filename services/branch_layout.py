@@ -881,11 +881,14 @@ def shelf_info(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict
     stl = stl.where(ShelfLevel.warehouse_id.is_(None) if warehouse_id is None else ShelfLevel.warehouse_id == warehouse_id)
     levels: dict[tuple, dict] = {}
     by_id: dict[int, str] = {}
+    direct: set = set()  # (corredor, estante, nível) dos níveis direto na estrutura (sem bin)
     for sl in db.scalars(stl):
         levels.setdefault((canon(sl.aisle or ""), canon(sl.bay or "")), {})[sl.level] = \
             float(sl.height_cm) if sl.height_cm else None
         by_id[sl.id] = sl.level
-    return {"levels": levels, "by_id": by_id}
+        if getattr(sl, "direct", False):
+            direct.add((canon(sl.aisle or ""), canon(sl.bay or ""), level_id(sl.level)))
+    return {"levels": levels, "by_id": by_id, "direct": direct}
 
 
 def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam: float = 0.0) -> dict:
@@ -1001,6 +1004,9 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                     - set(used_types), key=lambda t: types[t].code)
     used_types += shells
     tidx = {t: i for i, t in enumerate(used_types)}
+    DIRECT = -1  # "tipo" dos blocos de produto dos níveis direto na estrutura (sem bin)
+    tidx[DIRECT] = len(used_types)
+    n_direct = 0
     # zona de ouro da caminhada: as 20% estantes mais perto da referência
     ref = g.ref_node()
     walks = sorted(dist(ref, n) for n in g.nodes.values())
@@ -1154,6 +1160,24 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         for r, tid, q in loose:
             if first is not None:
                 put(first, r, tid, q, True)
+        # níveis direto na estrutura: o produto solto, um bloco por endereço na faixa da frente que ocupa
+        # (volume ÷ profundidade × vão), lado a lado depois das bins do nível
+        for r in sorted(rows_here, key=lambda r: (natural_key(r.level or ""), natural_key(r.position or ""))):
+            if r.is_generic or not r.level or bins_of.get(r.id) or not vol_of.get(r.id):
+                continue
+            n = lv["index"].get(level_id(r.level))
+            if n is None or (ckey[0], ckey[1], level_id(r.level)) not in sh["direct"]:
+                continue
+            x_ = lv_of[n]
+            lh = max(1.0, x_["h"] - 2.0)
+            lane = max(1.0, min(front - state[n][0], vol_of[r.id] * 1000.0 / (depth * lh))) if depth > 0 else 1.0
+            cur = state[n][0]
+            state[n][0] = cur + lane
+            bx, by, bwx, bdy = rect(cur, 0.0, lane, depth)
+            sku = sku_of.get(r.id, ("", ""))[0]
+            out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + 2.0, 1), round(bwx, 1), round(bdy, 1),
+                             round(lh, 1), tidx[DIRECT], None, mi, r.address, sku, x_["gold"], abc.get(sku, ""), wgold])
+            n_direct += 1
     g.back_addrs = back
     out_types = []
     shell_set = set(shells)
@@ -1165,6 +1189,9 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                           # medidas (cm) [largura, comprimento, altura]: interna (conteúdo) e externa (a bin por fora)
                           "dims": {"in": [_f3(types[t].width), _f3(types[t].length), _f3(types[t].height)],
                                    "out": [_f3(types[t].out_width), _f3(types[t].out_length), _f3(types[t].out_height)]}})
+    if n_direct:
+        out_types.append({"id": DIRECT, "code": _("Direto na estrutura"), "color": "#d9a441", "placed": n_direct,
+                          "fill": None, "direct": True})
     allf = [b[7] for b in out_bins if b[7] is not None]
     areas = []
     for c in g.corridors:
@@ -1188,7 +1215,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             "structs": list(structs.values()), "types": out_types, "modules": out_mods, "bins": out_bins,
             "pbins": out_pbins,
             "aisles": aisles, "skus": names, "ref": d["ref"],
-            "kpis": {"modules": len(out_mods), "bins": len(out_bins), "bin_fill": sum(allf) / len(allf) if allf else None,
+            "kpis": {"modules": len(out_mods), "bins": len(out_bins) - n_direct, "bin_fill": sum(allf) / len(allf) if allf else None,
                      "level_fill": None}}
 
 

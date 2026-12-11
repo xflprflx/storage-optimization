@@ -657,7 +657,7 @@ function legend(mode) {
   } else if (mode === 'sku') {
     el.innerHTML = '<b>SKU<\/b> <span class="text-muted">' + _t('uma cor por SKU · {keys} SKUs', {keys: Object.keys(data.skus).length}) + '<\/span>';
   } else {
-    el.innerHTML = _t('<b>Tipos de bin<\/b>{types}', {types: data.types.filter(t => !t.shell).map(t => '<div><span class="nk3d-sw" style="background:' + t.color + '"><\/span>' + _t('{esc} · {placed} bins · ocupação {fmt}%', {esc: esc(t.code), placed: t.placed, fmt: fmt(t.fill)}) + '<\/div>').join('')});
+    el.innerHTML = _t('<b>Tipos de bin<\/b>{types}', {types: data.types.filter(t => !t.shell).map(t => '<div><span class="nk3d-sw" style="background:' + t.color + '"><\/span>' + (t.direct ? _t('{esc} · {placed} endereço(s) sem bin', {esc: esc(t.code), placed: t.placed}) : _t('{esc} · {placed} bins · ocupação {fmt}%', {esc: esc(t.code), placed: t.placed, fmt: fmt(t.fill)})) + '<\/div>').join('')});
   }
 }
 
@@ -697,7 +697,7 @@ function select(i) {
   const b = data.bins[i], m = mods[b[8]], t = data.types[b[6]], s = structById[m.s];
   selBox.scale.set(M(b[3]), M(b[5]), M(b[4])); selBox.position.set(M(b[0] + b[3] / 2), M(b[2] + b[5] / 2), M(b[1] + b[4] / 2)); selBox.visible = true;
   const same = data.bins.filter(x => x[9] === b[9]).length;
-  info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>' + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
+  info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + (t?.direct ? '<i class="bi bi-bookshelf"><\/i> ' + _t('Direto na estrutura (sem bin) · faixa de {fmt} cm da frente', {fmt: fmt(m.fx ? b[3] : b[4])}) + '<\/div>' : _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>') + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
   info.style.display = 'block';
   info.querySelector('.btn-close').addEventListener('click', () => select(null));
 }

@@ -65,6 +65,12 @@ PRODUCT_FIELDS: dict[str, tuple[str, bool, tuple[str, ...]]] = {
     "unitization": (N_("Unitização do SKU (conforme a filial/nunca)"), False, ("unitizacaodosku", "unitizacao", "unitization")),
     "mixed_packs": (N_("Embalagens diferentes por bin (sim/não)"), False, ("embalagensdiferentesporbin", "embalagensdiferentes",
                                                                            "mixedpacks")),
+    # faixa exigida (conformidade com as cercas de condição da planta)
+    "temp_min": (N_("Temperatura mínima (°C)"), False, ("temperaturaminima", "tempmin", "temperaturamin", "tmin")),
+    "temp_max": (N_("Temperatura máxima (°C)"), False, ("temperaturamaxima", "tempmax", "temperaturamax", "tmax")),
+    "rh_max": (N_("Umidade máxima (%)"), False, ("umidademaxima", "umidademax", "rhmax", "umidade")),
+    "light_protect": (N_("Proteger da luz (sim/não)"), False, ("protegerdaluz", "protegidodaluz", "fotossensivel", "lightprotect")),
+    "hazard_class": (N_("Classe de risco"), False, ("classederisco", "classerisco", "risco", "hazardclass", "onu")),
 }
 DECIMAL_FIELDS = ("height", "width", "length", "weight", "min_level", "max_level", "case_height", "case_width",
                   "case_length", "case_weight")
@@ -163,6 +169,19 @@ def _parse_row(line: int, row: list[str], mapping: dict[str, Optional[int]], opt
     data["unitization"] = ("never" if un.startswith(("nunca", "never", "nao", "não", "no")) else "branch") if un else None
     mx = get_cell(row, mapping.get("mixed_packs")).strip().casefold()
     data["mixed_packs"] = (mx in {"s", "sim", "1", "x", "true", "yes", "y", "si", "oui", "ja", "是"}) if mx else None
+    for f in ("temp_min", "temp_max", "rh_max"):  # temperatura pode ser negativa
+        raw = get_cell(row, mapping.get(f))
+        try:
+            data[f] = parse_decimal(raw)
+        except ValueError:
+            raise ValueError(_("{v} inválido(a): {raw}", v=PRODUCT_FIELDS[f][0], raw=f"{raw!r}"))
+    if data["temp_min"] is not None and data["temp_max"] is not None and data["temp_min"] > data["temp_max"]:
+        raise ValueError(_("Temperatura: a máxima deve ser maior ou igual à mínima."))
+    if data["rh_max"] is not None and not (0 <= data["rh_max"] <= 100):
+        raise ValueError(_("Umidade máxima: de 0 a 100%."))
+    lp = get_cell(row, mapping.get("light_protect")).strip().casefold()
+    data["light_protect"] = (lp in {"s", "sim", "1", "x", "true", "yes", "y", "si", "oui", "ja", "是"}) if lp else None
+    data["hazard_class"] = get_cell(row, mapping.get("hazard_class")).strip().upper()[:20]
     return data
 
 
@@ -270,6 +289,11 @@ def _process_chunk(
             prod.unitization = p["unitization"]
         if p.get("mixed_packs") is not None:
             prod.mixed_packs = p["mixed_packs"]
+        for f in ("temp_min", "temp_max", "rh_max", "light_protect"):  # faixa exigida: só os campos preenchidos
+            if p.get(f) is not None:
+                setattr(prod, f, p[f])
+        if p.get("hazard_class"):
+            prod.hazard_class = p["hazard_class"]
         if p.get("case_model") and p["case_model"] not in pk_models:
             result.warn(p["line"], _("Modelo de embalagem {code} não cadastrado (ignorado).", code=p["case_model"]))
         if p.get("pallet_type") and p["pallet_type"] not in pk_pallets:

@@ -373,7 +373,22 @@ def plan_3d_json(branch_id: str = "", warehouse_id: str = "", db: Session = Depe
         notes.append(_("fora da planta: {v}{v2}", v=', '.join(g.unplaced[:6]), v2='…' if len(g.unplaced) > 6 else ''))
     if notes:
         data["note"] = " · ".join(notes)
+    _climate_3d(db, br.id, wid, data)
     return data
+
+
+def _climate_3d(db: Session, bid: int, wid, data: dict) -> None:
+    """Cercas de condição (volumes) e, por endereço, [estado, faixa, conformidade dos itens] para a cor "Condição"."""
+    from services.climate import address_climate, conformity
+
+    cl = address_climate(db, bid, wid)
+    if not cl.active:
+        return
+    bc = conformity(db, bid, wid, cl)["by_loc_conf"]
+    data["fences"] = [{"name": f.name, "x": f.x, "y": f.y, "w": f.w, "d": f.d, "z0": f.z_from, "z1": f.z_to,
+                       "text": f.rng.text()} for f in cl.fences]
+    data["clim"] = {cl.addr[lid]: [st, rng.text() if rng else "", bc.get(lid, "")]
+                    for lid, (st, rng, _n) in cl.by_loc.items() if lid in cl.addr}
 
 
 def branch_route_setup(db: Session, branch_id: int, wid: Optional[int]):

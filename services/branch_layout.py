@@ -55,7 +55,8 @@ DEFAULT_DEPTH = 60.0
 DEFAULT_PITCH = 50.0  # altura de cada nível quando a estante não tem estrutura (cm)
 # áreas só de exibição (não bloqueiam a caminhada), como no projeto de filial nova: setores, faixas reservadas, avenidas
 # e o contorno das zonas
-AREA_KINDS = {"sector": N_("Setor"), "reserved": N_("Faixa reservada"), "avenue": N_("Avenida"), "zone": N_("Zona")}
+AREA_KINDS = {"sector": N_("Setor"), "reserved": N_("Faixa reservada"), "avenue": N_("Avenida"), "zone": N_("Zona"),
+              "fence": N_("Cerca de condição")}  # cerca: faixa de temperatura etc. dos endereços dentro (services/climate)
 SIDES = {"odd": N_("ímpares"), "even": "pares", "all": "todas"}
 # equipamento que anda no corredor (a largura mínima de cada um fica nas Configurações)
 EQUIP_LABELS = {"foot": N_("A pé"), "cart": N_("Carrinho de separação"), "jack": N_("Transpaleteira"),
@@ -281,10 +282,15 @@ def clean(data: dict) -> dict:
     areas = []
     for a in data.get("areas") or []:
         if isinstance(a, dict):
-            areas.append({"kind": a.get("kind") if a.get("kind") in AREA_KINDS else "sector",
-                          "x": round(_num(a.get("x"), 0, 0, L), 1), "y": round(_num(a.get("y"), 0, 0, W), 1),
-                          "w": round(_num(a.get("w"), 300, 1, L), 1), "d": round(_num(a.get("d"), 300, 1, W), 1),
-                          "name": str(a.get("name") or _("Setor"))[:60]})
+            ar_ = {"kind": a.get("kind") if a.get("kind") in AREA_KINDS else "sector",
+                   "x": round(_num(a.get("x"), 0, 0, L), 1), "y": round(_num(a.get("y"), 0, 0, W), 1),
+                   "w": round(_num(a.get("w"), 300, 1, L), 1), "d": round(_num(a.get("d"), 300, 1, W), 1),
+                   "name": str(a.get("name") or _("Setor"))[:60]}
+            if ar_["kind"] == "fence":
+                from services.climate import clean_fence
+
+                ar_.update(clean_fence(a))
+            areas.append(ar_)
     ref = data.get("ref") or {}
     out_ref = {"x": round(_num(ref.get("x"), 100, 0, L), 1), "y": round(_num(ref.get("y"), W / 2, 0, W), 1),
                "label": str(ref.get("label") or _("expedição"))[:60]}
@@ -779,6 +785,13 @@ def areas_svg(areas: list, fs: float) -> list[str]:
                    f'stroke-width="{fs / 10:.1f}"' + (f' stroke-dasharray="{fs / 3:.0f} {fs / 5:.0f}"' if dash else "")
                    + f'><title>{_esc(a["name"])}</title></rect>')
         cx, cy = x + w / 2, y + d / 2
+        if a["kind"] == "fence":  # cerca de condição: nome e faixa no canto
+            from services.climate import fences_of
+
+            rng = fences_of({"areas": [a]})[0].rng.text()
+            out.append(f'<text x="{x + fs * 0.3:.0f}" y="{y + fs:.0f}" font-size="{fs * 0.65:.0f}" fill="#0b6f8a">'
+                       f'{_esc(a["name"])} · {_esc(rng)}</text>')
+            continue
         if a["kind"] == "zone":
             out.append(f'<text x="{x + fs * 0.3:.0f}" y="{y - fs * 0.25 if y > fs else y + fs:.0f}" font-size="{fs * 0.7:.0f}" '
                        f'fill="#4a6a94">{_esc(a["name"])}</text>')

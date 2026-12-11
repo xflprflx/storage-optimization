@@ -240,7 +240,9 @@ def _add_missing_columns(conn) -> None:
             conn.execute(text(f"ALTER TABLE structure_kinds ADD COLUMN {col} {ddl}"))
     pc2 = {c["name"] for c in insp.get_columns("products")} if "products" in tables else set()
     for col, ddl in (("store_pref", "VARCHAR(10) NOT NULL DEFAULT 'auto'"),
-                     ("unitization", "VARCHAR(10) NOT NULL DEFAULT 'branch'"), ("mixed_packs", "BOOLEAN NOT NULL DEFAULT FALSE")):
+                     ("unitization", "VARCHAR(10) NOT NULL DEFAULT 'branch'"), ("mixed_packs", "BOOLEAN NOT NULL DEFAULT FALSE"),
+                     ("temp_min", "BIGINT"), ("temp_max", "BIGINT"), ("rh_max", "BIGINT"),  # faixa exigida (cercas)
+                     ("light_protect", "BOOLEAN NOT NULL DEFAULT FALSE"), ("hazard_class", "VARCHAR(20) NOT NULL DEFAULT ''")):
         if "products" in tables and pc2 and col not in pc2:  # unitização do SKU
             conn.execute(text(f"ALTER TABLE products ADD COLUMN {col} {ddl}"))
     mcols = {c["name"] for c in insp.get_columns("packaging_models")} if "packaging_models" in tables else set()

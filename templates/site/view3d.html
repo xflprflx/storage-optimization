@@ -65,6 +65,7 @@
       <option value="golden">{{ _("Zonas de ouro (pega e caminhada)") }}</option>
       <option value="abc">{{ _("Curva ABC (saída)") }}</option>
       <option value="unit">{{ _("Unitização (unidades, caixas, palete fechado)") }}</option>
+      <option value="climate">{{ _("Condição (cercas e conformidade)") }}</option>
     </select></div>
   <div class="d-flex align-items-center gap-1"><span class="text-muted">{{ _("Corredor:") }}</span>
     <div class="dropdown">
@@ -292,6 +293,16 @@ function label(text, x, y, z, color = '#5b6770', size = LBL) {
   m.position.set(M(o.x + o.w / 2), 0.02, M(o.y + o.d / 2)); scene.add(m);
   outline(o.x, o.y, o.w, o.d, '#3b8c5a', true, 0.045);
   scene.add(label(nkU.text(`${o.name} · ${fmt(o.w * o.d / 10000)} m²`), M(o.x + o.w / 2), 0.6, M(o.y + o.d / 2), '#24613a'));
+});
+// cercas de condição da planta: volumes translúcidos, visíveis no modo de cor "Condição"
+const FENCES = new THREE.Group(); FENCES.visible = false; scene.add(FENCES);
+(data.fences || []).forEach(f => {
+  const z0 = f.z0 || 0, z1 = f.z1 != null ? f.z1 : Math.max(B.H || 0, z0 + 100), h = Math.max(1, z1 - z0);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(M(f.w), M(h), M(f.d)), new THREE.MeshBasicMaterial({ color: '#0dcaf0', transparent: true, opacity: 0.08, depthWrite: false }));
+  m.position.set(M(f.x + f.w / 2), M(z0 + h / 2), M(f.y + f.d / 2));
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: '#0b8fb0' }));
+  e.position.copy(m.position);
+  FENCES.add(m, e, label(`${f.name} · ${f.text}`, M(f.x + f.w / 2), M(z0 + h) + 0.3, M(f.y + f.d / 2), '#0b6e88'));
 });
 let refLabel = null;
 if (data.ref) {  // ponto de referência da separação (expedição): marcador
@@ -543,9 +554,18 @@ function binColor(b, mode) {
   if (mode === 'golden') return b[11] && b[13] ? col.set('#e0a800') : b[11] ? col.set('#f6d365') : b[13] ? col.set('#f39c4a') : col.set('#c3cbd1');
   if (mode === 'abc') return col.set({ A: '#d62728', B: '#ff9f1c', C: '#9fb3c0' }[b[12]] || '#d5dade');
   if (mode === 'unit') return col.set({ c: '#c8a165', p: '#e07b39' }[b[14]] || '#9fb3c0');
+  if (mode === 'climate') return col.set(climColor(data.clim?.[b[9]]));
   return col.set(data.types[b[6]]?.color || '#888');
 }
 
+const CLIM = { ok: '#9edcf0', good: '#2f9e44', bad: '#e03131', unv: '#f59f00', none: '#adb5bd', conflict: '#ae3ec9' };
+function climColor(c) {
+  if (!c) return CLIM.none;
+  if (c[2] === 'bad') return CLIM.bad;
+  if (c[0] === 'conflict') return CLIM.conflict;
+  if (c[2] === 'unv') return CLIM.unv;
+  return c[0] !== 'ok' ? CLIM.none : c[2] === 'ok' ? CLIM.good : CLIM.ok;
+}
 function rebuild() {
   const sel = aisleSel(), cut = +$('nkCut').value, mode = $('nkColor').value;
   aisleText();
@@ -604,6 +624,7 @@ function rebuild() {
   updateLooks(showMod, cut, mode, useLook);
   updateDivs(showMod, cut, useLook);
   DOORS.forEach(D => { D.g.visible = showMod(mods[D.mi]); });
+  FENCES.visible = mode === 'climate';
   legend(mode);
 }
 
@@ -628,6 +649,11 @@ function legend(mode) {
     el.innerHTML = '<b>' + _t('Unitização') + '<\/b>' + [['u', '#9fb3c0', _t('unidades soltas')], ['c', '#c8a165', _t('embalagens inteiras (caixas)')], ['p', '#e07b39', _t('palete fechado')]]
       .map(([c, cl, t]) => '<div><span class="nk3d-sw" style="background:' + cl + '"><\/span>' + _t('{t} · {n} bins', {t, n: n(c)}) + '<\/div>').join('')
       + (LOADS.length ? '<div class="text-muted">' + _t('{n} caixas desenhadas nos paletes', {n: LOADS.length}) + '<\/div>' : '');
+  } else if (mode === 'climate') {
+    const n = k => data.bins.filter(b => climColor(data.clim?.[b[9]]) === CLIM[k]).length;
+    el.innerHTML = '<b>' + _t('Condição de armazenagem') + '<\/b><div class="text-muted">' + _t('{n} cerca(s) desenhada(s) na planta', {n: (data.fences || []).length}) + '<\/div>'
+      + [['good', _t('itens conformes')], ['bad', _t('item fora da faixa')], ['unv', _t('não verificado')], ['ok', _t('com faixa, vazio')], ['none', _t('sem faixa')], ['conflict', _t('cercas em conflito')]]
+        .map(([k, t]) => '<div><span class="nk3d-sw" style="background:' + CLIM[k] + '"><\/span>' + _t('{t} · {bins} bins', {t, bins: n(k)}) + '<\/div>').join('');
   } else if (mode === 'sku') {
     el.innerHTML = '<b>SKU<\/b> <span class="text-muted">' + _t('uma cor por SKU · {keys} SKUs', {keys: Object.keys(data.skus).length}) + '<\/span>';
   } else {
@@ -843,7 +869,10 @@ $('nkFind').addEventListener('input', () => {
     }
   }, 250);
 });
-try { const c = localStorage.getItem('nk-3d-color'); if (c) $('nkColor').value = c; } catch (e) { /* sem armazenamento */ }
+if (!(data.fences || []).length) document.querySelector('#nkColor option[value=climate]')?.remove();
+try { const c = localStorage.getItem('nk-3d-color'); if (c && document.querySelector(`#nkColor option[value="${c}"]`)) $('nkColor').value = c; } catch (e) { /* sem armazenamento */ }
+{ const c = new URLSearchParams(location.search).get('color');  // link do relatório de conformidade
+  if (c && document.querySelector(`#nkColor option[value="${CSS.escape(c)}"]`)) $('nkColor').value = c; }
 $('nkColor').addEventListener('change', () => { try { localStorage.setItem('nk-3d-color', $('nkColor').value); } catch (e) { /* idem */ } });
 
 // ------------------------------------------------------------------ simulação de caminhada (um pedido percorrido em 3D)

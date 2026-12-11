@@ -2098,6 +2098,7 @@ SHAPE_STYLE = {  # tipo -> (preenchimento, contorno, tracejado)
     "reserved": ("#fff3cd", "#e0c068", ""), "avenue": ("#e3ecf7", "#b9cbe3", ""), "aisle": ("#eef2f4", "none", ""),
     "cross": ("#eef2f4", "none", ""), "lane": ("none", "#c9d1d6", "3 2"), "obstacle": ("#2b2f33", "#111111", ""),
     "zone": ("none", "#6f8fb8", "6 3"),
+    "fence": ("none", "#0b8fb0", "8 4"),  # cerca de condição (faixa de temperatura etc.: services/climate)
 }
 
 

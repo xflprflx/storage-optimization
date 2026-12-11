@@ -77,15 +77,16 @@
         <label class="form-label small mb-0">{{ _("Destacar (endereço ou SKU)") }}</label>
         <input class="form-control form-control-sm" type="search" id="highlight" placeholder="{{ _("Ex.: A-01 ou PRD-001") }}">
       </div>
-      <div class="col-12 col-md-3">
+      <div class="col-12 col-md-auto">
         <label class="form-label small mb-0">{{ _("Colorir por") }}</label>
-        <div class="btn-group btn-group-sm w-100" role="group">
+        <div class="btn-group btn-group-sm w-100 flex-nowrap text-nowrap" role="group">
           <input type="radio" class="btn-check" name="mode" id="mOcc" value="occ" checked><label class="btn btn-outline-secondary" for="mOcc">{{ _("Ocupação") }}</label>
           <input type="radio" class="btn-check" name="mode" id="mFill" value="fill"><label class="btn btn-outline-secondary" for="mFill">{{ _("% enchimento") }}</label>
           <input type="radio" class="btn-check" name="mode" id="mBin" value="bin"><label class="btn btn-outline-secondary" for="mBin">{{ _("Tipo de bin") }}</label>
+          <input type="radio" class="btn-check" name="mode" id="mClim" value="climate"><label class="btn btn-outline-secondary" for="mClim" title="{{ _("Faixa de armazenagem pelas cercas da planta e conformidade dos itens") }}">{{ _("Condição") }}</label>
         </div>
       </div>
-      <div class="col-12 col-md-2">
+      <div class="col-12 col-md">
         <label class="form-label small mb-0">{{ _h("Escala: <span id=\"zoomLabel\" class=\"mono\"></span>") }}</label>
         <div class="d-flex gap-1 align-items-center">
           <input type="range" class="form-range" id="zoom" min="0.3" max="8" step="0.1" value="2">
@@ -142,6 +143,8 @@
   // ---- Dimensões do desenho (px) ----
   const G = { MIN: 8, COMP: 1, POS: 6, BEAM: 5, HEAD: 4, BAY: 64, UP: 4, LEFT: 34, TOP: 10, FLOOR: 26, EXTRA: 10, RES_W: 60, RES_H: 30 };
   const COLORS = { free: '#d8f0dc', occ: '#f6c453', nodim: '#eef1f4', none: '#e9ecef', over: '#d6336c' };
+  // modo "Condição": faixa do endereço (cercas da planta) × conformidade dos itens guardados
+  const CLIM = { ok: '#cdeefa', bad: '#e03131', unv: '#f59f00', good: '#2f9e44', none: '#ced4da', conflict: '#ae3ec9' };
 
   let data = null, binTypes = {}, leafIndex = {}, leafIndexAll = {};
   const state = { mode: 'occ', zoom: 2, hl: '', sel: new Set(), curBay: '', edit: false };
@@ -239,6 +242,13 @@
   function fillColor(lf) {
     if (state.mode === 'occ') return lf.occupied ? COLORS.occ : COLORS.free;
     if (state.mode === 'fill') return lf.n_bins ? heat(lf.fill) : COLORS.none;
+    if (state.mode === 'climate') {
+      const c = lf.clim; if (!c) return COLORS.none;
+      if (c[2] === 'bad') return CLIM.bad;
+      if (c[0] === 'conflict') return CLIM.conflict;
+      if (c[0] !== 'ok') return c[2] === 'unv' ? CLIM.unv : CLIM.none;
+      return c[2] === 'unv' ? CLIM.unv : c[2] === 'ok' ? CLIM.good : CLIM.ok;
+    }
     if (!lf.bins.length) return COLORS.none;
     return (binTypes[lf.bins[0].type] || {}).color || COLORS.none;
   }
@@ -513,6 +523,13 @@
       h = '<span><span class="nk-legend-swatch" style="background:' + COLORS.occ + '"><\/span>' + _t('Ocupado') + '<\/span>\n           <span><span class="nk-legend-swatch" style="background:' + COLORS.free + '"><\/span>' + _t('Livre') + '<\/span>';
     } else if (state.mode === 'fill') {
       h = ([0, 25, 50, 75, 100].map(p => `<span><span class="nk-legend-swatch" style="background:${heat(p)}"></span>${p}%</span>`).join('')) + '<span><span class="nk-legend-swatch" style="background:' + COLORS.over + '"><\/span>&gt;100%<\/span>\n           <span><span class="nk-legend-swatch" style="background:' + COLORS.none + '"><\/span>' + _t('sem bin / sem dados') + '<\/span>';
+    } else if (state.mode === 'climate') {
+      const sw = (c, t, tt) => `<span${tt ? ` title="${esc(tt)}"` : ''}><span class="nk-legend-swatch" style="background:${c}"></span>${t}</span>`;
+      h = data && data.has_fences
+        ? sw(CLIM.ok, _t('com faixa, vazio')) + sw(CLIM.good, _t('itens conformes')) + sw(CLIM.bad, _t('item fora da faixa'))
+          + sw(CLIM.unv, _t('não verificado'), _t('Produto com exigência guardado em endereço sem faixa')) + sw(CLIM.none, _t('sem faixa'))
+          + sw(CLIM.conflict, _t('cercas em conflito'))
+        : '<span class="text-warning-emphasis">' + _t('Nenhuma cerca de condição desenhada na planta deste depósito.') + '<\/span>';
     } else {
       const used = new Set(); Object.values(leafIndex).forEach(l => l.bins.forEach(b => used.add(b.type)));
       h = ([...used].map(id => binTypes[id]).filter(Boolean).map(t => `<span title="${esc(t.name)}"><span class="nk-legend-swatch" style="background:${t.color}"></span>${esc(t.code)}</span>`).join('')) + '<span><span class="nk-legend-swatch" style="background:' + COLORS.none + '"><\/span>' + _t('sem bin') + '<\/span>';
@@ -546,7 +563,9 @@
     const items = lf.items.slice(0, 8).map(it => `<tr><td class="mono">${esc(it.sku)}</td><td class="text-end">${it.qty == null ? '<span class="text-muted">' + _t('padrão') + '<\/span>' : fmt(it.qty, 3)}</td></tr>`).join('');
     const markHead = lf.mark === 'new' ? '<div class="mb-1 p-1 rounded" style="background:#cfe2ff">' + _t('<b>Novo<\/b> — será criado pelo lote') + '<\/div>'
       : lf.mark ? `<div class="mb-1 p-1 rounded text-danger" style="background:#fbe3ea">${esc(lf.mark)}</div>` : '';
-    tip.innerHTML = markHead + extraHead + `<div class="d-flex justify-content-between gap-3"><b class="mono">${esc(lf.address)}</b>
+    const C = lf.clim, CL = { ok: _t('Com faixa'), none: _t('Sem faixa (fora das cercas)'), unplaced: _t('Estante fora da planta'), conflict: _t('Cercas em conflito') };
+    const climHead = C && data.has_fences ? `<div class="mb-1 p-1 rounded" style="background:${C[2] === 'bad' ? '#fbe3ea' : C[0] === 'ok' ? '#e3f6fc' : '#f1f3f5'}"><i class="bi bi-thermometer-half"></i> ${C[1] ? esc(C[1]) : CL[C[0]] || ''}${C[3] ? ` <span class="text-muted">(${esc(C[3])})</span>` : ''}${C[2] === 'bad' ? ' · <b class="text-danger">' + _t('item fora da faixa') + '<\/b>' : C[2] === 'unv' ? ' · <b class="text-warning-emphasis">' + _t('não verificado') + '<\/b>' : ''}</div>` : '';
+    tip.innerHTML = markHead + extraHead + climHead + `<div class="d-flex justify-content-between gap-3"><b class="mono">${esc(lf.address)}</b>
         <span class="badge ${lf.occupied ? 'text-bg-warning' : 'text-bg-light border'}">${lf.occupied ? _t('Ocupado') : _t('Livre')}</span></div>
       <div class="text-muted">${lf.dims ? _t('{w} × {h} cm (L×A) · prof. {d} cm', {w: fmt(lf.w,1), h: fmt(lf.h,1), d: fmt(lf.d,1)}) : _t('Sem dimensão (tamanho padrão no desenho)')}</div>
       <div class="mt-1">${bins}${extraList ? '<br>' + extraList : ''}</div>
@@ -977,6 +996,11 @@
   let ht; $('highlight').addEventListener('input', () => { clearTimeout(ht); ht = setTimeout(() => { state.hl = $('highlight').value.trim(); render(); }, 250); });
 
   try { const m = localStorage.getItem('nk-map-mode'); if (m) { state.mode = m; const el = document.querySelector(`input[name=mode][value="${m}"]`); if (el) el.checked = true; } } catch (e) {}
+  { // links do relatório de conformidade: ?color=climate e ?highlight=ENDEREÇO
+    const up = new URLSearchParams(location.search), m = up.get('color'), hl = up.get('highlight');
+    if (m) { const el = document.querySelector(`input[name=mode][value="${CSS.escape(m)}"]`); if (el) { el.checked = true; state.mode = m; } }
+    if (hl) { $('highlight').value = hl; state.hl = hl; }
+  }
   if ($('branch_id').value) { filterWarehouses(); const initAisle = {{ aisle|tojson }}; if (initAisle) $('aisle').innerHTML = `<option value="${esc(initAisle)}" selected>${esc(initAisle)}</option>`; load(); }
   else $('map').innerHTML = '<div class="alert alert-info">' + _t('Cadastre uma filial e endereços para ver o mapa.') + '<\/div>';
 })();

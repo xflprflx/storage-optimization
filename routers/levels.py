@@ -174,6 +174,12 @@ def save_capacities(form: FormData = Depends(form_data), db: Session = Depends(g
                 sl.height_cm = val
                 heights_bays.add((sl.branch_id, sl.warehouse_id, sl.aisle, sl.bay))
                 changed += 1
+        if name.startswith("direct_on_"):  # caixa "direto na estrutura" (desmarcada não vem no formulário)
+            sl = db.get(ShelfLevel, to_int(name[10:]))
+            on = form.get(f"direct_{name[10:]}") in ("1", "on", "true")
+            if sl and sl.direct != on:
+                sl.direct = on
+                changed += 1
         if name.startswith("notes_"):
             sl = db.get(ShelfLevel, to_int(name[6:]))
             if sl and sl.notes != str(raw).strip()[:200]:

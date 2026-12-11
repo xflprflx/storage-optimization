@@ -1,0 +1,170 @@
+"""Direto na estrutura: nível sem bins (ShelfLevel.direct) cujo espaço (frente × profundidade × vão) é o contêiner;
+produtos "só direto na estrutura" lado a lado, um endereço por SKU; pool, aplicar, recomposição e avisos."""
+from decimal import Decimal
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _drop_bin_types(db):
+    yield
+    from models import BinType, LocationBin
+
+    db.rollback()
+    for bt in db.query(BinType).filter(BinType.code.like("DS_-BX")).all():
+        db.query(LocationBin).filter_by(bin_type_id=bt.id).delete()
+        db.delete(bt)
+    db.commit()
+
+
+def _site(db, code: str):
+    """Estante S-01 (frente 100, prof. 50, 4 níveis de 45 cm): níveis 1, 3 e 4 com um endereço e 3 bins cada; nível 2
+    direto na estrutura com 3 endereços (posições 1 a 3) sem bin. Produtos 10 × 10 × 10 cm."""
+    from models import BinType, Branch, LocationBin, Product, ShelfLevel, StorageLocation, StructureType
+    from services.structure_service import apply_structure
+
+    br = Branch(code=code, name=code)
+    st = StructureType(code=f"{code}-E", name="E", kind="Prateleira", width=Decimal(100), depth=Decimal(50),
+                       height=Decimal(200), levels=4, level_height=Decimal(45))
+    bt = BinType(code=f"{code}-BX", name="bx", height=Decimal(20), width=Decimal(30), length=Decimal(40))
+    db.add_all([br, st, bt])
+    db.flush()
+    locs = {}
+    for lv, poss in (("1", ("1",)), ("2", ("1", "2", "3")), ("3", ("1",)), ("4", ("1",))):
+        for pos in poss:
+            loc = StorageLocation(branch_id=br.id, aisle="S", bay="01", level=lv, position=pos, compartment="",
+                                  address=f"{code}-S-01-{lv}-{pos}")
+            db.add(loc)
+            db.flush()
+            if lv != "2":
+                db.add(LocationBin(location_id=loc.id, bin_type_id=bt.id, quantity=3))
+            locs[(lv, pos)] = loc.id
+    db.flush()
+    apply_structure(db, [(br.id, None, "S", "01")], st, create_levels=True)
+    sl = db.query(ShelfLevel).filter_by(branch_id=br.id, level="2").one()
+    sl.direct = True
+    prods = {}
+    for k, hd in (("d1", "direct"), ("d2", "direct"), ("d3", "direct"), ("any", "any"), ("bin", "bin")):
+        p = Product(sku=f"{code}-{k}", name=k, height=Decimal(10), width=Decimal(10), length=Decimal(10),
+                    weight=Decimal("0.1"), handling=hd)
+        db.add(p)
+        prods[k] = p
+    db.commit()
+    return br, locs, prods
+
+
+def test_lane_width_uses_the_level_space(client, db):
+    from services.bin_optimizer import Params, ProductUnit
+    from services.direct_store import DLevel, lane_width
+
+    lv = DLevel(("b", None, "S", "01", "2"), 1, 100.0, 50.0, 45.0, [(1, "x")])
+    u = ProductUnit("X", 0, 10.0, 10.0, 10.0, 0.1)
+    prm = Params(fill_limit=1.0, use_geometry=True, rotation="upright", enforce_weight=True)
+    # 10 cm de frente = 1 coluna × 5 na profundidade × 4 no vão (45 cm) = 20 unidades
+    assert lane_width(u, 20, lv, prm) == 10.0 and lane_width(u, 21, lv, prm) == 20.0
+    assert lane_width(u, 200, lv, prm) == 100.0 and lane_width(u, 201, lv, prm) is None
+    tall = DLevel(lv.key, 1, 100.0, 50.0, 8.0, [(1, "x")])  # vão menor que o produto: não cabe
+    assert lane_width(u, 1, tall, prm) is None
+
+
+def test_pool_plans_direct_skus_side_by_side_and_applies(client, db):
+    from models import StockItem, StorageLocation
+    from services.pool_optimizer import PoolParams
+    from services.pool_service import _run_pool, apply_pool
+
+    br, locs, prods = _site(db, "DSP")
+    # hoje: os 3 "só direto" estão em bins do nível 1; o "bin ou direto" já está no nível direto
+    db.add_all([StockItem(location_id=locs[("1", "1")], product_id=prods["d1"].id, quantity=Decimal(40)),
+                StockItem(location_id=locs[("3", "1")], product_id=prods["d2"].id, quantity=Decimal(60)),
+                StockItem(location_id=locs[("4", "1")], product_id=prods["d3"].id, quantity=Decimal(100)),
+                StockItem(location_id=locs[("2", "3")], product_id=prods["any"].id, quantity=Decimal(10))])
+    db.commit()
+    ids = [i for i, in db.query(StorageLocation.id).filter_by(branch_id=br.id)]
+    prm = PoolParams(fill_limit=1.0)
+    results, _l, _t, _n = _run_pool(db, ids, prm)
+    dp = {p.sku: p for r in results for p in (r.direct or [])}
+    assert set(dp) == {"DSP-d1", "DSP-d2", "DSP-d3", "DSP-any"}  # o "bin ou direto" que já está ali fica no nível
+    assert not any(p.sku in dp for r in results for p in r.plans)  # e saem do pool de bins
+    assert dp["DSP-any"].status == "keep" and dp["DSP-any"].width == 10.0
+    placed = [p for p in dp.values() if not p.short]
+    assert sum(p.width for p in placed) <= 100.0 and len({p.dst for p in placed}) == len(placed)  # 1 endereço por SKU
+    # 3 endereços no nível: "any" fica no seu; d3 (100 un. = 50 cm) e d2 (60 un. = 30 cm) entram; d1 (40 = 20 cm) não
+    # cabe sem endereço livre
+    assert dp["DSP-d3"].width == 50.0 and dp["DSP-d2"].width == 30.0 and dp["DSP-d1"].short
+    assert "endereço livre" in dp["DSP-d1"].note
+    html = client.get(f"/optimization/pool?branch_id={br.id}&warehouse_id=none&run=1&fill_limit=100").text
+    assert "Direto na estrutura (sem bin)" in html and "DSP-d3" in html and "Sem espaço" in html
+    with pytest.raises(ValueError):
+        apply_pool(db, ids, prm, results=results)  # incompleto: nada muda
+    apply_pool(db, ids, prm, results=results, complete_only=True)
+    db.expire_all()
+    where = {(si.product_id, si.location_id) for si in db.query(StockItem).filter(StockItem.location_id.in_(ids))}
+    assert (prods["d3"].id, dp["DSP-d3"].dst) in where and (prods["d2"].id, dp["DSP-d2"].dst) in where
+    assert (prods["d1"].id, locs[("1", "1")]) in where  # o sem espaço ficou onde estava
+    assert db.get(StorageLocation, dp["DSP-d3"].dst).is_occupied
+
+
+def test_product_handling_form_import_and_level_flag(client, db, tmp_path):
+    from models import Product, ShelfLevel
+    from services.product_importer import PRODUCT_FIELDS, ImportOptions, import_products
+    from tests.test_structure_import import _map
+
+    r = client.post("/products/new", data={"sku": "DSF-1", "name": "Fardo", "handling": "direct"}, follow_redirects=False)
+    assert r.status_code == 303
+    p = db.query(Product).filter_by(sku="DSF-1").one()
+    assert p.handling == "direct" and 'value="direct" selected' in client.get(f"/products/{p.id}/edit").text
+    text = "SKU;Descricao;Acondicionamento\nDSF-2;A;exige bin\nDSF-3;B;direto na estrutura\nDSF-4;C;\n"
+    f = tmp_path / "p.csv"
+    f.write_text(text, encoding="utf-8")
+    res = import_products(db, f, _map(text.splitlines()[0], PRODUCT_FIELDS), ImportOptions())
+    assert not res.errors, res.errors
+    assert [db.query(Product).filter_by(sku=s).one().handling for s in ("DSF-2", "DSF-3", "DSF-4")] == ["bin", "direct", "any"]
+    br, _locs, _p = _site(db, "DSL")
+    sl = db.query(ShelfLevel).filter_by(branch_id=br.id, level="3").one()
+    page = client.get(f"/levels?branch_id={br.id}&warehouse_id=none").text
+    assert f'name="direct_{sl.id}"' in page
+    client.post("/levels/save", data={"f_branch_id": str(br.id), "f_warehouse_id": "none",
+                                      f"direct_on_{sl.id}": "1", f"direct_{sl.id}": "1"})
+    db.expire_all()
+    assert db.get(ShelfLevel, sl.id).direct
+    client.post("/levels/save", data={"f_branch_id": str(br.id), "f_warehouse_id": "none", f"direct_on_{sl.id}": "1"})
+    db.expire_all()
+    assert not db.get(ShelfLevel, sl.id).direct
+
+
+def test_recompose_keeps_the_gap_of_a_direct_level_with_stock(client, db):
+    from models import StockItem
+    from services.recompose import _Ctx, _bays, _respace
+
+    br, locs, prods = _site(db, "DSR")
+    (b,) = _bays(db, br.id, None)
+    assert b["direct"] == frozenset({1}) and b["hold"] == {}  # nível 2 direto, ainda vazio
+    db.add(StockItem(location_id=locs[("2", "1")], product_id=prods["d1"].id, quantity=Decimal(5)))
+    db.commit()
+    (b,) = _bays(db, br.id, None)
+    assert b["hold"] == {1: 45.0}
+    ctx = _Ctx(db)
+    vaos = _respace(ctx, b["st"], b["base"], b["content"], b["locked"], None, b["vaos"], b["hold"])
+    assert vaos is None or vaos[1] >= 45.0
+
+
+def test_handling_issues_and_insights(client, db):
+    from models import StockItem
+    from services import branch_insights
+    from services.direct_store import handling_issues
+
+    br, locs, prods = _site(db, "DSI")
+    db.add_all([StockItem(location_id=locs[("2", "1")], product_id=prods["bin"].id, quantity=Decimal(3)),
+                StockItem(location_id=locs[("1", "1")], product_id=prods["d1"].id, quantity=Decimal(3)),
+                StockItem(location_id=locs[("2", "2")], product_id=prods["d2"].id, quantity=Decimal(3))])
+    db.commit()
+    assert handling_issues(db, br.id, None) == {"bin_on_direct": ["DSI-bin"], "direct_off": ["DSI-d1"]}
+    txt = " ".join(i["text"] for i in branch_insights.build(db, br.id, None)["insights"])
+    assert "exigem bin" in txt and "DSI-d1" in txt
+    # mapa: o nível 2 é direto e o endereço com produto solto vira a faixa da frente que ele ocupa
+    import json
+
+    from services.layout_service import load_layout
+
+    txt = json.dumps(load_layout(db, br.id, None))
+    assert '"direct": true' in txt and '"lane": 1.3' in txt  # 3 un. × 1 L ÷ (50 × 45 cm) ≈ 1,3 cm de frente

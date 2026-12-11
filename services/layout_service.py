@@ -270,6 +270,7 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
         li = linfo(sl_key[sl.id])
         li["sl_id"], li["notes"] = sl.id, sl.notes
         li["height"] = float(sl.height_cm) if sl.height_cm is not None else None
+        li["direct"] = bool(getattr(sl, "direct", False))
     if sl_key:
         for lid, tid, mx in db.execute(select(LevelCapacity.shelf_level_id, LevelCapacity.bin_type_id,
                                               LevelCapacity.max_bins)
@@ -374,6 +375,16 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
             else:
                 cap_w_known = False
         has_dims = bool(bins) and known_w and width > 0 and height > 0
+        # Direto na estrutura (sem bin): a caixa é a faixa da frente que o produto ocupa — volume ÷ (prof. × vão)
+        lane = None
+        dkey = leaf.seg[:3] if len(leaf.seg) >= 3 and not leaf.generic else None
+        if dkey and not bins and (levels_info.get(dkey) or {}).get("direct"):
+            st_ = bay_st.get(dkey[:2])
+            lh = (levels_info[dkey].get("height") or (st_["level_h"] if st_ else None))
+            vol = sum((q or 0) * (uv or 0) for _s, _n, q, uv, _w in leaf.items)
+            if st_ and lh and st_["depth"] and vol > 0:
+                lane = min(st_["width"], vol * 1000.0 / (st_["depth"] * lh))
+                width, height, depth, has_dims = max(lane, 1.0), lh, st_["depth"], True
         if not has_dims:
             width, height, depth = DEFAULT_SIZE_CM
             if not extra:
@@ -422,7 +433,7 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
             "fill_w": None if fill_w is None else round(fill_w, 1),
             "fill_partial": not (vol_complete and w_complete),
             "cap_vol": round(cap_vol, 2), "used_vol": round(used_vol, 2), "mark": leaf.mark, "raw": list(leaf.raw),
-            "clim": clim.get(leaf.id),
+            "clim": clim.get(leaf.id), "lane": None if lane is None else round(lane, 1),
         }
 
     def level_json(key: tuple, reserved: bool) -> dict:
@@ -458,7 +469,7 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
                 "fraction": None if fraction is None else round(fraction, 4), "unknown": unknown,
                 "usable_w": max(widths) if widths else None, "usable_h": max(heights) if heights else None,
                 "height": li["height"] if li["height"] is not None else (st["level_h"] if st else None),
-                "tall": tall, "extra": li["extra"]}
+                "tall": tall, "extra": li["extra"], "direct": bool(li.get("direct"))}
 
     def to_json(node: dict, path: tuple = ()) -> dict:
         out = {"code": node["code"], "depth": node["depth"]}

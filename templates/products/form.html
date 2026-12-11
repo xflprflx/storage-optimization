@@ -63,6 +63,13 @@
             <option value="{{ v }}" {% if (data.get('store_pref') or 'auto') == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
           </select>
         </div>
+        <div class="col-md-4">
+          <label class="form-label" for="handling">{{ _("Acondicionamento") }}</label>
+          <select class="form-select" name="handling" id="handling">
+            {% for v, lbl in [('any', _('Em bin ou direto na estrutura')), ('bin', _('Exige bin')), ('direct', _('Só direto na estrutura (sem bin)'))] %}
+            <option value="{{ v }}" {% if (data.get('handling') or 'any') == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+          </select>
+        </div>
         <div class="col-md-3 d-flex align-items-end">
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" name="mixed_packs" value="1" id="mixed_packs" {% if data.get('mixed_packs') %}checked{% endif %}>

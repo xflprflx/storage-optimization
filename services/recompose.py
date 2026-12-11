@@ -126,11 +126,15 @@ def _cap(ctx: _Ctx, spec, n: int, tid: int) -> int:
     return level_capacity(ctx.spec.get(tid) or par[0], spec, ctx.prm, par, n)
 
 
-def _evaluate(ctx: _Ctx, st, vaos: list[float], base: float, content: list[dict], ref: Optional[int]) -> Optional[int]:
-    """Bins livres (do tipo de referência) da configuração; None se o que está guardado não cabe nela."""
+def _evaluate(ctx: _Ctx, st, vaos: list[float], base: float, content: list[dict], ref: Optional[int],
+              direct: frozenset = frozenset()) -> Optional[int]:
+    """Bins livres (do tipo de referência) da configuração; None se o que está guardado não cabe nela.
+    Os níveis `direct` (direto na estrutura) não guardam bins: não contam bins livres."""
     spec = _spec(st, vaos, base)
     free = 0
     for i in range(len(vaos)):
+        if i in direct:
+            continue
         used = content[i] if i < len(content) else {}
         frac = 0.0
         for tid, n in used.items():
@@ -148,8 +152,10 @@ def _evaluate(ctx: _Ctx, st, vaos: list[float], base: float, content: list[dict]
 
 
 def _respace(ctx: _Ctx, st, base: float, content: list[dict], locked: int, ref: Optional[int],
-             cur_vaos: list[float]) -> Optional[list[float]]:
-    """Níveis 1..locked com o menor vão que guarda o conteúdo; níveis novos no vão da bin de referência."""
+             cur_vaos: list[float], hold: Optional[dict] = None) -> Optional[list[float]]:
+    """Níveis 1..locked com o menor vão que guarda o conteúdo; níveis novos no vão da bin de referência.
+    `hold` {nível: vão}: níveis diretos com produto, que não podem ficar com vão menor que o atual."""
+    hold = hold or {}
     beam = ctx.beam(st, st.vaos(), _f(st.first_level_cm))
     pitch = ctx.pitch(st)
     ref_h = ctx.height(ref) if ref is not None else None
@@ -159,6 +165,8 @@ def _respace(ctx: _Ctx, st, base: float, content: list[dict], locked: int, ref: 
         hs = [ctx.height(t) for t, n in (content[i] if i < len(content) else {}).items() if n]
         hs = [h for h in hs if h]
         need = max(hs) + TOP_GAP if hs else (ref_need or (cur_vaos[i] if i < len(cur_vaos) else max(st.vaos())))
+        if i in hold:
+            need = hold[i]
         vaos.append(_step(need, beam, pitch))
     H = float(st.height)
     used = base + sum(v + beam for v in vaos)
@@ -179,11 +187,23 @@ def _respace(ctx: _Ctx, st, base: float, content: list[dict], locked: int, ref: 
 def _bays(db: Session, branch_id: int, wid: Optional[int]) -> list[dict]:
     """Estantes do escopo com estrutura: níveis (vão atual), conteúdo de cada nível e o que impede tirar o nível."""
     from models import BayStructure, StructureType
+    from services.direct_store import direct_levels
     from services.level_service import bay_levels, usage_for
 
     links = db.execute(select(BayStructure, StructureType).join(StructureType, StructureType.id == BayStructure.structure_type_id)
                        .where(BayStructure.branch_id == branch_id,
                               BayStructure.warehouse_id.is_(None) if wid is None else BayStructure.warehouse_id == wid)).all()
+    dlv, _n = direct_levels(db, branch_id, wid)
+    stocked = set()
+    if dlv:
+        from models import StockItem
+
+        lids = sorted({lid for lv in dlv for lid, _a in lv.locs})
+        for i in range(0, len(lids), 900):
+            stocked |= set(db.scalars(select(StockItem.location_id).where(StockItem.location_id.in_(lids[i:i + 900]),
+                                                                          StockItem.quantity > 0)))
+    dset = {lv.sl_id for lv in dlv}
+    dfull = {lv.sl_id for lv in dlv if any(lid in stocked for lid, _a in lv.locs)}
     out = []
     for link, st in links:
         levels = bay_levels(db, branch_id, wid, link.aisle, link.bay)
@@ -201,8 +221,10 @@ def _bays(db: Session, branch_id: int, wid: Optional[int]) -> list[dict]:
             content.append(c)
             if c or lv["has_locations"]:
                 locked = i + 1
+        direct = frozenset(i for i, lv in enumerate(levels) if lv["shelf_level_id"] in dset)
+        hold = {i: cur[i] for i, lv in enumerate(levels) if lv["shelf_level_id"] in dfull}
         out.append({"aisle": link.aisle, "bay": link.bay, "st": st, "base": base, "levels": levels, "vaos": cur,
-                    "content": content, "locked": locked})
+                    "content": content, "locked": max([locked] + [i + 1 for i in hold]), "direct": direct, "hold": hold})
     return out
 
 
@@ -284,9 +306,10 @@ def propose(db: Session, branch_id: int, wid: Optional[int], pieces: str = "exis
             for t, n in c.items():
                 cnt[t] += n
         ref = max((t for t in cnt if ctx.height(t)), key=lambda t: cnt[t], default=scope_ref)
-        cur_free = _evaluate(ctx, st, b["vaos"], b["base"], b["content"], ref)
+        dset_, hold = b.get("direct", frozenset()), b.get("hold", {})
+        cur_free = _evaluate(ctx, st, b["vaos"], b["base"], b["content"], ref, dset_)
         if cur_free is None:  # o que está guardado já não cabe (vão menor que a bin): mede assim mesmo, sem conteúdo
-            cur_free = _evaluate(ctx, st, b["vaos"], b["base"], [], ref) or 0
+            cur_free = _evaluate(ctx, st, b["vaos"], b["base"], [], ref, dset_) or 0
         keep = {"st": st, "vaos": b["vaos"], "base": b["base"], "gain": 0, "kind": "keep", **parts(st, len(b["vaos"]))}
         cands = [keep]
         seen = {(st.id, tuple(b["vaos"]))}
@@ -311,14 +334,18 @@ def propose(db: Session, branch_id: int, wid: Optional[int], pieces: str = "exis
                     continue
                 targets.append((t, _f(t.first_level_cm)))
         for t, base in targets:
-            opts = [_respace(ctx, t, base, b["content"], b["locked"], ref, b["vaos"])]
+            if hold and float(t.depth) < float(st.depth) - EPS:
+                continue  # nível direto com produto: a profundidade não pode diminuir
+            opts = [_respace(ctx, t, base, b["content"], b["locked"], ref, b["vaos"], hold)]
             if t.id != st.id:
                 opts.append(t.vaos() if len(t.vaos()) >= b["locked"] else None)
             for vaos in opts:
                 if not vaos or (t.id, tuple(vaos)) in seen:
                     continue
                 seen.add((t.id, tuple(vaos)))
-                free = _evaluate(ctx, t, vaos, base, b["content"], ref)
+                if any(i >= len(vaos) or vaos[i] < h - EPS for i, h in hold.items()):
+                    continue  # o vão de um nível direto com produto não pode diminuir
+                free = _evaluate(ctx, t, vaos, base, b["content"], ref, dset_)
                 if free is None or free - cur_free < min_gain:
                     continue
                 if (fen_have or fen_new) and clim_sig(geo, fen_new, t, vaos, base, b) != \

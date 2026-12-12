@@ -134,3 +134,26 @@ def test_kind_form_and_import_with_unit_modules(client, db, tmp_path):
     res = k["run"](db, p, _map(text.splitlines()[0], k["fields"]), MasterOptions())
     assert not res.errors
     assert db.query(StructureKind).filter_by(name="EQ Imp").one().unit_modules == 2
+
+
+def test_project_sheet_column_sets_unit_modules(db):
+    """Aba Estruturas da planilha do projeto: a coluna "Módulos por equipamento" vai para o tipo da estrutura."""
+    from models import StructureKind, StructureType
+    from services.site_import import _kind_extras, guess_columns
+
+    k = StructureKind(name="EQ Planilha", notes="")
+    db.add(k)
+    db.flush()
+    st = StructureType(code="EQ-PL", name="EQ-PL", kind=k.name, kind_id=k.id, width=Decimal(60), depth=Decimal(70),
+                       height=Decimal(200), levels=4, level_height=Decimal(30))
+    db.add(st)
+    db.flush()
+    headers = ["Código", "Nome", "Tipo", "Módulos por equipamento"]
+    cm = guess_columns("structures", headers)
+    assert cm.get("units") == 3
+    _kind_extras(db, st, ["EQ-PL", "EQ-PL", k.name, "3"], cm)
+    assert k.unit_modules == 3
+    _kind_extras(db, st, ["EQ-PL", "EQ-PL", k.name, "1"], cm)
+    assert k.unit_modules is None  # 1 = cada módulo é uma estrutura
+    _kind_extras(db, st, ["EQ-PL", "EQ-PL", k.name, ""], cm)
+    assert k.unit_modules is None  # vazio não muda

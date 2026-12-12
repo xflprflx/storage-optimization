@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination, delete_button, th, keep_params, filter_buttons %}
+{% from "_macros.html" import dup_button, pagination, delete_button, th, keep_params, filter_buttons %}
 {% block title %}{{ _("Motivos de estante travada") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -28,6 +28,7 @@
           <td class="text-end">{{ usage.get(r.id) or '' }}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="/lock-reasons/{{ r.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            {{ dup_button('/lock-reasons/new?copy=' ~ r.id) }}
             {{ delete_button('/lock-reasons/' ~ r.id ~ '/delete', '', _('Excluir o motivo ') ~ r.name ~ '?') }}
           </td>
         </tr>

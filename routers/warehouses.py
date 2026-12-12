@@ -79,7 +79,12 @@ def list_warehouses(request: Request, q: str = "", branch_id: str = "", sort: st
 
 
 @router.get("/new")
-def new_warehouse(request: Request, db: Session = Depends(get_db)):
+def new_warehouse(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    src = db.get(Warehouse, copy) if copy else None  # Duplicar: nome e filiais vêm junto; o código, não
+    if src is not None:
+        data = {"code": "", "name": src.name, "branch_ids": [b.id for b in src.branches]}
+        return render(request, "warehouses/form.html", warehouse=None, data=data, errors={},
+                      branches=_all_branches(db), copy_of=src.code)
     return render(request, "warehouses/form.html", warehouse=None, data={"branch_ids": []}, errors={},
                   branches=_all_branches(db))
 

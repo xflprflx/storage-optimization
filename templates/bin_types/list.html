@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons %}
+{% from "_macros.html" import dup_button, bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons %}
 {% block title %}{{ _("Tipos de Bin") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -44,6 +44,7 @@
           <td class="text-end">{{ u[1] }}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="/bin-types/{{ b.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            {{ dup_button('/bin-types/new?copy=' ~ b.id) }}
             {{ delete_button('/bin-types/' ~ b.id ~ '/delete', '', _('Excluir o tipo de bin ') ~ b.code ~ '?') }}
           </td>
         </tr>

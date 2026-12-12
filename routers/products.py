@@ -366,15 +366,30 @@ def product_places(db: Session, products) -> dict[int, list[dict]]:
     return out
 
 
-def _form(request: Request, db: Session, product, data, errors, status_code: int = 200):
+def _form(request: Request, db: Session, product, data, errors, status_code: int = 200, **extra):
     from models import Branch
 
     return render(request, "products/form.html", status_code=status_code, product=product, data=data, errors=errors,
-                  dim_fields=DIM_FIELDS, branches=list(db.scalars(select(Branch).order_by(Branch.code))))
+                  dim_fields=DIM_FIELDS, branches=list(db.scalars(select(Branch).order_by(Branch.code))), **extra)
+
+
+def _product_data(db: Session, prod: Product) -> dict:
+    """Dados do formulário do produto (editar e duplicar)."""
+    data = {k: getattr(prod, k) for k in ("sku", "name", "material_type", "storage_condition", "height", "width", "length",
+                                          "weight", "store_pref", "unitization", "mixed_packs", "handling", "temp_min",
+                                          "temp_max", "rh_max", "light_protect", "hazard_class")}
+    data["policies"] = _policy_form_rows(db, prod)
+    return data
 
 
 @router.get("/new")
-def new_product(request: Request, db: Session = Depends(get_db)):
+def new_product(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    src = db.get(Product, copy) if copy else None
+    if src is not None:  # Duplicar: o cadastro e a política por filial (sem o endereço padrão); o SKU, não
+        data = _product_data(db, src)
+        data["sku"] = ""
+        data["policies"] = [{**r, "location_id": None, "location_label": ""} for r in data["policies"]]
+        return _form(request, db, None, data, {}, copy_of=src.sku)
     return _form(request, db, None, {"policies": []}, {})
 
 
@@ -422,11 +437,7 @@ def edit_product(product_id: int, request: Request, db: Session = Depends(get_db
     prod = db.get(Product, product_id)
     if not prod:
         return redirect("/products", _("Produto não encontrado."), "danger")
-    data = {k: getattr(prod, k) for k in ("sku", "name", "material_type", "storage_condition", "height", "width", "length",
-                                          "weight", "store_pref", "unitization", "mixed_packs", "handling", "temp_min",
-                                          "temp_max", "rh_max", "light_protect", "hazard_class")}
-    data["policies"] = _policy_form_rows(db, prod)
-    return _form(request, db, prod, data, {})
+    return _form(request, db, prod, _product_data(db, prod), {})
 
 
 @router.post("/{product_id}/edit")

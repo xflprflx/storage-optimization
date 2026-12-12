@@ -112,12 +112,21 @@ def _save(db: Session, prod: Product, k: ProductPackaging, data: dict) -> list[s
     return notes + check(k, prod)
 
 
-def _form(request: Request, db: Session, prod: Product, k, data: dict, errors, status_code: int = 200):
+def _form(request: Request, db: Session, prod: Product, k, data: dict, errors, status_code: int = 200, **extra):
     inners = [x for x in prod.packagings if not k or x.id not in _descendants(prod, k.id)]
     return render(request, "product_packagings/form.html", status_code=status_code, product=prod, item=k, data=data,
                   errors=errors, inners=inners, pallet_types=_pallet_types(db),
                   branches=list(db.scalars(select(Branch).order_by(Branch.code))),
-                  models=list(db.scalars(select(PackagingModel).order_by(PackagingModel.code))))
+                  models=list(db.scalars(select(PackagingModel).order_by(PackagingModel.code))), **extra)
+
+
+def _packaging_data(k: ProductPackaging) -> dict:
+    """Dados do formulário da embalagem (editar e duplicar)."""
+    data = {key: getattr(k, key) for key in ("inner_id", "inner_qty", "model_id", "weight", "sort")}
+    data["branch_ids"] = sorted(k.branch_ids)
+    data["pallets"] = [{"idx": f"e{i}", "id": pp.id, "pallet_type_id": pp.pallet_type_id, "layer": pp.layer,
+                        "layers": pp.layers} for i, pp in enumerate(k.pallets)]
+    return data
 
 
 @router.get("")
@@ -137,10 +146,16 @@ def list_packagings(product_id: int, request: Request, db: Session = Depends(get
 
 
 @router.get("/new")
-def new_packaging(product_id: int, request: Request, db: Session = Depends(get_db)):
+def new_packaging(product_id: int, request: Request, copy: int = 0, db: Session = Depends(get_db)):
     prod = db.get(Product, product_id)
     if not prod:
         return redirect("/products", _("Produto não encontrado."), "danger")
+    src = db.get(ProductPackaging, copy) if copy else None
+    if src is not None and src.product_id == prod.id:  # Duplicar: modelo, filiais e paletes (como paletes novos)
+        data = _packaging_data(src)
+        data["sort"] = max((k.sort or 0 for k in prod.packagings), default=0) + 1
+        data["pallets"] = [{**r, "id": None} for r in data["pallets"]]
+        return _form(request, db, prod, None, data, {}, copy_of=src.name)
     # nova embalagem: já marcada nas filiais com a unitização ligada
     data = {"pallets": [], "sort": max((k.sort or 0 for k in prod.packagings), default=0) + 1,
             "branch_ids": [b.id for b in db.scalars(select(Branch).where(Branch.unitization != "off"))]}
@@ -169,11 +184,7 @@ def edit_packaging(product_id: int, kid: int, request: Request, db: Session = De
     k = db.get(ProductPackaging, kid)
     if not prod or not k or k.product_id != prod.id:
         return redirect(f"/products/{product_id}/packagings", _("Embalagem não encontrada."), "danger")
-    data = {key: getattr(k, key) for key in ("inner_id", "inner_qty", "model_id", "weight", "sort")}
-    data["branch_ids"] = sorted(k.branch_ids)
-    data["pallets"] = [{"idx": f"e{i}", "id": pp.id, "pallet_type_id": pp.pallet_type_id, "layer": pp.layer,
-                        "layers": pp.layers} for i, pp in enumerate(k.pallets)]
-    return _form(request, db, prod, k, data, {})
+    return _form(request, db, prod, k, _packaging_data(k), {})
 
 
 @router.post("/{kid}/edit")

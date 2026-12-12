@@ -179,11 +179,27 @@ def list_structures(request: Request, q: str = "", sort: str = "", dir: str = ""
     return render(request, "structures/list.html", page=paginate(db, stmt, page), q=q, sort=srt, usage=usage_counts(db))
 
 
+def _structure_data(db: Session, st: StructureType) -> dict:
+    """Dados do formulário do modelo (editar e duplicar)."""
+    data = {k: getattr(st, k) for k in ("code", "name", "kind", "kind_id", "notes", "levels", "level_heights")
+            + tuple(f[0] for f in NUM_FIELDS)}
+    from services.site_planner import level_bases
+    from services.structure_kinds import beam_of
+
+    data["level_z"] = [f"{z:g}" for z in level_bases(float(st.first_level_cm or 0), st.vaos(), beam_of(db, st))]
+    return data
+
+
 @router.get("/new")
-def new_structure(request: Request, db: Session = Depends(get_db)):
+def new_structure(request: Request, copy: int = 0, db: Session = Depends(get_db)):
     from services.structure_kinds import kinds
 
     ks = kinds(db)
+    src = db.get(StructureType, copy) if copy else None  # Duplicar: medidas, níveis e tipo vêm junto; o código, não
+    if src is not None:
+        data = _structure_data(db, src)
+        data["code"] = ""
+        return render(request, "structures/form.html", item=None, data=data, errors={}, kinds=ks, copy_of=src.code)
     first = next((k for k in ks if k.name == _("Estante")), ks[0] if ks else None)
     return render(request, "structures/form.html", item=None, data={"kind_id": first.id if first else None}, errors={},
                   kinds=ks)
@@ -207,12 +223,7 @@ def edit_structure(sid: int, request: Request, db: Session = Depends(get_db)):
     st = db.get(StructureType, sid)
     if not st:
         return redirect("/structures", _("Estrutura não encontrada."), "danger")
-    data = {k: getattr(st, k) for k in ("code", "name", "kind", "kind_id", "notes", "levels", "level_heights")
-            + tuple(f[0] for f in NUM_FIELDS)}
-    from services.site_planner import level_bases
-    from services.structure_kinds import beam_of
-
-    data["level_z"] = [f"{z:g}" for z in level_bases(float(st.first_level_cm or 0), st.vaos(), beam_of(db, st))]
+    data = _structure_data(db, st)
     return render(request, "structures/form.html", item=st, data=data, errors={}, kinds=_kinds(db),
                   affected=_affected(db, st.id))
 

@@ -272,6 +272,9 @@
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
   </div>
   {% endif %}
+  {% if copy_of %}
+  <div class="alert alert-info py-2" role="alert" id="copyOf"><i class="bi bi-copy"></i> {{ _h("<b>Cópia de {name}.</b> Confira os dados, ajuste o que identifica o cadastro e salve para criar o novo; o original não muda.", name=copy_of) }}</div>
+  {% endif %}
   {% block content %}{% endblock %}
 </main>
 </div>

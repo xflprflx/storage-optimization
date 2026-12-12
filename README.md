@@ -775,6 +775,14 @@ Obstáculos aparecem na planta e no 3D e **desviam o trajeto**. Remover a planta
   empresa é removido de vez, com as sessões. Você mesmo e o último administrador ativo da empresa nunca são excluídos
   (aparecem em vermelho na prévia, com o motivo). Para manter o histórico de acesso, prefira desativar.
 
+## 6.0.4.1 Duplicar cadastros
+
+O botão **Duplicar** (ícone de cópia, na lista e no formulário de edição) abre o formulário de **novo** já preenchido com os dados do original (`…/new?copy=<id>`). Um aviso no topo diz de qual cadastro é a cópia. Ao salvar, cria um registro novo com a validação normal; o original não muda.
+
+- O que identifica o cadastro fica **vazio** (código, SKU) ou ganha **"(cópia)"** no nome (motivos de estante travada, tipos de estrutura).
+- Vale para: Motivos de estante travada, Peças de estrutura, Tipos de estrutura (com a composição de peças e a aparência), Modelos de estrutura, Tipos de bin, Modelos de embalagem (com o conteúdo), Armazéns (com as filiais), Endereços (com as bins, no nível do endereço novo, sem saldo), Embalagens do produto (com os paletes) e Produtos (o cadastro e a política de cada filial, sem o endereço padrão; as embalagens do produto não são copiadas).
+- Ficam de fora: Usuários, Saldos e Filiais.
+
 ## 6.0.5 Configurações de endereço e níveis extras
 
 **Cadastros → Configurações** (`/settings`; também guarda os padrões da **Simulação de separação**: tempos, pedidos por trajeto do lote, espera para agrupar e vídeo/câmera da caminhada 3D):

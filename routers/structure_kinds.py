@@ -145,6 +145,10 @@ def _kind_validate(db: Session, form: FormData, kid: int | None):
     data["pitch_cm"] = f_dec(form, "pitch_cm", errors, _("Passo da furação"))
     data["beam_cm"] = f_dec(form, "beam_cm", errors, _("Espessura do nível"))
     data["column_cm"] = f_dec(form, "column_cm", errors, _("Largura da coluna"))
+    um = str(form.get("unit_modules") or "").strip()
+    data["unit_modules"] = int(um) if um.isdigit() and 2 <= int(um) <= 20 else None
+    if um and data["unit_modules"] is None and um != "1":
+        errors.add("unit_modules", _("Módulos por equipamento: um número inteiro de 2 a 20 (ou deixe vazio)."))
     for k, lbl in (("pitch_cm", _("Passo da furação")), ("beam_cm", _("Espessura do nível")),
                    ("column_cm", _("Largura da coluna"))):
         if data[k] is not None and data[k] <= 0 and not errors.get(k):
@@ -258,7 +262,7 @@ def edit_kind(kid: int, request: Request, db: Session = Depends(get_db)):
     k = db.get(StructureKind, kid)
     if not k:
         return redirect("/structure-kinds", _("Tipo de estrutura não encontrado."), "danger")
-    data = {key: getattr(k, key) for key in ("name", "floor", "shared_sides", "pitch_cm", "beam_cm", "column_cm", "notes", "look_model", "condition",
+    data = {key: getattr(k, key) for key in ("name", "floor", "shared_sides", "unit_modules", "pitch_cm", "beam_cm", "column_cm", "notes", "look_model", "condition",
                                               "door_type", "door_leaves", "door_hinge", "door_angle", "door_time_s")}
     data["composition"] = [(p.piece_id, p.qty, p.per, p.color) for p in k.pieces]
     data["look_code"] = code_text(k.appearance)

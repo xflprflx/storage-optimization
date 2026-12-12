@@ -28,6 +28,14 @@
           <label class="form-check-label" for="shared_sides">{{ _h("<b>Módulos vizinhos compartilham a lateral</b> (colunas / quadro de montantes)") }}</label></div>
         <div class="form-text">{{ _("Um módulo sozinho usa 2 laterais; o vizinho encostado, do mesmo tipo e profundidade, só mais 1 (N módulos seguidos = N + 1 laterais). Na composição, marque essas peças como \"por lateral\". A recomposição das estruturas e o rearranjo da planta contam as peças assim.") }}</div>
       </div>
+      <div class="col-md-3">
+        <label class="form-label" for="unit_modules">{{ _("Módulos por equipamento") }}</label>
+        <input class="form-control text-end {{ invalid(errors, 'unit_modules') }}" name="unit_modules" id="unit_modules" inputmode="numeric" value="{{ data.get('unit_modules') or '' }}" placeholder="—">
+        {{ field_error(errors, 'unit_modules') }}
+      </div>
+      <div class="col-md-9 d-flex align-items-end">
+        <div class="form-text mb-2">{{ _h("Para equipamentos com várias portas ou seções (ex.: freezer de 3 portas = 3), em que cada seção é uma estante. No 3D, os módulos vizinhos deste tipo formam um equipamento a cada N, com uma lateral só entre as seções; as peças do código marcadas com <code>\"each_unit\": true</code> (base, tampo, pés, painel) são desenhadas uma vez sobre o equipamento inteiro. Os módulos podem ter larguras diferentes. Vazio = cada módulo é uma estrutura. Só muda o desenho.") }}</div>
+      </div>
     </div>
     <div class="row g-3 mt-1">
       <div class="col-md-5">

@@ -30,17 +30,18 @@ def door_of(kind) -> Optional[dict]:
 
 
 def frame(x: float, y: float, w: float, d: float, fx: bool, ff: bool) -> tuple:
-    """(origem = canto esquerdo da frente, eixo ao longo da frente, eixo para dentro do módulo, frente, profundidade):
-    o lado do corredor é o oposto do eixo para dentro."""
+    """(origem = canto esquerdo da frente para quem olha do corredor, eixo ao longo da frente (da esquerda para a
+    direita), eixo para dentro do módulo, frente, profundidade): o lado do corredor é o oposto do eixo para dentro.
+    Na planta, Y cresce para baixo: quem está no corredor em Y menor e olha para o módulo (+Y) tem a esquerda em X maior."""
     if fx:
         W, D = w, d
         if not ff:
-            return (x, y), (1.0, 0.0), (0.0, 1.0), W, D
-        return (x + w, y + d), (-1.0, 0.0), (0.0, -1.0), W, D
+            return (x + w, y), (-1.0, 0.0), (0.0, 1.0), W, D
+        return (x, y + d), (1.0, 0.0), (0.0, -1.0), W, D
     W, D = d, w
     if not ff:
-        return (x, y + d), (0.0, -1.0), (1.0, 0.0), W, D
-    return (x + w, y), (0.0, 1.0), (-1.0, 0.0), W, D
+        return (x, y), (0.0, 1.0), (1.0, 0.0), W, D
+    return (x + w, y + d), (0.0, -1.0), (-1.0, 0.0), W, D
 
 
 def leaves(door: dict, W: float) -> list[tuple[float, int, float]]:

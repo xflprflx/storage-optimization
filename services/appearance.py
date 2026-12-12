@@ -347,6 +347,8 @@ def normalize(obj, structure: bool = False, clamp: bool = False) -> tuple[Option
                 part["t"] = 1
             if lvl:
                 part["l"] = 1
+            elif structure and p.get("each_unit"):
+                part["u"] = 1  # peça do equipamento inteiro (tipo com módulos por equipamento): uma vez sobre o conjunto
             pc = str(p.get("piece") or "").strip().upper()[:30]
             if pc:
                 part["pc"] = pc  # peça da estrutura (código da composição; "@FRAME"/"@LEVEL" nos modelos da biblioteca)
@@ -714,7 +716,7 @@ def side_band(look: Optional[dict]) -> tuple[float, float]:
         return 0.0, 0.0
     left = right = 0.0
     for p in look.get("parts") or []:
-        if p.get("l"):
+        if p.get("l") or p.get("u"):
             continue
         x, w, h = float(p.get("x", 0)), float(p.get("w", 0)), float(p.get("h", 0))
         if not (h >= 0.5 or x <= 0.02 or x + w >= 0.98):
@@ -735,7 +737,7 @@ def _post(m: dict, st: Optional[dict], side: str) -> float:
         return SIMPLE_POST
     front = float(m["w"] if m.get("fx") else m["d"])
     left, right = side_band(look)
-    lo_is_left = bool(m.get("fx")) != bool(m.get("ff"))  # com a frente virada, a esquerda do modelo fica no fim
+    lo_is_left = bool(m.get("fx")) == bool(m.get("ff"))  # como planSide (view3d.html) e o place do 3D
     return round((left if (side == "lo") == lo_is_left else right) * front, 1)
 
 
@@ -746,19 +748,47 @@ def share_sides(db, data: dict) -> None:
     outro marca o lado em "share" e não desenha), ou as duas. A fileira cresce para os dois lados por igual ou, se um
     lado estiver encostado em outro módulo, obstáculo ou parede, para o lado que tem espaço (sem espaço, o vão encolhe
     até caber); as bins e as caixas andam com o módulo. "shared" = os lados compartilhados; "gap" = {lado: cm} do espaço da coluna compartilhada
-    ("lo"/"hi" = começo/fim da frente na planta)."""
+    ("lo"/"hi" = começo/fim da frente na planta).
+
+    Equipamentos (tipo com "módulos por equipamento" = N, ex.: freezer de 3 portas): os módulos vizinhos do tipo, na
+    mesma profundidade, formam um equipamento a cada N, na ordem da fileira; o que sobra no fim forma um equipamento
+    menor. Dentro do equipamento a lateral é sempre compartilhada; entre dois equipamentos, nunca (cada um tem as suas).
+    data["units"] = [[índices dos módulos], ...] e o módulo ganha "u" = índice do equipamento: o 3D desenha as peças
+    "each_unit" uma vez sobre o equipamento, com as larguras reais de cada módulo."""
     from collections import defaultdict
 
     from models import StructureKind, StructureType
 
     structs = {s.get("id"): s for s in data.get("structs") or []}
     kind_of: dict = {}
+    unit_of: dict = {}  # estrutura -> (tipo, módulos por equipamento)
     for s in data.get("structs") or []:
         st = db.get(StructureType, s.get("id")) if s.get("id") else None
         k = db.get(StructureKind, st.kind_id) if st is not None and st.kind_id else None
         if k is not None and k.shared_sides and not s.get("floor"):
             kind_of[s["id"]] = k.id
+        if k is not None and (k.unit_modules or 0) >= 2 and not s.get("floor"):
+            unit_of[s["id"]] = (k.id, int(k.unit_modules))
     mods = data.get("modules") or []
+    units: list[list[int]] = []
+    joined: set[tuple[int, int]] = set()  # vizinhos (a, b) do mesmo equipamento
+
+    def dep(m: dict) -> float:  # profundidade da estrutura
+        return float((structs.get(m["s"]) or {}).get("d") or 0)
+
+    def close(run: list[int]) -> None:
+        """Sequência de vizinhos do mesmo tipo -> equipamentos de N, na ordem dos códigos das estantes (R.01, R.02,
+        R.03 juntos, seja qual for o sentido da numeração na planta); o que sobra fica no último."""
+        if not run:
+            return
+        n = unit_of[mods[run[0]]["s"]][1]
+        seq = run[::-1] if str(mods[run[0]].get("code") or "") > str(mods[run[-1]].get("code") or "") else run
+        for c in range(0, len(seq), n):
+            unit = sorted(seq[c:c + n], key=run.index)
+            for i in unit:
+                mods[i]["u"] = len(units)
+            joined.update(zip(unit, unit[1:]))
+            units.append(unit)
     lines: dict[tuple, list[int]] = defaultdict(list)
     for i, m in enumerate(mods):
         st = structs.get(m.get("s"))
@@ -768,15 +798,28 @@ def share_sides(db, data: dict) -> None:
     shift: dict[int, float] = {}
     for (fx, _c, _d), idx in lines.items():
         idx.sort(key=lambda i: mods[i]["x"] if fx else mods[i]["y"])
+        run = [idx[0]] if mods[idx[0]].get("s") in unit_of else []
+        for a, b in zip(idx, idx[1:]):  # equipamentos: as sequências de vizinhos do mesmo tipo, antes das colunas
+            ma, mb = mods[a], mods[b]
+            ua, ub = unit_of.get(ma["s"]), unit_of.get(mb["s"])
+            have = (mb["x"] if fx else mb["y"]) - ((ma["x"] + ma["w"]) if fx else (ma["y"] + ma["d"]))
+            pa, pb = _post(ma, structs.get(ma["s"]), "hi"), _post(mb, structs.get(mb["s"]), "lo")
+            if run and ua and ub and ua[0] == ub[0] and abs(dep(ma) - dep(mb)) < 1.0 and -1.0 <= have <= pa + pb + 1.0:
+                run.append(b)
+            else:
+                close(run)
+                run = [b] if ub else []
+        close(run)
         chain, off = [idx[0]], {idx[0]: 0.0}
         for a, b in zip(idx, idx[1:]):
             ma, mb = mods[a], mods[b]
             end = (ma["x"] + ma["w"]) if fx else (ma["y"] + ma["d"])
             have = (mb["x"] if fx else mb["y"]) - end  # o que a planta já deixou entre as frentes (as colunas)
-            dep = lambda m: float((structs.get(m["s"]) or {}).get("d") or 0)  # noqa: E731  (a da estrutura)
             same = kind_of.get(ma["s"]) is not None and kind_of.get(ma["s"]) == kind_of.get(mb["s"]) \
                 and abs(dep(ma) - dep(mb)) < 1.0  # como structure_kinds.column_of
             pa, pb = _post(ma, structs.get(ma["s"]), "hi"), _post(mb, structs.get(mb["s"]), "lo")
+            if ma["s"] in unit_of or mb["s"] in unit_of:  # equipamentos: a lateral é compartilhada só dentro de um
+                same = (a, b) in joined
             if same:
                 drop, side = (a, "hi") if float(mb.get("h") or 0) > float(ma.get("h") or 0) + 1e-6 else (b, "lo")
                 need = pa if drop == b else pb  # a coluna de quem a desenha
@@ -795,6 +838,8 @@ def share_sides(db, data: dict) -> None:
             off[b] = off[a] + extra
             chain.append(b)
         _spread(chain, off, shift, mods, structs, data)
+    if units:
+        data["units"] = units
     if not shift:
         return
     moved = {}
@@ -870,6 +915,8 @@ def usable_insets(look: Optional[dict], front: float, height: float) -> tuple[fl
     floor = 0.0
     for p in look.get("parts") or []:
         x, w, y, h = float(p.get("x", 0)), float(p.get("w", 0)), float(p.get("y", 0)), float(p.get("h", 0))
+        if p.get("u"):
+            continue  # peça do equipamento inteiro: não é montante deste módulo
         if p.get("l"):
             if y <= 1e-6:  # longarina, prateleira, braço: as bins apoiam no topo
                 floor = max(floor, (y + h) * height)
@@ -979,6 +1026,13 @@ def prompt(kind: str) -> str:
         base += _("- Tudo o que se repete por nível (prateleiras, divisórias de nichos, fundos) usa \"each_level\": true, "
                   "com a altura da peça até o vão do nível: o software põe cada nível na altura cadastrada. Não desenhe "
                   "os níveis um por um.\n")
+        # trecho só para tipos com "módulos por equipamento" (o navegador tira os marcadores ou o trecho inteiro)
+        base += "[[units]]" + _(
+            "- O equipamento da foto tem {units} portas ou seções lado a lado, e cada seção é um módulo do software. "
+            "Descreva só UMA seção na caixa acima (laterais, porta, prateleiras, divisória): o software repete a seção "
+            "nos {units} módulos, cada um com a largura cadastrada. As peças do equipamento inteiro (base, tampo, pés, "
+            "painel de controle, grelhas de ventilação) levam \"each_unit\": true e são desenhadas uma vez só; nelas, "
+            "x e w são frações da largura do equipamento inteiro (as {units} seções juntas).\n") + "[[/units]]"
     base += _("- Em cada peça, use exatamente as chaves x, y, z, w, h e d (não use position, size, center nem "
               "coordenadas a partir do centro).\n")
     base += _("- Use no máximo 50 peças, contando as repetições. Reproduza a forma e as cores reais; ignore etiquetas, "

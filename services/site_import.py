@@ -82,6 +82,14 @@ def _kind_extras(db, st, row, cm) -> None:
     sh = normalize_header(_cell(row, cm.get("shared")))
     if sh:  # módulos vizinhos compartilham a lateral (colunas / quadro de montantes)
         k.shared_sides = sh in {"sim", "s", "1", "x", "true", "yes", "y", "si", "oui", "ja"}
+    un = _cell(row, cm.get("units")).strip()
+    if un:  # módulos por equipamento (freezer de 3 portas = 3; 1 = cada módulo é uma estrutura)
+        try:
+            n = int(float(un.replace(",", ".")))
+        except ValueError:
+            n = None
+        if n is not None and 1 <= n <= 20:
+            k.unit_modules = n if n >= 2 else None
     tm = _cell(row, cm.get("door_time")).replace(",", ".").strip()
     if tm:
         try:
@@ -194,6 +202,7 @@ STRUCT_COLS = {
     "door_time": ["tempodaporta", "tempodaportas", "tempoporta", "tempodaportasegundos"],
     "shared": ["vizinhoscompartilhamalateral", "vizinhoscompartilhamalateralsimnao", "compartilhaalateral",
                "lateralcompartilhada", "sharedsides"],
+    "units": ["modulosporequipamento", "modulosequipamento", "unitmodules"],
 }
 BIN_COLS = {
     "code": ["codigo", "cod", "code"],
@@ -324,7 +333,8 @@ FIELD_LABELS = {
                    "first_level": N_("Altura do 1º nível (cm)"), "level_heights": N_("Vãos por nível (cm, ex.: 45; 40; 35)"),
                    "condition": N_("Condição de armazenagem"), "door": N_("Porta (sem, de giro, de correr)"),
                    "door_leaves": N_("Folhas da porta"), "door_angle": N_("Abertura da porta (°)"),
-                   "door_time": N_("Tempo da porta (s)"), "shared": N_("Vizinhos compartilham a lateral (sim/não)")},
+                   "door_time": N_("Tempo da porta (s)"), "shared": N_("Vizinhos compartilham a lateral (sim/não)"),
+                   "units": N_("Módulos por equipamento")},
     "bins": {"code": N_("Código"), "name": N_("Nome"), "height": N_("Altura (cm)"), "width": N_("Largura (cm)"),
              "length": N_("Comprimento (cm)"), "max_weight": N_("Peso máx. (kg)"), "max_volume": "Volume (L)",
              "cost": N_("Custo por bin (R$)"), "open_top": N_("Aberta em cima (sim/não)"),

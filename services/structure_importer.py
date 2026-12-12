@@ -126,6 +126,7 @@ KIND_FIELDS = {
     "floor": (N_("Paletes no piso (sim/não)"), False, ("paletesnopiso", "nopiso", "blocado", "floor")),
     "shared_sides": (N_("Vizinhos compartilham a lateral (sim/não)"), False,
                      ("vizinhoscompartilhamalateral", "compartilhaalateral", "lateralcompartilhada", "sharedsides")),
+    "unit_modules": (N_("Módulos por equipamento"), False, ("modulosporequipamento", "modulosequipamento", "unitmodules")),
     "pitch_cm": (N_("Passo da furação (cm)"), False, ("passodafuracao", "passodafuraçao", "passo", "furacao", "pitch")),
     "beam_cm": (N_("Espessura do nível (cm)"), False, ("espessuradonivel", "espessura", "beam")),
     "column_cm": (N_("Largura da coluna (cm)"), False, ("larguradacoluna", "coluna", "montante", "column")),
@@ -188,6 +189,11 @@ def import_kinds(db: Session, path: Path, mapping: dict, opts: MasterOptions) ->
         sh = _yes(row, mapping, "shared_sides")
         if sh is not None:
             vals["shared_sides"] = sh
+        um = _int(row, mapping, "unit_modules", labels["unit_modules"])
+        if um is not None:
+            if not 1 <= um <= 20:
+                raise ValueError(_("Módulos por equipamento: um número inteiro de 2 a 20 (ou deixe vazio)."))
+            vals["unit_modules"] = um if um >= 2 else None
         for k in ("pitch_cm", "beam_cm", "column_cm"):
             v = _dec(row, mapping, k, labels[k], allow_zero=False)
             if v is not None:

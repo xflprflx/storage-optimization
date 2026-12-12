@@ -337,10 +337,12 @@ const POST = 4, PLATE = 2.5, PALLET = 14;
 // peça da lateral do modelo (montantes e travessas encostados num lado): 'l' | 'r' | ''
 // lateral: peça fixa na faixa de 15% de um lado, encostada na borda ou alta (montante, quadro, porta); divisórias baixas
 // do miolo (nichos, gavetas) que só estão perto da borda não são lateral (appearance.side_band: a mesma regra)
-const sideOf = p => p.l || !(p.h >= 0.5 || p.x <= 0.02 || p.x + p.w >= 0.98) ? ''
+const sideOf = p => p.l || p.u || !(p.h >= 0.5 || p.x <= 0.02 || p.x + p.w >= 0.98) ? ''
   : (p.x + p.w <= 0.15 ? 'l' : (p.x >= 0.85 ? 'r' : ''));
-// lado do modelo -> lado na planta ('lo' = começo da frente, 'hi' = fim): com a frente virada, a esquerda do modelo fica no fim
-const planSide = (ms, m) => !ms ? '' : ((ms === 'l') === (!!m.fx !== !!m.ff) ? 'lo' : 'hi');
+// lado do modelo -> lado na planta ('lo' = começo da frente, 'hi' = fim), como em place: a esquerda de quem olha de
+// frente fica no fim (frente ao longo de X, corredor em Y menor) ou no começo (frente ao longo de Y, corredor em X menor);
+// com a frente virada, o contrário
+const planSide = (ms, m) => !ms ? '' : ((ms === 'l') === (!!m.fx === !!m.ff) ? 'lo' : 'hi');
 // a frente cadastrada é o espaço livre entre as colunas: as colunas ficam por fora do módulo; entre vizinhos, no vão
 // que o servidor abre (appearance.share_sides; m.gap[lado] = cm do vão da coluna compartilhada, que fica centrada
 // nele). Largura das laterais do modelo (fração da frente): {l, r}
@@ -373,6 +375,22 @@ function fitPart(p, look, m, W) {  // a peça com x/w (fração da frente) refei
   const f = frontMap(look, m, W), a = f(p.x), z = f(p.x + p.w);
   return { ...p, x: a / W, w: (z - a) / W };
 }  // cm (PALLET: altura do palete de madeira do "Palete no chão")
+// equipamento (tipo com "módulos por equipamento"; appearance.share_sides): a caixa que vai da lateral de fora do 1º
+// módulo à do último, com as larguras reais de cada um; as peças "each_unit" são frações dela
+function unitIt(U) {
+  const ms = U.map(j => mods[j]), f = ms[0], fx = !!f.fx, P = fx ? 'x' : 'y', S = fx ? 'w' : 'd';
+  let lo = Infinity, hi = -Infinity;
+  ms.forEach(m => {
+    const look = structById[m.s]?.look, W = m[S];
+    let eL = 0, eR = 0;  // quanto as laterais do modelo passam da frente livre (esquerda/direita do modelo)
+    if (look) { const fm = frontMap(look, m, W); eL = -fm(0); eR = fm(1) - W; }
+    const [eLo, eHi] = planSide('l', m) === 'lo' ? [eL, eR] : [eR, eL];
+    lo = Math.min(lo, m[P] - eLo); hi = Math.max(hi, m[P] + W + eHi);
+  });
+  const H = Math.max(...ms.map(m => m.h));
+  return fx ? { x: lo, y: f.y, W: hi - lo, D: f.d, H, fx: true, ff: !!f.ff }
+    : { x: f.x, y: lo, W: hi - lo, D: f.w, H, fx: false, ff: !!f.ff };
+}
 const nPosts = mods.length * 4, nPlates = mods.reduce((s, m) => s + m.levels.length, 0);
 const posts = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), nPosts);
 const plates = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.85 }), nPlates);
@@ -454,10 +472,11 @@ data.bins.forEach(b => { if (b[9] != null && ADDR_MOD[b[9]] == null) ADDR_MOD[b[
   mods.forEach((m, mi) => {
     const dr = structById[m.s]?.door;
     if (!dr || dr.type !== 'swing') return;
-    // frente e lado como no 3D (place): origem = canto esquerdo da frente, eu = ao longo da frente, et = para dentro
+    // frente e lado como no 3D (place) e em doors.frame: origem = canto esquerdo da frente para quem olha do corredor,
+    // eu = ao longo da frente (da esquerda para a direita), et = para dentro
     let o, eu, et, W;
-    if (m.fx) { W = m.w; [o, eu, et] = m.ff ? [[m.x + m.w, m.y + m.d], [-1, 0], [0, -1]] : [[m.x, m.y], [1, 0], [0, 1]]; }
-    else { W = m.d; [o, eu, et] = m.ff ? [[m.x + m.w, m.y], [0, 1], [-1, 0]] : [[m.x, m.y + m.d], [0, -1], [1, 0]]; }
+    if (m.fx) { W = m.w; [o, eu, et] = m.ff ? [[m.x, m.y + m.d], [1, 0], [0, -1]] : [[m.x + m.w, m.y], [-1, 0], [0, 1]]; }
+    else { W = m.d; [o, eu, et] = m.ff ? [[m.x + m.w, m.y + m.d], [0, -1], [-1, 0]] : [[m.x, m.y], [0, 1], [1, 0]]; }
     const leaves = dr.leaves === 2 ? [[0, 1, W / 2], [W, -1, W / 2]] : (dr.hinge === 'right' ? [[W, -1, W]] : [[0, 1, W]]);
     const g = new THREE.Group(); doorGroup.add(g);
     const D = { mi, g, k: 0, leaves: [] };
@@ -502,7 +521,14 @@ function updateLooks(showMod, cut, mode, on) {
     if (!on) return;
     let k = 0;
     L.items.forEach(i => {
-      if (L.of === 'mod') {
+      if (L.of === 'mod' && L.p.u && mods[i].u != null && data.units) {  // peça do equipamento: uma vez, pelo 1º módulo
+        const U = data.units[mods[i].u];
+        if (U[0] !== i) return;
+        const o = place(L.p, { ...unitIt(U), z: 0 });
+        const vis = U.some(j => showMod(mods[j])) && o.z >= -0.01 && o.z < cut;
+        setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, Math.max(Math.min(o.z + o.h, cut) - o.z, 0.01), vis);
+        L.mesh.setColorAt(k++, partColor(L.p, L.look, colS.set(structById[mods[i].s]?.color || '#888'), col2));
+      } else if (L.of === 'mod') {
         const m = mods[i], show = showMod(m);
         colS.set(structById[m.s]?.color || '#888');
         const it = { x: m.x, y: m.y, W: m.fx ? m.w : m.d, D: m.fx ? m.d : m.w, H: m.h, fx: m.fx, ff: !!m.ff };

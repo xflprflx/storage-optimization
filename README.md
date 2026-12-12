@@ -894,13 +894,16 @@ O serviço fica em `services/appearance.py` e o desenho em `static/look3d.js`.
   prévia e é recusado ao salvar.
 - **Prévia** no próprio cadastro, atualizada a cada mudança, com o modelo automático escolhido.
 - **No 3D**, cada peça de um modelo é desenhada de uma vez para todos os itens (instancing). A frente do modelo fica
-  voltada para o corredor. A opção **Aparência detalhada** volta ao desenho simples. Plantas com mais de 300 mil
+  voltada para o corredor, e a esquerda do modelo fica à esquerda de quem olha do corredor (como na foto). A dobradiça
+  da porta (6.0.10) segue a mesma vista, na planta e no 3D. A opção **Aparência detalhada** volta ao desenho simples. Plantas com mais de 300 mil
   peças abrem com ela desligada. Os tipos com *Paletes no piso* mantêm o desenho próprio. O clique numa bin continua mostrando o
   endereço.
 - **Laterais da estrutura** (modelo colado): só contam como lateral as peças fixas na faixa de 15% de um lado que
   são altas (altura ≥ 50% da estrutura, como montante, quadro ou porta) ou encostadas na borda. As outras, como as
   divisórias e os blocos dos primeiros e últimos nichos, mantêm a posição e não são espremidas na coluna. A mesma
   regra está em `appearance.side_band` e no `sideOf` do 3D.
+- **Peças do equipamento:** nos tipos com *Módulos por equipamento* (6.0.9), as peças com `"each_unit": true` são
+  desenhadas uma vez sobre o equipamento inteiro; as outras, em cada seção.
 - **Modelo colado fixo:** um código de estrutura sem nenhuma peça `each_level` gera um aviso. O desenho fica fixo e
   não acompanha os níveis cadastrados (1º nível, vão, quantidade). O app não reencaixa as peças sozinho. O prompt da
   IA pede `each_level` para prateleiras, divisórias de nicho e fundos.
@@ -965,6 +968,23 @@ da numeração (uma letra por corredor: a vizinha é o nº + 2; com uma letra po
 - **Importação e exemplos:** coluna *Vizinhos compartilham a lateral (sim/não)* e *Por* = lateral na importação de
   tipos de estrutura; a mesma coluna na aba Estruturas da planilha do projeto e nas planilhas de exemplo (estante e
   porta-palete: sim; câmara refrigerada: não).
+
+**Equipamentos com várias portas** (tipo de estrutura → *Módulos por equipamento*): serve para um freezer ou armário
+de várias portas ou seções em que cada seção é uma estante (ex.: freezer de 3 portas, com as estantes R.01, R.02 e
+R.03). Com N preenchido, o 3D trata as seções como partes de um equipamento só:
+- Os módulos vizinhos do tipo, na mesma profundidade, formam um equipamento a cada N, na ordem dos códigos das
+  estantes. O que sobra no fim forma um equipamento menor.
+- Dentro do equipamento há uma lateral só entre as seções, mesmo sem *Vizinhos compartilham a lateral*. Entre dois
+  equipamentos, cada um tem as suas laterais.
+- **Código da aparência:** a seção (laterais, porta, prateleiras com `each_level`) é desenhada em cada módulo, com a
+  largura dele. As peças com `"each_unit": true` (base, tampo, pés, painel de controle, grelhas) são desenhadas uma
+  vez sobre o equipamento inteiro; nelas, x e w são frações da largura do equipamento. Com N preenchido, o prompt da
+  IA já pede o desenho assim, e a prévia do cadastro mostra as N seções juntas.
+- **Larguras diferentes:** cada seção usa a frente do próprio modelo de estrutura. Para portas de larguras diferentes,
+  cadastre modelos diferentes do mesmo tipo (ex.: 60 cm e 80 cm). As peças por seção acompanham a largura de cada uma,
+  e as peças do equipamento vão de uma ponta à outra.
+- Só muda o desenho: capacidade, endereços, porta e simulador continuam por estante. Vazio = cada módulo é uma
+  estrutura, como antes. A importação de tipos de estrutura aceita a coluna *Módulos por equipamento*.
 
 **Recomposição das estruturas** (`services/recompose.py`): flag **Propor recomposição das estruturas** na otimização
 (Por endereço e Pool, cartão Restrições → Estruturas) ou o botão em **Capacidade dos níveis**. Para cada estante com

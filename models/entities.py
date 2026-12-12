@@ -757,6 +757,9 @@ class StructureKind(TenantMixin, TimestampMixin, Base):
     # módulos vizinhos (encostados, do mesmo tipo e profundidade) compartilham a lateral (colunas / quadro de
     # montantes): N módulos seguidos usam N + 1 laterais em vez de 2N (peças "por lateral" da composição)
     shared_sides: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # módulos por equipamento (freezer de 3 portas = 3): no 3D, N módulos vizinhos do tipo formam um equipamento só,
+    # com as peças "each_unit" desenhadas uma vez sobre o conjunto; vazio = cada módulo é uma estrutura (só o desenho)
+    unit_modules: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     beam_cm: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)  # espessura do nível (cm)
     # largura da coluna / montante (cm), por fora da frente útil; vazio = a das laterais do desenho 3D
     column_cm: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)

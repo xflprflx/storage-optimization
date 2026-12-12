@@ -3278,6 +3278,8 @@
 "O comprimento informado ({l} m) é menor que o espaço das zonas, obstáculos e setores com posição ({m} m).": "Die angegebene Länge ({l} m) ist kleiner als der Platz der Zonen, Hindernisse und Sektoren mit Position ({m} m).",
 "O código não é um JSON válido ({exc}). Copie a resposta inteira da IA.": "Der Code ist kein gültiges JSON ({exc}). Kopieren Sie die ganze Antwort der KI.",
 "O código precisa ter a lista \"parts\" com pelo menos uma peça.": "Der Code braucht die Liste \"parts\" mit mindestens einem Teil.",
+"O desenho do tipo tem base (pés, compressor…) de {b}: com o 1º nível no piso, ela some no 3D. Informe a altura do 1º nível.": "Die Zeichnung des Typs hat einen Sockel (Füße, Kompressor…) von {b}: Mit der 1. Ebene auf dem Boden verschwindet er im 3D. Geben Sie die Höhe der 1. Ebene an.",
+"O desenho do tipo tem base (pés, compressor…) de {b}; no 3D ela vai até o 1º nível ({z}).": "Die Zeichnung des Typs hat einen Sockel (Füße, Kompressor…) von {b}; im 3D reicht er bis zur 1. Ebene ({z}).",
 "O dia do histórico que será percorrido inteiro, com o total de pedidos e a caminhada na lista e na rota otimizada.": "Der Tag der Historie, der vollständig abgelaufen wird, mit der Zahl der Aufträge und dem Laufweg nach Liste und auf der optimierten Route.",
 "O dia inteiro em 3D: hoje × proposta": "Der ganze Tag in 3D: heute × Vorschlag",
 "O endereço informado vira o endereço padrão do produto na filial.": "Der angegebene Lagerplatz wird zum Standardlagerplatz des Produkts in der Filiale.",

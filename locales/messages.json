@@ -414,7 +414,7 @@
  },
  "(cópia)": {
   "src": [
-   "routers/common.py:187"
+   "routers/common.py:196"
   ]
  },
  "(deixe em branco para manter)": {
@@ -706,32 +706,32 @@
  },
  "- \"tint\": true nas peças do corpo principal ou da carga: o software pinta essas peças com a cor da informação exibida (tipo, curva ABC, ocupação). Marque pelo menos uma.\n": {
   "src": [
-   "services/appearance.py:1015"
+   "services/appearance.py:1044"
   ]
  },
  "- Cada parte do desenho pertence a uma peça da estrutura: informe \"piece\" com o código dela, entre estas: {pieces}. Partes da mesma peça têm a mesma cor: use a cor real dessa peça na foto. Não use \"tint\".\n": {
   "src": [
-   "services/appearance.py:1018"
+   "services/appearance.py:1047"
   ]
  },
  "- Em cada peça, use exatamente as chaves x, y, z, w, h e d (não use position, size, center nem coordenadas a partir do centro).\n": {
   "src": [
-   "services/appearance.py:1036"
+   "services/appearance.py:1065"
   ]
  },
  "- O equipamento da foto tem {units} portas ou seções lado a lado, e cada seção é um módulo do software. Descreva só UMA seção na caixa acima (laterais, porta, prateleiras, divisória): o software repete a seção nos {units} módulos, cada um com a largura cadastrada. As peças do equipamento inteiro (base, tampo, pés, painel de controle, grelhas de ventilação) levam \"each_unit\": true e são desenhadas uma vez só; nelas, x e w são frações da largura do equipamento inteiro (as {units} seções juntas).\n": {
   "src": [
-   "services/appearance.py:1030"
+   "services/appearance.py:1059"
   ]
  },
  "- Tudo o que se repete por nível (prateleiras, divisórias de nichos, fundos) usa \"each_level\": true, com a altura da peça até o vão do nível: o software põe cada nível na altura cadastrada. Não desenhe os níveis um por um.\n": {
   "src": [
-   "services/appearance.py:1026"
+   "services/appearance.py:1055"
   ]
  },
  "- Use no máximo 50 peças, contando as repetições. Reproduza a forma e as cores reais; ignore etiquetas, textos e logotipos.": {
   "src": [
-   "services/appearance.py:1038"
+   "services/appearance.py:1067"
   ]
  },
  "- {aisle}: {n} estantes — {parts}; frente média {front} m; profundidade {depth} m": {
@@ -741,7 +741,7 @@
  },
  "- É uma estrutura de armazenagem com {levels} níveis. \"each_level\": true repete a peça em cada nível (longarinas, prateleiras, braços); nesse caso y é medido a partir da base do nível (ex.: longarina logo abaixo da base: \"y\": -0.04). Montantes, colunas e paredes não usam each_level. Não desenhe a carga: o software desenha as bins.\n": {
   "src": [
-   "services/appearance.py:1021"
+   "services/appearance.py:1050"
   ]
  },
  ". <b>Recurso infinito:</b> a quantidade de bins não é restrição — o plano pode usar bins que não existem hoje": {
@@ -875,7 +875,7 @@
  },
  "1º nível {base} + vãos {sum} + {n} × espessura {beam} = topo do último nível a {top}": {
   "src": [
-   "templates/structures/form.html:189"
+   "templates/structures/form.html:200"
   ],
   "js": true
  },
@@ -1033,7 +1033,7 @@
  },
  "75 a 150 cm do piso": {
   "src": [
-   "templates/structures/form.html:109"
+   "templates/structures/form.html:110"
   ]
  },
  "8. Histórico de pedidos (saídas)": {
@@ -1564,7 +1564,7 @@
  },
  "<span class=\"badge text-bg-warning\">Zona de ouro</span> nível(is) {golden}": {
   "src": [
-   "templates/structures/form.html:252"
+   "templates/structures/form.html:263"
   ],
   "js": true
  },
@@ -4198,7 +4198,7 @@
  },
  "Automático (pelo tipo e pelo nome)": {
   "src": [
-   "services/appearance.py:586"
+   "services/appearance.py:606"
   ]
  },
  "Automático (setor de expedição; senão as docas)": {
@@ -4343,7 +4343,7 @@
  },
  "Big bag": {
   "src": [
-   "services/appearance.py:568"
+   "services/appearance.py:588"
   ],
   "lazy": true
  },
@@ -4372,7 +4372,7 @@
  },
  "Bin de prateleira (frente aberta)": {
   "src": [
-   "services/appearance.py:564"
+   "services/appearance.py:584"
   ],
   "lazy": true
  },
@@ -5220,13 +5220,13 @@
  },
  "Caixa de papelão": {
   "src": [
-   "services/appearance.py:565"
+   "services/appearance.py:585"
   ],
   "lazy": true
  },
  "Caixa plástica (monobloco)": {
   "src": [
-   "services/appearance.py:563"
+   "services/appearance.py:583"
   ],
   "lazy": true
  },
@@ -5515,7 +5515,7 @@
  },
  "Cantilever (braços)": {
   "src": [
-   "services/appearance.py:574"
+   "services/appearance.py:594"
   ],
   "lazy": true
  },
@@ -5683,7 +5683,7 @@
  },
  "Carga máx. por nível (kg)": {
   "src": [
-   "templates/structures/form.html:86"
+   "templates/structures/form.html:87"
   ]
  },
  "Carga máxima por nível": {
@@ -7664,7 +7664,7 @@
    "services/site_import.py:330",
    "services/site_import.py:1249",
    "services/structure_importer.py:300",
-   "templates/structures/form.html:91"
+   "templates/structures/form.html:92"
   ],
   "help": true,
   "lazy": true
@@ -7707,7 +7707,7 @@
  },
  "Câmara fria": {
   "src": [
-   "services/appearance.py:576"
+   "services/appearance.py:596"
   ],
   "lazy": true
  },
@@ -7765,7 +7765,7 @@
  },
  "Código colado (gerado por IA)": {
   "src": [
-   "services/appearance.py:587"
+   "services/appearance.py:607"
   ]
  },
  "Código com até 30 caracteres e nome com até 150.": {
@@ -8358,7 +8358,7 @@
  },
  "Descreva o objeto da foto anexada como um modelo 3D simples para um software de armazém. Responda SOMENTE com um JSON, sem texto antes ou depois, neste formato:\n{\"parts\": [{\"shape\": \"box\", \"x\": 0, \"y\": 0, \"z\": 0, \"w\": 1, \"h\": 0.1, \"d\": 1, \"color\": \"#8b5a2b\"}]}\n\nRegras:\n- O objeto ocupa uma caixa de {w} cm de largura (x, da esquerda para a direita, visto de frente), {h} cm de altura (y, de baixo para cima) e {d} cm de profundidade (z, da frente para o fundo).\n- x, y, z = canto da peça mais à esquerda, mais baixo e mais à frente; w, h, d = tamanho da peça. Tudo em fração (0 a 1) dessas medidas.\n- shape: \"box\" (caixa) ou \"cylinder\" (cilindro, com \"axis\": \"x\", \"y\" ou \"z\" = direção do eixo; padrão \"y\").\n- color: a cor real da peça, em hexadecimal. \"opacity\" (0.1 a 1) para peças transparentes ou translúcidas.\n- \"repeat\": {\"count\": n, \"dx\": 0.1, \"dy\": 0, \"dz\": 0} repete a peça n vezes, deslocando a cada cópia (use para ripas, grades, barras, gavetas).\n": {
   "src": [
-   "services/appearance.py:1000"
+   "services/appearance.py:1029"
   ]
  },
  "Descrição": {
@@ -8504,7 +8504,7 @@
  },
  "Desenho simples": {
   "src": [
-   "services/appearance.py:586"
+   "services/appearance.py:606"
   ]
  },
  "Desfazer": {
@@ -10859,7 +10859,7 @@
  },
  "Estante de aço (prateleiras)": {
   "src": [
-   "services/appearance.py:573"
+   "services/appearance.py:593"
   ],
   "lazy": true
  },
@@ -11919,7 +11919,7 @@
  },
  "Faixa de altura mais fácil de pegar (entre a cintura e o ombro, tipicamente 75–150 cm a partir do piso). Arraste no desenho para marcar, puxe as bordas para ajustar ou arraste a faixa para mover (de 5 em 5 cm). Os níveis cuja altura de pega (meio do vão) cai na faixa ficam marcados como zona de ouro no plano e no 3D.": {
   "src": [
-   "templates/structures/form.html:99"
+   "templates/structures/form.html:100"
   ]
  },
  "Faixa de armazenagem exigida": {
@@ -12725,7 +12725,7 @@
  },
  "Fim (cm do piso)": {
   "src": [
-   "templates/structures/form.html:105"
+   "templates/structures/form.html:106"
   ]
  },
  "Finalizar": {
@@ -12752,7 +12752,7 @@
  },
  "Flow rack (roletes)": {
   "src": [
-   "services/appearance.py:575"
+   "services/appearance.py:595"
   ],
   "lazy": true
  },
@@ -12953,7 +12953,7 @@
  },
  "Fornecedor, modelo, prazo…": {
   "src": [
-   "templates/structures/form.html:121"
+   "templates/structures/form.html:122"
   ]
  },
  "Força": {
@@ -13085,7 +13085,7 @@
  },
  "Gaiola aramada": {
   "src": [
-   "services/appearance.py:566"
+   "services/appearance.py:586"
   ],
   "lazy": true
  },
@@ -13126,7 +13126,7 @@
  },
  "Gaveteiro": {
   "src": [
-   "services/appearance.py:569"
+   "services/appearance.py:589"
   ],
   "lazy": true
  },
@@ -14134,7 +14134,7 @@
  },
  "Informe os vãos ou as alturas: um é calculado do outro (vão = distância até o nível de cima − espessura do nível do tipo). Não é possível salvar medidas que passam da altura total.": {
   "src": [
-   "templates/structures/form.html:82"
+   "templates/structures/form.html:83"
   ]
  },
  "Informe quantas bins cabem (0 remove a capacidade do tipo)": {
@@ -14204,7 +14204,7 @@
  },
  "Início (cm do piso)": {
   "src": [
-   "templates/structures/form.html:102"
+   "templates/structures/form.html:103"
   ]
  },
  "Início → término": {
@@ -15069,7 +15069,7 @@
  "Limpar": {
   "src": [
    "templates/site/view3d.html:111",
-   "templates/structures/form.html:110"
+   "templates/structures/form.html:111"
   ]
  },
  "Limpar a seleção": {
@@ -17445,7 +17445,7 @@
  },
  "Nenhum nível tem a altura de pega dentro da faixa.": {
   "src": [
-   "templates/structures/form.html:252"
+   "templates/structures/form.html:263"
   ],
   "js": true
  },
@@ -18781,7 +18781,7 @@
  },
  "Nível {i}": {
   "src": [
-   "templates/structures/form.html:240"
+   "templates/structures/form.html:251"
   ],
   "js": true
  },
@@ -18914,6 +18914,18 @@
    "services/appearance.py:283",
    "services/appearance.py:318"
   ]
+ },
+ "O desenho do tipo tem base (pés, compressor…) de {b}: com o 1º nível no piso, ela some no 3D. Informe a altura do 1º nível.": {
+  "src": [
+   "templates/structures/form.html:167"
+  ],
+  "js": true
+ },
+ "O desenho do tipo tem base (pés, compressor…) de {b}; no 3D ela vai até o 1º nível ({z}).": {
+  "src": [
+   "templates/structures/form.html:168"
+  ],
+  "js": true
  },
  "O dia do histórico que será percorrido inteiro, com o total de pedidos e a caminhada na lista e na rota otimizada.": {
   "src": [
@@ -20141,7 +20153,7 @@
  },
  "Os níveis sem vão informado (os de cima) usam o vão útil. Entre um nível e o de cima entra a espessura do nível do tipo de estrutura; nada é repartido: o que sobrar da altura fica acima do último nível. Cada nível só recebe bins que cabem no seu vão (projeto de filial nova e Capacidade dos níveis).": {
   "src": [
-   "templates/structures/form.html:75"
+   "templates/structures/form.html:76"
   ]
  },
  "Os números gerais do cadastro. Clique num cartão para abrir a lista; \"Pendências de cadastro\" mostra o que ainda falta.": {
@@ -20291,7 +20303,7 @@
  },
  "Ou: altura de cada nível a partir do piso (cm), de baixo para cima <span class=\"text-muted\">(opcional)</span>": {
   "src": [
-   "templates/structures/form.html:78"
+   "templates/structures/form.html:79"
   ],
   "html": true
  },
@@ -20396,7 +20408,7 @@
  },
  "Palete com carga (PBR/europeu)": {
   "src": [
-   "services/appearance.py:562"
+   "services/appearance.py:582"
   ],
   "lazy": true
  },
@@ -21868,7 +21880,7 @@
  },
  "Porta-palete (longarinas)": {
   "src": [
-   "services/appearance.py:572"
+   "services/appearance.py:592"
   ],
   "lazy": true
  },
@@ -25145,7 +25157,7 @@
  },
  "Sem zona de ouro.": {
   "src": [
-   "templates/structures/form.html:253"
+   "templates/structures/form.html:264"
   ],
   "js": true
  },
@@ -25750,7 +25762,7 @@
  },
  "Sugerir 75–150 cm": {
   "src": [
-   "templates/structures/form.html:109"
+   "templates/structures/form.html:110"
   ]
  },
  "Sugerir redução da demanda": {
@@ -26071,7 +26083,7 @@
  },
  "Tambor / bombona": {
   "src": [
-   "services/appearance.py:567"
+   "services/appearance.py:587"
   ],
   "lazy": true
  },
@@ -27739,7 +27751,7 @@
  },
  "Usado no objetivo \"menor custo\".": {
   "src": [
-   "templates/structures/form.html:94"
+   "templates/structures/form.html:95"
   ]
  },
  "Usado no objetivo de menor custo do projeto de filial nova.": {
@@ -28428,7 +28440,7 @@
  },
  "Vão de cada nível (cm), de baixo para cima <span class=\"text-muted\">(opcional)</span>": {
   "src": [
-   "templates/structures/form.html:72"
+   "templates/structures/form.html:73"
   ],
   "html": true
  },
@@ -28754,7 +28766,7 @@
  },
  "Zona de ouro da pega (altura) <span class=\"text-lowercase fw-normal\">(opcional)</span>": {
   "src": [
-   "templates/structures/form.html:98"
+   "templates/structures/form.html:99"
   ],
   "html": true
  },
@@ -29585,7 +29597,7 @@
  },
  "começa com": {
   "src": [
-   "routers/common.py:256"
+   "routers/common.py:265"
   ],
   "lazy": true
  },
@@ -29646,7 +29658,7 @@
  },
  "contém": {
   "src": [
-   "routers/common.py:256",
+   "routers/common.py:265",
    "templates/packaging_models/list.html:30",
    "templates/packagings/apply.html:24",
    "templates/product_packagings/form.html:18"
@@ -30135,12 +30147,12 @@
  },
  "ex.: 45; 40; 40; 35 — vazio = o vão útil em todos os níveis": {
   "src": [
-   "templates/structures/form.html:73"
+   "templates/structures/form.html:74"
   ]
  },
  "ex.: 6; 30; 54; 78 — a base de cada nível, medida na estrutura montada": {
   "src": [
-   "templates/structures/form.html:79"
+   "templates/structures/form.html:80"
   ]
  },
  "ex.: A=3,5; C=2,8": {
@@ -30455,7 +30467,7 @@
  },
  "igual a": {
   "src": [
-   "routers/common.py:256"
+   "routers/common.py:265"
   ],
   "lazy": true
  },
@@ -31578,7 +31590,7 @@
  },
  "passa da altura total ({h}) em {over}": {
   "src": [
-   "templates/structures/form.html:191"
+   "templates/structures/form.html:202"
   ],
   "js": true
  },
@@ -32347,7 +32359,7 @@
  },
  "sobra {left} acima do último nível (altura total {h})": {
   "src": [
-   "templates/structures/form.html:192"
+   "templates/structures/form.html:203"
   ],
   "js": true
  },
@@ -32503,7 +32515,7 @@
  },
  "termina com": {
   "src": [
-   "routers/common.py:256"
+   "routers/common.py:265"
   ],
   "lazy": true
  },

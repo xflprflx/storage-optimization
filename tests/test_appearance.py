@@ -336,3 +336,34 @@ def test_niche_dividers_are_not_sides_and_fixed_models_are_flagged():
                       {"shape": "box", "x": 0, "y": 0, "z": 0, "w": 0.06, "h": 1, "d": 1, "color": "#eef2f4"}]}
     left, right = side_band(normalize(tall, structure=True)[0])
     assert round(left, 2) == 0.06 and round(right, 2) == 0.12
+
+
+def test_base_top_finds_the_feet_and_compressor_and_the_form_warns():
+    """Base do desenho (pés, compressor): o topo vai no look ("f") para o 3D levá-lo ao 1º nível cadastrado; porta-
+    palete, estante e peças por nível não contam; o formulário do modelo recebe a base de cada tipo."""
+    from services.appearance import base_top, kind_base
+
+    fridge = {"parts": [
+        {"shape": "cylinder", "axis": "y", "x": 0.05, "y": 0, "z": 0.05, "w": 0.05, "h": 0.035, "d": 0.05, "color": "#2b2f33"},
+        {"shape": "box", "x": 0, "y": 0.035, "z": 0, "w": 1, "h": 0.185, "d": 1, "color": "#eef1f2"},
+        {"shape": "box", "x": 0.12, "y": 0.07, "z": -0.003, "w": 0.28, "h": 0.006, "d": 0.005, "color": "#9aa3a8"},
+        {"shape": "box", "x": 0, "y": 0.22, "z": 0, "w": 0.04, "h": 0.65, "d": 1, "color": "#eef1f2"},
+        {"shape": "box", "x": 0, "y": 0.87, "z": 0, "w": 1, "h": 0.13, "d": 1, "color": "#eef1f2"},
+        {"shape": "box", "x": 0.05, "y": -0.012, "z": 0.07, "w": 0.9, "h": 0.012, "d": 0.86, "color": "#9aa3a8",
+         "each_level": True}]}
+    look, err = normalize(fridge, structure=True)
+    assert not err and look["f"] == 0.22
+    unit = {"parts": [{"shape": "box", "x": 0, "y": 0.03, "z": 0.01, "w": 1, "h": 0.15, "d": 0.99, "color": "#b9bcbf",
+                       "each_unit": True},
+                      {"shape": "box", "x": 0.03, "y": 0, "z": 0.1, "w": 0.94, "h": 0.01, "d": 0.8, "color": "#444444",
+                       "each_level": True}]}
+    assert normalize(unit, structure=True)[0]["f"] == 0.18
+    assert "f" not in normalize(fridge, structure=False)[0]  # bin: sem níveis
+    for key in LIBRARY_STRUCTS:
+        assert "f" not in look_of("struct", key, None, (100, 200, 60))
+    assert base_top([{"x": 0, "y": 0, "w": 1, "h": 0.9}]) == 0.0  # parede inteira não é base
+    assert base_top([{"x": 0, "y": 0, "w": 1, "h": 0.2, "l": 1}]) == 0.0
+
+    class K:
+        look_model, appearance, name = CUSTOM, fridge, "Refrigerador"
+    assert kind_base(K) == 0.22 and kind_base(None) == 0.0

@@ -29,7 +29,7 @@
           <label class="form-label">{{ _("Tipo") }}</label>
           <select class="form-select {{ invalid(errors, 'kind_id') }}" name="kind_id">
             {% if not data.get('kind_id') %}<option value="">—</option>{% endif %}
-            {% for k in kinds %}<option value="{{ k.id }}" data-floor="{{ 1 if k.floor else 0 }}" data-beam="{{ k.beam_cm|dec_input if k.beam_cm else '' }}" {% if data.get('kind_id') == k.id %}selected{% endif %}>{{ k.name }}</option>{% endfor %}
+            {% for k in kinds %}<option value="{{ k.id }}" data-floor="{{ 1 if k.floor else 0 }}" data-beam="{{ k.beam_cm|dec_input if k.beam_cm else '' }}" data-base="{{ k|kind_base }}" {% if data.get('kind_id') == k.id %}selected{% endif %}>{{ k.name }}</option>{% endfor %}
           </select>
           {{ field_error(errors, 'kind_id') }}
           <div class="form-text"><a href="/structure-kinds">{{ _("Tipos de estrutura") }}</a>: {{ _("composição de peças e aparência no 3D.") }}</div>
@@ -67,6 +67,7 @@
           <input class="form-control text-end {{ invalid(errors, 'first_level_cm') }}" name="first_level_cm" data-u="cm" inputmode="decimal" value="{{ data.get('first_level_cm')|dec_input }}" placeholder="0">
           {{ field_error(errors, 'first_level_cm') }}
           <div class="form-text">{{ _("Base do 1º nível a partir do piso (0 = no chão). Pode ser outra por estante, em Capacidade dos níveis.") }}</div>
+          <div class="form-text text-warning-emphasis" id="baseNote" style="display:none"></div>
         </div>
         <div class="col-md-9">
           <label class="form-label">{{ _h("Vão de cada nível (cm), de baixo para cima <span class=\"text-muted\">(opcional)</span>") }}</label>
@@ -157,6 +158,16 @@
     return { H, W, n, clear, pitch, base, vao, z, floor, beam, vs, top };
   }
   // os dois jeitos de informar os níveis: vãos (+ 1º nível) ou a altura de cada nível a partir do piso
+  function baseNote() {  // base do desenho do tipo (pés, compressor…): no 3D ela termina no 1º nível (look3d.fitBase)
+    const o = inp('kind_id') && inp('kind_id').selectedOptions[0], f = (o && parseFloat(o.dataset.base)) || 0;
+    const H = nkU.get(inp('height')) || 0, z1 = nkU.get(inp('first_level_cm')) || 0, el = document.getElementById('baseNote');
+    if (!el) return;
+    const cm = v => `${Math.round(nkU.toDisp(v, 'cm') * 10) / 10} ${nkU.unit('cm')}`;
+    let t = '';
+    if (f > 0 && H > 0 && z1 < 1) t = _t('O desenho do tipo tem base (pés, compressor…) de {b}: com o 1º nível no piso, ela some no 3D. Informe a altura do 1º nível.', { b: cm(f * H) });
+    else if (f > 0 && H > 0 && Math.abs(z1 - f * H) >= 1) t = _t('O desenho do tipo tem base (pés, compressor…) de {b}; no 3D ela vai até o 1º nível ({z}).', { b: cm(f * H), z: cm(z1) });
+    el.textContent = t; el.style.display = t ? '' : 'none';
+  }
   function beamOf() { const o = inp('kind_id') && inp('kind_id').selectedOptions[0]; return (o && num(o.dataset.beam)) || 0; }
   function listOf(name) {
     const e = inp(name);
@@ -282,10 +293,12 @@
     else if (['levels', 'first_level_cm', 'level_heights'].includes(n)) inp('levels_by').value = 'vao';
     if (['height', 'levels', 'level_height', 'first_level_cm', 'level_heights', 'level_z', 'kind_id'].includes(n)) (mode() === 'z' ? fromZ : fromVao)();
     if (!drag) render();
+    baseNote();
   }));
   document.getElementById('gzSuggest').addEventListener('click', () => { const g = geo(); setBand(Math.min(75, g.H), Math.min(150, g.H)); render(); });
   document.getElementById('gzClear').addEventListener('click', () => { setBand(null, null); render(); });
   render();
+  baseNote();
 })();
 </script>
 {% endblock %}

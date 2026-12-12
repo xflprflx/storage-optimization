@@ -915,6 +915,14 @@ O serviço fica em `services/appearance.py` e o desenho em `static/look3d.js`.
 - **Modelo colado fixo:** um código de estrutura sem nenhuma peça `each_level` gera um aviso. O desenho fica fixo e
   não acompanha os níveis cadastrados (1º nível, vão, quantidade). O app não reencaixa as peças sozinho. O prompt da
   IA pede `each_level` para prateleiras, divisórias de nicho e fundos.
+- **Base do desenho segue o 1º nível:** em refrigeradores, freezers e armários, a base (pés, rodízios, caixa do
+  compressor, rodapé) é detectada no código colado. São as peças fixas largas (pelo menos metade da largura) e baixas
+  (até 40% da altura) que começam perto do piso (até 10% da altura). O topo da base vai no look (`f`,
+  `appearance.base_top`). No 3D (`fitBase` em `static/look3d.js`), a base estica ou encolhe para terminar
+  exatamente no **1º nível cadastrado**, e o que fica acima dela (laterais, porta, topo) ocupa o resto da altura.
+  Assim, quantidade, vão e altura dos níveis vêm do cadastro, não do desenho. Com o 1º nível no piso, a base some.
+  O formulário do modelo de estrutura avisa, ao lado de *Altura do 1º nível*, quando a base do desenho vai mudar de
+  altura ou sumir.
 
 ### Caminhada livre no 3D
 

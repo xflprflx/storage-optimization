@@ -27,6 +27,19 @@ export function place(p, it) {
   return o;
 }
 
+// base do desenho (pés, compressor, rodapé: look.f = o topo dela, em fração da altura; services/appearance.base_top):
+// as peças fixas são refeitas por trechos para a base terminar no 1º nível cadastrado (z1, em cm), e o que fica acima
+// dela (laterais, porta, topo) ocupa o resto da altura. O cadastro manda nos níveis, não o desenho.
+export function fitBase(p, look, H, z1) {
+  const F = look && look.f;
+  if (!F || p.l || z1 == null || !(H > 0)) return p;
+  const f1 = Math.min(Math.max(z1 / H, 0), 0.95);
+  if (Math.abs(f1 - F) < 1e-4) return p;
+  const m = y => y <= F ? y * f1 / F : f1 + (y - F) * (1 - f1) / (1 - F);
+  const y0 = m(p.y), y1 = m(p.y + p.h);
+  return { ...p, y: y0, h: Math.max(y1 - y0, 0.0005) };
+}
+
 // geometrias de lado 1 com a origem no canto (escala = tamanho): caixa e cilindros nos três eixos
 export function geometries() {
   const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0.5, 0.5, 0.5);

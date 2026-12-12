@@ -182,6 +182,12 @@ def render(request: Request, name: str, status_code: int = 200, **context):
     return templates.TemplateResponse(request, name, context, status_code=status_code)
 
 
+def copy_name(value, maxlen: int) -> str:
+    """Duplicar: o nome que identifica o cadastro ganha " (cópia)" (cabendo no tamanho do campo)."""
+    v, suffix = str(value or ""), " " + _("(cópia)")
+    return (v[:max(maxlen - len(suffix), 1)].rstrip() + suffix) if v else v
+
+
 def redirect(url: str, msg: Optional[str] = None, level: str = "success") -> RedirectResponse:
     if msg:
         sep = "&" if "?" in url else "?"

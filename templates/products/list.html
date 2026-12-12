@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons, material_select, search_help %}
+{% from "_macros.html" import dup_button, bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons, material_select, search_help %}
 {% block title %}{{ _("Produtos") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -58,6 +58,7 @@
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-secondary" href="/products/{{ p.id }}" title="{{ _("Detalhes") }}"><i class="bi bi-eye"></i></a>
             <a class="btn btn-sm btn-outline-primary" href="/products/{{ p.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            {{ dup_button('/products/new?copy=' ~ p.id) }}
             {{ delete_button('/products/' ~ p.id ~ '/delete', '', _('Excluir o produto {sku}? Os saldos dele também serão excluídos.', sku=p.sku)) }}
           </td>
         </tr>

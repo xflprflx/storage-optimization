@@ -57,7 +57,12 @@ def list_pieces(request: Request, q: str = "", sort: str = "", dir: str = "", pa
 
 
 @router.get("/structure-pieces/new")
-def new_piece(request: Request):
+def new_piece(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    src = db.get(StructurePiece, copy) if copy else None  # Duplicar: o código fica para a pessoa preencher
+    if src is not None:
+        data = {k: getattr(src, k) for k in ("code", "name", "cost", "notes")}
+        data["code"] = ""
+        return render(request, "structure_kinds/piece_form.html", item=None, data=data, errors={}, copy_of=src.code)
     return render(request, "structure_kinds/piece_form.html", item=None, data={}, errors={})
 
 
@@ -238,8 +243,27 @@ def list_kinds(request: Request, q: str = "", sort: str = "", dir: str = "", pag
                   DOOR_TYPES=DOOR_TYPES)
 
 
+def _kind_data(k: StructureKind) -> dict:
+    """Dados do formulário do tipo (editar e duplicar)."""
+    from services.appearance import code_text
+
+    data = {key: getattr(k, key) for key in ("name", "floor", "shared_sides", "unit_modules", "pitch_cm", "beam_cm", "column_cm", "notes", "look_model", "condition",
+                                              "door_type", "door_leaves", "door_hinge", "door_angle", "door_time_s")}
+    data["composition"] = [(p.piece_id, p.qty, p.per, p.color) for p in k.pieces]
+    data["look_code"] = code_text(k.appearance)
+    return data
+
+
 @router.get("/structure-kinds/new")
-def new_kind(request: Request, db: Session = Depends(get_db)):
+def new_kind(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    from routers.common import copy_name
+
+    src = db.get(StructureKind, copy) if copy else None  # Duplicar: composição, porta e aparência vêm junto
+    if src is not None:
+        data = _kind_data(src)
+        data["name"] = copy_name(src.name, 40)
+        return render(request, "structure_kinds/form.html", item=None, data=data, errors={}, copy_of=src.name,
+                      **_kind_ctx(db))
     return render(request, "structure_kinds/form.html", item=None, data={"composition": []}, errors={}, **_kind_ctx(db))
 
 
@@ -257,15 +281,10 @@ def create_kind(request: Request, form: FormData = Depends(form_data), db: Sessi
 
 @router.get("/structure-kinds/{kid}/edit")
 def edit_kind(kid: int, request: Request, db: Session = Depends(get_db)):
-    from services.appearance import code_text
-
     k = db.get(StructureKind, kid)
     if not k:
         return redirect("/structure-kinds", _("Tipo de estrutura não encontrado."), "danger")
-    data = {key: getattr(k, key) for key in ("name", "floor", "shared_sides", "unit_modules", "pitch_cm", "beam_cm", "column_cm", "notes", "look_model", "condition",
-                                              "door_type", "door_leaves", "door_hinge", "door_angle", "door_time_s")}
-    data["composition"] = [(p.piece_id, p.qty, p.per, p.color) for p in k.pieces]
-    data["look_code"] = code_text(k.appearance)
+    data = _kind_data(k)
     return render(request, "structure_kinds/form.html", item=k, data=data, errors={}, usage=_kind_usage(db).get(k.id, 0), affected=_kind_affected(db, k.id),
                   **_kind_ctx(db))
 

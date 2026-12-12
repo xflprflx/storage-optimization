@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination, delete_button, warehouse_options, occupied_badge, th, keep_params, filter_buttons, bins_summary, material_select %}
+{% from "_macros.html" import dup_button, pagination, delete_button, warehouse_options, occupied_badge, th, keep_params, filter_buttons, bins_summary, material_select %}
 {% block title %}{{ _("Endereços") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -94,6 +94,7 @@
             </td>
             <td class="text-end text-nowrap">
               <a class="btn btn-sm btn-outline-primary" href="/locations/{{ l.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            {{ dup_button('/locations/new?copy=' ~ l.id) }}
               <button class="btn btn-sm btn-outline-danger" type="submit" form="del{{ l.id }}" {% if l.is_occupied %}disabled{% endif %} title="{{ _("Excluir") }}"><i class="bi bi-trash"></i></button>
             </td>
           </tr>

@@ -377,3 +377,92 @@ def test_saving_the_project_keeps_what_came_from_the_spreadsheet(client, db, tmp
     after = merged(copy.deepcopy(db.get(SiteProject, sp.id).config))
     assert {k for k in before if before[k] != after.get(k)} == set(), \
         {k: (str(before[k])[:200], str(after.get(k))[:200]) for k in before if before[k] != after.get(k)}
+
+
+# --------------------------------------------------------------------------- #
+# Duplicar: o formulário de novo, preenchido com os dados do cadastro (…/new?copy=id)
+# --------------------------------------------------------------------------- #
+COPIES = {  # tela -> (id na fixture -> (tabela, id do original, endereço da cópia, onde grava), campos trocados,
+    #                colunas que podem diferir do original, tabelas filhas: (tabela, coluna do pai, colunas comparadas))
+    "lock-reason": (lambda i: ("lock_reasons", i["reason"], f"/lock-reasons/new?copy={i['reason']}", "/lock-reasons/new"),
+                    {}, {"name"}, []),
+    "structure-piece": (lambda i: ("structure_pieces", i["piece"], f"/structure-pieces/new?copy={i['piece']}",
+                                   "/structure-pieces/new"), {"code": f"{P}-COL2"}, {"code"}, []),
+    "structure-kind": (lambda i: ("structure_kinds", i["kind"], f"/structure-kinds/new?copy={i['kind']}",
+                                  "/structure-kinds/new"), {}, {"name"},
+                       [("structure_kind_pieces", "kind_id", ("piece_id", "qty", "per", "color"))]),
+    "structure": (lambda i: ("structure_types", i["st"], f"/structures/new?copy={i['st']}", "/structures/new"),
+                  {"code": f"{P}-EST2"}, {"code", "look_model", "appearance"}, []),  # aparência: legado (fica no tipo)
+    "bin-type": (lambda i: ("bin_types", i["bins"][0], f"/bin-types/new?copy={i['bins'][0]}", "/bin-types/new"),
+                 {"code": f"{P}-CX2"}, {"code"}, []),
+    "bin-type-fraction": (lambda i: ("bin_types", i["bins"][2], f"/bin-types/new?copy={i['bins'][2]}", "/bin-types/new"),
+                          {"code": f"{P}-CX/2B"}, {"code"}, []),
+    "packaging-model": (lambda i: ("packaging_models", i["models"][1], f"/packaging-models/new?copy={i['models'][1]}",
+                                   "/packaging-models/new"), {"code": f"{P}-MST2"}, {"code"},
+                        [("packaging_model_contents", "model_id", ("inner_model_id", "qty", "sort"))]),
+    "warehouse": (lambda i: ("warehouses", i["wh"], f"/warehouses/new?copy={i['wh']}", "/warehouses/new"),
+                  {"code": f"{P}W2"}, {"code"}, [("branch_warehouse", "warehouse_id", ("branch_id",))]),
+    "location": (lambda i: ("storage_locations", i["loc"], f"/locations/new?copy={i['loc']}", "/locations/new"),
+                 {"position": "03"}, {"position", "address", "is_occupied"},  # ocupado: vem do saldo, que não é copiado
+                 [("location_bins", "location_id", ("bin_type_id", "quantity"))]),
+    "product": (lambda i: ("products", i["pr"], f"/products/new?copy={i['pr']}", "/products/new"),
+                {"sku": f"{P}-SKU2"}, {"sku"}, [("stock_policies", "product_id", ("branch_id", "min_level", "max_level"))]),
+    "product-packaging": (lambda i: ("product_packagings", i["packs"][1],
+                                     f"/products/{i['pr']}/packagings/new?copy={i['packs'][1]}",
+                                     f"/products/{i['pr']}/packagings/new"),
+                          {"model_id": "@other"}, {"sort", "model_id", "name"},  # o produto não repete o modelo
+                          [("packaging_pallets", "packaging_id", ("pallet_type_id", "layer", "layers")),
+                           ("packaging_branches", "packaging_id", ("branch_id",))]),
+}
+
+
+def _rows(table: str, where: dict) -> list[dict]:
+    from database import engine
+
+    md = MetaData()
+    md.reflect(engine, only=[table])
+    t = md.tables[table]
+    with engine.connect() as c:
+        q = select(t)
+        for k, v in where.items():
+            q = q.where(t.c[k] == v)
+        return [dict(r) for r in c.execute(q).mappings()]
+
+
+@pytest.mark.parametrize("page", list(COPIES))
+def test_duplicate_copies_everything_but_the_identifier(client, rich, page):
+    """Duplicar abre o formulário de novo com tudo do original; salvando (só trocando o que identifica o cadastro), o
+    novo é igual ao original e o original não muda."""
+    spec, changes, may_differ, children = COPIES[page]
+    table, src_id, url, target = spec(rich)
+    html = client.get(url).text
+    assert 'id="copyOf"' in html, url  # o aviso "Cópia de …"
+    parser = _Forms()
+    parser.feed(html)
+    form = max((f for f in parser.forms if f["method"] == "post" and not f["action"]), key=lambda f: len(f["fields"]))
+    if changes.get("model_id") == "@other":  # outro modelo de embalagem, ainda sem uso no produto
+        from database import SessionLocal
+        from models import PackagingModel
+        from services import tenancy
+
+        with SessionLocal() as s, tenancy.use(1):
+            m = PackagingModel(code=f"{P}-CXE", name="Caixa extra", height=Decimal(30), width=Decimal(40),
+                               length=Decimal(50), notes="")
+            s.add(m)
+            s.commit()
+            changes = {**changes, "model_id": str(m.id)}
+    fields = [(k, changes.get(k, v)) for k, v in form["fields"]]
+    before = _rows(table, {})
+    r = _post(client, target, fields)
+    assert r.status_code == 303 and "msg_level=danger" not in r.headers["location"], f"{url}: {r.status_code} {_errors(r.text)}"
+    new = [x for x in _rows(table, {}) if x["id"] not in {b["id"] for b in before}]
+    assert len(new) == 1, url
+    src = next(x for x in _rows(table, {"id": src_id}))
+    assert src == next(b for b in before if b["id"] == src_id)  # o original não muda
+    skip = {"id"} | IGNORED_COLUMNS | may_differ
+    diff = {k: (src[k], new[0][k]) for k in src if k not in skip and src[k] != new[0][k]}
+    assert not diff, f"{page}: {diff}"
+    assert all(str(new[0][k]) != str(src[k]) for k in changes), page
+    for ct, fk, cols in children:
+        pick = lambda rows: sorted(tuple(str(x[c]) for c in cols) for x in rows)  # noqa: E731
+        assert pick(_rows(ct, {fk: new[0]["id"]})) == pick(_rows(ct, {fk: src_id})), f"{page}: {ct}"

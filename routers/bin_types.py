@@ -150,8 +150,30 @@ def list_bin_types(request: Request, q: str = "", sort: str = "", dir: str = "",
     return render(request, "bin_types/list.html", page=pg, q=q, sort=srt, usage=_usage(db, [b.id for b in pg.items]))
 
 
+def _bin_data(bt: BinType) -> dict:
+    """Dados do formulário do tipo de bin (editar e duplicar)."""
+    from services.appearance import code_text
+
+    data = {k: getattr(bt, k) for k in ("code", "name", "height", "width", "length", "ext_height", "ext_width", "ext_length",
+                                        "max_weight", "max_volume", "cost",
+                                        "parent_id", "dims_auto", "look_model", "open_top", "over_cm", "store_as",
+                                        "allow_split", "div_thick")}
+    data["look_code"] = code_text(bt.appearance)
+    data["div_w_txt"], data["div_l_txt"] = (str(bt.grid[0]), str(bt.grid[1])) if bt.is_fraction else ("", "")
+    if bt.dims_auto:  # dimensões vindas da bin pai: o formulário mostra vazio (continua automático)
+        for k in ("height", "width", "length", "max_weight", "max_volume"):
+            data[k] = None
+    return data
+
+
 @router.get("/new")
-def new_bin_type(request: Request, db: Session = Depends(get_db)):
+def new_bin_type(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    src = db.get(BinType, copy) if copy else None  # Duplicar: medidas, divisão e aparência vêm junto; o código, não
+    if src is not None:
+        data = _bin_data(src)
+        data["code"] = ""
+        return render(request, "bin_types/form.html", bin_type=None, data=data, errors={}, parents=_parents(db),
+                      copy_of=src.code)
     return render(request, "bin_types/form.html", bin_type=None, data={}, errors={}, parents=_parents(db))
 
 
@@ -178,17 +200,7 @@ def edit_bin_type(bin_type_id: int, request: Request, db: Session = Depends(get_
     bt = db.get(BinType, bin_type_id)
     if not bt:
         return redirect("/bin-types", _("Tipo de bin não encontrado."), "danger")
-    from services.appearance import code_text
-
-    data = {k: getattr(bt, k) for k in ("code", "name", "height", "width", "length", "ext_height", "ext_width", "ext_length",
-                                        "max_weight", "max_volume", "cost",
-                                        "parent_id", "dims_auto", "look_model", "open_top", "over_cm", "store_as",
-                                        "allow_split", "div_thick")}
-    data["look_code"] = code_text(bt.appearance)
-    data["div_w_txt"], data["div_l_txt"] = (str(bt.grid[0]), str(bt.grid[1])) if bt.is_fraction else ("", "")
-    if bt.dims_auto:  # dimensões vindas da bin pai: o formulário mostra vazio (continua automático)
-        for k in ("height", "width", "length", "max_weight", "max_volume"):
-            data[k] = None
+    data = _bin_data(bt)
     return render(request, "bin_types/form.html", bin_type=bt, data=data, errors={},
                   usage=_usage(db, [bt.id]).get(bt.id, (0, 0)), parents=_parents(db, bt.id))
 

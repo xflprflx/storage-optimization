@@ -407,7 +407,14 @@ def assign_bins(form: FormData = Depends(form_data), db: Session = Depends(get_d
 
 
 @router.get("/new")
-def new_location(request: Request, db: Session = Depends(get_db)):
+def new_location(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    src = db.get(StorageLocation, copy) if copy else None
+    if src is not None:  # Duplicar: escopo, código e bins (no nível do endereço novo); o saldo não vem
+        data = {k: getattr(src, k) for k in ("branch_id", "warehouse_id", "aisle", "bay", "level", "position",
+                                             "compartment", "is_generic")}
+        data["bins"] = [(lb.bin_type_id, lb.quantity, None) for lb in src.bins]
+        return render(request, "locations/form.html", location=None, data=data, errors={}, level_options=[],
+                      copy_of=src.address, **_lookups(db))
     return render(request, "locations/form.html", location=None, data={"bins": []}, errors={}, level_options=[],
                   **_lookups(db))
 

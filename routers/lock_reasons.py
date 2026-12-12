@@ -41,7 +41,13 @@ def list_reasons(request: Request, q: str = "", sort: str = "", dir: str = "", p
 
 
 @router.get("/new")
-def new_reason(request: Request):
+def new_reason(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    from routers.common import copy_name
+
+    src = db.get(LockReason, copy) if copy else None  # Duplicar: o formulário de novo com os dados do motivo
+    if src is not None:
+        return render(request, "lock_reasons/form.html", item=None, errors={}, copy_of=src.name,
+                      data={"name": copy_name(src.name, 100), "notes": src.notes})
     return render(request, "lock_reasons/form.html", item=None, data={}, errors={})
 
 

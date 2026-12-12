@@ -163,15 +163,28 @@ def list_models(request: Request, q: str = "", sort: str = "", dir: str = "", pa
     return render(request, "packaging_models/list.html", page=paginate(db, stmt, page), q=q, sort=srt, usage=_usage(db))
 
 
-def _form(request: Request, db: Session, m, data: dict, errors, status_code: int = 200):
+def _form(request: Request, db: Session, m, data: dict, errors, status_code: int = 200, **extra):
     others = [x for x in db.scalars(select(PackagingModel).order_by(PackagingModel.code))
               if m is None or (x.id != m.id and not _contains(db, x.id, m.id))]
     return render(request, "packaging_models/form.html", status_code=status_code, item=m, data=data, errors=errors,
-                  fields=FIELDS, inside=INSIDE, others=others)
+                  fields=FIELDS, inside=INSIDE, others=others, **extra)
+
+
+def _model_data(m: PackagingModel) -> dict:
+    """Dados do formulário do modelo (editar e duplicar)."""
+    data = {k: getattr(m, k) for k in SAVED}
+    data["contents"] = [{"idx": f"e{n}", "inner_model_id": c.inner_model_id, "qty": c.qty}
+                        for n, c in enumerate(m.contents)]
+    return data
 
 
 @router.get("/new")
-def new_model(request: Request, db: Session = Depends(get_db)):
+def new_model(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    src = db.get(PackagingModel, copy) if copy else None  # Duplicar: medidas e o que vai dentro vêm junto
+    if src is not None:
+        data = _model_data(src)
+        data["code"] = ""
+        return _form(request, db, None, data, {}, copy_of=src.code)
     return _form(request, db, None, {}, {})
 
 
@@ -194,10 +207,7 @@ def edit_model(mid: int, request: Request, db: Session = Depends(get_db)):
     m = db.get(PackagingModel, mid)
     if not m:
         return redirect("/packaging-models", _("Modelo de embalagem não encontrado."), "danger")
-    data = {k: getattr(m, k) for k in SAVED}
-    data["contents"] = [{"idx": f"e{n}", "inner_model_id": c.inner_model_id, "qty": c.qty}
-                        for n, c in enumerate(m.contents)]
-    return _form(request, db, m, data, {})
+    return _form(request, db, m, _model_data(m), {})
 
 
 @router.post("/{mid}/edit")

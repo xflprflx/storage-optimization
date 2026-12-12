@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons %}
+{% from "_macros.html" import dup_button, bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons %}
 {% block title %}{{ _("Tipos de estrutura") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -43,6 +43,7 @@
           <td class="text-end">{{ usage.get(k.id, 0) or '' }}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="/structure-kinds/{{ k.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            {{ dup_button('/structure-kinds/new?copy=' ~ k.id) }}
             {{ delete_button('/structure-kinds/' ~ k.id ~ '/delete', '', _('Excluir o tipo ') ~ k.name ~ '?') }}
           </td>
         </tr>

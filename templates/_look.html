@@ -114,7 +114,11 @@ async function refresh() {
   const opt = [...$('look_model').options].find(o => o.value === r.auto);
   $('lookAuto').textContent = model === '' ? (r.auto && opt ? _t('Automático: {m}', { m: opt.textContent }) : _t('Automático: desenho simples (nenhum modelo da biblioteca combina com o tipo e o nome)')) : '';
   const floor = KIND === 'struct' && (inp('floor') ? inp('floor').checked : /^(palete no ch|blocado|piso)/i.test(kindName || ''));
-  pv.draw(r.look, shown(), levels(), { kind: KIND, floor });
+  pv.draw(r.look, shown(), levels(), { kind: KIND, floor, units: units() });
+}
+function units() {  // módulos por equipamento (tipo de estrutura): a prévia mostra o equipamento inteiro
+  const n = parseInt((inp('unit_modules') || {}).value, 10);
+  return n >= 2 && n <= 20 ? n : 0;
 }
 const later = () => { clearTimeout(timer); timer = setTimeout(refresh, 300); };
 $('look_code').addEventListener('input', () => {  // colou o código: vale o código (o modelo vira "Código colado")
@@ -128,6 +132,9 @@ $('lookPrompt').addEventListener('click', async () => {
   const put = (t, key, v) => r1(v) ? t.replaceAll(key, r1(v)) : t.replaceAll(key + ' cm', NA).replaceAll(key, NA);
   let text = $('lookPromptText').value;
   text = put(put(put(text, '{w}', d.w), '{h}', d.h), '{d}', d.d).replaceAll('{levels}', n ? String(n) : _t('(conforme a foto)'));
+  const nu = units();  // trecho do prompt só para equipamentos com várias seções
+  text = nu ? text.replaceAll('[[units]]', '').replaceAll('[[/units]]', '').replaceAll('{units}', String(nu))
+    : text.replace(/\[\[units\]\][\s\S]*?\[\[\/units\]\]/g, '');
   const pcs = compRows().map(r => `${r.code} (${r.name}, ${r.perTxt})`);
   text = text.replaceAll('{pieces}', pcs.length ? pcs.join('; ') : _t('(nenhuma peça na composição: descreva as peças pelo nome, ex.: montante, longarina)'));
   const warn = missing().length && HAS_DIMS ? ' ' + _t('Atenção: sem as medidas do item, a IA só tem as proporções da foto — preencha largura, altura e profundidade e copie de novo para um desenho fiel.') : '';

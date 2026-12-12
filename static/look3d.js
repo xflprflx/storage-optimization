@@ -7,6 +7,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // item (cm, coordenadas da planta): x, y = canto; z = base; W = largura ao longo da frente, D = profundidade, H = altura;
 // fx = frente ao longo de X da planta; ff = corredor do lado maior (frente "longe" do canto). Devolve a caixa da peça
 // na planta (x, y, z, w, d, h) e o eixo do cilindro na cena ('x', 'y' = altura, 'z' = Y da planta).
+// peça da lateral do modelo: 'l' | 'r' | '' (a mesma regra de view3d.html e appearance.side_band)
+export const sideOf = p => p.l || p.u || !(p.h >= 0.5 || p.x <= 0.02 || p.x + p.w >= 0.98) ? ''
+  : (p.x + p.w <= 0.15 ? 'l' : (p.x >= 0.85 ? 'r' : ''));
+
 export function place(p, it) {
   let u0 = p.x, du = p.w, t0 = p.z, dt = p.d;
   if (it.ff) { u0 = 1 - u0 - du; t0 = 1 - t0 - dt; }  // virada 180°: a frente olha para o outro lado
@@ -72,15 +76,21 @@ export function mountPreview(host) {
   function draw(look, dims, levels, opts = {}) {
     group.clear();
     const W = Math.max(+dims.w || 0, 1), H = Math.max(+dims.h || 0, 1), D = Math.max(+dims.d || 0, 1);
-    const it = { x: -W / 2, y: -D / 2, z: 0, W, D, H, fx: true, ff: false };
+    // módulos por equipamento (opts.units): N seções lado a lado, uma lateral só entre elas, e as peças "each_unit"
+    // uma vez sobre o equipamento inteiro (como no 3D da planta)
+    const N = look && opts.units >= 2 ? opts.units : 1, TW = W * N;
+    const it = { x: -TW / 2, y: -D / 2, z: 0, W, D, H, fx: true, ff: false };
     if (look) {
       look.parts.forEach(p => {
         const bases = p.l ? (levels.length ? levels : [0]) : [0];
-        bases.forEach(zb => {
-          const o = place(p, { ...it, z: zb });
+        const side = sideOf(p);
+        const mods = p.u && N > 1 ? [{ ...it, W: TW }]
+          : Array.from({ length: N }, (_, k) => ({ ...it, x: it.x + k * W })).filter((_, k) => !(side === 'l' && k > 0));
+        mods.forEach(m => bases.forEach(zb => {
+          const o = place(p, { ...m, z: zb });
           if (o.z < -0.01) return;  // peça do nível abaixo do piso (longarina do 1º nível no chão)
           add({ ...o, s: p.s }, partColor(p, look, view, tmpC), p.o == null ? 1 : p.o);
-        });
+        }));
       });
     } else if (opts.kind === 'struct') {  // desenho simples: montantes e bandejas
       const P = 4, col = new THREE.Color(opts.floor ? '#b8864b' : '#8a96a0');
@@ -89,7 +99,7 @@ export function mountPreview(host) {
     } else {
       add({ x: it.x + 0.5, y: it.y + 0.5, z: 0, w: W - 1, d: D - 1, h: H }, view);
     }
-    const r = Math.max(W, H, D) / 100;
+    const r = Math.max(TW, H, D) / 100;
     grid.scale.setScalar(Math.max(0.3, r / 3));
     camera.position.set(r * 1.25, r * 0.95, r * 1.6);
     const tgt = new THREE.Vector3(0, H / 200, 0);

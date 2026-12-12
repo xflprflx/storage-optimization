@@ -737,7 +737,7 @@ def _post(m: dict, st: Optional[dict], side: str) -> float:
         return SIMPLE_POST
     front = float(m["w"] if m.get("fx") else m["d"])
     left, right = side_band(look)
-    lo_is_left = bool(m.get("fx")) != bool(m.get("ff"))  # com a frente virada, a esquerda do modelo fica no fim
+    lo_is_left = bool(m.get("fx")) == bool(m.get("ff"))  # como planSide (view3d.html) e o place do 3D
     return round((left if (side == "lo") == lo_is_left else right) * front, 1)
 
 

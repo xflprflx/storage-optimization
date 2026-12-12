@@ -894,7 +894,8 @@ O serviço fica em `services/appearance.py` e o desenho em `static/look3d.js`.
   prévia e é recusado ao salvar.
 - **Prévia** no próprio cadastro, atualizada a cada mudança, com o modelo automático escolhido.
 - **No 3D**, cada peça de um modelo é desenhada de uma vez para todos os itens (instancing). A frente do modelo fica
-  voltada para o corredor. A opção **Aparência detalhada** volta ao desenho simples. Plantas com mais de 300 mil
+  voltada para o corredor, e a esquerda do modelo fica à esquerda de quem olha do corredor (como na foto). A dobradiça
+  da porta (6.0.10) segue a mesma vista, na planta e no 3D. A opção **Aparência detalhada** volta ao desenho simples. Plantas com mais de 300 mil
   peças abrem com ela desligada. Os tipos com *Paletes no piso* mantêm o desenho próprio. O clique numa bin continua mostrando o
   endereço.
 - **Laterais da estrutura** (modelo colado): só contam como lateral as peças fixas na faixa de 15% de um lado que

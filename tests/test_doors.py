@@ -20,10 +20,14 @@ def test_door_geometry_opens_to_the_aisle_side():
     assert [r for _a, _s, r in leaves({**SWING1, "leaves": 2}, 100)] == [50, 50]
     two = sectors(100, 200, 100, 60, True, False, {**SWING1, "leaves": 2, "angle": 180})
     assert len(two) == 2 and all(len(pg) == 14 for pg in two)
-    # dobradiça à direita (vista de frente): o arco começa na outra ponta
+    # vista de frente: quem está no corredor (y < 200) olhando o módulo (+y) tem a esquerda em x maior (a planta tem y
+    # para baixo); a dobradiça à esquerda fica em x = 200 e a à direita, na outra ponta
     o, eu, _et, W, _D = frame(100, 200, 100, 60, True, False)
-    assert o == (100, 200) and eu == (1.0, 0.0) and W == 100
-    assert sectors(100, 200, 100, 60, True, False, {**SWING1, "hinge": "right"})[0][0] == (200.0, 200.0)
+    assert o == (200, 200) and eu == (-1.0, 0.0) and W == 100
+    assert sectors(100, 200, 100, 60, True, False, SWING1)[0][0] == (200.0, 200.0)
+    assert sectors(100, 200, 100, 60, True, False, {**SWING1, "hinge": "right"})[0][0] == (100.0, 200.0)
+    # corredor do lado maior (ff): olhando para -y, a esquerda fica em x menor
+    assert sectors(100, 200, 100, 60, True, True, SWING1)[0][0] == (100.0, 260.0)
     # porta de correr e sem porta: nada a varrer
     assert sample(0, 0, 100, 60, True, True, {"type": "sliding", "time": 0}) == []
     assert hits([(5, 5)], [(0, 0, 10, 10, "x")]) == "x" and hits([(50, 50)], [(0, 0, 10, 10, "x")], (40, 40)) == "@wall"

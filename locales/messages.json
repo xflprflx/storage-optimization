@@ -447,7 +447,7 @@
  },
  "(início presumido às 08:00)": {
   "src": [
-   "templates/site/view3d.html:1228"
+   "templates/site/view3d.html:1231"
   ],
   "js": true
  },
@@ -496,7 +496,7 @@
  "(o histórico não tem a coluna Liberação)": {
   "src": [
    "templates/optimization/page.html:273",
-   "templates/site/view3d.html:953"
+   "templates/site/view3d.html:956"
   ],
   "js": true
  },
@@ -588,7 +588,7 @@
  },
  "(volume dos produtos ÷ volume da bin)": {
   "src": [
-   "templates/site/view3d.html:661"
+   "templates/site/view3d.html:664"
   ],
   "js": true
  },
@@ -642,7 +642,7 @@
  },
  "+{n}": {
   "src": [
-   "templates/site/view3d.html:1192"
+   "templates/site/view3d.html:1195"
   ],
   "js": true
  },
@@ -1038,7 +1038,7 @@
  },
  "80% das saídas": {
   "src": [
-   "templates/site/view3d.html:666"
+   "templates/site/view3d.html:669"
   ],
   "js": true
  },
@@ -1156,7 +1156,7 @@
  },
  "<b>Busca:</b> {findSet} bin(s) encontradas <span class=\"nk3d-sw\" style=\"background:#e11d48\"></span>": {
   "src": [
-   "templates/site/view3d.html:659"
+   "templates/site/view3d.html:662"
   ],
   "js": true
  },
@@ -1198,13 +1198,13 @@
  },
  "<b>Curva ABC</b> <span class=\"text-muted\">(pela saída)</span>{v}{some}": {
   "src": [
-   "templates/site/view3d.html:666"
+   "templates/site/view3d.html:669"
   ],
   "js": true
  },
  "<b>Dia {day}</b> · {n} pedidos em sequência (saída e volta na referência a cada pedido)": {
   "src": [
-   "templates/site/view3d.html:1096"
+   "templates/site/view3d.html:1099"
   ],
   "js": true
  },
@@ -1222,7 +1222,7 @@
  },
  "<b>Estruturas</b>{structs}": {
   "src": [
-   "templates/site/view3d.html:663"
+   "templates/site/view3d.html:666"
   ],
   "js": true
  },
@@ -1282,7 +1282,7 @@
  },
  "<b>Hoje × proposta do solver</b> · {orders} pedidos · média por pedido na rota otimizada: <span style=\"color:#d6604d\">hoje {a} m</span> → <span style=\"color:#1a9850\">proposta {b} m</span>. O cenário mostra as bins de hoje; as paradas da proposta acendem os endereços para onde os SKUs iriam.": {
   "src": [
-   "templates/site/view3d.html:957"
+   "templates/site/view3d.html:960"
   ],
   "js": true
  },
@@ -1348,7 +1348,7 @@
  },
  "<b>Pedido {esc}</b> · {lines} linha(s) · {stops} parada(s){units}<br>{kinds}{gain}<br><span class=\"text-muted\">Vídeo ≈ {mmss} na velocidade escolhida.</span>": {
   "src": [
-   "templates/site/view3d.html:1098"
+   "templates/site/view3d.html:1101"
   ],
   "js": true
  },
@@ -1414,7 +1414,7 @@
  },
  "<b>Tipos de bin</b>{types}": {
   "src": [
-   "templates/site/view3d.html:686"
+   "templates/site/view3d.html:689"
   ],
   "js": true
  },
@@ -1602,7 +1602,7 @@
  },
  "<span class=\"nk3d-sw\" style=\"background:#b8c0c6\"></span>sem dimensões · média {fmt}%": {
   "src": [
-   "templates/site/view3d.html:661"
+   "templates/site/view3d.html:664"
   ],
   "js": true
  },
@@ -2106,13 +2106,13 @@
  },
  "A proposta anda <b>{fmt}%</b> mais que hoje.": {
   "src": [
-   "templates/site/view3d.html:1095"
+   "templates/site/view3d.html:1098"
   ],
   "js": true
  },
  "A proposta anda <b>{fmt}%</b> menos que hoje.": {
   "src": [
-   "templates/site/view3d.html:1095"
+   "templates/site/view3d.html:1098"
   ],
   "js": true
  },
@@ -2177,7 +2177,7 @@
  },
  "A rota otimizada anda <b>{fmt}%</b> menos que a lista.": {
   "src": [
-   "templates/site/view3d.html:1095"
+   "templates/site/view3d.html:1098"
   ],
   "js": true
  },
@@ -2561,7 +2561,7 @@
  },
  "Agora": {
   "src": [
-   "templates/site/view3d.html:1257"
+   "templates/site/view3d.html:1260"
   ],
   "js": true
  },
@@ -3041,7 +3041,7 @@
  },
  "Amostra sem quantidades: cada linha conta como 1 peça (reenvie o histórico de pedidos para usar as quantidades).": {
   "src": [
-   "templates/site/view3d.html:1137"
+   "templates/site/view3d.html:1140"
   ],
   "js": true
  },
@@ -4355,7 +4355,7 @@
  },
  "Bin <span class=\"mono\">{esc}</span> · {same} bin(s) no endereço": {
   "src": [
-   "templates/site/view3d.html:726"
+   "templates/site/view3d.html:729"
   ],
   "js": true
  },
@@ -4418,7 +4418,7 @@
  },
  "Bin {code} (por fora)": {
   "src": [
-   "templates/site/view3d.html:814"
+   "templates/site/view3d.html:817"
   ],
   "js": true
  },
@@ -5317,13 +5317,13 @@
  },
  "Calculando as rotas do dia…": {
   "src": [
-   "templates/site/view3d.html:983"
+   "templates/site/view3d.html:986"
   ],
   "js": true
  },
  "Calculando as rotas…": {
   "src": [
-   "templates/site/view3d.html:972"
+   "templates/site/view3d.html:975"
   ],
   "js": true
  },
@@ -5707,7 +5707,7 @@
  },
  "Carregando os pedidos…": {
   "src": [
-   "templates/site/view3d.html:947"
+   "templates/site/view3d.html:950"
   ],
   "js": true
  },
@@ -5931,13 +5931,13 @@
  },
  "Clique no primeiro ponto.": {
   "src": [
-   "templates/site/view3d.html:844"
+   "templates/site/view3d.html:847"
   ],
   "js": true
  },
  "Clique no segundo ponto (Esc cancela).": {
   "src": [
-   "templates/site/view3d.html:844"
+   "templates/site/view3d.html:847"
   ],
   "js": true
  },
@@ -5948,7 +5948,7 @@
  },
  "Clique numa bin ou numa estante.": {
   "src": [
-   "templates/site/view3d.html:843"
+   "templates/site/view3d.html:846"
   ],
   "js": true
  },
@@ -6242,7 +6242,7 @@
  },
  "Com o horário de liberação: o dia começa às {h} (1º pedido liberado); o separador espera na referência quando não há pedido liberado.": {
   "src": [
-   "templates/site/view3d.html:1101"
+   "templates/site/view3d.html:1104"
   ],
   "js": true
  },
@@ -8554,7 +8554,7 @@
  },
  "Desligada ao abrir: a planta tem muitas peças ({n}).": {
   "src": [
-   "templates/site/view3d.html:461"
+   "templates/site/view3d.html:463"
   ],
   "js": true
  },
@@ -8682,7 +8682,7 @@
  },
  "Dia {day} · {n} pedidos · {lines} linha(s){pcs}": {
   "src": [
-   "templates/site/view3d.html:1225"
+   "templates/site/view3d.html:1228"
   ],
   "js": true
  },
@@ -8824,7 +8824,7 @@
  },
  "Direto na estrutura (sem bin) · faixa de {fmt} cm da frente": {
   "src": [
-   "templates/site/view3d.html:726"
+   "templates/site/view3d.html:729"
   ],
   "js": true
  },
@@ -10893,13 +10893,13 @@
  },
  "Estante {code}": {
   "src": [
-   "templates/site/view3d.html:821"
+   "templates/site/view3d.html:824"
   ],
   "js": true
  },
  "Estante {esc} · {esc2}{cap} · altura {fmt} m": {
   "src": [
-   "templates/site/view3d.html:726"
+   "templates/site/view3d.html:729"
   ],
   "js": true
  },
@@ -11044,7 +11044,7 @@
  },
  "Este navegador não grava vídeo (use Chrome, Edge ou Firefox).": {
   "src": [
-   "templates/site/view3d.html:1316"
+   "templates/site/view3d.html:1319"
   ],
   "js": true
  },
@@ -11983,13 +11983,13 @@
  },
  "Falha ao carregar o dia.": {
   "src": [
-   "templates/site/view3d.html:986"
+   "templates/site/view3d.html:989"
   ],
   "js": true
  },
  "Falha ao carregar o pedido.": {
   "src": [
-   "templates/site/view3d.html:975"
+   "templates/site/view3d.html:978"
   ],
   "js": true
  },
@@ -12001,7 +12001,7 @@
  },
  "Falha ao carregar os pedidos.": {
   "src": [
-   "templates/site/view3d.html:948"
+   "templates/site/view3d.html:951"
   ],
   "js": true
  },
@@ -12089,7 +12089,7 @@
    "templates/layout/plan.html:86",
    "templates/site/view3d.html:112",
    "templates/site/view3d.html:132",
-   "templates/site/view3d.html:726"
+   "templates/site/view3d.html:729"
   ],
   "js": true
  },
@@ -12985,7 +12985,7 @@
    "templates/packing/case.html:62",
    "templates/packing/view3d.html:23",
    "templates/site/view3d.html:92",
-   "templates/site/view3d.html:820",
+   "templates/site/view3d.html:823",
    "templates/structures/list.html:27"
   ],
   "js": true
@@ -13337,7 +13337,7 @@
  "Gravar vídeo": {
   "src": [
    "templates/site/view3d.html:179",
-   "templates/site/view3d.html:1345"
+   "templates/site/view3d.html:1348"
   ],
   "js": true
  },
@@ -13633,7 +13633,7 @@
  },
  "Hora {h} · simulação {t}": {
   "src": [
-   "templates/site/view3d.html:1228"
+   "templates/site/view3d.html:1231"
   ],
   "js": true
  },
@@ -15338,7 +15338,7 @@
  },
  "Lote: o separador faz o trajeto inteiro, com os pedidos {orders} (mesmo dia).": {
   "src": [
-   "templates/site/view3d.html:1105"
+   "templates/site/view3d.html:1108"
   ],
   "js": true
  },
@@ -15355,7 +15355,7 @@
  },
  "Lote: {n} trajetos no dia, um depois do outro (saída e volta na referência a cada trajeto).": {
   "src": [
-   "templates/site/view3d.html:1106"
+   "templates/site/view3d.html:1109"
   ],
   "js": true
  },
@@ -15864,7 +15864,7 @@
  },
  "Medidas (L × C × A): externa {out}": {
   "src": [
-   "templates/site/view3d.html:737"
+   "templates/site/view3d.html:740"
   ],
   "js": true
  },
@@ -17450,7 +17450,7 @@
  },
  "Nenhum pedido da amostra tem SKUs no plano.": {
   "src": [
-   "templates/site/view3d.html:960"
+   "templates/site/view3d.html:963"
   ],
   "js": true
  },
@@ -17769,7 +17769,7 @@
  },
  "No dia": {
   "src": [
-   "templates/site/view3d.html:1218"
+   "templates/site/view3d.html:1221"
   ],
   "js": true
  },
@@ -17792,7 +17792,7 @@
  },
  "No pedido": {
   "src": [
-   "templates/site/view3d.html:1218"
+   "templates/site/view3d.html:1221"
   ],
   "js": true
  },
@@ -17823,7 +17823,7 @@
  },
  "No trajeto": {
   "src": [
-   "templates/site/view3d.html:1218"
+   "templates/site/view3d.html:1221"
   ],
   "js": true
  },
@@ -18338,7 +18338,7 @@
  },
  "Não foi possível iniciar a gravação.": {
   "src": [
-   "templates/site/view3d.html:1323"
+   "templates/site/view3d.html:1326"
   ],
   "js": true
  },
@@ -19770,7 +19770,7 @@
  },
  "Ocupação das bins: <b>{fmt}%</b>": {
   "src": [
-   "templates/site/view3d.html:726"
+   "templates/site/view3d.html:729"
   ],
   "js": true
  },
@@ -20604,7 +20604,7 @@
  },
  "Paradas — {esc}:": {
   "src": [
-   "templates/site/view3d.html:1134"
+   "templates/site/view3d.html:1137"
   ],
   "js": true
  },
@@ -20622,7 +20622,7 @@
  },
  "Parar e salvar": {
   "src": [
-   "templates/site/view3d.html:1338"
+   "templates/site/view3d.html:1341"
   ],
   "js": true
  },
@@ -20758,7 +20758,7 @@
  },
  "Pedido {k} de {n}: {order} ({lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1132"
+   "templates/site/view3d.html:1135"
   ],
   "js": true
  },
@@ -20769,7 +20769,7 @@
  },
  "Pedido {order} · {lines} linha(s) · {stops} parada(s){pcs}": {
   "src": [
-   "templates/site/view3d.html:1226"
+   "templates/site/view3d.html:1229"
   ],
   "js": true
  },
@@ -22323,7 +22323,7 @@
  "Profundidade": {
   "src": [
    "routers/structures.py:30",
-   "templates/site/view3d.html:820"
+   "templates/site/view3d.html:823"
   ],
   "lazy": true,
   "js": true
@@ -23960,7 +23960,7 @@
  "Rota indisponível para este pedido.": {
   "src": [
    "services/route_compare.py:173",
-   "templates/site/view3d.html:1011"
+   "templates/site/view3d.html:1014"
   ],
   "js": true
  },
@@ -24837,7 +24837,7 @@
  },
  "Sem dados de saída no projeto.": {
   "src": [
-   "templates/site/view3d.html:667"
+   "templates/site/view3d.html:670"
   ],
   "js": true
  },
@@ -25518,7 +25518,7 @@
  },
  "Simulação {t}": {
   "src": [
-   "templates/site/view3d.html:1229"
+   "templates/site/view3d.html:1232"
   ],
   "js": true
  },
@@ -27115,7 +27115,7 @@
  },
  "Trajeto {k} de {n}: {orders} ({c} pedido(s), {lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1128"
+   "templates/site/view3d.html:1131"
   ],
   "js": true
  },
@@ -28567,7 +28567,7 @@
  },
  "Vídeo salvo ({fmt} MB).": {
   "src": [
-   "templates/site/view3d.html:1334"
+   "templates/site/view3d.html:1337"
   ],
   "js": true
  },
@@ -28852,7 +28852,7 @@
  "Zonas de ouro": {
   "src": [
    "services/onboarding.py:295",
-   "templates/site/view3d.html:669"
+   "templates/site/view3d.html:672"
   ],
   "lazy": true,
   "js": true
@@ -29056,19 +29056,19 @@
  },
  "agora": {
   "src": [
-   "templates/site/view3d.html:1237"
+   "templates/site/view3d.html:1240"
   ],
   "js": true
  },
  "aguardando a liberação de {order} ({h})": {
   "src": [
-   "templates/site/view3d.html:1207"
+   "templates/site/view3d.html:1210"
   ],
   "js": true
  },
  "aguardando completar o lote (sai às {h})": {
   "src": [
-   "templates/site/view3d.html:1207"
+   "templates/site/view3d.html:1210"
   ],
   "js": true
  },
@@ -29124,7 +29124,7 @@
  },
  "andando para {key}": {
   "src": [
-   "templates/site/view3d.html:1211"
+   "templates/site/view3d.html:1214"
   ],
   "js": true
  },
@@ -29250,7 +29250,7 @@
  },
  "até 95%": {
   "src": [
-   "templates/site/view3d.html:666"
+   "templates/site/view3d.html:669"
   ],
   "js": true
  },
@@ -29492,7 +29492,7 @@
  "cercas em conflito": {
   "src": [
    "templates/layout/index.html:532",
-   "templates/site/view3d.html:681"
+   "templates/site/view3d.html:684"
   ],
   "js": true
  },
@@ -29548,7 +29548,7 @@
  "com faixa, vazio": {
   "src": [
    "templates/layout/index.html:530",
-   "templates/site/view3d.html:681"
+   "templates/site/view3d.html:684"
   ],
   "js": true
  },
@@ -29903,7 +29903,7 @@
  },
  "embalagens inteiras (caixas)": {
   "src": [
-   "templates/site/view3d.html:675"
+   "templates/site/view3d.html:678"
   ],
   "js": true
  },
@@ -30239,7 +30239,7 @@
  },
  "fora das duas": {
   "src": [
-   "templates/site/view3d.html:671"
+   "templates/site/view3d.html:674"
   ],
   "js": true
  },
@@ -30393,13 +30393,13 @@
  },
  "hoje {a} km → proposta {b} km": {
   "src": [
-   "templates/site/view3d.html:956"
+   "templates/site/view3d.html:959"
   ],
   "js": true
  },
  "hoje {a} m → proposta {b} m": {
   "src": [
-   "templates/site/view3d.html:950"
+   "templates/site/view3d.html:953"
   ],
   "js": true
  },
@@ -30480,7 +30480,7 @@
  },
  "interna {inn}": {
   "src": [
-   "templates/site/view3d.html:738"
+   "templates/site/view3d.html:741"
   ],
   "js": true
  },
@@ -30506,7 +30506,7 @@
  },
  "início presumido às 08:00": {
   "src": [
-   "templates/site/view3d.html:1249"
+   "templates/site/view3d.html:1252"
   ],
   "js": true
  },
@@ -30514,14 +30514,14 @@
   "src": [
    "templates/layout/index.html:530",
    "templates/layout/index.html:568",
-   "templates/site/view3d.html:681"
+   "templates/site/view3d.html:684"
   ],
   "js": true
  },
  "itens conformes": {
   "src": [
    "templates/layout/index.html:530",
-   "templates/site/view3d.html:681"
+   "templates/site/view3d.html:684"
   ],
   "js": true
  },
@@ -30644,13 +30644,13 @@
  },
  "lista {a} km → otim. {b} km": {
   "src": [
-   "templates/site/view3d.html:956"
+   "templates/site/view3d.html:959"
   ],
   "js": true
  },
  "lista {a} m → otim. {b} m": {
   "src": [
-   "templates/site/view3d.html:950"
+   "templates/site/view3d.html:953"
   ],
   "js": true
  },
@@ -30903,7 +30903,7 @@
  },
  "nas duas (pega e caminhada)": {
   "src": [
-   "templates/site/view3d.html:670"
+   "templates/site/view3d.html:673"
   ],
   "js": true
  },
@@ -31185,7 +31185,7 @@
   "src": [
    "templates/layout/index.html:531",
    "templates/layout/index.html:568",
-   "templates/site/view3d.html:681"
+   "templates/site/view3d.html:684"
   ],
   "js": true
  },
@@ -31362,7 +31362,7 @@
  },
  "o resto": {
   "src": [
-   "templates/site/view3d.html:666"
+   "templates/site/view3d.html:669"
   ],
   "js": true
  },
@@ -31507,7 +31507,7 @@
   "src": [
    "templates/insights/branch.html:60",
    "templates/insights/branch.html:173",
-   "templates/site/view3d.html:675"
+   "templates/site/view3d.html:678"
   ],
   "js": true
  },
@@ -31568,7 +31568,7 @@
  },
  "pedido {k} de {n} · {order} ({lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1196"
+   "templates/site/view3d.html:1199"
   ],
   "js": true
  },
@@ -31585,7 +31585,7 @@
  },
  "pega = altura por estrutura · caminhada = perto da referência": {
   "src": [
-   "templates/site/view3d.html:669"
+   "templates/site/view3d.html:672"
   ],
   "js": true
  },
@@ -31603,7 +31603,7 @@
  },
  "pegando {grpOf} ({fmt} pç)": {
   "src": [
-   "templates/site/view3d.html:1209"
+   "templates/site/view3d.html:1212"
   ],
   "js": true
  },
@@ -32183,7 +32183,7 @@
  "sem faixa": {
   "src": [
    "templates/layout/index.html:531",
-   "templates/site/view3d.html:681"
+   "templates/site/view3d.html:684"
   ],
   "js": true
  },
@@ -32392,7 +32392,7 @@
  },
  "só caminhada (perto da referência)": {
   "src": [
-   "templates/site/view3d.html:671"
+   "templates/site/view3d.html:674"
   ],
   "js": true
  },
@@ -32428,7 +32428,7 @@
  },
  "só pega (altura)": {
   "src": [
-   "templates/site/view3d.html:670"
+   "templates/site/view3d.html:673"
   ],
   "js": true
  },
@@ -32589,7 +32589,7 @@
  },
  "trajeto com {orders}": {
   "src": [
-   "templates/site/view3d.html:1198"
+   "templates/site/view3d.html:1201"
   ],
   "js": true
  },
@@ -32608,7 +32608,7 @@
  },
  "trajeto {k} de {n} · {orders} ({c} pedido(s), {lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1193"
+   "templates/site/view3d.html:1196"
   ],
   "js": true
  },
@@ -32646,7 +32646,7 @@
  },
  "uma cor por SKU · {keys} SKUs": {
   "src": [
-   "templates/site/view3d.html:684"
+   "templates/site/view3d.html:687"
   ],
   "js": true
  },
@@ -32702,7 +32702,7 @@
  "unidades soltas": {
   "src": [
    "services/site_3d.py:44",
-   "templates/site/view3d.html:675"
+   "templates/site/view3d.html:678"
   ],
   "js": true
  },
@@ -32832,7 +32832,7 @@
  },
  "voltando à referência": {
   "src": [
-   "templates/site/view3d.html:1213"
+   "templates/site/view3d.html:1216"
   ],
   "js": true
  },
@@ -33142,7 +33142,7 @@
  },
  "{c} · {t} · {n} bins": {
   "src": [
-   "templates/site/view3d.html:667"
+   "templates/site/view3d.html:670"
   ],
   "js": true
  },
@@ -33175,19 +33175,19 @@
  },
  "{d} · horizontal {h} · vertical {v}": {
   "src": [
-   "templates/site/view3d.html:834"
+   "templates/site/view3d.html:837"
   ],
   "js": true
  },
  "{esc} · {placed} bins · ocupação {fmt}%": {
   "src": [
-   "templates/site/view3d.html:686"
+   "templates/site/view3d.html:689"
   ],
   "js": true
  },
  "{esc} · {placed} endereço(s) sem bin": {
   "src": [
-   "templates/site/view3d.html:686"
+   "templates/site/view3d.html:689"
   ],
   "js": true
  },
@@ -33199,7 +33199,7 @@
  },
  "{esc}: {fmt}–{fmt2} m · níveis {golden_levels}": {
   "src": [
-   "templates/site/view3d.html:670"
+   "templates/site/view3d.html:673"
   ],
   "js": true
  },
@@ -33210,7 +33210,7 @@
  },
  "{fmt} de {fmt2} m · paradas {picked} de {keys} · peças {fmt3} de {fmt4}": {
   "src": [
-   "templates/site/view3d.html:1219"
+   "templates/site/view3d.html:1222"
   ],
   "js": true
  },
@@ -33543,7 +33543,7 @@
  },
  "{lines} linha(s) · {stops} parada(s){units}<br>{kinds}{gain}<br><span class=\"text-muted\">Vídeo ≈ {mmss} na velocidade escolhida.</span>": {
   "src": [
-   "templates/site/view3d.html:1097"
+   "templates/site/view3d.html:1100"
   ],
   "js": true
  },
@@ -33626,7 +33626,7 @@
  },
  "{name} · caminhada {fmt} m/s · {fmt2} s por parada + {fmt3} s por peça + {fmt4} s/item e {fmt5} s/peça fora do ouro · vídeo {speed}×": {
   "src": [
-   "templates/site/view3d.html:1361"
+   "templates/site/view3d.html:1364"
   ],
   "js": true
  },
@@ -33873,7 +33873,7 @@
  },
  "{n} caixas desenhadas nos paletes": {
   "src": [
-   "templates/site/view3d.html:677"
+   "templates/site/view3d.html:680"
   ],
   "js": true
  },
@@ -33885,7 +33885,7 @@
  },
  "{n} cerca(s) desenhada(s) na planta": {
   "src": [
-   "templates/site/view3d.html:680"
+   "templates/site/view3d.html:683"
   ],
   "js": true
  },
@@ -34137,7 +34137,7 @@
  },
  "{n} lin.": {
   "src": [
-   "templates/site/view3d.html:950"
+   "templates/site/view3d.html:953"
   ],
   "js": true
  },
@@ -34221,7 +34221,7 @@
  },
  "{n} pedidos": {
   "src": [
-   "templates/site/view3d.html:956"
+   "templates/site/view3d.html:959"
   ],
   "js": true
  },
@@ -34339,7 +34339,7 @@
  },
  "{orders} pedidos na amostra · média por pedido: <span style=\"color:#d62728\">lista {fmt} m</span> · <span style=\"color:#2f6db5\">serpentina {fmt2} m</span> · <span style=\"color:#1a9850\">otimizada {fmt3} m</span>": {
   "src": [
-   "templates/site/view3d.html:958"
+   "templates/site/view3d.html:961"
   ],
   "js": true
  },
@@ -34611,14 +34611,14 @@
  },
  "{t} · {bins} bins": {
   "src": [
-   "templates/site/view3d.html:672",
-   "templates/site/view3d.html:682"
+   "templates/site/view3d.html:675",
+   "templates/site/view3d.html:685"
   ],
   "js": true
  },
  "{t} · {n} bins": {
   "src": [
-   "templates/site/view3d.html:676"
+   "templates/site/view3d.html:679"
   ],
   "js": true
  },
@@ -34780,7 +34780,7 @@
  },
  "{x} × {y} m": {
   "src": [
-   "templates/site/view3d.html:1514"
+   "templates/site/view3d.html:1517"
   ],
   "js": true
  },
@@ -34809,7 +34809,7 @@
  },
  "· <b>{fmt} pç</b>": {
   "src": [
-   "templates/site/view3d.html:1136"
+   "templates/site/view3d.html:1139"
   ],
   "js": true
  },
@@ -34833,7 +34833,7 @@
  },
  "· <span class=\"text-warning-emphasis\">{out} fora do ouro</span>": {
   "src": [
-   "templates/site/view3d.html:1136"
+   "templates/site/view3d.html:1139"
   ],
   "js": true
  },
@@ -34940,8 +34940,8 @@
  },
  "· {fmt} peça(s)": {
   "src": [
-   "templates/site/view3d.html:1095",
-   "templates/site/view3d.html:1224"
+   "templates/site/view3d.html:1098",
+   "templates/site/view3d.html:1227"
   ],
   "js": true
  },
@@ -35432,13 +35432,13 @@
  },
  "✓ terminou em {t}": {
   "src": [
-   "templates/site/view3d.html:1203"
+   "templates/site/view3d.html:1206"
   ],
   "js": true
  },
  "✓ terminou às {h}": {
   "src": [
-   "templates/site/view3d.html:1203"
+   "templates/site/view3d.html:1206"
   ],
   "js": true
  }

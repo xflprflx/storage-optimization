@@ -339,8 +339,10 @@ const POST = 4, PLATE = 2.5, PALLET = 14;
 // do miolo (nichos, gavetas) que só estão perto da borda não são lateral (appearance.side_band: a mesma regra)
 const sideOf = p => p.l || p.u || !(p.h >= 0.5 || p.x <= 0.02 || p.x + p.w >= 0.98) ? ''
   : (p.x + p.w <= 0.15 ? 'l' : (p.x >= 0.85 ? 'r' : ''));
-// lado do modelo -> lado na planta ('lo' = começo da frente, 'hi' = fim): com a frente virada, a esquerda do modelo fica no fim
-const planSide = (ms, m) => !ms ? '' : ((ms === 'l') === (!!m.fx !== !!m.ff) ? 'lo' : 'hi');
+// lado do modelo -> lado na planta ('lo' = começo da frente, 'hi' = fim), como em place: a esquerda de quem olha de
+// frente fica no fim (frente ao longo de X, corredor em Y menor) ou no começo (frente ao longo de Y, corredor em X menor);
+// com a frente virada, o contrário
+const planSide = (ms, m) => !ms ? '' : ((ms === 'l') === (!!m.fx === !!m.ff) ? 'lo' : 'hi');
 // a frente cadastrada é o espaço livre entre as colunas: as colunas ficam por fora do módulo; entre vizinhos, no vão
 // que o servidor abre (appearance.share_sides; m.gap[lado] = cm do vão da coluna compartilhada, que fica centrada
 // nele). Largura das laterais do modelo (fração da frente): {l, r}
@@ -470,10 +472,11 @@ data.bins.forEach(b => { if (b[9] != null && ADDR_MOD[b[9]] == null) ADDR_MOD[b[
   mods.forEach((m, mi) => {
     const dr = structById[m.s]?.door;
     if (!dr || dr.type !== 'swing') return;
-    // frente e lado como no 3D (place): origem = canto esquerdo da frente, eu = ao longo da frente, et = para dentro
+    // frente e lado como no 3D (place) e em doors.frame: origem = canto esquerdo da frente para quem olha do corredor,
+    // eu = ao longo da frente (da esquerda para a direita), et = para dentro
     let o, eu, et, W;
-    if (m.fx) { W = m.w; [o, eu, et] = m.ff ? [[m.x + m.w, m.y + m.d], [-1, 0], [0, -1]] : [[m.x, m.y], [1, 0], [0, 1]]; }
-    else { W = m.d; [o, eu, et] = m.ff ? [[m.x + m.w, m.y], [0, 1], [-1, 0]] : [[m.x, m.y + m.d], [0, -1], [1, 0]]; }
+    if (m.fx) { W = m.w; [o, eu, et] = m.ff ? [[m.x, m.y + m.d], [1, 0], [0, -1]] : [[m.x + m.w, m.y], [-1, 0], [0, 1]]; }
+    else { W = m.d; [o, eu, et] = m.ff ? [[m.x + m.w, m.y + m.d], [0, -1], [-1, 0]] : [[m.x, m.y], [0, 1], [1, 0]]; }
     const leaves = dr.leaves === 2 ? [[0, 1, W / 2], [W, -1, W / 2]] : (dr.hinge === 'right' ? [[W, -1, W]] : [[0, 1, W]]);
     const g = new THREE.Group(); doorGroup.add(g);
     const D = { mi, g, k: 0, leaves: [] };

@@ -13,7 +13,10 @@ export const sideOf = p => p.l || p.u || !(p.h >= 0.5 || p.x <= 0.02 || p.x + p.
 
 export function place(p, it) {
   let u0 = p.x, du = p.w, t0 = p.z, dt = p.d;
-  if (it.ff) { u0 = 1 - u0 - du; t0 = 1 - t0 - dt; }  // virada 180°: a frente olha para o outro lado
+  // x do modelo = da esquerda para a direita de quem olha de frente (do corredor): com a frente para Y menor (ou X
+  // menor), a esquerda de quem olha fica no lado maior da planta; virada 180° (ff), a frente olha para o outro lado
+  if (!it.ff) u0 = 1 - u0 - du;
+  if (it.ff) t0 = 1 - t0 - dt;
   const o = { z: it.z + p.y * it.H, h: p.h * it.H, ax: p.a || 'y' };
   if (it.fx) {
     o.x = it.x + u0 * it.W; o.w = du * it.W; o.y = it.y + t0 * it.D; o.d = dt * it.D;
@@ -101,7 +104,7 @@ export function mountPreview(host) {
     }
     const r = Math.max(TW, H, D) / 100;
     grid.scale.setScalar(Math.max(0.3, r / 3));
-    camera.position.set(r * 1.25, r * 0.95, r * 1.6);
+    camera.position.set(r * 1.25, r * 0.95, -r * 1.6);  // de frente (a frente fica em Z menor), um pouco de lado
     const tgt = new THREE.Vector3(0, H / 200, 0);
     if (controls) { controls.target.copy(tgt); controls.update(); } else camera.lookAt(tgt);
   }

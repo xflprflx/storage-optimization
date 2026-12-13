@@ -180,7 +180,7 @@ def test_plan_areas_are_display_only_and_can_hold_the_reference(client, db):
     back = client.get(f"/layout/plan/data?branch_id={bid}&warehouse_id=none").json()["data"]
     assert back["areas"][0]["name"] == "Expedição" and back["ref"]["area"] == "Expedição"
     page = client.get(f"/layout/plan?branch_id={bid}").text
-    assert 'id="refArea"' in page and 'id="areasOn"' in page and '"reserved"' in page
+    assert 'id="refArea"' in page and 'id="layer_areas"' in page and 'id="layer_fences"' in page and '"reserved"' in page
     # planta de um projeto de filial nova: setores, faixas, avenidas e zonas entram como áreas; a referência no centro
     # do setor fica presa a ele
     shapes = [("reserved", 30, 30, 800, 2000, "Docas / expedição"), ("sector", 900, 100, 500, 500, "Expedição"),

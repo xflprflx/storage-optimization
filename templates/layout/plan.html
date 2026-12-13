@@ -69,8 +69,22 @@
       <div class="mt-1"><label class="form-label mb-0">{{ _("Nome da referência") }}</label><input class="form-control form-control-sm" id="refLabel" maxlength="60"></div>
       <div class="mt-1"><label class="form-label mb-0" for="refArea">{{ _("Referência presa a") }}</label>
         <select class="form-select form-select-sm" id="refArea"></select></div>
-      <div class="form-check form-switch mt-2 mb-0"><input class="form-check-input" type="checkbox" id="areasOn" checked>
-        <label class="form-check-label" for="areasOn">{{ _("Mostrar áreas") }} <span class="text-muted">({{ _("setores, faixas, avenidas, zonas") }})</span></label></div>
+      <div class="mt-2" id="layers" title="{{ _("Camadas da planta: o que fica desmarcado some do desenho e não pode ser selecionado. Só muda a exibição neste navegador; nada é apagado.") }}">
+        <div class="fw-semibold small mb-1"><i class="bi bi-layers"></i> {{ _("Camadas") }}</div>
+        <div class="d-flex flex-wrap column-gap-3 row-gap-1 small">
+          {% for key, label, hint in [("rows", _("Fileiras"), _("Fileiras de estantes e o nome do corredor")),
+                                       ("corridors", _("Corredores"), _("Corredores calculados entre as fileiras, com a largura e o sentido")),
+                                       ("obs", _("Obstáculos"), _("Pilares, paredes, escritórios")),
+                                       ("areas", _("Áreas"), _("Setores, faixas reservadas, avenidas e zonas")),
+                                       ("fences", _("Cercas"), _("Cercas de condição (temperatura, umidade, luz, risco)")),
+                                       ("doors", _("Portas"), _("Área de abertura das portas de giro")),
+                                       ("grid", _("Grade"), _("Grade de 1 m (5 m em plantas grandes)")),
+                                       ("ref", _("Referência"), _("Ponto de referência (expedição)"))] %}
+          <div class="form-check mb-0" title="{{ hint }}"><input class="form-check-input nk-layer" type="checkbox" id="layer_{{ key }}" data-layer="{{ key }}" checked>
+            <label class="form-check-label" for="layer_{{ key }}">{{ label }}</label></div>
+          {% endfor %}
+        </div>
+      </div>
       <div class="form-check form-switch mt-1 mb-0"><input class="form-check-input" type="checkbox" id="walkOn">
         <label class="form-check-label" for="walkOn">{{ _("Zona de ouro da caminhada") }}</label></div>
       <div id="walkBox" hidden>
@@ -250,7 +264,10 @@
   const isSel = (kind, i) => multi.some(m => m.kind === kind && m.i === i);
   const objOf = m => m.kind === 'row' ? D.rows[m.i] : m.kind === 'area' ? D.areas[m.i] : D.obstacles[m.i];
   function bboxOf(m) { const o = objOf(m); if (m.kind !== 'row') return [o.x, o.y, o.w, o.d]; const G = rowGeom(o); return [o.x, o.y, G.w, G.d]; }
-  const areasShown = () => $('areasOn').checked;
+  // camadas (exibir/ocultar): o que está oculto não é desenhado nem selecionado; a escolha fica no navegador
+  const layerOn = k => { const e = $('layer_' + k); return !e || e.checked; };
+  const areaShown = a => layerOn(a && a.kind === 'fence' ? 'fences' : 'areas');
+  const kindShown = m => m.kind === 'row' ? layerOn('rows') : m.kind === 'obs' ? layerOn('obs') : areaShown(D.areas[m.i]);
   let vb = { x: 0, y: 0, w: 1000, h: 1000 };
   const SNAP = 10;
   const AREA_STYLE = {{ area_style|tojson }};  // tipo -> [preenchimento, contorno, tracejado] (como no projeto de filial nova)
@@ -317,10 +334,13 @@
                    'data-handle': k, style: `cursor:${cur}` }, svg));
     // grade de 1 m (ou 5 m em plantas grandes)
     const step = Math.max(D.L, D.W) > 6000 ? 500 : 100, grid = el('g', { stroke: '#e6ebef', 'stroke-width': sw * 0.6 }, svg);
-    for (let x = step; x < D.L; x += step) el('line', { x1: x, y1: 0, x2: x, y2: D.W }, grid);
-    for (let y = step; y < D.W; y += step) el('line', { x1: 0, y1: y, x2: D.L, y2: y }, grid);
+    if (layerOn('grid')) {
+      for (let x = step; x < D.L; x += step) el('line', { x1: x, y1: 0, x2: x, y2: D.W }, grid);
+      for (let y = step; y < D.W; y += step) el('line', { x1: 0, y1: y, x2: D.L, y2: y }, grid);
+    }
     syncRef();
-    if (areasShown()) (D.areas || []).forEach((a, i) => {  // áreas (só exibição), como na planta do projeto de filial nova
+    (D.areas || []).forEach((a, i) => {  // áreas (só exibição), como na planta do projeto de filial nova
+      if (!areaShown(a)) return;
       const [fill, stroke, dash] = AREA_STYLE[a.kind] || AREA_STYLE.sector;
       const g = el('g', { class: 'nk-area' + (isSel('area', i) ? ' sel' : ''), 'data-kind': 'area', 'data-i': i }, svg);
       const rc = el('rect', { x: a.x, y: a.y, width: a.w, height: a.d, fill, stroke, 'stroke-width': sw * 1.2,
@@ -341,13 +361,13 @@
                              ...(rot ? { transform: `rotate(-90 ${cx} ${cy})` } : {}) }, g);
       t.textContent = a.name + (a.kind === 'sector' ? ` · ${nkU.text(fmt(a.w * a.d / 1e4, 2) + ' m²')}` : '');
     });
-    (INFO.doors || []).forEach(dr => dr.pts.forEach(pts => {  // área de abertura das portas de giro
+    if (layerOn('doors')) (INFO.doors || []).forEach(dr => dr.pts.forEach(pts => {  // área de abertura das portas de giro
       const col = dr.hit ? '#d62728' : '#7b3fb5';
       const pg = el('polygon', { points: pts.map(p => p.join(',')).join(' '), fill: col, 'fill-opacity': 0.12, stroke: col,
                                  'stroke-width': sw, 'stroke-dasharray': `${sw * 4} ${sw * 3}` }, svg);
       el('title', {}, pg).textContent = dr.bay + (dr.hit ? ' — ' + _t('a porta bate em {what} ao abrir', { what: dr.hit }) : '');
     }));
-    (INFO.corridors || []).forEach(c => {
+    if (layerOn('corridors')) (INFO.corridors || []).forEach(c => {
       const a = c.orient === 'h' ? { x: c.lo, y: c.center - c.width / 2, width: c.hi - c.lo, height: c.width }
         : { x: c.center - c.width / 2, y: c.lo, width: c.width, height: c.hi - c.lo };
       el('rect', { ...a, fill: '#dbe7f5', opacity: 0.8 }, svg);
@@ -368,13 +388,13 @@
         t.textContent = nkU.text(`${fmt(c.width / 100, 2)} m`);
       }
     });
-    D.obstacles.forEach((o, i) => {
+    if (layerOn('obs')) D.obstacles.forEach((o, i) => {
       const g = el('g', { class: 'nk-obs' + (isSel('obs', i) ? ' sel' : ''), 'data-kind': 'obs', 'data-i': i }, svg);
       el('rect', { x: o.x, y: o.y, width: o.w, height: o.d, fill: '#2b2f33', opacity: 0.85, stroke: '#000', 'stroke-width': sw }, g);
       const t = el('text', { x: o.x + o.w / 2, y: o.y + o.d / 2 + fs * 0.3, 'font-size': fs * 0.8, fill: '#fff', 'text-anchor': 'middle' }, g);
       t.textContent = o.name;
     });
-    D.rows.forEach((r, i) => {
+    if (layerOn('rows')) D.rows.forEach((r, i) => {
       const G = rowGeom(r), g = el('g', { class: 'nk-row' + (isSel('row', i) ? ' sel' : ''), 'data-kind': 'row', 'data-i': i }, svg);
       el('rect', { class: 'nk-row-box', x: r.x, y: r.y, width: G.w, height: G.d, fill: G.bays.length ? '#cfd8df' : '#f8d7da', stroke: '#24548c', 'stroke-width': sw * 1.5 }, g);
       G.bays.forEach((b, k) => {
@@ -420,6 +440,7 @@
                                  fill: 'rgba(245,190,40,.12)', stroke: '#d4a017', 'stroke-width': sw * 1.5, 'stroke-dasharray': `${sw * 6} ${sw * 3}`, 'pointer-events': 'none' }, svg);
       el('title', {}, pg).textContent = _t('Zona de ouro da caminhada: até {m} m da referência', { m: fmt(WALK.lim, 2) });
     }
+    if (!layerOn('ref')) return;
     el('circle', { cx: R.x, cy: R.y, r: fs * 0.6, fill: '#d62728', stroke: '#fff', 'stroke-width': sw * 2 }, svg);
     const rt = el('text', { x: R.x + fs * 0.9, y: R.y + fs * 0.35, 'font-size': fs * 0.8, fill: '#d62728', 'font-weight': 600 }, svg);
     rt.textContent = R.label;
@@ -507,14 +528,14 @@
       const names = new Set(D.areas.map(a => a.name));
       let k = 1, nm; do { nm = _t('Cerca {n}', { n: k++ }); } while (names.has(nm));
       D.areas.push({ kind: 'fence', x: x0, y: y0, w: x1 - x0, d: y1 - y0, name: nm });
-      if (!areasShown()) { $('areasOn').checked = true; saveAreasOn(); }
+      showLayer('fences');
       select('area', D.areas.length - 1); refAreas(); changed(); return;
     }
     if (drag && drag.band) {  // seleciona o que o retângulo toca
       const x0 = Math.min(band.x0, band.x1), x1 = Math.max(band.x0, band.x1), y0 = Math.min(band.y0, band.y1), y1 = Math.max(band.y0, band.y1);
       const hit = [...D.rows.map((_r, i) => ({ kind: 'row', i })), ...D.obstacles.map((_o, i) => ({ kind: 'obs', i })),
-                   ...(areasShown() ? (D.areas || []).map((_a, i) => ({ kind: 'area', i })) : [])]
-        .filter(m => { const [x, y, w, h] = bboxOf(m); return x < x1 && x + w > x0 && y < y1 && y + h > y0; });
+                   ...(D.areas || []).map((_a, i) => ({ kind: 'area', i }))]
+        .filter(kindShown).filter(m => { const [x, y, w, h] = bboxOf(m); return x < x1 && x + w > x0 && y < y1 && y + h > y0; });
       hit.forEach(m => { if (!isSel(m.kind, m.i)) multi.push(m); });
       sel = multi[multi.length - 1] || null; band = null; pick = new Set(); draw(); props();
     }
@@ -758,17 +779,18 @@
     }
     const c = { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 };
     D.rows.push({ id: nextId(), pair: 0, flow: '', aisle, side, x: snap(c.x), y: snap(c.y), orient: 'h', rev: false, face: '+', depth: 60, bay_w: 100 });
-    select('row', D.rows.length - 1); changed();
+    showLayer('rows'); select('row', D.rows.length - 1); changed();
   });
   $('addObs').addEventListener('click', () => {
     const c = { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 };
+    showLayer('obs');
     D.obstacles.push({ x: snap(c.x), y: snap(c.y), w: 100, d: 100, name: _t('Pilar') }); select('obs', D.obstacles.length - 1); changed();
   });
   $('addArea').addEventListener('click', () => {
     const c = { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 }, names = new Set(D.areas.map(a => a.name));
     let k = D.areas.length + 1, nm; do { nm = _t('Setor {n}', { n: k++ }); } while (names.has(nm));
     D.areas.push({ kind: 'sector', x: snap(c.x - 250), y: snap(c.y - 250), w: 500, d: 500, name: nm });
-    if (!areasShown()) { $('areasOn').checked = true; saveAreasOn(); }
+    showLayer('areas');
     select('area', D.areas.length - 1); refAreas(); changed();
   });
   // referência presa a uma área: fica no centro dela e anda junto (o servidor faz o mesmo ao salvar)
@@ -789,9 +811,24 @@
     refAreas(); draw(); props(); changed();
   }
   $('refArea').addEventListener('change', () => refTo($('refArea').value));
-  const saveAreasOn = () => { try { localStorage.setItem('nkPlanAreas', $('areasOn').checked ? '1' : '0'); } catch (e) { /* sem armazenamento local */ } };
-  $('areasOn').addEventListener('change', () => { saveAreasOn(); if (sel && sel.kind === 'area') select(null); else draw(); });
-  try { if (localStorage.getItem('nkPlanAreas') === '0') $('areasOn').checked = false; } catch (e) { /* sem armazenamento local */ }
+  const LAYERS = [...document.querySelectorAll('.nk-layer')];
+  const saveLayers = () => {
+    try { localStorage.setItem('nkPlanLayers', JSON.stringify(Object.fromEntries(LAYERS.map(e => [e.dataset.layer, e.checked])))); }
+    catch (e) { /* sem armazenamento local */ }
+  };
+  function showLayer(k) { const e = $('layer_' + k); if (e && !e.checked) { e.checked = true; saveLayers(); } }
+  LAYERS.forEach(e => e.addEventListener('change', () => {
+    saveLayers();
+    if (multi.some(m => !kindShown(m)) || (sel && !kindShown(sel))) {  // o que sumiu sai da seleção
+      multi = multi.filter(kindShown); sel = sel && kindShown(sel) ? sel : multi[multi.length - 1] || null; pick = new Set(); props();
+    }
+    draw();
+  }));
+  try {
+    const st = JSON.parse(localStorage.getItem('nkPlanLayers') || 'null');
+    if (st) LAYERS.forEach(e => { if (st[e.dataset.layer] === false) e.checked = false; });
+    else if (localStorage.getItem('nkPlanAreas') === '0') ['areas', 'fences'].forEach(k => { $('layer_' + k).checked = false; });  // antigo "Mostrar áreas"
+  } catch (e) { /* sem armazenamento local */ }
   let fenceMode = false;
   function setFenceMode(on) { fenceMode = on; $('wrap').classList.toggle('fence-mode', on); $('addFence').classList.toggle('active', on); if (on) setRefMode(false); }
   $('addFence').addEventListener('click', () => setFenceMode(!fenceMode));
@@ -819,7 +856,7 @@
   }
   const inFence = (a, c) => c.x >= a.x && c.x <= a.x + a.w && c.y >= a.y && c.y <= a.y + a.d;
   const fenceBays = a => bayCenters().filter(c => inFence(a, c));
-  function setRefMode(on) { refMode = on; $('wrap').classList.toggle('ref-mode', on); $('refMode').classList.toggle('active', on); }
+  function setRefMode(on) { if (on) showLayer('ref'); refMode = on; $('wrap').classList.toggle('ref-mode', on); $('refMode').classList.toggle('active', on); }
   $('refMode').addEventListener('click', () => setRefMode(!refMode));
   $('refLabel').addEventListener('change', () => { D.ref.label = $('refLabel').value || _t('expedição'); draw(); changed(); });
   $('fit').addEventListener('click', fit);

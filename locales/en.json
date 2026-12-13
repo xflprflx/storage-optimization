@@ -3278,6 +3278,8 @@
 "O comprimento informado ({l} m) é menor que o espaço das zonas, obstáculos e setores com posição ({m} m).": "The given length ({l} m) is smaller than the space of the zones, obstacles and sectors with a position ({m} m).",
 "O código não é um JSON válido ({exc}). Copie a resposta inteira da IA.": "The code is not valid JSON ({exc}). Copy the AI's whole answer.",
 "O código precisa ter a lista \"parts\" com pelo menos uma peça.": "The code needs the \"parts\" list with at least one part.",
+"O desenho do tipo tem base (pés, compressor…) de {b}: com o 1º nível no piso, ela some no 3D. Informe a altura do 1º nível.": "The type's drawing has a base (feet, compressor…) of {b}: with the 1st level on the floor, it disappears in 3D. Enter the height of the 1st level.",
+"O desenho do tipo tem base (pés, compressor…) de {b}; no 3D ela vai até o 1º nível ({z}).": "The type's drawing has a base (feet, compressor…) of {b}; in 3D it reaches the 1st level ({z}).",
 "O dia do histórico que será percorrido inteiro, com o total de pedidos e a caminhada na lista e na rota otimizada.": "The day of the history that will be walked in full, with the total orders and the walk on the list and on the optimized route.",
 "O dia inteiro em 3D: hoje × proposta": "The whole day in 3D: today × proposal",
 "O endereço informado vira o endereço padrão do produto na filial.": "The given location becomes the product's default location in the branch.",

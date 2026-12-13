@@ -3278,6 +3278,8 @@
 "O comprimento informado ({l} m) é menor que o espaço das zonas, obstáculos e setores com posição ({m} m).": "填写的长度（{l} m）小于有位置的区域、障碍物和功能区所需空间（{m} m）。",
 "O código não é um JSON válido ({exc}). Copie a resposta inteira da IA.": "代码不是有效的 JSON（{exc}）。请复制 AI 的完整回复。",
 "O código precisa ter a lista \"parts\" com pelo menos uma peça.": "代码需要包含至少一个部件的 \"parts\" 列表。",
+"O desenho do tipo tem base (pés, compressor…) de {b}: com o 1º nível no piso, ela some no 3D. Informe a altura do 1º nível.": "该类型的图形有 {b} 的底座（支脚、压缩机…）：第 1 层在地面时，底座在 3D 中会消失。请填写第 1 层的高度。",
+"O desenho do tipo tem base (pés, compressor…) de {b}; no 3D ela vai até o 1º nível ({z}).": "该类型的图形有 {b} 的底座（支脚、压缩机…）；在 3D 中它延伸到第 1 层（{z}）。",
 "O dia do histórico que será percorrido inteiro, com o total de pedidos e a caminhada na lista e na rota otimizada.": "要完整走一遍的历史日期，显示订单总数以及按拣货单和优化路线的行走距离。",
 "O dia inteiro em 3D: hoje × proposta": "3D 中的一整天：当前 × 方案",
 "O endereço informado vira o endereço padrão do produto na filial.": "填写的库位成为该产品在分支中的默认库位。",

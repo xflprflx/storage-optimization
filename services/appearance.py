@@ -364,7 +364,27 @@ def normalize(obj, structure: bool = False, clamp: bool = False) -> tuple[Option
                     raise ValueError(_("mais de {n} peças (contando as repetições): simplifique o desenho", n=MAX_PARTS))
     except ValueError as exc:
         return None, _("Código inválido: {exc}.", exc=str(exc))
-    return {"parts": out, "tint": any(p.get("t") for p in out)}, ""
+    look = {"parts": out, "tint": any(p.get("t") for p in out)}
+    if structure:
+        f = base_top(out)
+        if f:
+            look["f"] = f  # topo da base do desenho: o 3D leva esse ponto para o 1º nível cadastrado
+    return look, ""
+
+
+def base_top(parts: list) -> float:
+    """Topo da base do desenho de uma estrutura (pés, rodízios, caixa do compressor, rodapé), em fração da altura: o
+    topo mais alto das peças fixas largas (≥ metade da largura) e baixas (até 40% da altura) que começam perto do
+    piso (até 10% da altura). 0 = sem base (porta-palete, estante: os níveis já começam onde o desenho manda).
+    O 3D estica ou encolhe a base para ela terminar no 1º nível cadastrado: o cadastro manda, não o desenho."""
+    top = 0.0
+    for p in parts:
+        if p.get("l"):
+            continue
+        y, h, w = float(p.get("y", 0)), float(p.get("h", 0)), float(p.get("w", 0))
+        if w >= 0.5 and h <= 0.4 and y <= 0.1:
+            top = max(top, y + h)
+    return round(top, 4) if 0.01 <= top <= 0.45 else 0.0
 
 
 # --------------------------------------------------------------------------- #
@@ -629,6 +649,15 @@ def look_of(kind: str, model: str, appearance, dims: tuple, *texts: str) -> Opti
     if look is not None:
         look["model"] = key
     return look
+
+
+def kind_base(kind) -> float:
+    """Topo da base do desenho do tipo de estrutura (fração da altura; 0 = sem base): o formulário do modelo avisa
+    quando o 1º nível cadastrado leva essa base para outra altura no 3D."""
+    if kind is None:
+        return 0.0
+    look = look_of("struct", kind.look_model or "", kind.appearance, EXAMPLE_DIMS["struct"], kind.name)
+    return float((look or {}).get("f") or 0.0)
 
 
 def piece_colors(appearance) -> dict[str, str]:

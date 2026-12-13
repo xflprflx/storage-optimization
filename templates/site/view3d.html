@@ -198,7 +198,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { place, geometries, geoOf, material, partColor } from '/static/look3d.js';
+import { place, fitBase, geometries, geoOf, material, partColor } from '/static/look3d.js';
 
 const host = document.getElementById('nk3d'), msg = document.getElementById('nkMsg');
 const $ = id => document.getElementById(id);
@@ -524,7 +524,7 @@ function updateLooks(showMod, cut, mode, on) {
       if (L.of === 'mod' && L.p.u && mods[i].u != null && data.units) {  // peça do equipamento: uma vez, pelo 1º módulo
         const U = data.units[mods[i].u];
         if (U[0] !== i) return;
-        const o = place(L.p, { ...unitIt(U), z: 0 });
+        const ui = unitIt(U), o = place(fitBase(L.p, L.look, ui.H, mods[i].levels[0]?.z), { ...ui, z: 0 });
         const vis = U.some(j => showMod(mods[j])) && o.z >= -0.01 && o.z < cut;
         setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, Math.max(Math.min(o.z + o.h, cut) - o.z, 0.01), vis);
         L.mesh.setColorAt(k++, partColor(L.p, L.look, colS.set(structById[mods[i].s]?.color || '#888'), col2));
@@ -533,7 +533,7 @@ function updateLooks(showMod, cut, mode, on) {
         colS.set(structById[m.s]?.color || '#888');
         const it = { x: m.x, y: m.y, W: m.fx ? m.w : m.d, D: m.fx ? m.d : m.w, H: m.h, fx: m.fx, ff: !!m.ff };
         const shared = m.share && m.share.includes(planSide(sideOf(L.p), m));  // lateral desenhada pelo vizinho
-        (L.p.l ? m.levels.map((l, li) => [l.z, levelFit(L.p, m, li, it.H)]) : [[0, L.p]]).forEach(([z, p]) => {
+        (L.p.l ? m.levels.map((l, li) => [l.z, levelFit(L.p, m, li, it.H)]) : [[0, fitBase(L.p, L.look, it.H, m.levels[0]?.z)]]).forEach(([z, p]) => {
           const o = place(fitPart(p, L.look, m, it.W), { ...it, z });
           const vis = show && !shared && o.z >= -0.01 && o.z < cut;
           setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, Math.max(Math.min(o.z + o.h, cut) - o.z, 0.01), vis);

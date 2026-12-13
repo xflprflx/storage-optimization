@@ -93,6 +93,15 @@ templates.env.filters["todate"] = to_date
 templates.env.filters["dec_input"] = dec_input
 
 
+def _kind_base(kind) -> float:
+    from services.appearance import kind_base
+
+    return kind_base(kind)
+
+
+templates.env.filters["kind_base"] = _kind_base
+
+
 def _num(value: Any) -> str:
     from services.i18n import fmt_num
 

@@ -129,8 +129,8 @@
   <script>window.NK_I18N = {{ js_i18n()|tojson }};</script>
   {% if current_user() %}<script>window.NK_TOURS_SEEN = {{ tours_seen()|tojson }};</script>{% endif %}
   {% if get_lang() != 'pt-BR' %}<script src="/i18n/{{ get_lang() }}.js?v={{ i18n_version() }}"></script>{% endif %}
-  <script src="/static/i18n.js?v={{ i18n_version() }}"></script>
-  <script src="/static/units.js?v={{ i18n_version() }}"></script>
+  <script src="/static/i18n.js?v={{ static_v() }}{{ i18n_version() }}"></script>
+  <script src="/static/units.js?v={{ static_v() }}"></script>
   {% block head %}{% endblock %}
 </head>
 <body>
@@ -592,8 +592,8 @@ document.addEventListener('DOMContentLoaded', () => { try { document.querySelect
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
 })();
 </script>
-<script src="/static/field_help.js" data-v="{{ help_version }}" defer></script>
-<script src="/static/onboarding.js?v={{ i18n_version() }}"></script>
+<script src="/static/field_help.js?v={{ static_v() }}" data-v="{{ help_version }}" defer></script>
+<script src="/static/onboarding.js?v={{ static_v() }}"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

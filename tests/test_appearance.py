@@ -166,7 +166,7 @@ def test_3d_payload_carries_the_appearance(client, seeded):
     assert st["look"]["model"] == "shelving"  # tipo "Estante": estante de aço
     assert all("look" in t for t in d["types"]) and all("ff" in m for m in d["modules"])
     html = client.get(f"/layout/plan/3d?branch_id={seeded['b']}&warehouse_id={seeded['w']}").text
-    assert 'id="nkLook"' in html and "/static/look3d.js" in html
+    assert 'id="nkLook"' in html and "/static/look3d.js?v=" in html  # versão na URL: depois do deploy o navegador não usa o módulo antigo
 
 
 def test_pasted_code_previews_even_before_the_measurements(client):

@@ -759,6 +759,10 @@ Obstáculos aparecem na planta e no 3D e **desviam o trajeto**. Remover a planta
 
 **Camadas da planta:** no painel da *Planta da filial*, o quadro **Camadas** exibe ou oculta cada tipo de objeto: fileiras, corredores, obstáculos, áreas (setores, faixas, avenidas e zonas), cercas, área de abertura das portas, grade e referência. O que fica oculto some do desenho e não pode ser selecionado, nem pelo clique nem pela seleção por área. Ocultar não apaga nada e não muda a planta salva. A escolha fica guardada no navegador. Ao criar um objeto de uma camada oculta (botões *Fileira*, *Obstáculo*, *Área*, *Cerca* ou *Referência*), a camada volta a aparecer.
 
+- **No 3D** (da filial e do projeto de filial nova), o menu **Camadas** na barra tem: corredores (piso), nomes dos corredores, áreas (setores, faixas, avenidas e zonas), obstáculos, portas (folhas e área de abertura), referência e cercas. As cercas começam ocultas e aparecem sempre no modo de cor *Condição*. Bins, estruturas, zona de ouro e paredes continuam com as chaves próprias.
+- **No editor de planta do projeto de filial nova**, o menu **Camadas** (ao lado de *Mostrar fileiras*) tem: faixas e avenidas (docas, reservada, avenidas), zonas, obstáculos, setores e referência. Ao escolher a ferramenta *Desenhar zona*, *obstáculo* ou *setor*, a camada correspondente volta a aparecer. Na etapa de marcar a referência, ela aparece sempre.
+- Nas três telas, a escolha fica guardada no navegador, e ocultar não muda nada no que foi salvo nem nos cálculos.
+
 ## 6.0.4 Exclusão em massa
 
 - **Cadastros** (Filiais, Armazéns, Tipos de bin, Estruturas, Tipos de estrutura, Peças de estrutura, Produtos, Saldos e Projetos de filial nova): marque os itens (o checkbox do cabeçalho marca a página) e clique em *Excluir selecionados*; em Produtos e Saldos também *Excluir todos do filtro*. A tela seguinte mostra os **registros relacionados** (totais e por item) e a opção **Excluir também os relacionados**:

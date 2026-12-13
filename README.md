@@ -757,6 +757,8 @@ O painel *Situação* lista as estantes que ficaram **fora da planta** e as que 
 
 Obstáculos aparecem na planta e no 3D e **desviam o trajeto**. Remover a planta volta a estimar a caminhada pelo endereço.
 
+**Camadas da planta:** no painel da *Planta da filial*, o quadro **Camadas** exibe ou oculta cada tipo de objeto: fileiras, corredores, obstáculos, áreas (setores, faixas, avenidas e zonas), cercas, área de abertura das portas, grade e referência. O que fica oculto some do desenho e não pode ser selecionado, nem pelo clique nem pela seleção por área. Ocultar não apaga nada e não muda a planta salva. A escolha fica guardada no navegador. Ao criar um objeto de uma camada oculta (botões *Fileira*, *Obstáculo*, *Área*, *Cerca* ou *Referência*), a camada volta a aparecer.
+
 ## 6.0.4 Exclusão em massa
 
 - **Cadastros** (Filiais, Armazéns, Tipos de bin, Estruturas, Tipos de estrutura, Peças de estrutura, Produtos, Saldos e Projetos de filial nova): marque os itens (o checkbox do cabeçalho marca a página) e clique em *Excluir selecionados*; em Produtos e Saldos também *Excluir todos do filtro*. A tela seguinte mostra os **registros relacionados** (totais e por item) e a opção **Excluir também os relacionados**:

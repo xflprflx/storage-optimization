@@ -86,6 +86,22 @@
   <div class="form-check form-switch mb-0" id="nkLoadsWrap" title="{{ _("Desenha as caixas empilhadas nos paletes fechados (lastro × camadas).") }}"><input class="form-check-input" type="checkbox" id="nkLoads" checked><label class="form-check-label" for="nkLoads">{{ _("Caixas nos paletes") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkLookWrap" title="{{ _("Desenha bins e estruturas com a aparência do cadastro (modelo da biblioteca ou código gerado por IA). Desligado: caixas e montantes simples, mais leve em plantas muito grandes.") }}"><input class="form-check-input" type="checkbox" id="nkLook" checked><label class="form-check-label" for="nkLook">{{ _("Aparência detalhada") }}</label></div>
   <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkWalls"><label class="form-check-label" for="nkWalls">{{ _("Paredes") }}</label></div>
+  <div class="dropdown">
+    <button type="button" class="btn btn-sm btn-light border dropdown-toggle" id="nkLayersBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+            title="{{ _("Camadas: exibe ou oculta cada tipo de objeto do 3D. Só muda a exibição neste navegador; nada é apagado.") }}"><i class="bi bi-layers"></i> {{ _("Camadas") }}</button>
+    <div class="dropdown-menu p-2 small" id="nkLayers" style="min-width:210px">
+      {% for key, label, hint, on in [("corridors", _("Corredores"), _("Piso dos corredores entre as fileiras"), true),
+                                      ("labels", _("Nomes dos corredores"), _("Nome de cada corredor no piso"), true),
+                                      ("areas", _("Áreas"), _("Setores, faixas reservadas, avenidas e zonas"), true),
+                                      ("obs", _("Obstáculos"), _("Pilares, paredes, escritórios"), true),
+                                      ("doors", _("Portas"), _("Portas de giro das estruturas e a área de abertura no piso"), true),
+                                      ("ref", _("Referência"), _("Ponto de referência (expedição)"), true),
+                                      ("fences", _("Cercas"), _("Cercas de condição. No modo de cor Condição, aparecem sempre."), false)] %}
+      <div class="form-check mb-1" title="{{ hint }}"><input class="form-check-input nk-layer3" type="checkbox" id="nkL_{{ key }}" data-layer="{{ key }}"{{ ' checked' if on else '' }}>
+        <label class="form-check-label" for="nkL_{{ key }}">{{ label }}</label></div>
+      {% endfor %}
+    </div>
+  </div>
   <div class="btn-group btn-group-sm" role="group">
     <button type="button" class="btn btn-outline-secondary" data-view="persp" title="{{ _("Vista em perspectiva") }}"><i class="bi bi-box"></i> 3D</button>
     <button type="button" class="btn btn-outline-secondary" data-view="top" title="{{ _("Vista de cima") }}"><i class="bi bi-grid-3x3"></i> {{ _("Topo") }}</button>
@@ -202,6 +218,11 @@ import { place, fitBase, geometries, geoOf, material, partColor } from '/static/
 
 const host = document.getElementById('nk3d'), msg = document.getElementById('nkMsg');
 const $ = id => document.getElementById(id);
+const layer3 = k => { const e = $('nkL_' + k); return !e || e.checked; };  // camada do 3D marcada (menu Camadas)
+try {  // a escolha das camadas fica no navegador
+  const st = JSON.parse(localStorage.getItem('nk3dLayers') || 'null');
+  if (st) document.querySelectorAll('.nk-layer3').forEach(e => { if (typeof st[e.dataset.layer] === 'boolean') e.checked = st[e.dataset.layer]; });
+} catch (err) { /* sem armazenamento local */ }
 const fmt = (v, d = 1) => v == null ? '—' : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString(NK_I18N.locale, { maximumFractionDigits: d });
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const M = v => v / 100;  // cm -> m (cena em metros)
@@ -254,10 +275,13 @@ const LBL = Math.max(0.6, Math.max(M(B.L), M(B.W)) / 45);  // altura dos rótulo
 // piso, áreas e paredes
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(L, W), new THREE.MeshLambertMaterial({ color: '#fbfcfd' }));
 floor.rotation.x = -Math.PI / 2; floor.position.set(L / 2, 0, W / 2); scene.add(floor);
+// camadas (exibir/ocultar, menu Camadas): cada tipo de objeto num grupo
+const LAYER = Object.fromEntries(['corridors', 'areas', 'obs', 'ref'].map(k => { const g = new THREE.Group(); scene.add(g); return [k, g]; }));
 const areaColor = { aisle: '#e3e9ee', cross: '#e3e9ee', reserved: '#fff3cd', avenue: '#dbe7f5' };
 data.areas.forEach(a => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(M(a.w), M(a.d)), new THREE.MeshLambertMaterial({ color: areaColor[a.kind] || '#eee' }));
-  m.rotation.x = -Math.PI / 2; m.position.set(M(a.x + a.w / 2), 0.002, M(a.y + a.d / 2)); scene.add(m);
+  m.rotation.x = -Math.PI / 2; m.position.set(M(a.x + a.w / 2), 0.002, M(a.y + a.d / 2));
+  LAYER[a.kind === 'aisle' || a.kind === 'cross' ? 'corridors' : 'areas'].add(m);
 });
 const outline = (x, y, w, d, color, dashed, yy = 0.004) => {
   const pts = [[x, y], [x + w, y], [x + w, y + d], [x, y + d], [x, y]].map(([a, b]) => new THREE.Vector3(M(a), yy, M(b)));
@@ -266,7 +290,7 @@ const outline = (x, y, w, d, color, dashed, yy = 0.004) => {
   const ln = new THREE.Line(g, mat); if (dashed) ln.computeLineDistances(); scene.add(ln); return ln;
 };
 outline(0, 0, B.L, B.W, '#1f2d33', false);
-data.zones.forEach(z => outline(z.x, z.y, z.w, z.d, '#2f6db5', true));
+data.zones.forEach(z => LAYER.areas.add(outline(z.x, z.y, z.w, z.d, '#2f6db5', true)));
 const walls = new THREE.Group();
 [[L / 2, 0, L, 0.1], [L / 2, W, L, 0.1], [0, W / 2, 0.1, W], [L, W / 2, 0.1, W]].forEach(([x, z, w, d]) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), new THREE.MeshLambertMaterial({ color: '#c9d1d6', transparent: true, opacity: 0.25 }));
@@ -275,8 +299,8 @@ const walls = new THREE.Group();
 walls.visible = false; scene.add(walls);
 data.obstacles.forEach(o => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(M(o.w), M(o.h), M(o.d)), new THREE.MeshLambertMaterial({ color: '#2b2f33' }));
-  m.position.set(M(o.x + o.w / 2), M(o.h) / 2, M(o.y + o.d / 2)); scene.add(m);
-  scene.add(label(o.name, M(o.x + o.w / 2), M(o.h) + 0.4, M(o.y + o.d / 2), '#2b2f33'));
+  m.position.set(M(o.x + o.w / 2), M(o.h) / 2, M(o.y + o.d / 2));
+  LAYER.obs.add(m, label(o.name, M(o.x + o.w / 2), M(o.h) + 0.4, M(o.y + o.d / 2), '#2b2f33'));
 });
 function label(text, x, y, z, color = '#5b6770', size = LBL) {
   const c = document.createElement('canvas'), ctx = c.getContext('2d');
@@ -290,9 +314,9 @@ function label(text, x, y, z, color = '#5b6770', size = LBL) {
 }
 (data.sectors || []).forEach(o => {  // setores: área no piso (verde) com o nome e a área
   const m = new THREE.Mesh(new THREE.BoxGeometry(M(o.w), 0.04, M(o.d)), new THREE.MeshLambertMaterial({ color: '#bfe6cb', transparent: true, opacity: 0.9 }));
-  m.position.set(M(o.x + o.w / 2), 0.02, M(o.y + o.d / 2)); scene.add(m);
-  outline(o.x, o.y, o.w, o.d, '#3b8c5a', true, 0.045);
-  scene.add(label(nkU.text(`${o.name} · ${fmt(o.w * o.d / 10000)} m²`), M(o.x + o.w / 2), 0.6, M(o.y + o.d / 2), '#24613a'));
+  m.position.set(M(o.x + o.w / 2), 0.02, M(o.y + o.d / 2));
+  LAYER.areas.add(m, outline(o.x, o.y, o.w, o.d, '#3b8c5a', true, 0.045),
+                  label(nkU.text(`${o.name} · ${fmt(o.w * o.d / 10000)} m²`), M(o.x + o.w / 2), 0.6, M(o.y + o.d / 2), '#24613a'));
 });
 // cercas de condição da planta: volumes translúcidos, visíveis no modo de cor "Condição"
 const FENCES = new THREE.Group(); FENCES.visible = false; scene.add(FENCES);
@@ -307,9 +331,9 @@ const FENCES = new THREE.Group(); FENCES.visible = false; scene.add(FENCES);
 let refLabel = null;
 if (data.ref) {  // ponto de referência da separação (expedição): marcador
   const pin = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.2, 16), new THREE.MeshLambertMaterial({ color: '#d62728' }));
-  pin.rotation.x = Math.PI; pin.position.set(M(data.ref.x), 0.6, M(data.ref.y)); scene.add(pin);
+  pin.rotation.x = Math.PI; pin.position.set(M(data.ref.x), 0.6, M(data.ref.y));
   refLabel = label(_t('Referência: {label}', {label: data.ref.label}), M(data.ref.x), 1.6, M(data.ref.y), '#d62728');
-  scene.add(refLabel);
+  LAYER.ref.add(pin, refLabel);
 }
 const aisleLabels = new THREE.Group();
 data.aisles.forEach(a => aisleLabels.add(label(a.label.replace(/^Corredor\s*/i, ''), M(a.x), 0.5, M(a.y), '#24548c', LBL * 0.8)));
@@ -653,7 +677,7 @@ function rebuild() {
   updateLooks(showMod, cut, mode, useLook);
   updateDivs(showMod, cut, useLook);
   DOORS.forEach(D => { D.g.visible = showMod(mods[D.mi]); });
-  FENCES.visible = mode === 'climate';
+  FENCES.visible = mode === 'climate' || layer3('fences');
   legend(mode);
 }
 
@@ -879,11 +903,22 @@ $('nkAisleAll').addEventListener('click', e => { e.preventDefault(); document.qu
 $('nkAisleInv').addEventListener('click', e => { e.preventDefault(); document.querySelectorAll('#nkAisleList input').forEach(i => { i.checked = !i.checked; }); rebuild(); });
 $('nkCut').addEventListener('input', rebuild);
 $('nkBins').addEventListener('change', e => { bins.visible = lookBins.visible = e.target.checked; if (!e.target.checked) select(null); });
-$('nkStructs').addEventListener('change', e => { posts.visible = plates.visible = lookStructs.visible = doorGroup.visible = e.target.checked; });
+$('nkStructs').addEventListener('change', e => { posts.visible = plates.visible = lookStructs.visible = e.target.checked; applyLayers3(); });
 $('nkLook').addEventListener('change', rebuild);
 $('nkLoads').addEventListener('change', rebuild);
 $('nkWalls').addEventListener('change', e => { walls.visible = e.target.checked; });
 $('nkGold').addEventListener('change', e => { gold.visible = e.target.checked; });
+function applyLayers3() {
+  ['corridors', 'areas', 'obs', 'ref'].forEach(k => { LAYER[k].visible = layer3(k); });
+  aisleLabels.visible = layer3('labels');
+  doorGroup.visible = layer3('doors') && $('nkStructs').checked;
+}
+document.querySelectorAll('.nk-layer3').forEach(e => e.addEventListener('change', () => {
+  try { localStorage.setItem('nk3dLayers', JSON.stringify(Object.fromEntries([...document.querySelectorAll('.nk-layer3')].map(x => [x.dataset.layer, x.checked])))); }
+  catch (err) { /* sem armazenamento local */ }
+  if (e.dataset.layer === 'fences') rebuild(); else applyLayers3();
+}));
+applyLayers3();
 let findTimer = null;
 $('nkFind').addEventListener('input', () => {
   clearTimeout(findTimer);

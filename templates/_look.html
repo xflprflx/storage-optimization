@@ -45,7 +45,7 @@
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/" } }
 </script>
 <script type="module">
-import { mountPreview } from '/static/look3d.js';
+import { mountPreview } from '/static/look3d.js?v={{ static_v() }}';
 const $ = id => document.getElementById(id), form = $('lookBox').closest('form');
 const inp = n => form.querySelector(`[name="${n}"]`);
 const KIND = {{ kind|tojson }}, HAS_DIMS = {{ 'true' if has_dims else 'false' }};

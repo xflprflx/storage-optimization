@@ -21,11 +21,27 @@ from services import i18n
 from services.i18n import N_, _, _h, fmt_num, seps
 
 
+def _static_version() -> str:
+    """Muda quando algum arquivo de static/ muda: vai na URL dos scripts (?v=) para o navegador não usar a cópia
+    antiga do cache depois de um deploy (um módulo antigo sem uma função nova trava a página inteira)."""
+    import hashlib
+
+    h = hashlib.sha1()
+    for p in sorted((BASE_DIR / "static").rglob("*")):
+        if p.is_file() and p.suffix in (".js", ".css"):
+            try:
+                h.update(str(p.relative_to(BASE_DIR)).encode() + p.read_bytes())
+            except OSError:
+                pass
+    return h.hexdigest()[:10]
+
+
+_STATIC_V = _static_version()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.finalize = i18n.finalize
 templates.env.globals.update(_=_, _h=_h, fmt_datetime=i18n.fmt_datetime, tr=i18n.tr, LANGUAGES=i18n.LANGUAGES, get_lang=i18n.get_lang,
                              unit_label=i18n.unit_label, js_i18n=i18n.js_bootstrap, units_mode=i18n.get_units_mode,
-                             i18n_version=i18n.catalog_version, fmt_money=i18n.fmt_money, currency=i18n.currency)
+                             i18n_version=i18n.catalog_version, static_v=lambda: _STATIC_V, fmt_money=i18n.fmt_money, currency=i18n.currency)
 
 
 def _sim_times():

@@ -197,6 +197,8 @@ As importações ficam em **Importações** (`/imports`), na mesma ordem. O hist
 
 Os tipos de bin também importam *Aberta em cima (sim/não)* e *Máximo acima da borda (cm)* (ver 6.0.11).
 
+**Endereço genérico junto com sub-endereços** (importação de saldos e de endereços): por padrão, a hierarquia é estrita. Um endereço que para antes do último nível (ex.: `H.06.09`) e os sub-endereços dele (`H.06.09.01`) não convivem, e a linha que criaria o segundo dá *conflito de hierarquia*. A opção **Permitir endereço genérico junto com os sub-endereços dele** cria os dois, e cada um recebe o próprio saldo. Endereço igual (o mesmo código, com qualquer separador ou sem zeros à esquerda) continua sendo o mesmo endereço. No 3D e na capacidade, as bins do genérico ocupam a estante (ou o nível) de baixo para cima, junto com as dos sub-endereços. Editar um desses endereços sem mudar o código continua possível. Mudar o código ou cadastrar um novo na tela segue a regra estrita.
+
 *Nota: Ao sincronizar dados na importação, os registros que não constarem na nova planilha e que não estiverem em uso serão removidos automaticamente.*
 
 ---

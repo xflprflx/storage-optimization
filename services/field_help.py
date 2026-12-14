@@ -440,6 +440,7 @@ R(PIMP, "default_warehouse_code", "Armazém padrão", "Usado quando a coluna Arm
 R(PIMP, "duplicate_mode", "Linhas repetidas", "Mesmo SKU e endereço em mais de uma linha: somar as linhas ou valer a última.", "sheet:dup")
 R(PIMP, "create_missing_products", "Criar produtos inexistentes", "SKUs do arquivo que não estão no catálogo são cadastrados.", "prod:sku")
 R(PIMP, "zero_missing", "Zerar saldos ausentes", "Saldos que não vieram no arquivo são zerados nas filiais/armazéns do arquivo (sincronização completa).", "stock:qty")
+R(PIMP, "allow_mixed_hierarchy", "Genérico junto com sub-endereços", "Por padrão, um endereço genérico (H.06.09, que para antes do último nível) e os sub-endereços dele (H.06.09.01) não convivem: a linha que criaria o segundo dá conflito de hierarquia. Marcado, os dois são criados. Endereço igual (o mesmo código) continua sendo o mesmo endereço.", "sheet:neg")
 R(PIMP, "allow_negative", "Permitir quantidades negativas", "Aceita linhas com quantidade negativa em vez de recusá-las.", "sheet:neg")
 R(PIMP, "update_existing", "Atualizar os existentes", "Registros que já existem são atualizados com os dados do arquivo.", "sheet:opt")
 R(PIMP, "create_locations", "Criar endereços inexistentes", "Endereços do arquivo que não existem são criados.", "addr:all")

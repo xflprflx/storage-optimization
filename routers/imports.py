@@ -282,6 +282,7 @@ async def process_file(kind: str, request: Request, form: FormData = Depends(for
             replace_bins=f_bool(form, "replace_bins"),
             sync=f_bool(form, "sync"),
             drop_levels=f_bool(form, "drop_levels"),
+            allow_mixed_hierarchy=f_bool(form, "allow_mixed_hierarchy"),
         )
         runner = MASTER_KINDS[kind]["run"]
 
@@ -336,6 +337,7 @@ async def process_file(kind: str, request: Request, form: FormData = Depends(for
             duplicate_mode="last" if f_str(form, "duplicate_mode") == "last" else "sum",
             zero_missing=f_bool(form, "zero_missing"),
             allow_negative=f_bool(form, "allow_negative"),
+            allow_mixed_hierarchy=f_bool(form, "allow_mixed_hierarchy"),
         )
 
         def job():

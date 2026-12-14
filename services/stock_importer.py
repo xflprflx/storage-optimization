@@ -49,6 +49,7 @@ class StockImportOptions:
     duplicate_mode: str = "sum"  # "sum" | "last"
     zero_missing: bool = False
     allow_negative: bool = False
+    allow_mixed_hierarchy: bool = False  # criar H-06-09 e H-06-09-01 juntos (genérico e sub-endereços)
 
 
 def import_stock(
@@ -70,7 +71,7 @@ def import_stock(
 
     result = ImportResult()
     master = MasterDataCache(db)
-    resolver = LocationResolver(db)  # índices de endereços por depósito (persistentes entre lotes)
+    resolver = LocationResolver(db, allow_mixed=opts.allow_mixed_hierarchy)  # índices de endereços por depósito (persistentes entre lotes)
     touched_pairs: set[tuple[int, int]] = set()  # (product_id, location_id) já gravados nesta importação
     touched_locations: set[int] = set()
     touched_products: set[int] = set()

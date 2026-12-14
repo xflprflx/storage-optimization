@@ -241,6 +241,12 @@ def bulk_dims(form: FormData = Depends(form_data), db: Session = Depends(get_db)
         ids = [i for i in (to_int(v) for v in form.getlist("ids")) if i]
     if not ids:
         return redirect(back, _("Nenhum produto selecionado."), "warning")
+    n = _apply_dims(db, ids, vals)
+    return redirect(back, _dims_message(n, len(ids), vals))
+
+
+def _apply_dims(db: Session, ids: list[int], vals: dict) -> int:
+    """Grava as medidas (só as informadas) nos produtos e recalcula a distribuição nas bins. Retorna quantos mudaram."""
     n = 0
     for i in range(0, len(ids), 900):
         for prod in db.scalars(select(Product).where(Product.id.in_(ids[i:i + 900]))):
@@ -259,10 +265,78 @@ def bulk_dims(form: FormData = Depends(form_data), db: Session = Depends(get_db)
     if locs:
         refresh_contents(db, sorted(locs))
     db.commit()
+    return n
+
+
+def _dims_message(n: int, total: int, vals: dict) -> str:
     labels = dict(DIM_FIELDS)
     unit = {"weight": " kg"}
-    what = ", ".join(f"{labels[k].lower()} {float(v):g}{unit.get(k, ' cm')}".replace(".", seps()[0]) for k, v in vals.items())
-    return redirect(back, f"{n} produto(s) atualizado(s) ({what})." + (_(" {v} já tinham essas medidas.", v=len(ids) - n) if len(ids) > n else ""))
+    what = ", ".join(f"{_(labels[k]).lower()} {float(v):g}{unit.get(k, ' cm')}".replace(".", seps()[0]) for k, v in vals.items())
+    return _("{n} produto(s) atualizado(s) ({what}).", n=n, what=what) + \
+        (_(" {v} já tinham essas medidas.", v=total - n) if total > n else "")
+
+
+MISSING_FILTERS = {"": N_("Todos"), "missing": N_("Falta alguma medida ou o peso"), "none": N_("Sem nenhuma medida"),
+                   "filled": N_("Com todas as medidas")}
+PER_PAGE = (50, 100, 200)
+
+
+def _measures_stmt(q: str, material: str, field: str, mode: str, missing: str):
+    from sqlalchemy import and_, or_
+
+    stmt = filtered_products(q, material, field, mode)
+    cols = [getattr(Product, k) for k, _l in DIM_FIELDS]
+    empty = [or_(c.is_(None), c == 0) for c in cols]
+    if missing == "missing":
+        stmt = stmt.where(or_(*empty))
+    elif missing == "none":
+        stmt = stmt.where(and_(*empty))
+    elif missing == "filled":
+        stmt = stmt.where(and_(*[c > 0 for c in cols]))
+    return stmt.order_by(Product.sku, Product.id)
+
+
+@router.get("/measures")
+def measures_page(request: Request, q: str = "", material: str = "", field: str = "", mode: str = "contains",
+                  missing: str = "", page: int = 1, per_page: int = 50, db: Session = Depends(get_db)):
+    """Medidas e peso em lote: filtra os SKUs, marca as linhas e aplica as medidas do formulário (com confirmação em 3D)."""
+    field = field if field in SEARCH_FIELDS else ""
+    mode = mode if mode in SEARCH_MODES else "contains"
+    missing = missing if missing in MISSING_FILTERS else ""
+    per_page = per_page if per_page in PER_PAGE else 50
+    pg = paginate(db, _measures_stmt(q, material, field, mode, missing), page, per_page)
+    return render(request, "products/measures.html", page=pg, q=q, material=material, field=field, mode=mode,
+                  missing=missing, per_page=per_page, per_pages=PER_PAGE, missing_filters=MISSING_FILTERS,
+                  search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES, dim_fields=DIM_FIELDS)
+
+
+@router.post("/measures")
+def measures_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    from routers.common import to_int
+
+    back = f_str(form, "back") or "/products/measures"
+    if not back.startswith("/products/measures"):
+        back = "/products/measures"
+    errors = FormErrors()
+    vals = {k: f_dec(form, k, errors, _(label)) for k, label in DIM_FIELDS}
+    if errors:
+        return redirect(back, " ".join(m for ms in errors.values() for m in (ms if isinstance(ms, list) else [ms])), "danger")
+    for k, label in DIM_FIELDS:
+        if vals[k] is not None and vals[k] == 0:
+            return redirect(back, _("{label}: informe um valor maior que zero (vazio = não muda).", label=_(label)), "danger")
+    vals = {k: v for k, v in vals.items() if v is not None}
+    if not vals:
+        return redirect(back, _("Informe ao menos uma medida (altura, largura, comprimento ou peso)."), "warning")
+    if f_str(form, "scope") == "filtered":
+        ids = list(db.scalars(_measures_stmt(f_str(form, "f_q"), f_str(form, "f_material"), f_str(form, "f_field"),
+                                             f_str(form, "f_mode") or "contains", f_str(form, "f_missing"))
+                              .with_only_columns(Product.id)))
+    else:
+        ids = sorted({i for i in (to_int(v) for v in form.getlist("ids")) if i})
+    if not ids:
+        return redirect(back, _("Nenhum produto selecionado."), "warning")
+    n = _apply_dims(db, ids, vals)
+    return redirect(back, _dims_message(n, len(ids), vals))
 
 
 def filtered_products(q: str = "", material: str = "", field: str = "", mode: str = "contains"):

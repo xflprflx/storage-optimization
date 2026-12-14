@@ -630,6 +630,14 @@ R(PBT, "q", "Busca", "Procura pelo código ou nome do tipo de bin.", "find:text"
 
 # =========================================================================== produtos
 PPR = r"/products"
+PMS = r"/products/measures"
+R(PMS, "missing", "Situação das medidas", "Mostra só os SKUs sem alguma medida ou peso, sem nenhuma medida, ou com todas preenchidas.", "prod:h")
+R(PMS, "per_page", "Linhas por página", "Quantos SKUs aparecem na tabela de cada vez.", "find:select")
+R(PMS, "height|width|length", "Medida a aplicar (cm)", "Vale para todos os SKUs marcados. Vazio = a medida atual de cada SKU não muda.", "prod:h")
+R(PMS, "weight", "Peso a aplicar (kg)", "Vale para todos os SKUs marcados. Vazio = o peso atual de cada SKU não muda.", "prod:weight")
+R(PMS, "scope", "Todos do filtro", "Marcado: as medidas valem para todos os SKUs do filtro, de todas as páginas, e não só para as linhas marcadas.", "find:check")
+R(PMS, "ids|#row-check", "Selecionar SKU", "Marque os SKUs que vão receber as medidas do formulário. Tocar na linha também marca.", "find:check")
+R(PMS, "#check-all|#msCheckAll", "Marcar todos", "Marca todos os SKUs da página.", "find:all")
 R(PPR, "storage_condition", "Condição de armazenagem", "Ambiente, refrigerado, congelado ou controlado. O produto só vai para estruturas do tipo com a mesma condição (projeto de filial nova, Pool e trocas da posição pela saída).", "tag:code")
 R(PPR, "temp_min", "Temperatura mínima", "Menor temperatura (°C) que o produto aceita. O endereço é conforme quando a cerca de condição da planta garante uma faixa que começa nesta temperatura ou acima. Vazio = sem exigência.", "tag:code")
 R(PPR, "temp_max", "Temperatura máxima", "Maior temperatura (°C) que o produto aceita. O endereço é conforme quando a cerca de condição garante uma faixa que termina nesta temperatura ou abaixo. Vazio = sem exigência.", "tag:code")

@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, search_help %}
+{% block title %}{{ _("Medidas e peso em lote") }}{% endblock %}
+{% block head %}
+<style>
+  .nk-ms-row { cursor: pointer; }
+  .nk-ms-row.table-active td { background: rgba(13, 110, 253, .08); }
+  .nk-ms-sku { max-width: 70vw; }
+  #msCanvas { width: 100%; height: 280px; border-radius: .5rem; background: linear-gradient(#f6f8fa, #e9eef2); touch-action: none; }
+  @media (min-width: 992px) { #msForm { position: sticky; top: 1rem; } }
+  .nk-ms-fixed { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030; box-shadow: 0 -4px 12px rgba(0, 0, 0, .12); }
+  @media (max-width: 991.98px) { .nk-ms-page { padding-bottom: 4.5rem; } }
+  @media (max-width: 575.98px) { #msCanvas { height: 240px; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-rulers"></i> {{ _("Medidas e peso em lote") }}</h1>
+  <a href="/products" class="btn btn-outline-secondary"><i class="bi bi-tag"></i> {{ _("Produtos") }}</a>
+</div>
+
+{# 1. Filtro dos SKUs #}
+<div class="card mb-3">
+  <div class="card-header bg-white d-flex align-items-center">
+    <strong><i class="bi bi-funnel"></i> {{ _("Filtrar SKUs") }}</strong>
+    <button class="btn btn-sm btn-outline-secondary ms-auto d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#msFilter">{{ _("Filtros") }}</button>
+  </div>
+  <div class="collapse d-md-block{% if q or material or missing %} show{% endif %}" id="msFilter">
+    <form class="card-body row g-2" method="get" id="msFilterForm">
+      <div class="col-12 col-md-6 col-xl-4"><div class="input-group"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _('Buscar por SKU, nome, tipo de material ou endereço') if not field else _('Buscar {campo}', campo=tr(search_fields[field])|lower) }}">
+        {{ search_help() }}</div></div>
+      <div class="col-6 col-md-3 col-xl-2"><select class="form-select" name="field" title="{{ _("Em qual campo buscar") }}">
+        {% for k, v in search_fields.items() %}<option value="{{ k }}" {% if field == k %}selected{% endif %}>{{ _('Buscar em: {v}', v=v) if not k else v }}</option>{% endfor %}</select></div>
+      <div class="col-6 col-md-3 col-xl-2"><select class="form-select" name="mode" title="{{ _("Como comparar") }}">
+        {% for k, v in search_modes.items() %}<option value="{{ k }}" {% if mode == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+      <div class="col-12 col-md-6 col-xl-2">{{ material_select(material) }}</div>
+      <div class="col-8 col-md-4 col-xl-2"><select class="form-select" name="missing" title="{{ _("Situação das medidas") }}">
+        {% for k, v in missing_filters.items() %}<option value="{{ k }}" {% if missing == k %}selected{% endif %}>{{ _('Medidas: {v}', v=_(v)) }}</option>{% endfor %}</select></div>
+      <div class="col-4 col-md-2 col-xl-auto"><select class="form-select" name="per_page" title="{{ _("Linhas por página") }}">
+        {% for n in per_pages %}<option value="{{ n }}" {% if per_page == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
+      {{ filter_buttons(request) }}
+    </form>
+  </div>
+</div>
+
+<div class="row g-3 nk-ms-page">
+  {# 2. Formulário das medidas #}
+  <div class="col-lg-4 order-lg-2">
+    <form method="post" action="/products/measures" id="msForm" class="card">
+      <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+      <input type="hidden" name="f_q" value="{{ q }}"><input type="hidden" name="f_material" value="{{ material }}">
+      <input type="hidden" name="f_field" value="{{ field }}"><input type="hidden" name="f_mode" value="{{ mode }}">
+      <input type="hidden" name="f_missing" value="{{ missing }}">
+      <div class="card-header bg-white"><strong><i class="bi bi-box"></i> {{ _("Medidas a aplicar") }}</strong></div>
+      <div class="card-body">
+        <div class="row g-2">
+          {% for key, label in dim_fields %}
+          <div class="col-6">
+            <label class="form-label small mb-1" for="ms_{{ key }}">{{ _(label) }} <small class="text-muted">({{ 'kg' if key == 'weight' else 'cm' }})</small></label>
+            <input class="form-control text-end" name="{{ key }}" id="ms_{{ key }}" data-u="{{ 'kg' if key == 'weight' else 'cm' }}" inputmode="decimal" autocomplete="off">
+          </div>
+          {% endfor %}
+        </div>
+        <div class="form-text">{{ _("Campo vazio não muda. A distribuição presumida nas bins é recalculada.") }}</div>
+        <div class="form-check mt-2">
+          <input class="form-check-input" type="checkbox" name="scope" value="filtered" id="msAll">
+          <label class="form-check-label small" for="msAll">{{ _h("Aplicar em <b>todos os {total}</b> SKU(s) do filtro (todas as páginas)", total=(page.total)) }}</label>
+        </div>
+      </div>
+      <div class="card-footer bg-white d-none d-lg-block">
+        <button type="button" class="btn btn-accent w-100" id="msApply"><i class="bi bi-check2-all"></i> {{ _("Aplicar nos itens selecionados") }} (<span class="ms-count">0</span>)</button>
+      </div>
+    </form>
+  </div>
+
+  {# 3. SKUs filtrados #}
+  <div class="col-lg-8 order-lg-1">
+    <div class="card">
+      <div class="card-header bg-white d-flex align-items-center gap-2">
+        <strong><i class="bi bi-list-check"></i> {{ _h("{total} SKU(s)", total=(page.total)) }}</strong>
+        <span class="small text-muted ms-auto">{{ _("Toque na linha para marcar") }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover mb-0 align-middle">
+          <thead><tr>
+            <th style="width:36px"><input type="checkbox" class="form-check-input" data-check-all=".ms-check" id="msCheckAll" title="{{ _("Selecionar todos da página") }}"></th>
+            <th>SKU</th>
+            <th class="text-end text-nowrap d-none d-sm-table-cell">{{ _("Alt. × Larg. × Comp.") }} <small class="text-muted">(cm)</small></th>
+            <th class="text-end d-none d-sm-table-cell">{{ _("Peso") }} <small class="text-muted">(kg)</small></th>
+          </tr></thead>
+          <tbody>
+          {% for p in page.items %}
+            <tr class="nk-ms-row" data-sku="{{ p.sku }}" data-h="{{ p.height or '' }}" data-w="{{ p.width or '' }}" data-l="{{ p.length or '' }}">
+              <td><input type="checkbox" class="form-check-input ms-check" name="ids" value="{{ p.id }}" form="msForm" aria-label="{{ p.sku }}"></td>
+              {% set dims = (p.height|dec if p.height else '—') ~ ' × ' ~ (p.width|dec if p.width else '—') ~ ' × ' ~ (p.length|dec if p.length else '—') %}
+              <td><div class="mono fw-semibold text-truncate nk-ms-sku">{{ p.sku }}</div><div class="small text-muted text-truncate nk-ms-sku">{{ p.name }}</div>
+                <div class="small d-sm-none"><i class="bi bi-box text-muted"></i> {{ dims }} cm · {{ p.weight|dec if p.weight else '—' }} kg</div></td>
+              <td class="text-end text-nowrap d-none d-sm-table-cell">{{ dims }}</td>
+              <td class="text-end d-none d-sm-table-cell">{{ p.weight|dec if p.weight else '—' }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="4" class="text-center text-muted py-4">{{ _("Nenhum SKU encontrado com esse filtro.") }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {{ pagination(request, page) }}
+  </div>
+</div>
+
+{# celular: o botão fica sempre à mão, embaixo da tela #}
+<div class="nk-ms-fixed bg-white border-top p-2 d-lg-none">
+  <button type="button" class="btn btn-accent w-100" id="msApply2"><i class="bi bi-check2-all"></i> {{ _("Aplicar nos itens selecionados") }} (<span class="ms-count">0</span>)</button>
+</div>
+
+{# Confirmação: as medidas e o modelo 3D #}
+<div class="modal fade" id="msConfirm" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-box"></i> {{ _("Confirmar as medidas") }}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _("Fechar") }}"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-7">
+            <canvas id="msCanvas"></canvas>
+            <div class="form-text" id="msCanvasNote"></div>
+          </div>
+          <div class="col-md-5">
+            <table class="table table-sm mb-2"><tbody id="msValues"></tbody></table>
+            <div class="fw-semibold" id="msWho"></div>
+            <div class="small text-muted mono" id="msSkus"></div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ _("Voltar") }}</button>
+        <button type="button" class="btn btn-accent" id="msOk"><i class="bi bi-check2-all"></i> {{ _("Confirmar e aplicar") }}</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const form = document.getElementById('msForm');
+  const all = document.getElementById('msAll');
+  const total = {{ page.total }};
+  const checks = () => [...document.querySelectorAll('.ms-check')];
+  const picked = () => checks().filter(c => c.checked);
+  const count = () => all.checked ? total : picked().length;
+  function refresh() {
+    document.querySelectorAll('.ms-count').forEach(e => e.textContent = count());
+    checks().forEach(c => c.closest('tr').classList.toggle('table-active', c.checked));
+  }
+  // toque em qualquer lugar da linha marca o SKU
+  document.querySelectorAll('.nk-ms-row').forEach(tr => tr.addEventListener('click', e => {
+    if (e.target.closest('a, input')) return;
+    const c = tr.querySelector('.ms-check'); c.checked = !c.checked; refresh();
+  }));
+  document.addEventListener('change', e => { if (e.target.matches('.ms-check, #msCheckAll, #msAll')) setTimeout(refresh); });
+  refresh();
+
+  const KEYS = [['height', _t('Altura'), 'cm'], ['width', _t('Largura'), 'cm'], ['length', _t('Comprimento'), 'cm'], ['weight', _t('Peso'), 'kg']];
+  const fmt = (v, u) => nkNum(nkU.toDisp(v, u), 0, 2) + ' ' + nkU.unit(u);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const modal = new bootstrap.Modal(document.getElementById('msConfirm'));
+
+  document.getElementById('msApply2').addEventListener('click', () => document.getElementById('msApply').click());
+  document.getElementById('msApply').addEventListener('click', () => {
+    const vals = {};
+    for (const [k, label] of KEYS) {
+      const el = document.getElementById('ms_' + k);  // form.elements.length é a contagem de campos
+      if (!el.value.trim()) continue;
+      const v = nkU.get(el);
+      if (v == null || !(v > 0)) { alert(_t('{label}: informe um valor maior que zero (vazio = não muda).', { label })); el.focus(); return; }
+      vals[k] = v;
+    }
+    if (!Object.keys(vals).length) { alert(_t('Informe ao menos uma medida (altura, largura, comprimento ou peso).')); document.getElementById('ms_height').focus(); return; }
+    const n = count();
+    if (!n) { alert(_t('Marque ao menos um SKU na tabela (ou "todos do filtro").')); return; }
+    document.getElementById('msValues').innerHTML = KEYS.map(([k, label, u]) =>
+      `<tr><th class="fw-normal text-muted">${esc(label)}</th><td class="text-end ${k in vals ? 'fw-semibold' : 'text-muted'}">${k in vals ? esc(fmt(vals[k], u)) : esc(_t('não muda'))}</td></tr>`).join('');
+    document.getElementById('msWho').textContent = _t('Aplicar em {n} SKU(s)', { n });
+    const skus = all.checked ? [] : picked().map(c => c.closest('tr').dataset.sku);
+    document.getElementById('msSkus').textContent = all.checked ? _t('Todos os SKUs do filtro') :
+      skus.slice(0, 12).join(', ') + (skus.length > 12 ? ' …' : '');
+    // a caixa usa as medidas informadas; as que ficam vazias vêm do 1º SKU marcado (só para o desenho)
+    const first = all.checked ? document.querySelector('.nk-ms-row') : picked()[0]?.closest('tr');
+    const cur = k => first ? parseFloat(first.dataset[k]) || null : null;
+    const box = { h: vals.height ?? cur('h'), w: vals.width ?? cur('w'), l: vals.length ?? cur('l') };
+    const known = Object.values(box).filter(Boolean);
+    const guess = known.length ? Math.max(...known) : 10;
+    const kept = Object.keys(box).filter(k => !box[k]);
+    kept.forEach(k => box[k] = guess);
+    const keep = ['h', 'w', 'l'].filter(k => !({ h: 'height', w: 'width', l: 'length' }[k] in vals));
+    document.getElementById('msCanvasNote').textContent = keep.length
+      ? _t('Medida vazia (não muda): o desenho usa a medida atual do 1º SKU.') + (kept.length ? ' ' + _t('Sem medida cadastrada: desenho aproximado.') : '')
+      : '';
+    window.nkMsBox = { box, labels: { h: _t('Alt.') + ' ' + fmt(box.h, 'cm'), w: _t('Larg.') + ' ' + fmt(box.w, 'cm'), l: _t('Comp.') + ' ' + fmt(box.l, 'cm') }, keep };
+    modal.show();
+  });
+  document.getElementById('msOk').addEventListener('click', () => {
+    document.getElementById('msOk').disabled = true;
+    form.requestSubmit ? form.requestSubmit() : form.submit();
+  });
+})();
+</script>
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const canvas = document.getElementById('msCanvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 10000);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.9); sun.position.set(2, 4, 3); scene.add(sun);
+let group = null, running = false;
+
+function sprite(text, color) {
+  const c = document.createElement('canvas'); const g = c.getContext('2d');
+  const fs = 44; g.font = `600 ${fs}px system-ui, sans-serif`;
+  const w = Math.ceil(g.measureText(text).width) + 28; c.width = w; c.height = fs + 22;
+  g.font = `600 ${fs}px system-ui, sans-serif`;
+  g.fillStyle = 'rgba(255,255,255,.92)'; g.strokeStyle = color; g.lineWidth = 4;
+  g.beginPath(); g.roundRect ? g.roundRect(2, 2, w - 4, c.height - 4, 12) : g.rect(2, 2, w - 4, c.height - 4); g.fill(); g.stroke();
+  g.fillStyle = color; g.textBaseline = 'middle'; g.fillText(text, 14, c.height / 2 + 2);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
+  s.userData.aspect = w / c.height; s.renderOrder = 10;
+  return s;
+}
+
+function line(a, b, color) {
+  const geo = new THREE.BufferGeometry().setFromPoints([a, b]);
+  return new THREE.Line(geo, new THREE.LineBasicMaterial({ color }));
+}
+
+function build({ box, labels, keep }) {
+  if (group) { scene.remove(group); group.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); }
+  group = new THREE.Group();
+  const { w, h, l } = box;  // cm: largura = x, altura = y, comprimento = z
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, l),
+    new THREE.MeshStandardMaterial({ color: 0xd9b27c, roughness: .85, transparent: true, opacity: .92 }));
+  mesh.position.y = h / 2; group.add(mesh);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: 0x5c4425 }));
+  edges.position.copy(mesh.position); group.add(edges);
+  const m = Math.max(w, h, l), off = m * 0.08, size = m * 0.12;
+  const cols = { w: '#0d6efd', h: '#198754', l: '#d63384' };
+  const dims = [
+    ['w', new THREE.Vector3(-w / 2, 0, l / 2 + off), new THREE.Vector3(w / 2, 0, l / 2 + off)],
+    ['h', new THREE.Vector3(-w / 2 - off, 0, l / 2), new THREE.Vector3(-w / 2 - off, h, l / 2)],
+    ['l', new THREE.Vector3(w / 2 + off, 0, -l / 2), new THREE.Vector3(w / 2 + off, 0, l / 2)],
+  ];
+  for (const [k, a, b] of dims) {
+    const color = keep.includes(k) ? '#6c757d' : cols[k];
+    group.add(line(a, b, new THREE.Color(color)));
+    const s = sprite(labels[k], color);
+    const push = { w: [0, 0, 1], h: [-1, 0, 0], l: [1, 0, 0] }[k];
+    s.position.copy(a.clone().add(b).multiplyScalar(.5)).add(new THREE.Vector3(...push).multiplyScalar(off * 1.2));
+    s.scale.set(size * s.userData.aspect, size, 1);
+    group.add(s);
+  }
+  const grid = new THREE.GridHelper(m * 2.2, 10, 0xb8c2cc, 0xd5dce2); group.add(grid);
+  scene.add(group);
+  camera.position.set(m * 1.7, m * 1.3, m * 2.1);
+  controls.target.set(0, h / 2, 0);
+  controls.update();
+}
+
+function resize() {
+  const r = canvas.getBoundingClientRect();
+  if (!r.width) return;
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+}
+function loop() { if (!running) return; controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); }
+
+const el = document.getElementById('msConfirm');
+el.addEventListener('shown.bs.modal', () => {
+  if (!window.nkMsBox) return;
+  build(window.nkMsBox); resize(); running = true; loop();
+});
+el.addEventListener('hidden.bs.modal', () => { running = false; });
+window.addEventListener('resize', resize);
+</script>
+{% endblock %}

@@ -244,9 +244,11 @@ class LocationResolver:
     Índices são carregados por depósito uma única vez e mantidos em memória durante a importação.
     """
 
-    def __init__(self, db: Session, allow_mixed: bool = False):
+    def __init__(self, db: Session, allow_mixed: bool = False, ask_mixed: bool = False):
         self.db = db
         self.allow_mixed = allow_mixed  # endereço genérico e sub-endereços dele convivem (opção da importação)
+        self.ask_mixed = ask_mixed  # "analisar caso a caso": o conflito só de hierarquia vira pendência
+        self.last_mixed = False  # o último resolve() recusou só pela hierarquia (pendente de decisão)
         self._scopes: dict = {}  # (branch_id, warehouse_id) -> índices
         self._by_branch: dict = {}  # branch_id -> lista de depósitos carregados daquela filial
 
@@ -295,6 +297,7 @@ class LocationResolver:
     def resolve(self, branch_id: Optional[int], warehouse_id: Optional[int], text: str,
                 create: bool = True) -> tuple[Optional[LocationRef], bool, Optional[str], Optional[str]]:
         """Retorna (endereço, criado?, erro, observação)."""
+        self.last_mixed = False
         try:
             parts = parse_address(text)
         except ValueError as exc:
@@ -341,6 +344,8 @@ class LocationResolver:
             return None, False, _("Endereço {address} não cadastrado.", address=address), None
         conflict = check_location_conflict(self.db, branch_id, warehouse_id, parts, hierarchy=not self.allow_mixed)
         if conflict:
+            self.last_mixed = self.ask_mixed and check_location_conflict(
+                self.db, branch_id, warehouse_id, parts, hierarchy=False) is None
             return None, False, conflict, None
         loc = StorageLocation(branch_id=branch_id, warehouse_id=warehouse_id, aisle=parts[0], bay=parts[1],
                               level=parts[2], position=parts[3], compartment=parts[4], address=address,

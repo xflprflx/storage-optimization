@@ -49,7 +49,9 @@ class StockImportOptions:
     duplicate_mode: str = "sum"  # "sum" | "last"
     zero_missing: bool = False
     allow_negative: bool = False
-    allow_mixed_hierarchy: bool = False  # criar H-06-09 e H-06-09-01 juntos (genérico e sub-endereços)
+    # endereço genérico (H-06-09) junto com os sub-endereços dele (H-06-09-01):
+    # "deny" = conflito de hierarquia | "allow" = cria os dois | "ask" = a linha fica pendente para decidir no fim
+    mixed_hierarchy: str = "deny"
 
 
 def import_stock(
@@ -71,7 +73,7 @@ def import_stock(
 
     result = ImportResult()
     master = MasterDataCache(db)
-    resolver = LocationResolver(db, allow_mixed=opts.allow_mixed_hierarchy)  # índices de endereços por depósito (persistentes entre lotes)
+    resolver = LocationResolver(db, allow_mixed=opts.mixed_hierarchy == "allow", ask_mixed=opts.mixed_hierarchy == "ask")  # índices de endereços por depósito (persistentes entre lotes)
     touched_pairs: set[tuple[int, int]] = set()  # (product_id, location_id) já gravados nesta importação
     touched_locations: set[int] = set()
     touched_products: set[int] = set()
@@ -110,7 +112,7 @@ def import_stock(
                     raise ValueError(_("Quantidade negativa ({qty}) não permitida", qty=qty))
                 parsed.append(
                     {"line": line, "sku": sku, "location": location, "branch": branch, "warehouse": warehouse, "qty": qty,
-                     "bin": normalize_code(get_cell(row, mapping.get("bin")))}
+                     "bin": normalize_code(get_cell(row, mapping.get("bin"))), "raw": row}
                 )
             except ValueError as exc:
                 result.error(line, str(exc))
@@ -120,6 +122,7 @@ def import_stock(
         snap = master.snapshot()
         pairs_snap = set(touched_pairs)
         counters = (result.products_created, result.locations_created, result.stock_items_written, result.rows_ok)
+        n_pending = len(result.pending)
         try:
             new_locs, new_prods, new_scopes = _process_chunk(
                 db, parsed, master, resolver, touched_pairs, opts, result, bin_rows
@@ -135,15 +138,18 @@ def import_stock(
             touched_pairs.clear()
             touched_pairs.update(pairs_snap)
             (result.products_created, result.locations_created, result.stock_items_written, result.rows_ok) = counters
+            del result.pending[n_pending:]
             for item in parsed:
                 result.error(item["line"], _("Lote descartado por erro inesperado: {exc}", exc=exc))
         finally:
             db.expunge_all()
 
     # ---- Zera saldos ausentes no arquivo (sincronização completa por escopo) ----
-    from services.import_sync import blocked_reason
+    from services.import_sync import blocked_reason, pending_reason
 
     why = blocked_reason(result.error_count, result.rows_ok) if opts.zero_missing else None
+    if opts.zero_missing and not why and result.pending:
+        why = pending_reason(len(result.pending))
     if why:
         result.notes.append(why.replace("excluído", "zerado"))
     if opts.zero_missing and scopes and not why:
@@ -231,7 +237,10 @@ def _process_chunk(
         warehouse_id = master.warehouses[p["warehouse"]] if p["warehouse"] else None
         ref, created, err, note = resolver.resolve(branch_id, warehouse_id, p["location"])
         if err:
-            result.error(p["line"], err)
+            if resolver.last_mixed:  # "analisar caso a caso": a linha espera a decisão no fim da importação
+                result.pending.append({"line": p["line"], "address": p["location"], "msg": err, "row": p.get("raw", [])})
+            else:
+                result.error(p["line"], err)
             continue
         if created:
             result.locations_created += 1

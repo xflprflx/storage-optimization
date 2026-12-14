@@ -61,6 +61,13 @@
             <label class="form-check-label small" for="upd">{{ _("Atualizar os já existentes (somente campos preenchidos)") }}</label>
           </div>
           {% endif %}
+          {% if kind == 'locations' %}
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="allow_mixed_hierarchy" value="1" id="amh" {{ chk('allow_mixed_hierarchy', False) }}>
+            <label class="form-check-label small" for="amh">{{ _h("Permitir endereço genérico <b>junto</b> com os sub-endereços dele (ex.: H.06.09 e H.06.09.01)") }}</label>
+            <div class="form-text">{{ _("Sem a opção, a linha dá conflito de hierarquia. Com ela, os dois endereços são criados e recebem saldo normalmente; no 3D e na capacidade, as bins do genérico ocupam a estante (ou o nível) de baixo para cima, junto com as dos sub-endereços.") }}</div>
+          </div>
+          {% endif %}
           {% if master.bins_option %}
           <div class="form-check">
             <input class="form-check-input" type="checkbox" name="replace_bins" value="1" id="rb" {{ chk('replace_bins', True) }}>

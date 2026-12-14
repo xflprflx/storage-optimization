@@ -77,6 +77,7 @@ def check_location_conflict(
     warehouse_id: Optional[int],
     parts: AddressParts,
     exclude_id: Optional[int] = None,
+    hierarchy: bool = True,
 ) -> Optional[str]:
     """Retorna mensagem de conflito ou None se o endereço puder ser gravado.
 
@@ -86,6 +87,8 @@ def check_location_conflict(
       1. Endereço idêntico já existe -> conflito.
       2. Já existe um endereço genérico ACIMA deste (ex.: A-05 ao criar A-05-01) -> conflito.
       3. Já existem sub-endereços ABAIXO deste (ex.: A-05-01 ao criar A-05) -> conflito.
+    `hierarchy=False` confere só a regra 1: o endereço genérico e os sub-endereços dele convivem (opção das
+    importações de saldos e de endereços, e a edição de um endereço que não muda o código).
     """
     from sqlalchemy import func
 
@@ -100,8 +103,9 @@ def check_location_conflict(
     V = canon if zeq else (lambda v: v)  # noqa: E731
     full = lambda values: and_(*[C(i) == V(values[i] if i < len(values) else "") for i in range(5)])  # noqa: E731
     conds = [full(seg)]
-    conds += [full(seg[:k]) for k in range(1, n)]  # ancestrais
-    if n < 5:
+    if hierarchy:
+        conds += [full(seg[:k]) for k in range(1, n)]  # ancestrais
+    if hierarchy and n < 5:
         conds.append(and_(*[C(i) == V(seg[i]) for i in range(n)], cols[n] != ""))  # descendentes
     stmt = scope_filter(select(StorageLocation.address, *cols), branch_id, warehouse_id).where(or_(*conds))
     if exclude_id is not None:
@@ -156,6 +160,7 @@ def find_or_create_location(
     warehouse_id: Optional[int],
     address_text: str,
     cache: Optional[dict] = None,
+    allow_mixed: bool = False,
 ) -> tuple[Optional[int], bool, Optional[str]]:
     """Localiza (ou cria) um endereço no escopo informado.
 
@@ -181,7 +186,7 @@ def find_or_create_location(
     loc_id = db.scalar(stmt)
     created = False
     if loc_id is None:
-        conflict = check_location_conflict(db, branch_id, warehouse_id, parts)
+        conflict = check_location_conflict(db, branch_id, warehouse_id, parts, hierarchy=not allow_mixed)
         if conflict:
             return None, False, conflict
         loc = StorageLocation(
@@ -239,8 +244,9 @@ class LocationResolver:
     Índices são carregados por depósito uma única vez e mantidos em memória durante a importação.
     """
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, allow_mixed: bool = False):
         self.db = db
+        self.allow_mixed = allow_mixed  # endereço genérico e sub-endereços dele convivem (opção da importação)
         self._scopes: dict = {}  # (branch_id, warehouse_id) -> índices
         self._by_branch: dict = {}  # branch_id -> lista de depósitos carregados daquela filial
 
@@ -333,7 +339,7 @@ class LocationResolver:
 
         if not create:
             return None, False, _("Endereço {address} não cadastrado.", address=address), None
-        conflict = check_location_conflict(self.db, branch_id, warehouse_id, parts)
+        conflict = check_location_conflict(self.db, branch_id, warehouse_id, parts, hierarchy=not self.allow_mixed)
         if conflict:
             return None, False, conflict, None
         loc = StorageLocation(branch_id=branch_id, warehouse_id=warehouse_id, aisle=parts[0], bay=parts[1],

@@ -194,11 +194,14 @@ def _validate(db: Session, form: FormData, location_id: int | None):
         errors.add("bins", bin_err)
     data["bins"] = bin_items
     if not errors:
-        conflict = check_location_conflict(
-            db, data["branch_id"], data["warehouse_id"],
-            (data["aisle"], data["bay"], data["level"], data["position"], data["compartment"]),
-            exclude_id=location_id,
-        )
+        seg = (data["aisle"], data["bay"], data["level"], data["position"], data["compartment"])
+        old = db.get(StorageLocation, location_id) if location_id else None
+        same = old is not None and old.branch_id == data["branch_id"] and old.warehouse_id == data["warehouse_id"] and \
+            tuple(getattr(old, k) or "" for k in ("aisle", "bay", "level", "position", "compartment")) == seg
+        # mesmo código: só confere a duplicidade (um genérico e os sub-endereços dele, criados juntos pela
+        # importação com a opção, continuam editáveis)
+        conflict = check_location_conflict(db, data["branch_id"], data["warehouse_id"], seg, exclude_id=location_id,
+                                           hierarchy=not same)
         if conflict:
             errors.add("__all__", conflict)
     return errors, data

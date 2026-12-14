@@ -142,6 +142,7 @@ class MasterOptions:
     replace_bins: bool = True  # endereços: as bins do arquivo substituem as do endereço
     sync: bool = False  # excluir o que não está no arquivo (só o que não está em uso)
     drop_levels: bool = False  # endereços + sync: excluir também a posição física (nível) que ficar vazia
+    allow_mixed_hierarchy: bool = False  # endereços: o genérico (H-06-09) e os sub-endereços (H-06-09-01) convivem
 
 
 def _sync(res: MasterResult, opts: MasterOptions, fn) -> None:
@@ -470,7 +471,7 @@ def import_locations(db: Session, path: Path, mapping: dict, opts: MasterOptions
         gen = None if graw is None or not str(graw).strip() else \
             str(graw).strip().casefold() in {"s", "sim", "1", "x", "true", "verdadeiro", "yes", "y"}
         if lid is None:
-            conflict = check_location_conflict(db, bid, wid, parts)
+            conflict = check_location_conflict(db, bid, wid, parts, hierarchy=not opts.allow_mixed_hierarchy)
             if conflict:
                 raise ValueError(f"{address}: {conflict}")
             loc = StorageLocation(branch_id=bid, warehouse_id=wid, aisle=parts[0], bay=parts[1], level=parts[2],

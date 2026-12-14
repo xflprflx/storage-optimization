@@ -14,8 +14,11 @@
   <span class="badge rounded-pill text-bg-primary">{{ _("3. Resultado") }}</span>
 </div>
 {% set r = result %}
+{% include "imports/_decision.html" %}
+{% if not decision or decision.action == 'allow' %}
 <div class="alert {% if r.error_count == 0 %}alert-success{% elif r.rows_ok %}alert-warning{% else %}alert-danger{% endif %}">
   {{ _h("<strong>{filename}</strong>: {rows_read} linha(s) lida(s) · {rows_ok} processada(s) · {error_count} com erro · {v} s", filename=(filename), rows_read=(r.rows_read|dec), rows_ok=(r.rows_ok|dec), error_count=(r.error_count|dec), v=((r.elapsed_ms / 1000)|round(2))) }}
+  {% if r.pending %}<br><b>{{ _h("{n} linha(s) aguardando a sua decisão (tabela abaixo).", n=(r.pending|length)) }}</b>{% endif %}
 </div>
 <div class="row g-3 mb-3">
   {% for label, value in r.counters.items() %}
@@ -24,6 +27,8 @@
   </div></div></div>
   {% endfor %}
 </div>
+{% endif %}
+{% include "imports/_pending.html" %}
 {% if r.notes %}
 <div class="alert alert-info small">
   <ul class="mb-0">{% for n in r.notes[:50] %}<li>{{ n }}</li>{% endfor %}{% if r.notes|length > 50 %}<li>{{ _h("… e mais {notes}", notes=(r.notes|length - 50)) }}</li>{% endif %}</ul>

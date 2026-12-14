@@ -117,6 +117,7 @@ class ImportResult:
     bin_contents_set: int = 0
     products_deleted: int = 0
     elapsed_ms: int = 0
+    pending: list[dict] = field(default_factory=list)  # linhas aguardando decisão (endereço genérico + sub-endereços)
 
     MAX_LISTED = 500
 

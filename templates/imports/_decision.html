@@ -1,0 +1,8 @@
+{# Resultado da decisão sobre as linhas pendentes (Permitir / Não permitir) #}
+{% if decision %}
+<div class="alert {{ 'alert-success' if decision.action == 'allow' else 'alert-secondary' }}">
+  {% if not decision.n %}{{ _("Nenhuma linha selecionada.") }}
+  {% elif decision.action == 'allow' %}<i class="bi bi-check-circle"></i> {{ _h("<b>Permitido</b>: {n} linha(s) importada(s) com o endereço genérico junto com os sub-endereços.", n=decision.n) }}
+  {% else %}<i class="bi bi-slash-circle"></i> {{ _h("<b>Não permitido</b>: {n} linha(s) descartada(s) — nada foi gravado delas.", n=decision.n) }}{% endif %}
+</div>
+{% endif %}

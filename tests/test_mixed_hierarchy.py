@@ -30,7 +30,7 @@ def test_mixed_hierarchy_option_on_stock_and_location_imports(client, db, tmp_pa
     db.expire_all()
     assert len(res.errors) == 2 and all("Conflito de hierarquia" in str(e) for e in res.errors)
 
-    res = import_stock(db, path, mapping, [3], StockImportOptions(allow_mixed_hierarchy=True))
+    res = import_stock(db, path, mapping, [3], StockImportOptions(mixed_hierarchy="allow"))
     db.expire_all()
     assert not res.errors, res.errors
     addrs = set(db.scalars(StorageLocation.__table__.select().with_only_columns(StorageLocation.address)
@@ -51,7 +51,7 @@ def test_mixed_hierarchy_option_on_stock_and_location_imports(client, db, tmp_pa
     lmap = {"branch_code": 0, "address": 1}
     r1 = import_locations(db, lpath, lmap, MasterOptions())
     assert len(r1.errors) == 1 and "Conflito de hierarquia" in r1.errors[0][1]
-    r2 = import_locations(db, lpath, lmap, MasterOptions(allow_mixed_hierarchy=True))
+    r2 = import_locations(db, lpath, lmap, MasterOptions(mixed_hierarchy="allow"))
     assert not r2.errors, r2.errors
 
     # as telas da filial abrem com o genérico e os sub-endereços juntos
@@ -69,3 +69,72 @@ def test_mixed_hierarchy_option_on_stock_and_location_imports(client, db, tmp_pa
         lid = db.query(StorageLocation).filter_by(branch_id=br.id, address=loc_addr).one().id
         r = _submit(client, f"/locations/{lid}/edit", f"/locations/{lid}/edit")
         assert r.status_code == 303, (loc_addr, _errors(r.text))
+
+
+def _upload(client, kind, name, text, extra):
+    import re
+
+    r = client.post(f"/imports/{kind}/upload", files={"file": (name, text.encode("utf-8"), "text/csv")},
+                    data={"has_header": "1"})
+    assert r.status_code == 200
+    token = re.search(r'name="token" value="([^"]+)"', r.text).group(1)
+    assert 'name="mixed_hierarchy"' in r.text and 'value="ask"' in r.text
+    form = {"token": token, "has_header": "1", "filename": name, **extra}
+    return client.post(f"/imports/{kind}/process", data=form)
+
+
+def _pending_url(html):
+    import re
+
+    m = re.search(r'action="(/imports/\w+/pending/[a-f0-9]{32})"', html)
+    return m.group(1) if m else None
+
+
+def test_mixed_hierarchy_case_by_case(client, db):
+    """Caso a caso: as linhas que só esbarram na hierarquia esperam a decisão numa tabela; Permitir importa,
+    Não permitir descarta, uma a uma ou várias marcadas de uma vez."""
+    from models import Branch, Product, StockItem, StorageLocation
+
+    br = Branch(code="MIXA", name="Caso a caso")
+    db.add(br)
+    db.add(Product(sku="MIXA-1", name="Produto"))
+    db.commit()
+    text = "Filial;Pos.dpst.;SKU;Qtd\n" + "".join(f"MIXA;{a};MIXA-1;{q}\n" for a, q in (
+        ("H.06.09", 5), ("H.06.09.01", 3), ("H.06.09.02", 2), ("H.06.09.03", 7), ("Z.1", 1)))
+    r = _upload(client, "stock", "saldos.csv", text,
+                {"map_branch_code": "0", "map_location": "1", "map_sku": "2", "qty_columns": "3",
+                 "mixed_hierarchy": "ask", "zero_missing": "1"})
+    assert r.status_code == 200, r.text[:500]
+    url = _pending_url(r.text)
+    assert url and r.text.count('name="lines"') == 3  # linhas 3, 4 e 5
+    assert "Sincronização NÃO executada" in r.text  # zerar ausentes espera a decisão
+
+    def addrs():
+        db.expire_all()
+        return set(db.scalars(StorageLocation.__table__.select().with_only_columns(StorageLocation.address)
+                               .where(StorageLocation.branch_id == br.id)))
+
+    assert addrs() == {"H-06-09", "Z-1"}
+    # uma linha: Não permitir
+    r = client.post(url, data={"decide": "deny:4"})
+    assert r.status_code == 200 and r.text.count('name="lines"') == 2
+    # várias marcadas: Permitir
+    r = client.post(url, data={"decide": "allow", "lines": ["3", "5"]})
+    assert r.status_code == 200 and _pending_url(r.text) is None  # não sobrou nada
+    assert addrs() == {"H-06-09", "Z-1", "H-06-09-01", "H-06-09-03"}
+    loc = db.query(StorageLocation).filter_by(branch_id=br.id, address="H-06-09-03").one()
+    assert db.query(StockItem).filter_by(location_id=loc.id).one().quantity == 7
+    # as pendências já foram apagadas
+    assert client.post(url, data={"decide": "allow:3"}).status_code == 404
+
+    # importação de endereços
+    r = _upload(client, "locations", "end.csv", "Filial;Endereço\nMIXA;Q.01\nMIXA;Q.01.01\nMIXA;Q.01.02\n",
+                {"map_branch_code": "0", "map_address": "1", "mixed_hierarchy": "ask", "replace_bins": "1"})
+    assert r.status_code == 200
+    url = _pending_url(r.text)
+    assert url and r.text.count('name="lines"') == 2
+    r = client.post(url, data={"decide": "allow:3"})
+    assert r.status_code == 200 and r.text.count('name="lines"') == 1
+    r = client.post(url, data={"decide": "deny", "lines": ["4"]})
+    assert r.status_code == 200 and _pending_url(r.text) is None
+    assert {"Q-01", "Q-01-01"} <= addrs() and "Q-01-02" not in addrs()

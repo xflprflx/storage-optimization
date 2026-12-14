@@ -82,10 +82,16 @@
             <input class="form-check-input" type="checkbox" name="allow_negative" value="1" id="an" {{ chk('allow_negative', False) }}>
             <label class="form-check-label small" for="an">{{ _("Permitir quantidades negativas") }}</label>
           </div>
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox" name="allow_mixed_hierarchy" value="1" id="amh" {{ chk('allow_mixed_hierarchy', False) }}>
-            <label class="form-check-label small" for="amh">{{ _h("Permitir endereço genérico <b>junto</b> com os sub-endereços dele (ex.: H.06.09 e H.06.09.01)") }}</label>
-            <div class="form-text">{{ _("Sem a opção, a linha dá conflito de hierarquia. Com ela, os dois endereços são criados e recebem saldo normalmente; no 3D e na capacidade, as bins do genérico ocupam a estante (ou o nível) de baixo para cima, junto com as dos sub-endereços.") }}</div>
+          <div class="mt-2">
+            <div class="small fw-semibold">{{ _h("Endereço genérico <b>junto</b> com os sub-endereços dele (ex.: H.06.09 e H.06.09.01)") }}</div>
+            {% set mh = (fv.get('mixed_hierarchy') if fv is not none else '') or 'deny' %}
+            {% for val, label in [('deny', _('Não permitir (conflito de hierarquia)')), ('allow', _('Permitir (cria os dois)')), ('ask', _('Analisar caso a caso no fim da importação'))] %}
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="mixed_hierarchy" value="{{ val }}" id="mh_{{ val }}" {% if mh == val %}checked{% endif %}>
+              <label class="form-check-label small" for="mh_{{ val }}">{{ label }}</label>
+            </div>
+            {% endfor %}
+            <div class="form-text">{{ _("Permitidos, os dois endereços são criados e recebem saldo normalmente; no 3D e na capacidade, as bins do genérico ocupam a estante (ou o nível) de baixo para cima, junto com as dos sub-endereços. Caso a caso: essas linhas não são gravadas na hora e aparecem numa tabela no fim, para permitir ou não uma a uma ou várias de uma vez.") }}</div>
           </div>
         </div>
         <div class="card-footer bg-white">

@@ -120,6 +120,7 @@ class MasterResult:
     error_count: int = 0
     notes: list = field(default_factory=list)
     counters: dict = field(default_factory=dict)  # rótulo -> valor (cards da tela de resultado)
+    pending: list = field(default_factory=list)  # linhas aguardando decisão (endereço genérico + sub-endereços)
     elapsed_ms: int = 0
     chunks: int = 0
     MAX_LISTED = 500
@@ -142,16 +143,16 @@ class MasterOptions:
     replace_bins: bool = True  # endereços: as bins do arquivo substituem as do endereço
     sync: bool = False  # excluir o que não está no arquivo (só o que não está em uso)
     drop_levels: bool = False  # endereços + sync: excluir também a posição física (nível) que ficar vazia
-    allow_mixed_hierarchy: bool = False  # endereços: o genérico (H-06-09) e os sub-endereços (H-06-09-01) convivem
+    mixed_hierarchy: str = "deny"  # endereços: genérico (H-06-09) + sub-endereços (H-06-09-01): "deny" | "allow" | "ask"
 
 
 def _sync(res: MasterResult, opts: MasterOptions, fn) -> None:
     """Roda a sincronização se o arquivo veio limpo; senão avisa e não exclui nada."""
-    from services.import_sync import blocked_reason
+    from services.import_sync import blocked_reason, pending_reason
 
     if not opts.sync:
         return
-    why = blocked_reason(res.error_count, res.rows_ok)
+    why = blocked_reason(res.error_count, res.rows_ok) or (pending_reason(len(res.pending)) if res.pending else None)
     if why:
         res.notes.append(why)
         return
@@ -169,6 +170,14 @@ def _dec(row, mapping, key, label, allow_zero=True) -> Optional[Decimal]:
     return v
 
 
+class PendingRow(ValueError):
+    """Linha que só esbarra na hierarquia (genérico x sub-endereços): fica pendente para o usuário decidir."""
+
+    def __init__(self, address: str, msg: str):
+        super().__init__(msg)
+        self.address = address
+
+
 def _run(db: Session, path: Path, opts: MasterOptions, result: MasterResult, handle) -> MasterResult:
     t0 = time.perf_counter()
     n = 0
@@ -177,6 +186,8 @@ def _run(db: Session, path: Path, opts: MasterOptions, result: MasterResult, han
         try:
             handle(line, row)  # cada handler valida tudo antes de gravar
             result.rows_ok += 1
+        except PendingRow as exc:  # "analisar caso a caso": decidida no fim da importação
+            result.pending.append({"line": line, "address": exc.address, "msg": str(exc), "row": row})
         except ValueError as exc:
             result.error(line, str(exc))
         n += 1
@@ -471,8 +482,10 @@ def import_locations(db: Session, path: Path, mapping: dict, opts: MasterOptions
         gen = None if graw is None or not str(graw).strip() else \
             str(graw).strip().casefold() in {"s", "sim", "1", "x", "true", "verdadeiro", "yes", "y"}
         if lid is None:
-            conflict = check_location_conflict(db, bid, wid, parts, hierarchy=not opts.allow_mixed_hierarchy)
+            conflict = check_location_conflict(db, bid, wid, parts, hierarchy=opts.mixed_hierarchy != "allow")
             if conflict:
+                if opts.mixed_hierarchy == "ask" and check_location_conflict(db, bid, wid, parts, hierarchy=False) is None:
+                    raise PendingRow(address, f"{address}: {conflict}")
                 raise ValueError(f"{address}: {conflict}")
             loc = StorageLocation(branch_id=bid, warehouse_id=wid, aisle=parts[0], bay=parts[1], level=parts[2],
                                   position=parts[3], compartment=parts[4], address=address, is_generic=bool(gen))

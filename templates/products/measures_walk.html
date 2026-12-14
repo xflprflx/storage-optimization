@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% from "_macros.html" import material_select, search_help %}
+{% block title %}{{ _("Coleta de medidas") }}{% endblock %}
+{% block head %}
+<style>
+  .nk-walk-addr { font-size: clamp(2rem, 9vw, 3.2rem); font-weight: 700; letter-spacing: .02em; line-height: 1.1; word-break: break-all; }
+  .nk-walk-sku { font-size: 1.35rem; }
+  .nk-preset-btn { min-height: 4.2rem; font-size: 1.15rem; font-weight: 600; line-height: 1.15; }
+  .nk-preset-btn small { font-weight: 400; font-size: .8rem; }
+  .nk-walk-bar { position: sticky; bottom: 0; z-index: 1020; }
+  #wkStatus:empty { display: none; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-signpost-split"></i> {{ _("Coleta de medidas") }}</h1>
+  <a href="/products/measures" class="btn btn-outline-secondary"><i class="bi bi-rulers"></i> {{ _("Medidas em lote") }}</a>
+</div>
+
+{# ============================ 1. Preparação ============================ #}
+<div id="wkPrep">
+  <div class="card mb-3">
+    <div class="card-header bg-white d-flex align-items-center">
+      <strong><i class="bi bi-funnel"></i> {{ _("1. Quais SKUs visitar") }}</strong>
+      <button class="btn btn-sm btn-outline-secondary ms-auto d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#wkFilter">{{ _("Filtros") }}</button>
+    </div>
+    <div class="collapse d-md-block{% if q or material or branch_id or show_all %} show{% endif %}" id="wkFilter">
+      <form class="card-body row g-2" method="get">
+        <div class="col-12 col-md-4"><select class="form-select" name="branch_id" title="{{ _("Filial onde você vai percorrer os endereços") }}">
+          <option value="">{{ _("Todas as filiais") }}</option>
+          {% for b in branches %}<option value="{{ b.id }}" {% if branch_id == b.id %}selected{% endif %}>{{ b.code }} · {{ b.name }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-8"><div class="input-group"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _('Buscar por SKU, nome, tipo de material ou endereço') if not field else _('Buscar {campo}', campo=tr(search_fields[field])|lower) }}">
+          {{ search_help() }}</div></div>
+        <div class="col-6 col-md-3"><select class="form-select" name="field" title="{{ _("Em qual campo buscar") }}">
+          {% for k, v in search_fields.items() %}<option value="{{ k }}" {% if field == k %}selected{% endif %}>{{ _('Buscar em: {v}', v=v) if not k else v }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-3"><select class="form-select" name="mode" title="{{ _("Como comparar") }}">
+          {% for k, v in search_modes.items() %}<option value="{{ k }}" {% if mode == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-3">{{ material_select(material) }}</div>
+        <div class="col-12 col-md-3 d-flex align-items-center">
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="all" value="1" id="wkAll" {% if show_all %}checked{% endif %}>
+            <label class="form-check-label small" for="wkAll">{{ _("Mostrar também os que já têm medidas") }}</label></div>
+        </div>
+        <div class="col-12"><button class="btn btn-outline-secondary"><i class="bi bi-search"></i> {{ _("Filtrar") }}</button></div>
+      </form>
+    </div>
+    <div class="card-footer bg-white small">
+      {{ _h("<b>{total}</b> SKU(s) na lista, na ordem dos endereços.", total=total) }}
+      {% if not show_all %}{{ _("Só os que não têm altura, largura ou comprimento.") }}{% endif %}
+      {% if total > limit %}<span class="text-warning-emphasis">{{ _h("Mostrando os {limit} primeiros: filtre mais para ver o resto.", limit=limit) }}</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header bg-white"><strong><i class="bi bi-box"></i> {{ _("2. Medidas que você vai encontrar") }}</strong></div>
+    <div class="card-body">
+      <div class="form-text mt-0 mb-2">{{ _("Cadastre antes as medidas que se repetem (A × L × C e, se quiser, o peso). Na coleta, cada uma vira um botão: um toque grava no SKU. Ficam guardadas neste aparelho.") }}</div>
+      <div id="wkPresetList" class="d-flex flex-wrap gap-2 mb-3"></div>
+      <div class="row g-2 align-items-end">
+        {% for k, lbl, u in [('h', _('Altura'), 'cm'), ('w', _('Largura'), 'cm'), ('l', _('Comprimento'), 'cm'), ('kg', _('Peso (opcional)'), 'kg')] %}
+        <div class="col-6 col-md">
+          <label class="form-label small mb-1" for="wkp_{{ k }}">{{ lbl }} <small class="text-muted">({{ u }})</small></label>
+          <input class="form-control text-end" id="wkp_{{ k }}" data-u="{{ u }}" inputmode="decimal" autocomplete="off">
+        </div>
+        {% endfor %}
+        <div class="col-12 col-md-auto"><button type="button" class="btn btn-outline-primary w-100" id="wkAdd"><i class="bi bi-plus-lg"></i> {{ _("Adicionar medida") }}</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="nk-walk-bar bg-body py-2">
+    <button type="button" class="btn btn-accent btn-lg w-100" id="wkStart" {% if not items %}disabled{% endif %}><i class="bi bi-play-fill"></i> {{ _("Iniciar coleta") }} ({{ items|length }})</button>
+  </div>
+</div>
+
+{# ============================ 2. Coleta ============================ #}
+<div id="wkWalk" hidden>
+  <div class="d-flex align-items-center gap-2 mb-2">
+    <span class="fw-semibold" id="wkPos"></span>
+    <div class="progress flex-grow-1" style="height:.5rem"><div class="progress-bar" id="wkBar"></div></div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="wkStop"><i class="bi bi-pause"></i> {{ _("Parar") }}</button>
+  </div>
+  <div class="alert alert-success py-2 small d-flex align-items-center gap-2" id="wkStatus"></div>
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="small text-muted" id="wkBranch"></div>
+      <div class="nk-walk-addr mono" id="wkAddr"></div>
+      <div class="small text-muted" id="wkOthers"></div>
+      <hr class="my-2">
+      <div class="nk-walk-sku mono fw-semibold" id="wkSku"></div>
+      <div class="text-muted" id="wkName"></div>
+      <div class="small mt-1" id="wkNow"></div>
+    </div>
+  </div>
+  <div class="row g-2 mb-3" id="wkPresets"></div>
+  <div id="wkNew" class="card mb-3" hidden>
+    <div class="card-body">
+      <div class="row g-2">
+        {% for k, lbl, u in [('h', _('Altura'), 'cm'), ('w', _('Largura'), 'cm'), ('l', _('Comprimento'), 'cm'), ('kg', _('Peso (opcional)'), 'kg')] %}
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1" for="wkn_{{ k }}">{{ lbl }} <small class="text-muted">({{ u }})</small></label>
+          <input class="form-control form-control-lg text-end" id="wkn_{{ k }}" data-u="{{ u }}" inputmode="decimal" autocomplete="off">
+        </div>
+        {% endfor %}
+      </div>
+      <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="wknKeep" checked>
+        <label class="form-check-label small" for="wknKeep">{{ _("Guardar também como medida pré-cadastrada") }}</label></div>
+      <button type="button" class="btn btn-accent w-100 mt-2" id="wknSave"><i class="bi bi-check-lg"></i> {{ _("Gravar esta medida") }}</button>
+    </div>
+  </div>
+  <div class="nk-walk-bar bg-body py-2 d-flex gap-2">
+    <button type="button" class="btn btn-outline-secondary" id="wkPrev" title="{{ _("Anterior") }}"><i class="bi bi-chevron-left"></i></button>
+    <button type="button" class="btn btn-outline-primary flex-fill" id="wkNewBtn"><i class="bi bi-plus-lg"></i> {{ _("Nova medida") }}</button>
+    <button type="button" class="btn btn-outline-secondary flex-fill" id="wkSkip">{{ _("Pular") }} <i class="bi bi-chevron-right"></i></button>
+    <button type="button" class="btn btn-outline-danger" id="wkUndo" title="{{ _("Desfazer último") }}" disabled><i class="bi bi-arrow-counterclockwise"></i><span class="d-none d-sm-inline"> {{ _("Desfazer último") }}</span></button>
+  </div>
+</div>
+
+{# ============================ 3. Fim ============================ #}
+<div id="wkDone" hidden>
+  <div class="card mb-3"><div class="card-body text-center py-4">
+    <div class="display-6 mb-2"><i class="bi bi-flag-fill text-success"></i></div>
+    <h2 class="h4">{{ _("Fim da lista") }}</h2>
+    <p class="mb-3" id="wkSummary"></p>
+    <div class="d-flex flex-wrap gap-2 justify-content-center">
+      <button type="button" class="btn btn-outline-danger" id="wkUndo2"><i class="bi bi-arrow-counterclockwise"></i> {{ _("Desfazer último") }}</button>
+      <button type="button" class="btn btn-outline-secondary" id="wkRestart"><i class="bi bi-arrow-repeat"></i> {{ _("Voltar ao início da lista") }}</button>
+      <a class="btn btn-accent" href="{{ request.url }}"><i class="bi bi-list-check"></i> {{ _("Atualizar a lista") }}</a>
+    </div>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const ITEMS = {{ items|tojson }};
+  const KEY = 'nkMeasurePresets';
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const num = (v, u) => v ? nkNum(nkU.toDisp(v, u), 0, 2) : '—';
+  const nums = o => `${num(o.height, 'cm')} × ${num(o.width, 'cm')} × ${num(o.length, 'cm')}`;
+  const dims = o => `${nums(o)} ${nkU.unit('cm')}`;
+  const wt = o => o.weight ? `${num(o.weight, 'kg')} ${nkU.unit('kg')}` : '';
+  let presets = [];
+  try { presets = JSON.parse(localStorage.getItem(KEY) || '[]').filter(p => p && p.height && p.width && p.length); } catch (e) { presets = []; }
+  const savePresets = () => { try { localStorage.setItem(KEY, JSON.stringify(presets)); } catch (e) {} };
+  const same = (a, b) => ['height', 'width', 'length', 'weight'].every(k => (a[k] || null) === (b[k] || null));
+  function addPreset(p) { if (!presets.some(x => same(x, p))) { presets.push(p); savePresets(); } }
+
+  // ---------- leitura de 4 campos (A, L, C, peso) no sistema métrico ----------
+  function readDims(prefix) {
+    const out = {};
+    for (const [k, name, label] of [['h', 'height', _t('Altura')], ['w', 'width', _t('Largura')], ['l', 'length', _t('Comprimento')], ['kg', 'weight', _t('Peso')]]) {
+      const el = $(prefix + k);
+      if (!el.value.trim()) { if (k !== 'kg') { alert(_t('Informe altura, largura e comprimento.')); el.focus(); return null; } continue; }
+      const v = nkU.get(el);
+      if (v == null || !(v > 0)) { alert(_t('{label}: informe um valor maior que zero (vazio = não muda).', { label })); el.focus(); return null; }
+      out[name] = Math.round(v * 1000) / 1000;
+    }
+    return out;
+  }
+  const clear = prefix => ['h', 'w', 'l', 'kg'].forEach(k => $(prefix + k).value = '');
+
+  // ---------- preparação ----------
+  function drawPresetList() {
+    $('wkPresetList').innerHTML = presets.length ? presets.map((p, i) =>
+      `<span class="badge rounded-pill text-bg-light border fs-6 fw-normal d-inline-flex align-items-center gap-2 py-2">
+         <span class="mono">${esc(dims(p))}</span>${p.weight ? `<span class="text-muted">· ${esc(wt(p))}</span>` : ''}
+         <button type="button" class="btn-close btn-sm" data-del="${i}" aria-label="${esc(_t('Remover'))}"></button></span>`).join('')
+      : `<span class="text-muted small">${esc(_t('Nenhuma medida pré-cadastrada ainda. Dá para coletar só com "Nova medida".'))}</span>`;
+  }
+  $('wkPresetList').addEventListener('click', e => {
+    const b = e.target.closest('[data-del]'); if (!b) return;
+    presets.splice(+b.dataset.del, 1); savePresets(); drawPresetList();
+  });
+  $('wkAdd').addEventListener('click', () => {
+    const p = readDims('wkp_'); if (!p) return;
+    addPreset(p); clear('wkp_'); drawPresetList(); $('wkp_h').focus();
+  });
+  drawPresetList();
+
+  // ---------- coleta ----------
+  let idx = 0, saving = false;
+  const undo = [];  // {idx, id, sku, prev}
+  let saved = 0, skipped = 0;
+  const show = v => { for (const id of ['wkPrep', 'wkWalk', 'wkDone']) $(id).hidden = id !== v; window.scrollTo(0, 0); };
+
+  function drawItem() {
+    if (idx >= ITEMS.length) return finish();
+    const it = ITEMS[idx];
+    $('wkPos').textContent = `${idx + 1} / ${ITEMS.length}`;
+    $('wkBar').style.width = `${100 * idx / ITEMS.length}%`;
+    $('wkBranch').textContent = it.branch ? _t('Filial {v}', { v: it.branch }) : '';
+    $('wkAddr').textContent = it.address || _t('sem endereço');
+    $('wkOthers').textContent = it.others.length ? _t('também em: {v}', { v: it.others.join(', ') }) : '';
+    $('wkSku').textContent = it.sku;
+    $('wkName').textContent = it.name;
+    $('wkNow').innerHTML = (it.height || it.width || it.length)
+      ? `${esc(_t('Atual:'))} <span class="mono">${esc(dims(it))}</span>${it.weight ? ' · ' + esc(wt(it)) : ''}`
+      : `<span class="badge text-bg-warning">${esc(_t('sem medidas'))}</span>${it.weight ? ' · ' + esc(wt(it)) : ''}`;
+    $('wkPresets').innerHTML = presets.map((p, i) =>
+      `<div class="col-6 col-md-4 col-xl-3"><button type="button" class="btn btn-outline-success w-100 nk-preset-btn" data-preset="${i}">
+         <span class="mono">${esc(nums(p))}</span> <small>${esc(nkU.unit('cm'))}</small>${p.weight ? `<br><small>${esc(wt(p))}</small>` : ''}</button></div>`).join('');
+    $('wkNew').hidden = presets.length > 0;
+    $('wkPrev').disabled = idx === 0;
+    $('wkUndo').disabled = !undo.length;
+  }
+  function finish() {
+    $('wkSummary').textContent = _t('{saved} SKU(s) com medida gravada · {skipped} pulado(s)', { saved, skipped });
+    $('wkUndo2').disabled = !undo.length;
+    show('wkDone');
+  }
+  async function post(body) {
+    const r = await fetch('/products/measures/walk/set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || _t('Não foi possível gravar.'));
+    return j;
+  }
+  function status(html, ok = true) {
+    const el = $('wkStatus');
+    el.className = `alert ${ok ? 'alert-success' : 'alert-danger'} py-2 small d-flex align-items-center gap-2`;
+    el.innerHTML = html;
+  }
+  async function apply(vals) {
+    if (saving || idx >= ITEMS.length) return;
+    saving = true;
+    const it = ITEMS[idx];
+    try {
+      const j = await post({ product_id: it.id, vals });
+      undo.push({ idx, id: it.id, sku: it.sku, prev: j.prev });
+      Object.assign(it, j.now);
+      saved++;
+      status(`<i class="bi bi-check-circle"></i> <span><b class="mono">${esc(it.sku)}</b> ← ${esc(dims(j.now))}${j.now.weight ? ' · ' + esc(wt(j.now)) : ''}</span>`);
+      idx++; drawItem();
+    } catch (e) { status(esc(e.message), false); } finally { saving = false; }
+  }
+  async function undoLast() {
+    if (saving || !undo.length) return;
+    saving = true;
+    const u = undo.pop();
+    try {
+      const j = await post({ product_id: u.id, restore: true, vals: u.prev });
+      Object.assign(ITEMS[u.idx], j.now);
+      saved--;
+      idx = u.idx;
+      status(`<i class="bi bi-arrow-counterclockwise"></i> <span>${esc(_t('Desfeito: {sku} voltou às medidas de antes.', { sku: u.sku }))}</span>`);
+      show('wkWalk'); drawItem();
+    } catch (e) { undo.push(u); status(esc(e.message), false); } finally { saving = false; }
+  }
+
+  $('wkPresets').addEventListener('click', e => {
+    const b = e.target.closest('[data-preset]'); if (!b) return;
+    const p = presets[+b.dataset.preset];
+    apply({ height: p.height, width: p.width, length: p.length, ...(p.weight ? { weight: p.weight } : {}) });
+  });
+  $('wkNewBtn').addEventListener('click', () => { $('wkNew').hidden = !$('wkNew').hidden; if (!$('wkNew').hidden) $('wkn_h').focus(); });
+  $('wknSave').addEventListener('click', async () => {
+    const p = readDims('wkn_'); if (!p) return;
+    if ($('wknKeep').checked) addPreset(p);
+    clear('wkn_');
+    await apply(p);
+  });
+  $('wkSkip').addEventListener('click', () => { if (saving) return; skipped++; idx++; drawItem(); });
+  $('wkPrev').addEventListener('click', () => { if (saving || !idx) return; idx--; drawItem(); });
+  $('wkUndo').addEventListener('click', undoLast);
+  $('wkUndo2').addEventListener('click', undoLast);
+  $('wkStart').addEventListener('click', () => { $('wkStatus').innerHTML = ''; show('wkWalk'); drawItem(); });
+  $('wkStop').addEventListener('click', () => { drawPresetList(); show('wkPrep'); });
+  $('wkRestart').addEventListener('click', () => { idx = 0; skipped = 0; show('wkWalk'); drawItem(); });
+  window.addEventListener('beforeunload', e => { if (!$('wkWalk').hidden && idx < ITEMS.length && saved) { e.preventDefault(); e.returnValue = ''; } });
+})();
+</script>
+{% endblock %}

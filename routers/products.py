@@ -339,6 +339,119 @@ def measures_apply(form: FormData = Depends(form_data), db: Session = Depends(ge
     return redirect(back, _dims_message(n, len(ids), vals))
 
 
+
+# --------------------------------------------------------------------------- #
+# Coleta de medidas (como uma lista de separação): endereço a endereço
+# --------------------------------------------------------------------------- #
+WALK_LIMIT = 1000
+WALK_KEYS = ("height", "width", "length", "weight")
+
+
+def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, field: str, mode: str,
+                include_filled: bool) -> tuple[list[dict], int]:
+    """SKUs do filtro com o endereço onde estão (o padrão da filial primeiro, depois o de maior saldo), na ordem dos
+    endereços, para percorrer o estoque. Por padrão, só os que não têm altura, largura ou comprimento."""
+    from sqlalchemy import or_
+
+    from models import Branch, StockPolicy
+
+    stmt = filtered_products(q, material, field, mode)
+    if not include_filled:
+        stmt = stmt.where(or_(*[or_(c.is_(None), c == 0) for c in (Product.height, Product.width, Product.length)]))
+    products = list(db.scalars(stmt.order_by(Product.sku)))
+    places: dict[int, list[tuple]] = {}
+    ids = [p.id for p in products]
+    for i in range(0, len(ids), 900):
+        part = ids[i:i + 900]
+        st = (select(StockItem.product_id, StorageLocation.address, Branch.code, StockItem.quantity)
+              .join(StorageLocation, StorageLocation.id == StockItem.location_id)
+              .join(Branch, Branch.id == StorageLocation.branch_id)
+              .where(StockItem.product_id.in_(part), StockItem.quantity > 0))
+        pol = (select(StockPolicy.product_id, StorageLocation.address, Branch.code)
+               .join(StorageLocation, StorageLocation.id == StockPolicy.default_location_id)
+               .join(Branch, Branch.id == StorageLocation.branch_id)
+               .where(StockPolicy.product_id.in_(part)))
+        if branch_id:
+            st = st.where(StorageLocation.branch_id == branch_id)
+            pol = pol.where(StorageLocation.branch_id == branch_id)
+        for pid, addr, code in db.execute(pol):
+            places.setdefault(pid, []).append((0, 0, addr, code))  # endereço padrão primeiro
+        for pid, addr, code, qty in db.execute(st):
+            places.setdefault(pid, []).append((1, -float(qty), addr, code))
+    items = []
+    for p in products:
+        pl = sorted(places.get(p.id, []))
+        if branch_id and not pl:
+            continue  # o SKU não está nesta filial
+        seen, addrs = set(), []
+        for _o, _q, addr, code in pl:
+            if (code, addr) not in seen:
+                seen.add((code, addr))
+                addrs.append((code, addr))
+        items.append({"id": p.id, "sku": p.sku, "name": p.name or "",
+                      "address": addrs[0][1] if addrs else "", "branch": addrs[0][0] if addrs else "",
+                      "others": [a for _c, a in addrs[1:4]],
+                      **{k: float(getattr(p, k)) if getattr(p, k) else None for k in WALK_KEYS}})
+    items.sort(key=lambda x: (not x["address"], x["branch"], x["address"], x["sku"]))
+    return items[:WALK_LIMIT], len(items)
+
+
+@router.get("/measures/walk")
+def measures_walk(request: Request, q: str = "", material: str = "", field: str = "", mode: str = "contains",
+                  branch_id: str = "", all: str = "", db: Session = Depends(get_db)):
+    from models import Branch
+    from routers.common import to_int
+
+    field = field if field in SEARCH_FIELDS else ""
+    mode = mode if mode in SEARCH_MODES else "contains"
+    bid = to_int(branch_id)
+    branches = list(db.scalars(select(Branch).order_by(Branch.code)))
+    if bid not in {b.id for b in branches}:
+        bid = None
+    items, total = _walk_items(db, bid, q, material, field, mode, bool(all))
+    return render(request, "products/measures_walk.html", items=items, total=total, limit=WALK_LIMIT, q=q,
+                  material=material, field=field, mode=mode, branch_id=bid, branches=branches, show_all=bool(all),
+                  search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES)
+
+
+@router.post("/measures/walk/set")
+async def measures_walk_set(request: Request, db: Session = Depends(get_db)):
+    """Grava as medidas de um SKU na coleta. Só as chaves enviadas mudam; "restore" (desfazer) aceita vazio."""
+    from fastapi.responses import JSONResponse
+
+    try:
+        body = await request.json()
+        prod = db.get(Product, int(body.get("product_id")))
+    except (ValueError, TypeError):
+        prod = None
+    if prod is None:
+        return JSONResponse({"error": _("Produto não encontrado.")}, status_code=404)
+    restore = bool(body.get("restore"))
+    vals: dict = {}
+    for k, label in DIM_FIELDS:
+        if k not in (body.get("vals") or {}):
+            continue
+        raw = body["vals"][k]
+        if raw is None or raw == "":
+            if not restore:
+                continue
+            vals[k] = None
+            continue
+        try:
+            v = Decimal(str(raw)).quantize(Decimal("0.001"))
+        except Exception:
+            return JSONResponse({"error": _("{label}: número inválido.", label=_(label))}, status_code=422)
+        if v <= 0 or v > 100000:
+            return JSONResponse({"error": _("{label}: informe um valor maior que zero (vazio = não muda).", label=_(label))},
+                                status_code=422)
+        vals[k] = v
+    if not restore and not all(vals.get(k) for k in ("height", "width", "length")):
+        return JSONResponse({"error": _("Informe altura, largura e comprimento.")}, status_code=422)
+    prev = {k: float(getattr(prod, k)) if getattr(prod, k) is not None else None for k in WALK_KEYS}
+    _apply_dims(db, [prod.id], vals)
+    db.refresh(prod)
+    return {"prev": prev, "now": {k: float(getattr(prod, k)) if getattr(prod, k) is not None else None for k in WALK_KEYS}}
+
 def filtered_products(q: str = "", material: str = "", field: str = "", mode: str = "contains"):
     """select(Product) com a busca e o filtro de material da lista (também usado na exclusão de "todos do filtro")."""
     field = field if field in SEARCH_FIELDS else ""

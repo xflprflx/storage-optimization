@@ -16,7 +16,10 @@
 {% block content %}
 <div class="page-header">
   <h1><i class="bi bi-rulers"></i> {{ _("Medidas e peso em lote") }}</h1>
-  <a href="/products" class="btn btn-outline-secondary"><i class="bi bi-tag"></i> {{ _("Produtos") }}</a>
+  <div class="d-flex gap-2">
+    <a href="/products/measures/walk" class="btn btn-accent"><i class="bi bi-signpost-split"></i> {{ _("Coleta de medidas") }}</a>
+    <a href="/products" class="btn btn-outline-secondary"><i class="bi bi-tag"></i> {{ _("Produtos") }}</a>
+  </div>
 </div>
 
 {# 1. Filtro dos SKUs #}

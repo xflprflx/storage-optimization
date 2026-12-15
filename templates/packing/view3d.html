@@ -34,7 +34,7 @@
           {{ _h("<span class=\"mono fw-semibold\">{sku}</span> · {qty} un.", sku=(it.sku), qty=(it.qty)) }}
           {% if it.dims[0] %}<span class="text-muted">{{ _h("(produto {v}×{v2}×{v3} cm, A × L × C)", v=(it.dims[0]|dec), v2=(it.dims[1]|dec), v3=(it.dims[2]|dec)) }}</span>{% endif %}</div>
         <div class="text-muted">{{ it.text }}</div>
-        {% if it.oriented %}<div class="text-muted">{{ _h("Capacidade nesta orientação: {per_bin} un. ({nx} × {nz} × {ny})", per_bin=(it.per_bin), nx=(it.nx), nz=(it.nz), ny=(it.ny)) }}</div>{% endif %}
+        {% if it.oriented and it.mixed %}<div class="text-muted">{{ _h("Capacidade com orientações combinadas: {per_bin} un. em {ny} camada(s)", per_bin=(it.per_bin), ny=(it.ny)) }}</div>{% elif it.oriented %}<div class="text-muted">{{ _h("Capacidade nesta orientação: {per_bin} un. ({nx} × {nz} × {ny})", per_bin=(it.per_bin), nx=(it.nx), nz=(it.nz), ny=(it.ny)) }}</div>{% endif %}
         {% if it.overflow %}<div class="text-danger">{{ _h("{overflow} unidade(s) não cabem na bin pela geometria.", overflow=(it.overflow)) }}</div>{% endif %}
       </div>
       {% endfor %}

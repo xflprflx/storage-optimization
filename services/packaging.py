@@ -246,22 +246,37 @@ def fit_in_case(unit_dims: tuple, unit_weight: Optional[float], case: tuple) -> 
                                                                         enforce_weight=False))
 
 
-def suggest_pallet(case: tuple, weight: Optional[float], pallet) -> tuple[int, int]:
-    """(caixas por camada, camadas) sugeridos para o palete (tipo de bin): o arranjo das caixas em pé na base do
-    palete; camadas pela altura máxima de carga (máximo acima da borda do tipo ou 150 cm) e pelo peso máximo."""
+def layer_fit(case: tuple, pallet) -> int:
+    """Caixas em pé que cabem numa camada na base do palete (arranjo geométrico, orientações combinadas)."""
     from services.bin_optimizer import BinSpec, Params, ProductUnit, _cap_units
 
     h, w, ln = case
     if not (h and w and ln) or pallet is None or not (pallet.width and pallet.length):
-        return 0, 0
+        return 0
     base = BinSpec(0, "palete", h, float(pallet.width), float(pallet.length))
-    layer = _cap_units(ProductUnit("", 0, h, w, ln, None), base, Params(fill_limit=1.0, rotation="upright",
-                                                                         enforce_weight=False))
+    return _cap_units(ProductUnit("", 0, h, w, ln, None), base, Params(fill_limit=1.0, rotation="upright",
+                                                                       enforce_weight=False))
+
+
+def suggest_pallet(case: tuple, weight: Optional[float], pallet) -> tuple[int, int]:
+    """(caixas por camada, camadas) sugeridos para o palete (tipo de bin): o arranjo das caixas em pé na base do
+    palete; camadas pela altura máxima de carga (máximo acima da borda do tipo ou 150 cm) e pelo peso máximo."""
+    h, w, ln = case
+    layer = layer_fit(case, pallet)
+    if not layer:
+        return 0, 0
     max_h = _f(pallet.over_cm) or PALLET_MAX_H
-    layers = int(math.floor(max_h / h + 1e-9))
-    if weight and pallet.max_weight and layer:
-        layers = min(layers, int(math.floor(float(pallet.max_weight) / (weight * layer) + 1e-9)))
-    return max(0, layer), max(0, layers)
+    by_h = int(math.floor(max_h / h + 1e-9))
+
+    def layers_of(n: int) -> int:
+        if weight and pallet.max_weight and n:
+            return min(by_h, int(math.floor(float(pallet.max_weight) / (weight * n) + 1e-9)))
+        return by_h
+
+    # com limite de peso, menos caixas por camada pode dar mais camadas (e mais caixas no palete): vale o maior total;
+    # no empate, a camada mais cheia (palete mais baixo)
+    best = max(range(max(layer, 0), 0, -1), key=lambda n: (n * max(layers_of(n), 0), n), default=0)
+    return max(0, best), max(0, layers_of(best)) if best else 0
 
 
 def model_contents(m) -> list:
@@ -384,7 +399,7 @@ def check(k, product) -> list[str]:
         pal = pp.pallet_type
         if pal is None or not pp.layer:
             continue
-        layer, _layers = suggest_pallet(case, weight_of(k, product), pal)
+        layer = layer_fit(case, pal)  # o máximo pela base (a sugestão pode usar menos, pelo peso)
         if layer and pp.layer > layer:
             out.append(_("{name}: {n} por camada não cabem na base do palete {code}: cabem até {fit}.",
                          name=k.name, n=pp.layer, code=pal.code, fit=layer))

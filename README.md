@@ -347,6 +347,12 @@ flowchart TD
 
 - **Visualização**: Cada item otimizado pode ser visto em uma tela `/optimization/case`, demonstrando o encaixe com o cenário atual, min-level e max-level, gerando os arranjos no espaço.
 - **Planos Seguros**: Movimentações (De-Para) levam em consideração evitar conflito; em caso de troca circular, os itens aguardam na "Área de Espera".
+- **Orientações combinadas** (`services/unit_layout.py`, o mesmo cálculo na capacidade da otimização e no arranjo das unidades de um SKU na bin): além da grade simples nas duas orientações do plano, o arranjo
+  1. preenche as **sobras com peças giradas** (faixas encadeadas: uma faixa numa orientação e o resto de novo);
+  2. usa o **catavento** na base (quatro blocos nos cantos, alternando a orientação, e um no meio — o arranjo clássico de paletização), quando as peças por lado são poucas o bastante;
+  3. com a rotação **"qualquer"**, escolhe camada a camada que medida fica na vertical (ex.: camadas em pé e, na altura que sobra, uma deitada).
+
+  Com a rotação "altura na vertical", só as orientações do plano se combinam. Ex.: base 50 × 50 e peça 20 × 30 → 4 por camada (a grade dava 2). Vários SKUs na mesma bin continuam divididos ao longo do comprimento, cada um em grade numa orientação (aproximação). A paletização sugerida pelas medidas escolhe as caixas por camada que dão o **maior total** com o limite de peso do palete (às vezes menos caixas por camada, com mais camadas); o aviso de lastro maior que a base compara com o máximo geométrico.
 
 ---
 

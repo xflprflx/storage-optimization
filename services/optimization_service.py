@@ -12,6 +12,7 @@ from services.bin_service import set_location_bins
 from services.layout_service import natural_key
 from services.level_service import bay_levels, ensure_level, fit_structure, usage_for
 from services.i18n import _
+from services.addressing import join_parts
 
 MAX_SCOPE = 20_000
 
@@ -176,7 +177,7 @@ def load_addresses(db: Session, location_ids: list[int], basis: str = "stock",
             caps, derived = dict(u.capacity), set()
         else:
             caps, derived = derive_caps(dict(u.capacity), types or {}, u.height) if u.capacity else ({}, set())
-        slots[k] = LevelSlot(k, "-".join(k[2:]), caps or None, u.height, derived)
+        slots[k] = LevelSlot(k, join_parts(k[2:]), caps or None, u.height, derived)
     ledger = LevelLedger(slots, {k: dict(u.used) for k, u in usage.items()})
     addresses = [out[i] for i in location_ids if i in out]
     for a in addresses:

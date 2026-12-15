@@ -18,6 +18,7 @@ from services.file_reader import parse_decimal
 from services.level_service import (ensure_level, ensure_levels, fit_structure, matching_levels, set_capacity, set_height, set_manual,
                                    spill_message, spill_overflow, structure_message, usage_for)
 from services.i18n import N_, _
+from services.addressing import join_parts
 
 router = APIRouter(prefix="/levels", tags=[N_("Capacidade dos níveis")])
 PER_PAGE = 100
@@ -110,7 +111,7 @@ def levels_page(request: Request, branch_id: str = "", warehouse_id: str = "", a
         sl = levels[k]
         u = usage[k]
         tallest = max((bt_h[t][1] for t, n in u.used.items() if n and t in bt_h), default=None)
-        rows.append({"key": k, "code": "-".join(k[2:]), "level": sl, "usage": u, "tallest": tallest,
+        rows.append({"key": k, "code": join_parts(k[2:]), "level": sl, "usage": u, "tallest": tallest,
                      "locations": loc_counts.get(k[2:], 0), "struct": bay_st.get(k[2:4]), "lock": bay_lk.get(k[2:4])})
     from services.recompose import last_log
 

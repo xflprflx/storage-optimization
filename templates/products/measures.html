@@ -59,7 +59,7 @@
         {% if measures %}
         <div class="small text-muted mb-1">{{ _("Medidas padrão (toque para preencher):") }}</div>
         <div class="d-flex flex-wrap gap-1 mb-2" id="msStd">
-          {% for m in measures[:12] %}<button type="button" class="btn btn-sm btn-outline-success mono" data-h="{{ m.height }}" data-w="{{ m.width }}" data-l="{{ m.length }}" data-kg="{{ m.weight or '' }}" title="{{ m.name }}">{{ m.height|dec }}×{{ m.width|dec }}×{{ m.length|dec }}{% if m.weight %} · {{ m.weight|dec }} kg{% endif %}</button>{% endfor %}
+          {% for m in measures[:12] %}<button type="button" class="btn btn-sm btn-outline-success mono" data-h="{{ m.height }}" data-w="{{ m.width }}" data-l="{{ m.length }}" data-kg="{{ m.weight or '' }}" title="{{ m.height|dec }} × {{ m.width|dec }} × {{ m.length|dec }} cm{% if m.weight %} · {{ m.weight|dec }} kg{% endif %}"><span class="fw-semibold" style="font-family:var(--bs-body-font-family)">{{ m.name }}</span> <small>{{ m.height|dec }}×{{ m.width|dec }}×{{ m.length|dec }}{% if m.weight %} · {{ m.weight|dec }} kg{% endif %}</small></button>{% endfor %}
           <a class="btn btn-sm btn-link" href="/standard-measures">{{ _("Gerenciar") }}</a>
         </div>
         {% endif %}

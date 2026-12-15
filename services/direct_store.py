@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.i18n import _
+from services.addressing import join_parts
 
 EPS = 1e-6
 
@@ -39,7 +40,7 @@ class DLevel:
 
     @property
     def label(self) -> str:
-        return "-".join(str(x) for x in self.key[2:])
+        return join_parts(self.key[2:])
 
 
 @dataclass
@@ -117,7 +118,7 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
         if not lst:
             continue
         if st is None or not st.width or not st.depth:
-            no_struct.append(f"{sl.aisle}-{sl.bay}-{sl.level}")
+            no_struct.append(join_parts((sl.aisle, sl.bay, sl.level)))
             continue
         h = float(sl.height_cm) if sl.height_cm else None
         if h is None:
@@ -126,7 +127,7 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
             v = st.vaos()
             h = v[i] if i < len(v) else (v[-1] if v else None)
         if not h:
-            no_struct.append(f"{sl.aisle}-{sl.bay}-{sl.level}")
+            no_struct.append(join_parts((sl.aisle, sl.bay, sl.level)))
             continue
         out.append(DLevel((branch_id, warehouse_id, sl.aisle, sl.bay, sl.level), sl.id, float(st.width),
                           float(st.depth), float(h), [(lid, addr) for _p, addr, lid in lst]))

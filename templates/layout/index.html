@@ -277,7 +277,7 @@
       const n = lf.extra.reduce((a, e) => a + e.qty, 0);
       out.push(`<g pointer-events="none"><rect x="${x + 1}" y="${y + 1}" width="${Math.min(w - 2, 22)}" height="9" rx="2" fill="#0d6efd"/><text x="${x + 2.5}" y="${y + 6}" font-size="7" fill="#fff" dominant-baseline="central" font-family="ui-monospace,monospace">↗${n}</text></g>`);
     }
-    const seg = lf.address.split('-').pop();
+    const seg = nkAddrSplit(lf.address).pop() || lf.address;
     const fs = Math.min(11, Math.max(7, Math.min(w / (seg.length * .65), h * .45)));
     if (w >= 14 && h >= 9) out.push(`<text x="${x + w / 2}" y="${y + h / 2}" font-size="${fs}" text-anchor="middle" dominant-baseline="central" fill="#1f2d33" pointer-events="none" font-family="ui-monospace,monospace">${esc(seg)}</text>`);
     out.push('</g>');
@@ -351,7 +351,7 @@
         for (let k = 1; k < n; k++) out.push(`<line x1="${cx + bw * k}" y1="${y0}" x2="${cx + bw * k}" y2="${bottom}" stroke="rgba(0,0,0,.35)" stroke-width="1" pointer-events="none"/>`);
       }
       out.push(`<rect x="${cx - 1}" y="${y0 - 1}" width="${es.w + 2}" height="${es.h + 2}" rx="2" fill="none" stroke="#0d6efd" stroke-width="1.2" stroke-dasharray="4 2" pointer-events="none"/>`);
-      const label = (es.w >= 75 ? e.owner : (e.owner.split('-').slice(2).join('-') || e.owner));
+      const tail = nkAddrSplit(e.owner).slice(2), label = (es.w >= 75 ? e.owner : (tail.map((x, i) => x + (i < tail.length - 1 ? NK_ADDR_SEPS[Math.min(i + 2, 3)] : '')).join('') || e.owner));
       if (es.w >= 22 && es.h >= 9) out.push(`<text x="${cx + es.w / 2}" y="${y0 + es.h / 2}" font-size="${Math.min(11, Math.max(7, es.h * .4))}" text-anchor="middle" dominant-baseline="central" fill="#1f2d33" pointer-events="none" font-family="ui-monospace,monospace">↳${esc(label)}</text>`);
       out.push('</g>');
       cx += es.w + G.POS;
@@ -441,7 +441,7 @@
         out.push(`<rect${hd} x="${bx + s.w}" y="${floor - s.h}" width="${G.UP}" height="${s.h}" fill="#3b5b8c"/>`);
       }
       drawNode(out, b, bx, floor);
-      out.push(`<text${hd} x="${bx + s.w / 2}" y="${floor + 15}" font-size="11" font-weight="600" text-anchor="middle" fill="#1f2d33" font-family="ui-monospace,monospace">${esc(b.leaf ? b.leaf.address : aisle.code + '-' + b.code)}</text>`);
+      out.push(`<text${hd} x="${bx + s.w / 2}" y="${floor + 15}" font-size="11" font-weight="600" text-anchor="middle" fill="#1f2d33" font-family="ui-monospace,monospace">${esc(b.leaf ? b.leaf.address : nkAddrJoin([aisle.code, b.code]))}</text>`);
       if (b.struct) {   // modelo de estrutura da estante
         const st = b.struct;
         out.push('<text' + hd + ' x="' + (bx + s.w / 2) + '" y="' + (floor + 28) + '" font-size="9" text-anchor="middle" fill="#3b5b8c" font-family="ui-monospace,monospace"><title>' + _t('{esc} — frente {fmt} cm, prof. {fmt2} cm, altura {fmt3} cm, {levels} níveis × {fmt4} cm', {esc: esc(st.name), fmt: fmt(st.width), fmt2: fmt(st.depth), fmt3: fmt(st.height), levels: st.levels, fmt4: fmt(st.level_h)}) + '<\/title>▤ ' + (esc(st.code)) + '<\/text>');
@@ -700,7 +700,7 @@
     $('nkPanelBody').querySelectorAll('.nk-seg').forEach(inp => inp.addEventListener('input', () => {
       const v = segs(), parts = ['aisle', 'bay', 'level', 'position', 'compartment'].map(k => v[k]);
       while (parts.length && !parts[parts.length - 1]) parts.pop();
-      const addr = parts.join('-');
+      const addr = nkAddrJoin(['aisle', 'bay', 'level', 'position'].map(k => v[k]), v.compartment);
       $('nkSegPrev').textContent = addr || '—';
       $('nkRename').disabled = !addr || addr === lf.address && parts.join('|') === (lf.raw || []).filter(Boolean).join('|');
     }));
@@ -717,7 +717,7 @@
     const lv = ((bayLevels[bay] || []).find(l => l.code === code) || {}).lvl;
     if (!lv) { closePanel(); return; }
     panelOpen = { kind: 'level', bay, code };
-    const [aisle, bayCode] = bay.split('|'), name = `${aisle}-${bayCode}-${code}`;
+    const [aisle, bayCode] = bay.split('|'), name = nkAddrJoin([aisle, bayCode, code]);
     if (!lv.sl_id) {
       openPanel(`<i class="bi bi-layers"></i> ${_t('Nível {n}', { n: esc(name) })}`, `<div class="text-muted">${_t('Este nível ainda não tem cadastro (capacidade e vão). Cadastre em Capacidade dos níveis.')}</div>
         <a class="btn btn-sm btn-outline-secondary mt-2" href="/levels" target="_blank">${_t('Capacidade dos níveis')}</a>`);
@@ -852,7 +852,7 @@
        ${st ? `<div class="border rounded p-2 mt-2"><div class="fw-semibold mb-1"><i class="bi bi-copy"></i> ${_t('Salvar como novo modelo')}
            ${inf.differs ? `<span class="badge text-bg-warning ms-1">${_t('difere do modelo')}</span>` : ''}</div>
          <div class="text-muted mb-1" style="font-size:.75rem">${_t('Cria um modelo com a estante como está — {n} níveis: {v} cm (de cima para baixo) —, com frente e profundidade do {code}; a estante passa a usá-lo.', { n: inf.levels.length, v: inf.levels.slice().reverse().map(l => l.height == null ? '?' : fmt(l.height)).join(' · '), code: esc(st.code) })}</div>
-         <input class="form-control form-control-sm mb-1" id="nkNmName" maxlength="150" value="${esc(_t('{name} (estante {b})', { name: st.name, b: aisle + '-' + code }))}" title="${_t('Nome do modelo novo')}">
+         <input class="form-control form-control-sm mb-1" id="nkNmName" maxlength="150" value="${esc(_t('{name} (estante {b})', { name: st.name, b: nkAddrJoin([aisle, code]) }))}" title="${_t('Nome do modelo novo')}">
          <div class="d-flex gap-1"><input class="form-control form-control-sm mono" id="nkNmCode" maxlength="30" value="${esc((st.code + '-' + aisle + code).slice(0, 30))}" title="${_t('Código do modelo novo')}">
            <button class="btn btn-sm btn-outline-primary text-nowrap" id="nkNmGo"><i class="bi bi-save"></i> ${_t('Salvar')}</button></div></div>` : ''}
        <div class="d-flex gap-2 mt-2"><button class="btn btn-sm btn-outline-secondary" id="nkBaySel"><i class="bi bi-ui-checks-grid"></i> ${_t('Selecionar os endereços')}</button>

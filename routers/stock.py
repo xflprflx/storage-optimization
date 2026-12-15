@@ -129,6 +129,12 @@ def pending_assign(pid: int, form: FormData = Depends(form_data), db: Session = 
     if u is None:
         return redirect(back, _("Saldo pendente não encontrado."), "warning")
     code = normalize_code(f_str(form, "address"))
+    try:  # aceita o código com qualquer separador (A-01-02 = A.01.02)
+        from services.addressing import build_address, parse_address
+
+        code = build_address(*parse_address(code))
+    except ValueError:
+        pass
     q = select(StorageLocation).where(StorageLocation.branch_id == u.branch_id, StorageLocation.address == code)
     q = q.where(StorageLocation.warehouse_id.is_(None) if u.warehouse_id is None else StorageLocation.warehouse_id == u.warehouse_id)
     loc = db.scalar(q)

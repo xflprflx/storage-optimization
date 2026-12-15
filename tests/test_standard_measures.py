@@ -15,8 +15,12 @@ def test_standard_measures(client, db):
                  {"height": "0", "width": "1", "length": "1"}):
         assert client.post("/standard-measures/new", data=data).status_code == 422
     # com peso é outra medida
-    assert client.post("/standard-measures/new", data={"height": "10", "width": "20,5", "length": "30", "weight": "1"},
-                       follow_redirects=False).status_code == 303
+    assert client.post("/standard-measures/new", data={"height": "10", "width": "20,5", "length": "30", "weight": "1",
+                                                       "name": "Caixa P 1kg"}, follow_redirects=False).status_code == 303
+    # apelido: obrigatório e único (sem diferenciar maiúsculas)
+    assert client.post("/standard-measures/new", data={"height": "1", "width": "2", "length": "3"}).status_code == 422
+    r = client.post("/standard-measures/new", data={"height": "1", "width": "2", "length": "3", "name": " caixa  p "})
+    assert r.status_code == 422 and "já está em uso" in r.text
     page = client.get("/standard-measures")
     assert page.status_code == 200 and "Caixa P" in page.text
     assert client.get(f"/standard-measures/{m.id}/edit").status_code == 200
@@ -32,6 +36,11 @@ def test_standard_measures(client, db):
     assert j["existed"] is False
     j2 = client.post("/standard-measures/api", json={"height": 5, "width": 5, "length": 12.5}).json()
     assert j2["existed"] is True and j2["item"]["id"] == j["item"]["id"]
+    assert j["item"]["name"] == "M1"  # sem apelido: automático
+    assert client.post("/standard-measures/api", json={"height": 6, "width": 6, "length": 6, "name": "CAIXA P"}).status_code == 422
+    j3 = client.post("/standard-measures/api", json={"height": 6, "width": 6, "length": 6, "name": "Fardo 12"}).json()
+    assert j3["item"]["name"] == "Fardo 12"
+    assert "Fardo 12" in client.get("/products/measures").text
     assert client.post("/standard-measures/api", json={"height": 5}).status_code == 422
     sid = j["item"]["id"]
 

@@ -1,10 +1,14 @@
-"""Medidas padrão da empresa (A x L x C + peso opcional): validação, listagem e o formato usado pelas telas."""
+"""Medidas padrão da empresa (A x L x C + peso opcional) com um apelido curto e único ("Caixa P", "Fardo 12"), que
+identifica a medida nos botões da coleta e nos atalhos das medidas em lote: validação, listagem e o formato usado pelas
+telas. O apelido fica na coluna `name`."""
 from __future__ import annotations
 
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 
-from sqlalchemy import select
+import re
+
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from models import StandardMeasure
@@ -12,6 +16,29 @@ from services.i18n import N_, _
 
 FIELDS = (("height", N_("Altura")), ("width", N_("Largura")), ("length", N_("Comprimento")), ("weight", N_("Peso")))
 MAX = Decimal(100000)
+ALIAS_MAX = 40
+_AUTO = re.compile(r"^M(\d+)$", re.I)
+
+
+def clean_alias(v) -> str:
+    """Apelido sem espaços nas pontas nem repetidos (até 40 caracteres)."""
+    return " ".join(str(v or "").split())[:ALIAS_MAX]
+
+
+def alias_taken(db: Session, alias: str, mid: Optional[int] = None) -> bool:
+    stmt = select(StandardMeasure.id).where(func.lower(StandardMeasure.name) == alias.lower())
+    if mid:
+        stmt = stmt.where(StandardMeasure.id != mid)
+    return db.scalar(stmt.limit(1)) is not None
+
+
+def next_alias(db: Session) -> str:
+    """Apelido automático para a medida criada sem um (coleta, importação do aparelho): M1, M2…"""
+    used = {int(m.group(1)) for n in db.scalars(select(StandardMeasure.name)) if (m := _AUTO.match(n or ""))}
+    n = 1
+    while n in used:
+        n += 1
+    return f"M{n}"
 
 
 def to_dec(v) -> Optional[Decimal]:
@@ -23,9 +50,15 @@ def to_dec(v) -> Optional[Decimal]:
         raise ValueError
 
 
-def validate(db: Session, vals: dict, mid: Optional[int] = None) -> dict[str, str]:
-    """Erros por campo (vazio = ok). A, L e C são obrigatórios; o peso é opcional. Não repete a mesma medida."""
+def validate(db: Session, vals: dict, mid: Optional[int] = None, alias: Optional[str] = None) -> dict[str, str]:
+    """Erros por campo (vazio = ok). A, L e C são obrigatórios; o peso é opcional. Não repete a mesma medida.
+    Com `alias` (texto, mesmo vazio): o apelido é obrigatório e único na empresa."""
     errors: dict[str, str] = {}
+    if alias is not None:
+        if not alias:
+            errors["name"] = _("Informe o apelido da medida.")
+        elif alias_taken(db, alias, mid):
+            errors["name"] = _("O apelido {v} já está em uso em outra medida padrão.", v=alias)
     for k, label in FIELDS:
         v = vals.get(k)
         if v is None:
@@ -33,7 +66,7 @@ def validate(db: Session, vals: dict, mid: Optional[int] = None) -> dict[str, st
                 errors[k] = _("{label} é obrigatório(a).", label=_(label))
         elif v <= 0 or v > MAX:
             errors[k] = _("{label}: informe um valor maior que zero.", label=_(label))
-    if errors:
+    if any(k in errors for k, _l in FIELDS):
         return errors
     stmt = select(StandardMeasure).where(*[getattr(StandardMeasure, k) == vals[k] for k in ("height", "width", "length")])
     stmt = stmt.where(StandardMeasure.weight.is_(None) if vals.get("weight") is None else StandardMeasure.weight == vals["weight"])

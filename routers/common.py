@@ -53,6 +53,15 @@ def _sim_times():
 templates.env.globals["sim_times"] = _sim_times  # tempos padrão da simulação (Configurações)
 
 
+def _addr_seps():
+    from services.app_settings import addr_seps
+
+    return list(addr_seps())
+
+
+templates.env.globals["addr_seps"] = _addr_seps  # separadores do endereço (Configurações)
+
+
 # --------------------------------------------------------------------------- #
 # Filtros e globais Jinja
 # --------------------------------------------------------------------------- #
@@ -375,7 +384,8 @@ def text_search(stmt, q: str, *columns, address_columns=(), fields: Optional[dic
                    "exact": f"% {_esc(compact)} %", "glob": f"% {_like_pattern(compact, 'glob')} %"
                    }.get(md, f"%{_esc(compact)}%")
             for col in addr:
-                conds.append(func.nk_fold(" " + func.replace(col, "-", "") + " ").like(pat, escape="\\"))
+                bare = func.replace(func.replace(func.replace(col, "-", ""), ".", ""), "/", "")  # qualquer separador
+                conds.append(func.nk_fold(" " + bare + " ").like(pat, escape="\\"))
         stmt = stmt.where(or_(*conds) if conds else false())
     return stmt
 

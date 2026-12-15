@@ -965,6 +965,20 @@ def _f3(v) -> Optional[float]:
     return round(float(v), 1) if v is not None else None
 
 
+def _stock_3d(locs, stock_of: dict, bins_of: dict, types: dict) -> dict:
+    """Saldos por endereço para o 3D: {endereço: {"cap": litros das bins do endereço (None = sem bin com volume),
+    "items": [[SKU, quantidade, litros (None = SKU sem medidas)], ...]}}. O visualizador empilha, em cada bin do
+    endereço, um bloco por SKU com a altura proporcional ao volume ÷ capacidade (o saldo espalhado igual pelas bins)."""
+    out = {}
+    for r in locs:
+        its = stock_of.get(r.id)
+        if not its:
+            continue
+        cap = sum(float(types[t].volume or 0) * q for t, q, _s in bins_of.get(r.id, []) if t in types)
+        out[r.address] = {"cap": round(cap, 3) if cap > 0 else None, "items": its}
+    return out
+
+
 def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[int], abc: Optional[dict] = None) -> dict:
     """Arranjo 3D do depósito desenhado, no mesmo formato de services/site_3d.plan_3d (visualizador view3d.html):
     cada estante da planta com os níveis (da estrutura cadastrada ou dos endereços) e as bins cadastradas em cada
@@ -982,6 +996,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     sku_of: dict[int, tuple] = {}
     vol_of: dict[int, float] = {}
     names: dict[str, str] = {}
+    stock_of: dict[int, list] = {}
     for i in range(0, len(ids), 900):
         chunk = ids[i:i + 900]
         for lid, tid, qty, sl_id in db.execute(select(LocationBin.location_id, LocationBin.bin_type_id, LocationBin.quantity,
@@ -997,6 +1012,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             uv = unit_volume_l(h, w, ln)
             if uv is not None:
                 vol_of[lid] = vol_of.get(lid, 0.0) + uv * float(q)
+            if q and float(q) > 0:  # saldos do endereço (blocos de volume dentro das bins no 3D)
+                stock_of.setdefault(lid, []).append([sku, float(q), round(uv * float(q), 3) if uv is not None else None])
     types = {t.id: t for t in db.scalars(select(BinType))}
     used_types = sorted({tid for bs in bins_of.values() for tid, _q, _s in bs if tid in types}, key=lambda t: types[t].code)
     # compartimentos: a bin pai é desenhada (com a aparência dela e as divisórias); o tipo dela entra na lista
@@ -1214,7 +1231,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             "obstacles": [{**o, "h": min(300.0, hmax)} for o in d["obstacles"]], "sectors": [], "zones": [],
             "structs": list(structs.values()), "types": out_types, "modules": out_mods, "bins": out_bins,
             "pbins": out_pbins,
-            "aisles": aisles, "skus": names, "ref": d["ref"],
+            "aisles": aisles, "skus": names, "ref": d["ref"], "stock": _stock_3d(locs, stock_of, bins_of, types),
             "kpis": {"modules": len(out_mods), "bins": len(out_bins) - n_direct, "bin_fill": sum(allf) / len(allf) if allf else None,
                      "level_fill": None}}
 

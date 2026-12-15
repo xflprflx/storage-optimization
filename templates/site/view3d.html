@@ -83,6 +83,7 @@
   <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkBins" checked><label class="form-check-label" for="nkBins">{{ _("Bins") }}</label></div>
   <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkStructs" checked><label class="form-check-label" for="nkStructs">{{ _("Estruturas") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkGoldWrap"><input class="form-check-input" type="checkbox" id="nkGold" checked><label class="form-check-label" for="nkGold" title="{{ _("Faixa de altura da zona de ouro de cada estrutura") }}">{{ _("Zona de ouro") }}</label></div>
+  <div class="form-check form-switch mb-0" id="nkStockWrap" title="{{ _("Desenha os saldos dentro das bins: um bloco por SKU, com a altura proporcional ao volume do saldo ÷ a capacidade das bins do endereço. As bins ficam transparentes.") }}"><input class="form-check-input" type="checkbox" id="nkStock" checked><label class="form-check-label" for="nkStock">{{ _("Saldos nas bins") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkLoadsWrap" title="{{ _("Desenha as caixas empilhadas nos paletes fechados (lastro × camadas).") }}"><input class="form-check-input" type="checkbox" id="nkLoads" checked><label class="form-check-label" for="nkLoads">{{ _("Caixas nos paletes") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkLookWrap" title="{{ _("Desenha bins e estruturas com a aparência do cadastro (modelo da biblioteca ou código gerado por IA). Desligado: caixas e montantes simples, mais leve em plantas muito grandes.") }}"><input class="form-check-input" type="checkbox" id="nkLook" checked><label class="form-check-label" for="nkLook">{{ _("Aparência detalhada") }}</label></div>
   <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkWalls"><label class="form-check-label" for="nkWalls">{{ _("Paredes") }}</label></div>
@@ -430,6 +431,23 @@ scene.add(posts, plates, bins, gold);
 const LOADS = data.loads || [];
 const loads = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, LOADS.length));
 scene.add(loads);
+// saldos nas bins: em cada bin do endereço, um bloco por SKU empilhado do fundo, altura = volume ÷ capacidade das bins
+// do endereço (o saldo espalhado igual pelas bins); a soma passa de 100% = bloco no topo, avisado no painel
+const STOCK = data.stock || {}, SEG = [];
+data.bins.forEach((b, i) => {
+  const e = STOCK[b[9]];
+  if (!e || !e.cap || data.types[b[6]]?.direct) return;
+  let f = 0;
+  e.items.forEach(([sku, _q, v]) => {
+    if (!v || f >= 1) return;
+    const f1 = Math.min(1, f + v / e.cap);
+    SEG.push([i, f, f1, sku]); f = f1;
+  });
+});
+const stockMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, SEG.length));
+scene.add(stockMesh);
+if (!SEG.length) document.getElementById('nkStockWrap').style.display = 'none';
+try { const v = localStorage.getItem('nk-3d-stock'); if (v != null) $('nkStock').checked = v === '1'; } catch (e) { /* sem armazenamento */ }
 // compartimentos (services/site_3d.pbin_entry): a bin pai desenhada uma vez, com a aparência do tipo pai e as
 // divisórias do cadastro; os compartimentos (data.bins) ficam nas células
 const PB = data.pbins || [], CELL = {};
@@ -539,10 +557,11 @@ function doorsTick() {  // abre as portas das estantes onde algum separador est�
   });
 }
 const col2 = new THREE.Color(), colS = new THREE.Color();
-function updateLooks(showMod, cut, mode, on) {
+function updateLooks(showMod, cut, mode, on, onBins = on) {
   LOOKS.forEach(L => {
-    L.mesh.visible = on;
-    if (!on) return;
+    const show = L.of === 'mod' ? on : onBins;  // saldos ligados: bins simples e transparentes
+    L.mesh.visible = show;
+    if (!show) return;
     let k = 0;
     L.items.forEach(i => {
       if (L.of === 'mod' && L.p.u && mods[i].u != null && data.units) {  // peça do equipamento: uma vez, pelo 1º módulo
@@ -588,7 +607,7 @@ const setBox = (mesh, i, x, y, z, w, d, h, show) => {  // x,y = planta (cm); z =
   tmp.scale.set(show ? Math.max(M(w), 1e-4) : 1e-6, show ? Math.max(M(h), 1e-4) : 1e-6, show ? Math.max(M(d), 1e-4) : 1e-6);
   tmp.updateMatrix(); mesh.setMatrixAt(i, tmp.matrix);
 };
-let selected = null, findSet = null;
+let selected = null, findSet = null, findQ = '';
 const selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: '#e11d48', depthTest: false }));
 selBox.visible = false; selBox.renderOrder = 20; scene.add(selBox);
 
@@ -625,6 +644,9 @@ function rebuild() {
   $('nkCutV').textContent = nkU.text(`${fmt(cut / 100, 2)} m`);
   const showMod = m => !sel.size || sel.has(aisleOf(m));
   const useLook = $('nkLook').checked;
+  const stockOn = SEG.length > 0 && $('nkStock').checked, lookB = useLook && !stockOn;
+  const bm = bins.material;
+  if (bm.transparent !== stockOn) { bm.transparent = stockOn; bm.opacity = stockOn ? 0.18 : 1; bm.depthWrite = !stockOn; bm.needsUpdate = true; }
   let ip = 0, il = 0;
   mods.forEach(m => {
     const s = structById[m.s], show = showMod(m) && !(useLook && s?.look), color = s?.color || '#888';
@@ -658,12 +680,19 @@ function rebuild() {
   data.bins.forEach((b, i) => {
     const m = mods[b[8]], vis = showMod(m) && b[2] + b[5] <= cut + 0.1;
     const pb = PB[CELL[i]];
-    if (pb && shellLook(pb, useLook)) {  // compartimento dentro da bin pai desenhada: o fundo da célula, na cor
+    if (pb && shellLook(pb, lookB)) {  // compartimento dentro da bin pai desenhada: o fundo da célula, na cor
       setBox(bins, i, b[0] + 1, b[1] + 1, b[2] + 0.5, b[3] - 2, b[4] - 2, Math.min(b[5], 1.2), vis);
-    } else setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && (pb || !(useLook && data.types[b[6]]?.look)));
+    } else setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && (pb || !(lookB && data.types[b[6]]?.look)));
     setBox(binsPick, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis);  // clique: vale também com a aparência
     bins.setColorAt(i, binColor(b, mode));
   });
+  SEG.forEach(([bi, f0, f1, sku], k) => {
+    const b = data.bins[bi], m = mods[b[8]], H = Math.max(b[5] - 2, 0.5);
+    const vis = stockOn && showMod(m) && b[2] + b[5] <= cut + 0.1;
+    setBox(stockMesh, k, b[0] + 2, b[1] + 2, b[2] + 1 + H * f0, b[3] - 4, b[4] - 4, Math.max(H * (f1 - f0), 0.3), vis);
+    stockMesh.setColorAt(k, findSet ? (findSet.has(b) && (b[9].toUpperCase().includes(findQ) || sku.toUpperCase().includes(findQ)) ? col.set('#e11d48') : col.set('#d5dade')) : skuColor(sku));
+  });
+  if (SEG.length) { stockMesh.instanceMatrix.needsUpdate = true; if (stockMesh.instanceColor) stockMesh.instanceColor.needsUpdate = true; stockMesh.computeBoundingSphere(); }
   const showLoads = $('nkLoads').checked;
   LOADS.forEach((c, i) => {
     const b = data.bins[c[6]], m = mods[b[8]];
@@ -674,8 +703,8 @@ function rebuild() {
   if (LOADS.length) { loads.instanceMatrix.needsUpdate = true; if (loads.instanceColor) loads.instanceColor.needsUpdate = true; loads.computeBoundingSphere(); }
   [posts, plates, bins, binsPick].forEach(x => { x.instanceMatrix.needsUpdate = true; if (x.instanceColor) x.instanceColor.needsUpdate = true; });
   bins.computeBoundingSphere(); posts.computeBoundingSphere(); plates.computeBoundingSphere(); binsPick.computeBoundingSphere();
-  updateLooks(showMod, cut, mode, useLook);
-  updateDivs(showMod, cut, useLook);
+  updateLooks(showMod, cut, mode, useLook, lookB);
+  updateDivs(showMod, cut, lookB);
   DOORS.forEach(D => { D.g.visible = showMod(mods[D.mi]); });
   FENCES.visible = mode === 'climate' || layer3('fences');
   legend(mode);
@@ -751,8 +780,28 @@ function select(i) {
   selBox.scale.set(M(b[3]), M(b[5]), M(b[4])); selBox.position.set(M(b[0] + b[3] / 2), M(b[2] + b[5] / 2), M(b[1] + b[4] / 2)); selBox.visible = true;
   const same = data.bins.filter(x => x[9] === b[9]).length;
   info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + (t?.direct ? '<i class="bi bi-bookshelf"><\/i> ' + _t('Direto na estrutura (sem bin) · faixa de {fmt} cm da frente', {fmt: fmt(m.fx ? b[3] : b[4])}) + '<\/div>' : _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>') + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
+  info.insertAdjacentHTML('beforeend', stockHtml(b, t, same));
   info.style.display = 'block';
   info.querySelector('.btn-close').addEventListener('click', () => select(null));
+}
+
+// saldos do endereço no painel (SKU, quantidade, % da capacidade das bins) e o arranjo das unidades de uma bin
+function stockHtml(b, t, same) {
+  const e = STOCK[b[9]];
+  if (!e || !e.items.length) return '';
+  const tot = e.items.reduce((a, it) => a + (it[2] || 0), 0);
+  const rows = e.items.slice(0, 12).map(([sku, q, v]) => '<div class="d-flex gap-2"><span class="nk3d-sw" style="background:#' + skuColor(sku).getHexString() + '"><\/span>'
+    + '<span class="mono">' + esc(sku) + '<\/span><span class="ms-auto text-nowrap">' + fmt(q) + (v == null ? ' · <span class="text-warning-emphasis">' + _t('sem medidas') + '<\/span>' : e.cap ? ' · ' + fmt(v / e.cap * 100) + '%' : '') + '<\/span><\/div>').join('');
+  const more = e.items.length > 12 ? '<div class="text-muted">' + _t('+{n} SKU(s)', { n: e.items.length - 12 }) + '<\/div>' : '';
+  const over = e.cap && tot > e.cap * 1.001 ? '<div class="text-danger">' + _t('O volume do saldo passa da capacidade das bins ({fmt}%).', { fmt: fmt(tot / e.cap * 100) }) + '<\/div>' : '';
+  const noCap = !e.cap && !t?.direct ? '<div class="text-muted">' + _t('As bins do endereço não têm volume cadastrado: os saldos não são desenhados.') + '<\/div>' : '';
+  let link = '';
+  if (t && !t.direct && t.id != null && t.id >= 0) {
+    const n = Math.max(1, same), qs = new URLSearchParams({ bt: t.id, title: b[9] });
+    e.items.forEach(([sku, q]) => qs.append('i', `${sku}:${Math.ceil(q / n)}`));
+    link = '<a class="btn btn-sm btn-outline-primary mt-1" target="_blank" href="/packing/3d?' + qs + '" title="' + esc(_t('O saldo do endereço dividido igualmente entre as {n} bin(s); abre em outra aba.', { n })) + '"><i class="bi bi-box-seam"><\/i> ' + _t('Arranjo das unidades') + '<\/a>';
+  }
+  return '<hr class="my-1"><div class="fw-semibold">' + _t('Saldos no endereço') + '<\/div>' + rows + more + over + noCap + link;
 }
 
 // medidas do tipo de bin no painel: externa (a bin por fora) e interna (o espaço do conteúdo), L × C × A
@@ -906,6 +955,7 @@ $('nkBins').addEventListener('change', e => { bins.visible = lookBins.visible = 
 $('nkStructs').addEventListener('change', e => { posts.visible = plates.visible = lookStructs.visible = e.target.checked; applyLayers3(); });
 $('nkLook').addEventListener('change', rebuild);
 $('nkLoads').addEventListener('change', rebuild);
+$('nkStock').addEventListener('change', () => { try { localStorage.setItem('nk-3d-stock', $('nkStock').checked ? '1' : '0'); } catch (e) { /* idem */ } rebuild(); });
 $('nkWalls').addEventListener('change', e => { walls.visible = e.target.checked; });
 $('nkGold').addEventListener('change', e => { gold.visible = e.target.checked; });
 function applyLayers3() {
@@ -924,7 +974,9 @@ $('nkFind').addEventListener('input', () => {
   clearTimeout(findTimer);
   findTimer = setTimeout(() => {
     const q = $('nkFind').value.trim().toUpperCase();
-    findSet = q ? new Set(data.bins.filter(b => b[10].toUpperCase().includes(q) || b[9].toUpperCase().includes(q))) : null;
+    findQ = q;  // também os SKUs dos saldos do endereço, não só o 1º
+    findSet = q ? new Set(data.bins.filter(b => b[10].toUpperCase().includes(q) || b[9].toUpperCase().includes(q)
+      || (STOCK[b[9]]?.items || []).some(it => it[0].toUpperCase().includes(q)))) : null;
     rebuild();
     if (findSet && findSet.size) {  // aproxima da primeira bin encontrada
       const b = [...findSet][0];

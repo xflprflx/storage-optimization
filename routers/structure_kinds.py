@@ -7,7 +7,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from starlette.datastructures import FormData
 
 from database import get_db
@@ -57,7 +57,12 @@ def list_pieces(request: Request, q: str = "", sort: str = "", dir: str = "", pa
 
 
 @router.get("/structure-pieces/new")
-def new_piece(request: Request):
+def new_piece(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    src = db.get(StructurePiece, copy) if copy else None  # Duplicar: o código fica para a pessoa preencher
+    if src is not None:
+        data = {k: getattr(src, k) for k in ("code", "name", "cost", "notes")}
+        data["code"] = ""
+        return render(request, "structure_kinds/piece_form.html", item=None, data=data, errors={}, copy_of=src.code)
     return render(request, "structure_kinds/piece_form.html", item=None, data={}, errors={})
 
 
@@ -144,9 +149,17 @@ def _kind_validate(db: Session, form: FormData, kid: int | None):
     data["door_time_s"] = f_dec(form, "door_time_s", errors, _("Tempo da porta"))
     data["pitch_cm"] = f_dec(form, "pitch_cm", errors, _("Passo da furação"))
     data["beam_cm"] = f_dec(form, "beam_cm", errors, _("Espessura do nível"))
-    for k, lbl in (("pitch_cm", _("Passo da furação")), ("beam_cm", _("Espessura do nível"))):
+    data["column_cm"] = f_dec(form, "column_cm", errors, _("Largura da coluna"))
+    um = str(form.get("unit_modules") or "").strip()
+    data["unit_modules"] = int(um) if um.isdigit() and 2 <= int(um) <= 20 else None
+    if um and data["unit_modules"] is None and um != "1":
+        errors.add("unit_modules", _("Módulos por equipamento: um número inteiro de 2 a 20 (ou deixe vazio)."))
+    for k, lbl in (("pitch_cm", _("Passo da furação")), ("beam_cm", _("Espessura do nível")),
+                   ("column_cm", _("Largura da coluna"))):
         if data[k] is not None and data[k] <= 0 and not errors.get(k):
             errors.add(k, _("{label}: deve ser maior que zero (ou deixe vazio).", label=lbl))
+    if kid and not errors.get("beam_cm"):
+        _check_beam(db, kid, float(data["beam_cm"] or 0), errors)
     rows = []
     pieces = form.getlist("cp_piece") if hasattr(form, "getlist") else []
     qtys = form.getlist("cp_qty") if hasattr(form, "getlist") else []
@@ -177,6 +190,24 @@ def _kind_validate(db: Session, form: FormData, kid: int | None):
     return errors, data
 
 
+def _check_beam(db: Session, kid: int, beam: float, errors: FormErrors) -> None:
+    """A espessura do nível não pode fazer as estruturas do tipo passarem da altura total (1º nível + vãos + espessuras
+    entre os níveis): bloqueia com a conta da primeira que passa."""
+    from services.site_planner import level_top
+
+    bad = []
+    for st in db.scalars(select(StructureType).where(StructureType.kind_id == kid).order_by(StructureType.code)):
+        base, vs, H = float(st.first_level_cm or 0), st.vaos(), float(st.height)
+        top = level_top(base, vs, beam)
+        if top > H + 1e-6:
+            bad.append(_("{code}: 1º nível {base} + vãos {sum} + {n} × {beam} = {top} cm, altura total {height} cm",
+                         code=st.code, base=f"{base:g}", sum=f"{sum(vs):g}", n=len(vs) - 1, beam=f"{beam:g}",
+                         top=f"{top:g}", height=f"{H:g}"))
+    if bad:
+        errors.add("beam_cm", _("Com esta espessura, {n} estrutura(s) do tipo passam da altura total — corrija as medidas delas antes: {list}.",
+                                n=len(bad), list="; ".join(bad[:5]) + (" …" if len(bad) > 5 else "")))
+
+
 def _kind_ctx(db: Session) -> dict:
     from services.structure_kinds import CONDITIONS, DOOR_TYPES, HINGES
 
@@ -200,7 +231,8 @@ def _save_kind(db: Session, k: StructureKind, data: dict) -> None:
 
 @router.get("/structure-kinds")
 def list_kinds(request: Request, q: str = "", sort: str = "", dir: str = "", page: int = 1, db: Session = Depends(get_db)):
-    stmt = text_search(select(StructureKind), q, StructureKind.name)
+    stmt = text_search(select(StructureKind).options(
+        selectinload(StructureKind.pieces).selectinload(StructureKindPiece.piece)), q, StructureKind.name)
     stmt, srt = apply_sort(stmt, sort, dir, {"name": StructureKind.name}, default="name", tiebreak=StructureKind.id)
     from services.appearance import model_choices
 
@@ -211,8 +243,27 @@ def list_kinds(request: Request, q: str = "", sort: str = "", dir: str = "", pag
                   DOOR_TYPES=DOOR_TYPES)
 
 
+def _kind_data(k: StructureKind) -> dict:
+    """Dados do formulário do tipo (editar e duplicar)."""
+    from services.appearance import code_text
+
+    data = {key: getattr(k, key) for key in ("name", "floor", "shared_sides", "unit_modules", "pitch_cm", "beam_cm", "column_cm", "notes", "look_model", "condition",
+                                              "door_type", "door_leaves", "door_hinge", "door_angle", "door_time_s")}
+    data["composition"] = [(p.piece_id, p.qty, p.per, p.color) for p in k.pieces]
+    data["look_code"] = code_text(k.appearance)
+    return data
+
+
 @router.get("/structure-kinds/new")
-def new_kind(request: Request, db: Session = Depends(get_db)):
+def new_kind(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    from routers.common import copy_name
+
+    src = db.get(StructureKind, copy) if copy else None  # Duplicar: composição, porta e aparência vêm junto
+    if src is not None:
+        data = _kind_data(src)
+        data["name"] = copy_name(src.name, 40)
+        return render(request, "structure_kinds/form.html", item=None, data=data, errors={}, copy_of=src.name,
+                      **_kind_ctx(db))
     return render(request, "structure_kinds/form.html", item=None, data={"composition": []}, errors={}, **_kind_ctx(db))
 
 
@@ -230,16 +281,11 @@ def create_kind(request: Request, form: FormData = Depends(form_data), db: Sessi
 
 @router.get("/structure-kinds/{kid}/edit")
 def edit_kind(kid: int, request: Request, db: Session = Depends(get_db)):
-    from services.appearance import code_text
-
     k = db.get(StructureKind, kid)
     if not k:
         return redirect("/structure-kinds", _("Tipo de estrutura não encontrado."), "danger")
-    data = {key: getattr(k, key) for key in ("name", "floor", "shared_sides", "pitch_cm", "beam_cm", "notes", "look_model", "condition",
-                                              "door_type", "door_leaves", "door_hinge", "door_angle", "door_time_s")}
-    data["composition"] = [(p.piece_id, p.qty, p.per, p.color) for p in k.pieces]
-    data["look_code"] = code_text(k.appearance)
-    return render(request, "structure_kinds/form.html", item=k, data=data, errors={}, usage=_kind_usage(db).get(k.id, 0),
+    data = _kind_data(k)
+    return render(request, "structure_kinds/form.html", item=k, data=data, errors={}, usage=_kind_usage(db).get(k.id, 0), affected=_kind_affected(db, k.id),
                   **_kind_ctx(db))
 
 
@@ -251,9 +297,20 @@ def update_kind(kid: int, request: Request, form: FormData = Depends(form_data),
     errors, data = _kind_validate(db, form, kid)
     if errors:
         return render(request, "structure_kinds/form.html", status_code=422, item=k, data=data, errors=errors,
-                      usage=_kind_usage(db).get(k.id, 0), **_kind_ctx(db))
+                      usage=_kind_usage(db).get(k.id, 0), affected=_kind_affected(db, k.id), **_kind_ctx(db))
     _save_kind(db, k, data)
-    return redirect("/structure-kinds", _("Tipo de estrutura {name} atualizado.", name=k.name))
+    msg = _("Tipo de estrutura {name} atualizado.", name=k.name)
+    n = sum(len(g["bays"]) for g in _kind_affected(db, k.id))
+    if n:  # espessura, coluna, desenho e porta são lidos do tipo: a planta e o 3D já mostram o novo
+        msg += " " + _("{n} módulo(s) com este tipo atualizados na planta e no 3D.", n=n)
+    return redirect("/structure-kinds", msg)
+
+
+def _kind_affected(db: Session, kid: int) -> list[dict]:
+    """Módulos das estruturas deste tipo (structure_service.affected_bays)."""
+    from services.structure_service import affected_bays
+
+    return affected_bays(db, list(db.scalars(select(StructureType.id).where(StructureType.kind_id == kid))))
 
 
 @router.post("/structure-kinds/{kid}/delete")

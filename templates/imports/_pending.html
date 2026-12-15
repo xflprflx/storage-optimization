@@ -1,0 +1,29 @@
+{# Linhas aguardando decisão ("analisar caso a caso"): endereço genérico junto com os sub-endereços dele #}
+{% if pending_id and result.pending %}
+<form method="post" action="/imports/{{ kind }}/pending/{{ pending_id }}" class="card mb-3 border-warning" id="pendingCard">
+  <div class="card-header bg-warning-subtle d-flex flex-wrap align-items-center gap-2">
+    <strong><i class="bi bi-question-circle"></i> {{ _h("Aguardando decisão: {n} linha(s) com endereço genérico junto com sub-endereços", n=(result.pending|length)) }}</strong>
+    <div class="ms-auto d-flex gap-2 align-items-center">
+      <span class="small text-muted">{{ _("Selecionadas:") }}</span>
+      <button class="btn btn-sm btn-success" name="decide" value="allow"><i class="bi bi-check-lg"></i> {{ _("Permitir") }}</button>
+      <button class="btn btn-sm btn-outline-danger" name="decide" value="deny"><i class="bi bi-x-lg"></i> {{ _("Não permitir") }}</button>
+    </div>
+  </div>
+  <div class="card-body py-2 small text-muted">{{ _("Essas linhas não foram gravadas. Permitir: o endereço é criado junto com o genérico (ou com os sub-endereços) e a linha é importada. Não permitir: a linha é descartada.") }}</div>
+  <div class="table-responsive" style="max-height: 480px">
+    <table class="table table-sm table-hover mb-0 small align-middle">
+      <thead class="sticky-top bg-white"><tr>
+        <th style="width:32px"><input type="checkbox" class="form-check-input" data-check-all=".pending-check" title="{{ _('Selecionar todas') }}"></th>
+        <th style="width:80px">{{ _("Linha") }}</th><th>{{ _("Endereço") }}</th><th>{{ _("Conflito") }}</th>
+        <th class="text-end" style="width:220px">{{ _("Decisão") }}</th></tr></thead>
+      <tbody>{% for p in result.pending %}<tr>
+        <td><input type="checkbox" class="form-check-input pending-check" name="lines" value="{{ p.line }}"></td>
+        <td class="mono">{{ p.line }}</td><td class="mono">{{ p.address }}</td><td>{{ p.msg }}</td>
+        <td class="text-end text-nowrap">
+          <button class="btn btn-sm btn-outline-success py-0" name="decide" value="allow:{{ p.line }}">{{ _("Permitir") }}</button>
+          <button class="btn btn-sm btn-outline-danger py-0" name="decide" value="deny:{{ p.line }}">{{ _("Não permitir") }}</button>
+        </td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</form>
+{% endif %}

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination, delete_button, th, keep_params, filter_buttons %}
+{% from "_macros.html" import dup_button, pagination, delete_button, th, keep_params, filter_buttons %}
 {% block title %}{{ _("Modelos de embalagem") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -33,6 +33,7 @@
           <td class="text-end">{{ usage.get(m.id) or '' }}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="/packaging-models/{{ m.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            {{ dup_button('/packaging-models/new?copy=' ~ m.id) }}
             {{ delete_button('/packaging-models/' ~ m.id ~ '/delete', '', _('Excluir o modelo de embalagem ') ~ m.code ~ '?') }}
           </td>
         </tr>

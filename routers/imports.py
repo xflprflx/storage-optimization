@@ -282,6 +282,7 @@ async def process_file(kind: str, request: Request, form: FormData = Depends(for
             replace_bins=f_bool(form, "replace_bins"),
             sync=f_bool(form, "sync"),
             drop_levels=f_bool(form, "drop_levels"),
+            mixed_hierarchy=_mixed(form),
         )
         runner = MASTER_KINDS[kind]["run"]
 
@@ -294,8 +295,9 @@ async def process_file(kind: str, request: Request, form: FormData = Depends(for
         except ValueError as exc:
             return _rerender(str(exc))
         remove_upload(token)
+        pid = _save_pending(kind, f_str(form, "filename"), headers, mapping, [], mopts, result)
         return render(request, "imports/result_master.html", kind=kind, title=KINDS[kind]["title"], result=result,
-                      filename=f_str(form, "filename"), master=MASTER_KINDS[kind])
+                      filename=f_str(form, "filename"), master=MASTER_KINDS[kind], pending_id=pid)
 
     if kind == "products":
         opts = ImportOptions(
@@ -336,6 +338,7 @@ async def process_file(kind: str, request: Request, form: FormData = Depends(for
             duplicate_mode="last" if f_str(form, "duplicate_mode") == "last" else "sum",
             zero_missing=f_bool(form, "zero_missing"),
             allow_negative=f_bool(form, "allow_negative"),
+            mixed_hierarchy=_mixed(form),
         )
 
         def job():
@@ -348,5 +351,79 @@ async def process_file(kind: str, request: Request, form: FormData = Depends(for
         return _rerender(str(exc))
     remove_upload(token)
     qty_labels = [headers[i] for i in qty_cols] if kind == "stock" else []
+    pid = _save_pending(kind, f_str(form, "filename"), headers, mapping, qty_cols, opts, result) if kind == "stock" else None
     return render(request, "imports/result.html", kind=kind, title=KINDS[kind]["title"], result=result,
-                  filename=f_str(form, "filename"), qty_labels=qty_labels)
+                  filename=f_str(form, "filename"), qty_labels=qty_labels, pending_id=pid)
+
+
+def _mixed(form) -> str:
+    """Endereço genérico junto com sub-endereços: "deny" (padrão) | "allow" | "ask" (analisar caso a caso)."""
+    v = f_str(form, "mixed_hierarchy")
+    if v in ("deny", "allow", "ask"):
+        return v
+    return "allow" if f_bool(form, "allow_mixed_hierarchy") else "deny"
+
+
+def _save_pending(kind, filename, headers, mapping, qty_cols, opts, result):
+    """Guarda as linhas que aguardam decisão; a reimportação delas usa "permitir" e não sincroniza nem zera."""
+    from dataclasses import asdict
+
+    from services import import_pending, tenancy
+
+    if not getattr(result, "pending", None):
+        return None
+    o = asdict(opts)
+    o.update(has_header=True, mixed_hierarchy="allow")
+    for k in ("sync", "zero_missing", "drop_levels"):
+        if k in o:
+            o[k] = False
+    return import_pending.save(kind, tenancy.current(), filename, headers, mapping, qty_cols, o, result.pending)
+
+
+@router.post("/{kind}/pending/{pid}")
+async def decide_pending(kind: str, pid: str, request: Request, form: FormData = Depends(form_data)):
+    """Decisão das linhas pendentes (uma ou as marcadas): Permitir reimporta só elas; Não permitir descarta."""
+    from services import import_pending, tenancy
+    from services.master_importer import MasterResult
+    from services.product_importer import ImportResult
+
+    if kind not in ("stock", "locations"):
+        return render(request, "imports/index.html", status_code=404)
+    try:
+        data = import_pending.load(pid, kind, tenancy.current())
+    except ValueError as exc:
+        return render(request, "imports/upload.html", status_code=404, kind=kind, title=KINDS[kind]["title"], error=str(exc))
+    action, _x, one = f_str(form, "decide").partition(":")
+    if action not in ("allow", "deny"):
+        action = ""
+    chosen = {to_int(one)} if one else {to_int(v) for v in form.getlist("lines")}
+    picked = [r for r in data["rows"] if action and r["line"] in chosen]
+    lines = [r["line"] for r in picked]
+
+    if action == "allow" and picked:
+        tmp = import_pending.write_csv(data, picked)
+
+        def job():
+            with SessionLocal() as db:
+                if kind == "stock":
+                    return import_stock(db, tmp, data["mapping"], data["qty_cols"], StockImportOptions(**data["opts"]))
+                return MASTER_KINDS[kind]["run"](db, tmp, data["mapping"], MasterOptions(**data["opts"]))
+
+        try:
+            result = await run_in_threadpool(job)
+        finally:
+            tmp.unlink(missing_ok=True)
+        import_pending.remap_lines(result, lines)
+    else:
+        result = ImportResult() if kind == "stock" else MasterResult()
+    if picked:
+        data["rows"] = [r for r in data["rows"] if r["line"] not in set(lines)]
+        import_pending.store(pid, data)
+    result.pending = data["rows"]
+    decision = {"action": action if picked else "none", "n": len(picked)}
+    common = dict(kind=kind, title=KINDS[kind]["title"], result=result, filename=data["filename"],
+                  pending_id=pid if data["rows"] else None, decision=decision)
+    if kind == "stock":
+        return render(request, "imports/result.html", qty_labels=[data["headers"][i] for i in data["qty_cols"]
+                                                                  if i < len(data["headers"])], **common)
+    return render(request, "imports/result_master.html", master=MASTER_KINDS[kind], **common)

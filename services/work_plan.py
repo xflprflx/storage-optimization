@@ -159,12 +159,17 @@ def opt_moves(db: Session, assign_before: dict, assign_after: dict) -> list[dict
 
 
 def build_plan(db: Session, branch_id: int, wid, moved: set, changes: list[dict], times: dict,
-               fill: Optional[dict] = None, moves: Optional[list] = None, title: str = "") -> dict:
-    """O plano de obra e movimentação: etapas na ordem, com bins, unidades, SKUs e tempo."""
+               fill: Optional[dict] = None, moves: Optional[list] = None, title: str = "",
+               rotated: Optional[set] = None, lost: Optional[set] = None, laterals: Optional[dict] = None) -> dict:
+    """O plano de obra e movimentação: etapas na ordem, com bins, unidades, SKUs e tempo. `rotated` = estantes
+    remontadas no outro sentido (giro de bloco), `lost` = as que saem da planta (não couberam no giro) e `laterals` =
+    o saldo de laterais da variação (com os pares de estantes que se separam e que se juntam)."""
     ACT = {"respace": _("reespaçar os níveis"), "swap": _("trocar a estrutura")}  # no meio da frase
     by_bay = {(_canon(c["aisle"]), _canon(c["bay"])): c for c in changes}
-    moved = {(_canon(a), _canon(b)) for a, b in moved}
-    cont = bay_contents(db, branch_id, wid, set(by_bay) | moved)
+    rotated = {(_canon(a), _canon(b)) for a, b in rotated or ()}
+    lost = {(_canon(a), _canon(b)) for a, b in lost or ()}
+    moved = {(_canon(a), _canon(b)) for a, b in moved} | rotated
+    cont = bay_contents(db, branch_id, wid, set(by_bay) | moved | lost)
     steps = []
 
     def add(stage, bay, action, c=None, minutes=0.0, detail=""):
@@ -177,7 +182,15 @@ def build_plan(db: Session, branch_id: int, wid, moved: set, changes: list[dict]
     for k in sorted(moved | set(by_bay), key=lambda k: (k[0], k[1])):
         c, ch = cont.get(k), by_bay.get(k)
         bay = f"{k[0]}-{k[1]}"
-        if k in moved and ch:
+        if k in rotated and ch:
+            add(_("Planta + recomposição"), bay, _("Esvaziar, desmontar, remontar no outro sentido (na fileira nova), {act} e "
+                                                  "recarregar cada bin no mesmo nível", act=ACT.get(ch["kind"], ch["kind"])), c,
+                handle(c) + times["move_min"] + times["respace_min"],
+                _("{a} → {b} níveis · {f} → {t}", a=ch["levels_from"], b=ch["levels_to"], f=ch["from_code"], t=ch["to_code"]))
+        elif k in rotated:
+            add(_("Planta"), bay, _("Esvaziar, desmontar, remontar no outro sentido (na fileira nova) e recarregar (as bins e "
+                                    "os SKUs vão com ela)"), c, handle(c) + times["move_min"])
+        elif k in moved and ch:
             add(_("Planta + recomposição"), bay, _("Esvaziar, mudar a estante de lugar, {act} e recarregar cada bin no mesmo nível",
                                                   act=ACT.get(ch["kind"], ch["kind"])), c,
                 handle(c) + times["move_min"] + times["respace_min"],
@@ -190,6 +203,14 @@ def build_plan(db: Session, branch_id: int, wid, moved: set, changes: list[dict]
                 handle(c) + times["respace_min"],
                 _("{a} → {b} níveis · {f} → {t} · +{g} bin(s) de capacidade", a=ch["levels_from"], b=ch["levels_to"],
                   f=ch["from_code"], t=ch["to_code"], g=ch["gain"]))
+    for k in sorted(lost):
+        c = cont.get(k)
+        add(_("Planta"), f"{k[0]}-{k[1]}", _("Esvaziar e desmontar: não cabe na disposição nova (o que está nela precisa de "
+                                            "outro endereço)"), c, handle(c) / 2 + times["move_min"] if c else times["move_min"])
+    for p in ((laterals or {}).get("pairs") or {}).get("lost") or []:
+        add(_("Laterais"), f"{p['a']} | {p['b']}", _("Separar as estantes vizinhas: montar uma lateral a mais"), None, 0.0, p["pieces"])
+    for p in ((laterals or {}).get("pairs") or {}).get("gained") or []:
+        add(_("Laterais"), f"{p['a']} | {p['b']}", _("Juntar as estantes vizinhas: sobra uma lateral"), None, 0.0, p["pieces"])
     for r in (fill or {}).get("rows") or []:
         steps.append({"n": len(steps) + 1, "stage": _("Ocupar níveis ganhos"), "bay": r["bay"],
                       "action": _("Pôr {q}× {t} do endereço {a} no nível novo {lv}", q=r["qty"], t=r["type"], a=r["address"], lv=r["level"]),
@@ -207,7 +228,7 @@ def build_plan(db: Session, branch_id: int, wid, moved: set, changes: list[dict]
         by_stage[s["stage"]]["minutes"] += s["minutes"]
     return {"title": title, "steps": steps, "times": times,
             "summary": {"steps": len(steps), "bins": tot("bins"), "units": tot("units"), "hours": round(tot("minutes") / 60.0, 1),
-                        "moved": len(moved), "recomp": len(by_bay),
+                        "moved": len(moved), "recomp": len(by_bay), "rotated": len(rotated), "lost": len(lost),
                         "fill": len((fill or {}).get("rows") or []), "fill_free": (fill or {}).get("free"),
                         "fill_levels": (fill or {}).get("created"), "moves": len(moves or []),
                         "stages": [{"stage": k, "steps": v["steps"], "hours": round(v["minutes"] / 60.0, 1)} for k, v in by_stage.items()]}}

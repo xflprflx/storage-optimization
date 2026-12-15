@@ -20,6 +20,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from models import BayStructure, BinType, LevelCapacity, StructureType
+from services.bin_type_service import outer_kw
 from services.level_service import (bay_levels, effective_capacity, ensure_level, fit_structure, matching_levels,
                                     spill_overflow)
 from services.site_planner import SiteParams, StructureSpec, level_capacity
@@ -33,7 +34,17 @@ def spec_of(st: StructureType) -> StructureSpec:
     return StructureSpec(st.id, st.code, st.name, float(st.width), float(st.depth), float(st.height), int(st.levels),
                          float(st.level_height), f(st.max_load), f(st.cost), golden_from=f(st.golden_from),
                          golden_to=f(st.golden_to), base=float(st.first_level_cm or 0), kind=st.kind or "",
-                         level_hs=st.vaos() if st.level_heights else None)
+                         level_hs=st.vaos() if st.level_heights else None, beam=_beam(st))
+
+
+def _beam(st: StructureType) -> float:
+    """Espessura do nível do tipo da estrutura (0 sem sessão ou sem tipo)."""
+    from sqlalchemy.orm import object_session
+
+    from services.structure_kinds import beam_of
+
+    db = object_session(st)
+    return beam_of(db, st) if db is not None else 0.0
 
 
 def _scope(stmt, model, branch_id, warehouse_id):
@@ -71,7 +82,8 @@ def capacities_for(st: StructureType, bin_types: Iterable[BinType], top_gap_cm: 
     for bt in bin_types:
         if bt.is_fraction or bt.height is None or bt.width is None or bt.length is None:
             continue
-        k = level_capacity(BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length)), spec, prm, None, n)
+        k = level_capacity(BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length), **outer_kw(bt)),
+                           spec, prm, None, n)
         if k > 0:
             out[bt.id] = k
     return out
@@ -112,7 +124,7 @@ def recalc_capacities(db: Session, bays: Optional[Iterable[BayKey]] = None, *, s
              if only is None or (ln.branch_id, ln.warehouse_id, ln.aisle, ln.bay) in only]
     if not links:
         return 0
-    specs = [BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length))
+    specs = [BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length), **outer_kw(bt))
              for bt in db.scalars(select(BinType))
              if not bt.is_fraction and bt.height is not None and bt.width is not None and bt.length is not None]
     cache: dict[tuple, dict[int, int]] = {}
@@ -168,6 +180,8 @@ def bay_neighbors(db: Session, branch_id: int, warehouse_id: Optional[int], geo=
         except Exception:  # noqa: BLE001  (planta inválida: estima pela numeração)
             geo = None
     if geo is not None and geo.placed:
+        from services.site_planner import col_gap
+
         rows = geo.data.get("rows") or []
         by_row: dict[int, list] = defaultdict(list)
         for key, pb in geo.placed.items():
@@ -178,7 +192,9 @@ def bay_neighbors(db: Session, branch_id: int, warehouse_id: Optional[int], geo=
             ln = (lambda pb: pb.d) if vert else (lambda pb: pb.w)  # comprimento ao longo da fileira
             lst.sort(key=lambda kp: kp[1].along)
             for (k1, p1), (k2, p2) in zip(lst, lst[1:]):
-                if abs((p2.along - p1.along) - (ln(p1) + ln(p2)) / 2) < 1.0:  # encostadas (sem vão entre elas)
+                gap = (p2.along - p1.along) - (ln(p1) + ln(p2)) / 2
+                # encostadas: entre elas só as colunas (por fora da frente útil; a compartilhada ou as duas)
+                if -1.0 < gap < col_gap(p1.bay, p2.bay) + 1.0:
                     out.append((k1, k2))
         return out, "plan"
     keys = sorted({(a, b) for a, b in db.execute(_scope(select(BayStructure.aisle, BayStructure.bay), BayStructure,
@@ -279,3 +295,118 @@ def remove_structure(db: Session, bays: list[BayKey]) -> int:
             n += 1
     db.flush()
     return n
+
+
+def affected_bays(db: Session, structure_ids: Iterable[int]) -> list[dict]:
+    """Módulos (estantes) que usam os modelos de estrutura: [{"branch", "warehouse", "bays": ["A-01", …]}], por filial e
+    armazém — o que muda na planta e no 3D quando o modelo (ou o tipo dele) é alterado."""
+    from models import Branch, Warehouse
+    from services.layout_service import level_order_key as natural_key
+
+    ids = list(structure_ids)
+    if not ids:
+        return []
+    groups: dict[tuple, list[str]] = defaultdict(list)
+    for ln in db.scalars(select(BayStructure).where(BayStructure.structure_type_id.in_(ids))):
+        groups[(ln.branch_id, ln.warehouse_id)].append(f"{ln.aisle}-{ln.bay}")
+    out = []
+    for (b, w), bays in groups.items():
+        br, wh = db.get(Branch, b), (db.get(Warehouse, w) if w else None)
+        out.append({"branch": br.code if br is not None else str(b), "warehouse": wh.code if wh is not None else "",
+                    "branch_id": b, "warehouse_id": w,
+                    "bays": sorted(bays, key=lambda s: [natural_key(p) for p in s.split("-", 1)])})
+    return sorted(out, key=lambda g: (g["branch"], g["warehouse"]))
+
+
+def sync_structure(db: Session, st: StructureType, old_vaos: list[float], old_depth: Optional[float] = None) -> dict:
+    """Depois de alterar o modelo de estrutura, as estantes que o usam acompanham as medidas novas: o vão de cada
+    nível que seguia o modelo (igual ao vão antigo daquela posição, ou vazio) passa a ser o novo; os níveis que faltam
+    são criados; os que sobram — criados pela estrutura, sem endereços e sem bins — são removidos. Níveis com vão
+    próprio (ex.: recomposição) e níveis com endereços ficam como estão e entram na contagem. A capacidade é
+    recalculada. Retorna {"bays", "updated", "created", "removed", "kept", "extra"}."""
+    from models import LocationBin, ShelfLevel
+    from services.layout_service import level_order_key as natural_key
+
+    stats = {"bays": 0, "updated": 0, "created": 0, "removed": 0, "kept": 0, "extra": 0, "caps": 0}
+    vaos = st.vaos()
+    links = list(db.scalars(select(BayStructure).where(BayStructure.structure_type_id == st.id)))
+    if not links:
+        return stats
+
+    def follows(sl, i: int) -> bool:
+        if sl.height_cm is None or not old_vaos:
+            return True
+        old = old_vaos[i] if i < len(old_vaos) else old_vaos[-1]
+        return abs(float(sl.height_cm) - float(old)) < 0.01
+
+    bays = []
+    for ln in links:
+        b, w, a, bay = ln.branch_id, ln.warehouse_id, ln.aisle, ln.bay
+        bays.append((b, w, a, bay))
+        stats["bays"] += 1
+        lvs = bay_levels(db, b, w, a, bay)
+        have = [lv["level"] for lv in lvs]
+        for code in _level_codes(sorted(have), st.levels):
+            if code not in have and not (code.lstrip("0") or "0") in {h.lstrip("0") or "0" for h in have}:
+                sl = ensure_level(db, (b, w, a, bay, code))
+                sl.notes = _("Estrutura {code}", code=st.code)
+                stats["created"] += 1
+        lvs = bay_levels(db, b, w, a, bay)
+        lvs.sort(key=lambda lv: natural_key(lv["level"]))
+        for i, lv in enumerate(lvs):
+            sl = ensure_level(db, lv["key"])
+            if i >= st.levels:
+                empty = not lv["has_locations"] and not db.scalar(
+                    select(func.count()).select_from(LocationBin).where(LocationBin.shelf_level_id == sl.id))
+                if empty and follows(sl, i) and (sl.notes or "").startswith(_("Estrutura {code}", code="").strip()):
+                    db.delete(sl)
+                    stats["removed"] += 1
+                else:
+                    stats["extra"] += 1
+                continue
+            if follows(sl, i):
+                new = Decimal(str(vaos[min(i, len(vaos) - 1)]))
+                if sl.height_cm != new:
+                    sl.height_cm = new
+                    stats["updated"] += 1
+            else:
+                stats["kept"] += 1
+    db.flush()
+    stats["caps"] = recalc_capacities(db, bays)
+    if old_depth is not None and abs(float(st.depth) - float(old_depth)) > 0.05:
+        _sync_rows(db, st, float(old_depth), {(b, w) for b, w, _a, _bay in bays}, stats)
+    return stats
+
+
+def _sync_rows(db: Session, st: StructureType, old_depth: float, scopes: set, stats: dict) -> None:
+    """Profundidade nova do modelo: as fileiras da planta com módulos dele que estavam na profundidade antiga
+    (desenhadas pela estrutura) passam à nova (a maior das estruturas da fileira); as de outra profundidade ficam e
+    entram em `rows_short` quando ficam mais rasas que a estrutura (o 3D corta o módulo na fileira)."""
+    from services.branch_layout import get_layout, row_bays, scope_bays
+
+    stats.setdefault("rows", 0)
+    stats.setdefault("rows_short", 0)
+    for b, w in scopes:
+        lay = get_layout(db, b, w)
+        if lay is None or not (lay.data or {}).get("rows"):
+            continue
+        bays = scope_bays(db, b, w)
+        data = dict(lay.data)
+        rows, changed = [], False
+        for r in data["rows"]:
+            bs = row_bays(r, bays)
+            if not any(x.struct is not None and x.struct.id == st.id for x in bs):
+                rows.append(r)
+                continue
+            need = max((x.d for x in bs if x.d), default=float(st.depth))
+            if abs(float(r.get("depth") or 0) - old_depth) < 0.5:
+                r = {**r, "depth": round(need, 1)}
+                changed = True
+                stats["rows"] += 1
+            elif float(r.get("depth") or 0) + 0.5 < need:
+                stats["rows_short"] += 1
+            rows.append(r)
+        if changed:
+            data["rows"] = rows
+            lay.data = data
+    db.flush()

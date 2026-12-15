@@ -31,6 +31,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, composite, mapped_column, relationship
 
 from database import Base, DecimalType
+from services import tenancy
 
 # --------------------------------------------------------------------------- #
 # Associação Many-to-Many Filial <-> Armazém
@@ -50,14 +51,45 @@ class TimestampMixin:
     )
 
 
+class TenantMixin:
+    """Dado de uma empresa: `company_id` é preenchido com a empresa ativa e toda consulta ORM é filtrada por ela
+    (services/tenancy.py)."""
+
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True,
+                                            default=tenancy.for_insert)
+
+
+# --------------------------------------------------------------------------- #
+# Empresas (multiempresa): cada empresa vê só os próprios dados
+# --------------------------------------------------------------------------- #
+class Company(TimestampMixin, Base):
+    __tablename__ = "companies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default="1")
+
+
+class UserCompany(TimestampMixin, Base):
+    """Acesso de um usuário a uma empresa; `is_admin` = administra a empresa (usuários e configurações dela)."""
+
+    __tablename__ = "user_companies"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True, index=True)
+    is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+
+    company: Mapped["Company"] = relationship()
+
+
 # --------------------------------------------------------------------------- #
 # Filial
 # --------------------------------------------------------------------------- #
-class Branch(TimestampMixin, Base):
+class Branch(TenantMixin, TimestampMixin, Base):
     __tablename__ = "branches"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(30), nullable=False)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     # unitização na filial: "off" (desligada: tudo em unidades soltas) | "cases" (só caixas) | "full" (caixas e paletes)
     unitization: Mapped[str] = mapped_column(String(10), nullable=False, default="off", server_default="off")
@@ -78,11 +110,11 @@ class Branch(TimestampMixin, Base):
 # --------------------------------------------------------------------------- #
 # Armazém / Depósito
 # --------------------------------------------------------------------------- #
-class Warehouse(TimestampMixin, Base):
+class Warehouse(TenantMixin, TimestampMixin, Base):
     __tablename__ = "warehouses"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(30), nullable=False)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
 
     branches: Mapped[list[Branch]] = relationship(
@@ -101,7 +133,7 @@ class Warehouse(TimestampMixin, Base):
 # --------------------------------------------------------------------------- #
 # Endereço / Local de armazenamento
 # --------------------------------------------------------------------------- #
-class StorageLocation(TimestampMixin, Base):
+class StorageLocation(TenantMixin, TimestampMixin, Base):
     """Endereço físico. Hierarquia estrita: Aisle -> Bay -> Level -> Position -> Compartment.
 
     `compartment` vazio ("") representa uma posição GENÉRICA (sem compartimento).
@@ -177,17 +209,22 @@ Index("ix_storage_location_scope_address", StorageLocation.branch_id, StorageLoc
 # --------------------------------------------------------------------------- #
 # Tipos de Bin e bins atribuídas a endereços
 # --------------------------------------------------------------------------- #
-class BinType(TimestampMixin, Base):
+class BinType(TenantMixin, TimestampMixin, Base):
     """Tipo de bin/caixa/contentor: dimensões internas (cm) e capacidade (peso em kg, volume em litros)."""
 
     __tablename__ = "bin_types"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(30), nullable=False)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     height: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    # medidas EXTERNAS (cm): o espaço que a bin ocupa na prateleira e o desenho no 3D; vazio = a interna (height,
+    # width, length são as internas, o espaço útil para o conteúdo)
+    ext_height: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    ext_width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    ext_length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     max_weight: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)  # capacidade de peso (kg)
     # Capacidade de volume (litros). Se vazio, usa altura × largura × comprimento (cm) / 1000.
     max_volume: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
@@ -198,6 +235,9 @@ class BinType(TimestampMixin, Base):
     # Ex.: "1/2 P" = 2×1; 6 compartimentos = 2×3. As dimensões podem vir da bin pai (dims_auto) ou ser informadas.
     div_w: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     div_l: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # espessura das divisórias (cm), nos dois sentidos: nas dimensões automáticas, o espaço de cada compartimento
+    # desconta as divisórias entre eles (largura: colunas − 1 divisórias; comprimento: fileiras − 1)
+    div_thick: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     parent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("bin_types.id", ondelete="RESTRICT"), nullable=True)
     fraction_num: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     fraction_den: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
@@ -247,6 +287,32 @@ class BinType(TimestampMixin, Base):
         """Ex.: '2×3' (2 na largura × 3 no comprimento)."""
         return f"{self.grid[0]}×{self.grid[1]}" if self.is_fraction else ""
 
+    def _outer(self, own: Optional[Decimal], inner: Optional[Decimal], axis: int) -> Optional[Decimal]:
+        if own is not None:
+            return own
+        p = self.parent if self.is_fraction else None
+        if p is not None and not (self.ext_height or self.ext_width or self.ext_length):
+            # compartimento: ocupa uma célula da bin pai por fora (pai ÷ colunas na largura, ÷ fileiras no comprimento)
+            po = (p.out_height, p.out_width, p.out_length)[axis]
+            if po is not None and (p.ext_height or p.ext_width or p.ext_length):
+                return po if axis == 0 else (po / Decimal((1, self.grid[0], self.grid[1])[axis])).quantize(Decimal("0.0001"))
+        return inner
+
+    @property
+    def out_height(self) -> Optional[Decimal]:
+        """Altura externa (cm): a informada ou, vazia, a interna."""
+        return self._outer(self.ext_height, self.height, 0)
+
+    @property
+    def out_width(self) -> Optional[Decimal]:
+        """Largura externa (cm): ao longo da frente da estante."""
+        return self._outer(self.ext_width, self.width, 1)
+
+    @property
+    def out_length(self) -> Optional[Decimal]:
+        """Comprimento externo (cm): da frente para o fundo da estante."""
+        return self._outer(self.ext_length, self.length, 2)
+
     @property
     def computed_volume(self) -> Optional[Decimal]:
         if self.height is None or self.width is None or self.length is None:
@@ -263,7 +329,7 @@ class BinType(TimestampMixin, Base):
         return f"{self.code} - {self.name}"
 
 
-class ShelfLevel(TimestampMixin, Base):
+class ShelfLevel(TenantMixin, TimestampMixin, Base):
     """Nível físico de uma estante (Corredor + Estante + Nível) dentro de um depósito.
 
     Existe independentemente dos endereços: um nível pode ter endereços próprios ou ser
@@ -284,6 +350,9 @@ class ShelfLevel(TimestampMixin, Base):
     # igual em toda a estrutura. Define a altura do nível no mapa e a altura máxima das bins nele.
     height_cm: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    # nível sem bins: os produtos ficam direto na estrutura, cada um num endereço do nível, lado a lado; o espaço
+    # (frente útil × profundidade × vão) é o contêiner (services/direct_store.py)
+    direct: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
 
     branch: Mapped[Branch] = relationship()
     warehouse: Mapped[Optional[Warehouse]] = relationship()
@@ -307,7 +376,7 @@ Index(
 )
 
 
-class LevelCapacity(TimestampMixin, Base):
+class LevelCapacity(TenantMixin, TimestampMixin, Base):
     """Quantas bins de um tipo cabem no nível (ex.: 6× CX-P).
 
     Vários tipos no mesmo nível são ALTERNATIVAS: o uso do nível é a soma das frações
@@ -336,7 +405,7 @@ class LevelCapacity(TimestampMixin, Base):
     bin_type: Mapped[BinType] = relationship()
 
 
-class LocationBin(TimestampMixin, Base):
+class LocationBin(TenantMixin, TimestampMixin, Base):
     """Bins de um tipo pertencentes a um endereço (ex.: 2× Caixa P).
 
     `shelf_level_id` indica ONDE as bins estão fisicamente:
@@ -395,19 +464,24 @@ class Dimensions:
         return all(v is None for v in (self.height, self.width, self.length, self.weight))
 
 
-class PackagingModel(TimestampMixin, Base):
+class PackagingModel(TenantMixin, TimestampMixin, Base):
     """Modelo de embalagem (caixa padrão usada por vários produtos): só as medidas e a tara. Cada produto que usa o
     modelo informa quantas unidades vão nele (ProductPackaging.inner_qty)."""
 
     __tablename__ = "packaging_models"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(30), nullable=False, unique=True, index=True)
+    code: Mapped[str] = mapped_column(String(30), nullable=False)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     height: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     tare: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)  # peso da caixa vazia (kg)
+    # medidas internas (opcionais): o espaço para o conteúdo, usado para calcular quantas peças ou caixas cabem.
+    # Vazias = as externas (sem descontar a parede). A arrumação nas bins e nos paletes usa sempre as externas.
+    in_height: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    in_width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    in_length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
     # hierarquia entre modelos (independe dos produtos): a lista do que o modelo pode conter, na ordem de preferência
     # (ex.: o MASTER contém 4 CX-P ou 2 CX-M). Ao aplicar este modelo num produto, vale o 1º conteúdo que o produto já
@@ -421,7 +495,7 @@ class PackagingModel(TimestampMixin, Base):
         return " · ".join(f"{c.qty or '?'} × {c.inner_model.code}" for c in self.contents if c.inner_model is not None)
 
 
-class PackagingModelContent(Base):
+class PackagingModelContent(TenantMixin, Base):
     """Um item do "contém" do modelo de embalagem: `qty` do modelo `inner_model` (vazio = quantos cabem)."""
 
     __tablename__ = "packaging_model_contents"
@@ -437,7 +511,7 @@ class PackagingModelContent(Base):
     inner_model: Mapped[PackagingModel] = relationship(foreign_keys=[inner_model_id])
 
 
-class Product(TimestampMixin, Base):
+class Product(TenantMixin, TimestampMixin, Base):
     """Cadastro ÚNICO do produto, compartilhado por todas as filiais: o que é do produto em si (SKU, nome, material,
     dimensões e peso). O que muda de filial para filial (endereço padrão, min e max level) fica na política de
     estoque (StockPolicy: produto × filial)."""
@@ -445,12 +519,22 @@ class Product(TimestampMixin, Base):
     __tablename__ = "products"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    sku: Mapped[str] = mapped_column(String(60), unique=True, index=True, nullable=False)
+    sku: Mapped[str] = mapped_column(String(60), nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     # Tipo de material (ex.: Eletrônico, Químico, Embalagem). Vazio = não informado.
     material_type: Mapped[str] = mapped_column(String(60), nullable=False, default="", server_default="", index=True)
     # condição de armazenagem que o produto exige ("" = ambiente; refrigerado, congelado, controlado)
     storage_condition: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    # faixa que o produto exige (conformidade com as cercas da planta, services/climate): temperatura (°C), umidade
+    # máxima (%), proteção da luz e classe de risco. Vazios = sem exigência
+    temp_min: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    temp_max: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    rh_max: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    light_protect: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    hazard_class: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    # acondicionamento: "any" (bin ou direto na estrutura), "bin" (exige bin), "direct" (só direto na estrutura, num
+    # nível marcado "direto na estrutura": o vão do nível é o contêiner)
+    handling: Mapped[str] = mapped_column(String(10), nullable=False, default="any", server_default="any")
     height: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
@@ -487,7 +571,7 @@ packaging_branches = Table(  # filiais em que a embalagem do produto está habil
 )
 
 
-class ProductPackaging(TimestampMixin, Base):
+class ProductPackaging(TenantMixin, TimestampMixin, Base):
     """Embalagem do produto: um modelo de embalagem (as medidas e a tara vêm dele) + quantas unidades vão nele. Um
     produto tem uma lista delas, em hierarquia opcional (a quantidade pode ser de outra embalagem do produto: display
     de 6 un. → caixa com 4 displays → master com 2 caixas). Cada uma é habilitada por filial: só as habilitadas na
@@ -533,7 +617,7 @@ class ProductPackaging(TimestampMixin, Base):
         return int(self.inner_qty) * inner if inner else None
 
 
-class PackagingPallet(TimestampMixin, Base):
+class PackagingPallet(TenantMixin, TimestampMixin, Base):
     """Paletização da embalagem num tipo de palete (tipo de bin com Armazena em = palete): caixas por camada (lastro)
     × camadas. Várias por embalagem (paletes diferentes, ou o mesmo palete baixo e alto)."""
 
@@ -550,7 +634,7 @@ class PackagingPallet(TimestampMixin, Base):
     pallet_type: Mapped["BinType"] = relationship()
 
 
-class StockPolicy(TimestampMixin, Base):
+class StockPolicy(TenantMixin, TimestampMixin, Base):
     """Política de estoque do produto NA FILIAL: endereço padrão (onde o produto normalmente fica nessa filial) e
     níveis de estoque (min e max level, em unidades). Um registro por (filial, produto); o cadastro do produto é o
     mesmo para todas as filiais."""
@@ -575,7 +659,7 @@ class StockPolicy(TimestampMixin, Base):
 # --------------------------------------------------------------------------- #
 # Saldo físico
 # --------------------------------------------------------------------------- #
-class StockItem(TimestampMixin, Base):
+class StockItem(TenantMixin, TimestampMixin, Base):
     __tablename__ = "stock_items"
     __table_args__ = (UniqueConstraint("product_id", "location_id", name="uq_stock_product_location"),)
 
@@ -590,7 +674,7 @@ class StockItem(TimestampMixin, Base):
     location: Mapped[StorageLocation] = relationship(back_populates="stock_items")
 
 
-class UnaddressedStock(TimestampMixin, Base):
+class UnaddressedStock(TenantMixin, TimestampMixin, Base):
     """Saldo que ficou SEM ENDEREÇO: o endereço foi excluído com o saldo dentro (confirmado pelo usuário). Fica aqui,
     com o código do endereço antigo, até ser endereçado de novo (vira saldo num endereço) ou descartado — tela Saldos
     sem endereço e Pendências de cadastro no Painel."""
@@ -613,7 +697,7 @@ class UnaddressedStock(TimestampMixin, Base):
 # --------------------------------------------------------------------------- #
 # Conteúdo de cada bin física
 # --------------------------------------------------------------------------- #
-class BinContent(TimestampMixin, Base):
+class BinContent(TenantMixin, TimestampMixin, Base):
     """O que está dentro de cada bin física de um endereço.
 
     Uma bin física é identificada por (endereço, tipo, nº): a 2ª CX-M do endereço = (loc, CX-M, 2).
@@ -642,14 +726,14 @@ class BinContent(TimestampMixin, Base):
 # --------------------------------------------------------------------------- #
 # Projeto de filial nova (greenfield): modelos de estrutura e projetos
 # --------------------------------------------------------------------------- #
-class StructurePiece(TimestampMixin, Base):
+class StructurePiece(TenantMixin, TimestampMixin, Base):
     """Peça de estrutura (montante, longarina, prateleira, braço…): o que se compra, desmonta e remonta. A mesma
     peça pode entrar na composição de vários tipos de estrutura (peças compartilhadas)."""
 
     __tablename__ = "structure_pieces"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(30), nullable=False)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     cost: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)  # custo por peça (R$, opcional)
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
@@ -659,7 +743,7 @@ class StructurePiece(TimestampMixin, Base):
         return f"{self.code} - {self.name}"
 
 
-class StructureKind(TimestampMixin, Base):
+class StructureKind(TenantMixin, TimestampMixin, Base):
     """Tipo de estrutura (Estante, Porta-palete, Palete no chão…), cadastrado pelo usuário: a composição de peças
     (por módulo e por nível), o passo da furação dos montantes e a espessura do nível (opcionais, usados na
     recomposição dos níveis) e a aparência no 3D (modelo da biblioteca ou código gerado por IA)."""
@@ -667,13 +751,18 @@ class StructureKind(TimestampMixin, Base):
     __tablename__ = "structure_kinds"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(40), unique=True, nullable=False)
+    name: Mapped[str] = mapped_column(String(40), nullable=False)
     floor: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")  # paletes no piso
     pitch_cm: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)  # passo da furação (cm)
     # módulos vizinhos (encostados, do mesmo tipo e profundidade) compartilham a lateral (colunas / quadro de
     # montantes): N módulos seguidos usam N + 1 laterais em vez de 2N (peças "por lateral" da composição)
     shared_sides: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # módulos por equipamento (freezer de 3 portas = 3): no 3D, N módulos vizinhos do tipo formam um equipamento só,
+    # com as peças "each_unit" desenhadas uma vez sobre o conjunto; vazio = cada módulo é uma estrutura (só o desenho)
+    unit_modules: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     beam_cm: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)  # espessura do nível (cm)
+    # largura da coluna / montante (cm), por fora da frente útil; vazio = a das laterais do desenho 3D
+    column_cm: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     look_model: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
     appearance: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
@@ -690,7 +779,7 @@ class StructureKind(TimestampMixin, Base):
                                                               order_by="StructureKindPiece.id")
 
 
-class StructureKindPiece(Base):
+class StructureKindPiece(TenantMixin, Base):
     """Peça na composição de um tipo de estrutura: `qty` por módulo (montantes) ou por nível (longarinas)."""
 
     __tablename__ = "structure_kind_pieces"
@@ -706,14 +795,14 @@ class StructureKindPiece(Base):
     piece: Mapped["StructurePiece"] = relationship()
 
 
-class StructureType(TimestampMixin, Base):
+class StructureType(TenantMixin, TimestampMixin, Base):
     """Modelo de estrutura (estante, porta-palete, flow rack...): a especificação de um MÓDULO com frente,
     profundidade, altura total, nº de níveis e vão útil por nível (cm). Usada no projeto de filial nova."""
 
     __tablename__ = "structure_types"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    code: Mapped[str] = mapped_column(String(30), unique=True, index=True, nullable=False)
+    code: Mapped[str] = mapped_column(String(30), nullable=False)
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     kind: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")  # nome do tipo
     kind_id: Mapped[Optional[int]] = mapped_column(ForeignKey("structure_kinds.id", ondelete="RESTRICT"), nullable=True,
@@ -749,7 +838,7 @@ class StructureType(TimestampMixin, Base):
         return f"{self.code} - {self.name}"
 
 
-class RecompositionLog(TimestampMixin, Base):
+class RecompositionLog(TenantMixin, TimestampMixin, Base):
     """Recomposição das estruturas aplicada a um depósito (services/recompose): o estado anterior das estantes
     alteradas (estrutura, vão e capacidades de cada nível) e os níveis criados, para desfazer."""
 
@@ -762,7 +851,7 @@ class RecompositionLog(TimestampMixin, Base):
     undone: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
 
 
-class SiteProject(TimestampMixin, Base):
+class SiteProject(TenantMixin, TimestampMixin, Base):
     """Projeto de uma filial nova: dimensões do imóvel, estruturas candidatas, demanda e parâmetros.
     Tudo fica em `config` (JSON) para o projeto poder evoluir sem migrações."""
 
@@ -773,7 +862,7 @@ class SiteProject(TimestampMixin, Base):
     config: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
 
 
-class BayStructure(TimestampMixin, Base):
+class BayStructure(TenantMixin, TimestampMixin, Base):
     """Modelo de estrutura de uma estante (Corredor + Estante) de um depósito existente: a estante é um
     módulo daquele tipo (frente, profundidade, nº de níveis e vão). Usada para preencher a capacidade e o vão
     dos níveis, desenhar o mapa e projetar filiais novas."""
@@ -809,17 +898,32 @@ Index(
 )
 
 
-class LockReason(TimestampMixin, Base):
+class LockReason(TenantMixin, TimestampMixin, Base):
     """Motivo de uma estante travada (posição fixa ou não recompor): "cravada no chão", "câmara com tomadas"…"""
 
     __tablename__ = "lock_reasons"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
 
 
-class BayLock(TimestampMixin, Base):
+class StandardMeasure(TenantMixin, TimestampMixin, Base):
+    """Medida padrão da empresa (A x L x C da unidade e, se quiser, o peso): as medidas que se repetem nos SKUs. Viram
+    botões na coleta de medidas e atalhos nas medidas em lote; `uses` conta quantas vezes foi aplicada num SKU."""
+
+    __tablename__ = "standard_measures"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, default="", server_default="")
+    height: Mapped[Decimal] = mapped_column(DecimalType(4), nullable=False)
+    width: Mapped[Decimal] = mapped_column(DecimalType(4), nullable=False)
+    length: Mapped[Decimal] = mapped_column(DecimalType(4), nullable=False)
+    weight: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    uses: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
+class BayLock(TenantMixin, TimestampMixin, Base):
     """Estante (Corredor + Estante) travada: `fixed_position` = não sai do lugar (rearranjo, editor da planta, planta
     gerada); `no_recompose` = a recomposição das estruturas não mexe nela (níveis e estrutura)."""
 
@@ -850,7 +954,7 @@ Index(
 )
 
 
-class BranchLayout(TimestampMixin, Base):
+class BranchLayout(TenantMixin, TimestampMixin, Base):
     """Planta desenhada de um depósito existente (filial + armazém): o imóvel, as fileiras de estantes (cada uma com
     um corredor/rua e o lado dos números — ímpares, pares ou todos), os obstáculos e o ponto de referência da
     separação. Guardada em `data` (JSON, cm); a geometria é montada em services/branch_layout.py e usada na caminhada
@@ -869,7 +973,7 @@ class BranchLayout(TimestampMixin, Base):
 Index("uq_branch_layout_scope", BranchLayout.branch_id, func.coalesce(BranchLayout.warehouse_id, 0), unique=True)
 
 
-class PickHistory(TimestampMixin, Base):
+class PickHistory(TenantMixin, TimestampMixin, Base):
     """Histórico de saídas de uma filial existente (resumo de uma planilha de pedidos ou da coluna Saída), usado na
     posição dos SKUs (slotting) dos modos Por endereço e Pool. Guarda só o resumo em `data` (JSON): linhas de pedido e
     unidades por SKU e os pares de SKUs que saem juntos (o arquivo bruto não fica no sistema)."""
@@ -883,7 +987,7 @@ class PickHistory(TimestampMixin, Base):
     data: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
 
 
-class OptimizationRun(TimestampMixin, Base):
+class OptimizationRun(TenantMixin, TimestampMixin, Base):
     """Resultado de uma otimização guardado para consulta e comparação: modo ("address" | "pool" | "site"), os
     parâmetros usados, os indicadores e os detalhes (linhas da tabela, limitadas). Gravado automaticamente a cada
     execução; a mesma execução (mesmos parâmetros e mesmos dados, `key`) não é duplicada."""
@@ -907,11 +1011,13 @@ class OptimizationRun(TimestampMixin, Base):
 
 
 
-class AppSetting(TimestampMixin, Base):
+class AppSetting(TenantMixin, TimestampMixin, Base):
     """Configuração do sistema (chave -> valor em JSON), ex.: ordenação dos códigos de endereço."""
 
     __tablename__ = "app_settings"
 
+    company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True,
+                                            default=tenancy.for_insert)
     key: Mapped[str] = mapped_column(String(60), primary_key=True)
     value: Mapped[dict] = mapped_column(JSON, nullable=True)
 
@@ -930,7 +1036,8 @@ class User(TimestampMixin, Base):
     username: Mapped[str] = mapped_column(String(60), unique=True, index=True, nullable=False)
     name: Mapped[str] = mapped_column(String(150), nullable=False, default="")
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
-    is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # antigo: admin passou para UserCompany
+    is_superadmin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")  # cria empresas
     active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     must_change_password: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
@@ -948,3 +1055,17 @@ class UserSession(TimestampMixin, Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     last_seen_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    # empresa escolhida nesta sessão (seletor do menu do usuário)
+    company_id: Mapped[Optional[int]] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"), nullable=True)
+
+
+# códigos únicos por empresa (duas empresas podem ter o mesmo SKU, filial, armazém...)
+Index("uq_branches_company_code", Branch.company_id, Branch.code, unique=True)
+Index("uq_warehouses_company_code", Warehouse.company_id, Warehouse.code, unique=True)
+Index("uq_bin_types_company_code", BinType.company_id, BinType.code, unique=True)
+Index("uq_packaging_models_company_code", PackagingModel.company_id, PackagingModel.code, unique=True)
+Index("uq_products_company_sku", Product.company_id, Product.sku, unique=True)
+Index("uq_structure_pieces_company_code", StructurePiece.company_id, StructurePiece.code, unique=True)
+Index("uq_structure_types_company_code", StructureType.company_id, StructureType.code, unique=True)
+Index("uq_structure_kinds_company_name", StructureKind.company_id, StructureKind.name, unique=True)
+Index("uq_lock_reasons_company_name", LockReason.company_id, LockReason.name, unique=True)

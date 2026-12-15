@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from models import StorageLocation
 from services.i18n import _
 
-SEPARATOR = "-"
+SEPARATOR = "-"  # padrão; cada empresa escolhe o de cada parte (Configurações → addr_seps)
 _SPLIT_RE = re.compile(r"[-./|\\\s]+")
 
 AddressParts = tuple[str, str, str, str, str]  # aisle, bay, level, position, compartment
@@ -26,18 +26,50 @@ def normalize_code(value: object) -> str:
     return str(value).strip().upper()
 
 
+def separators() -> tuple[str, str, str, str]:
+    """Separador depois do corredor, da estante, do nível e da posição (configuração da empresa)."""
+    from services.app_settings import addr_seps
+
+    return addr_seps()
+
+
 def build_address(aisle: str, bay: str, level: str, position: str, compartment: str = "") -> str:
-    """Monta o código textual do endereço. Ex.: A-01-02-03 ou A-01-02-03-B.
+    """Monta o código textual do endereço. Ex.: A-01-02-03 ou A-01-02-03-B (ou A.01.02.03-B, conforme os
+    separadores da empresa).
 
     Segmentos vazios ao final da hierarquia são omitidos (ex.: 'DOCA' apenas corredor).
     """
+    seps = separators()
     parts = [aisle or "", bay or "", level or "", position or ""]
     while parts and parts[-1] == "":
         parts.pop()
-    code = SEPARATOR.join(parts)
+    code = "".join(p + (seps[i] if i < len(parts) - 1 else "") for i, p in enumerate(parts))
     if compartment:
-        code = f"{code}{SEPARATOR}{compartment}" if code else compartment
+        code = f"{code}{seps[3]}{compartment}" if code else compartment
     return code
+
+
+def join_parts(parts) -> str:
+    """Código de um trecho do endereço a partir do corredor (estante 'A-01', nível 'A-01-1'), com os separadores da
+    empresa."""
+    p = [str(x or "") for x in parts][:4]
+    return build_address(*(p + [""] * (4 - len(p))))
+
+
+def split_address(text: object) -> list[str]:
+    """Partes de um código de endereço com qualquer separador aceito ('A.01-02' -> ['A', '01', '02'])."""
+    return [p for p in _SPLIT_RE.split(str(text or "")) if p != ""]
+
+
+def rebuild_addresses(db: Session) -> int:
+    """Regrava o código de todos os endereços da empresa com os separadores atuais. Devolve quantos mudaram."""
+    n = 0
+    for loc in db.scalars(select(StorageLocation)):
+        code = build_address(loc.aisle, loc.bay, loc.level, loc.position, loc.compartment)
+        if loc.address != code:
+            loc.address = code
+            n += 1
+    return n
 
 
 def parse_address(text: object) -> AddressParts:
@@ -53,7 +85,7 @@ def parse_address(text: object) -> AddressParts:
     if not pieces:
         raise ValueError(_("Endereço inválido: {text}", text=f"{text!r}"))
     if len(pieces) > 5:
-        pieces = pieces[:4] + [SEPARATOR.join(pieces[4:])]
+        pieces = pieces[:4] + [separators()[3].join(pieces[4:])]
     while len(pieces) < 5:
         pieces.append("")
     aisle, bay, level, position, compartment = pieces
@@ -77,6 +109,7 @@ def check_location_conflict(
     warehouse_id: Optional[int],
     parts: AddressParts,
     exclude_id: Optional[int] = None,
+    hierarchy: bool = True,
 ) -> Optional[str]:
     """Retorna mensagem de conflito ou None se o endereço puder ser gravado.
 
@@ -86,6 +119,8 @@ def check_location_conflict(
       1. Endereço idêntico já existe -> conflito.
       2. Já existe um endereço genérico ACIMA deste (ex.: A-05 ao criar A-05-01) -> conflito.
       3. Já existem sub-endereços ABAIXO deste (ex.: A-05-01 ao criar A-05) -> conflito.
+    `hierarchy=False` confere só a regra 1: o endereço genérico e os sub-endereços dele convivem (opção das
+    importações de saldos e de endereços, e a edição de um endereço que não muda o código).
     """
     from sqlalchemy import func
 
@@ -100,8 +135,9 @@ def check_location_conflict(
     V = canon if zeq else (lambda v: v)  # noqa: E731
     full = lambda values: and_(*[C(i) == V(values[i] if i < len(values) else "") for i in range(5)])  # noqa: E731
     conds = [full(seg)]
-    conds += [full(seg[:k]) for k in range(1, n)]  # ancestrais
-    if n < 5:
+    if hierarchy:
+        conds += [full(seg[:k]) for k in range(1, n)]  # ancestrais
+    if hierarchy and n < 5:
         conds.append(and_(*[C(i) == V(seg[i]) for i in range(n)], cols[n] != ""))  # descendentes
     stmt = scope_filter(select(StorageLocation.address, *cols), branch_id, warehouse_id).where(or_(*conds))
     if exclude_id is not None:
@@ -156,6 +192,7 @@ def find_or_create_location(
     warehouse_id: Optional[int],
     address_text: str,
     cache: Optional[dict] = None,
+    allow_mixed: bool = False,
 ) -> tuple[Optional[int], bool, Optional[str]]:
     """Localiza (ou cria) um endereço no escopo informado.
 
@@ -181,7 +218,7 @@ def find_or_create_location(
     loc_id = db.scalar(stmt)
     created = False
     if loc_id is None:
-        conflict = check_location_conflict(db, branch_id, warehouse_id, parts)
+        conflict = check_location_conflict(db, branch_id, warehouse_id, parts, hierarchy=not allow_mixed)
         if conflict:
             return None, False, conflict
         loc = StorageLocation(
@@ -239,8 +276,11 @@ class LocationResolver:
     Índices são carregados por depósito uma única vez e mantidos em memória durante a importação.
     """
 
-    def __init__(self, db: Session):
+    def __init__(self, db: Session, allow_mixed: bool = False, ask_mixed: bool = False):
         self.db = db
+        self.allow_mixed = allow_mixed  # endereço genérico e sub-endereços dele convivem (opção da importação)
+        self.ask_mixed = ask_mixed  # "analisar caso a caso": o conflito só de hierarquia vira pendência
+        self.last_mixed = False  # o último resolve() recusou só pela hierarquia (pendente de decisão)
         self._scopes: dict = {}  # (branch_id, warehouse_id) -> índices
         self._by_branch: dict = {}  # branch_id -> lista de depósitos carregados daquela filial
 
@@ -289,6 +329,7 @@ class LocationResolver:
     def resolve(self, branch_id: Optional[int], warehouse_id: Optional[int], text: str,
                 create: bool = True) -> tuple[Optional[LocationRef], bool, Optional[str], Optional[str]]:
         """Retorna (endereço, criado?, erro, observação)."""
+        self.last_mixed = False
         try:
             parts = parse_address(text)
         except ValueError as exc:
@@ -333,8 +374,10 @@ class LocationResolver:
 
         if not create:
             return None, False, _("Endereço {address} não cadastrado.", address=address), None
-        conflict = check_location_conflict(self.db, branch_id, warehouse_id, parts)
+        conflict = check_location_conflict(self.db, branch_id, warehouse_id, parts, hierarchy=not self.allow_mixed)
         if conflict:
+            self.last_mixed = self.ask_mixed and check_location_conflict(
+                self.db, branch_id, warehouse_id, parts, hierarchy=False) is None
             return None, False, conflict, None
         loc = StorageLocation(branch_id=branch_id, warehouse_id=warehouse_id, aisle=parts[0], bay=parts[1],
                               level=parts[2], position=parts[3], compartment=parts[4], address=address,

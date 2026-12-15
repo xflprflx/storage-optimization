@@ -49,7 +49,9 @@
     return tr.querySelector(`[name^="${map[kindOf(tr)][key]}"]`);
   }
   function state() {
-    const L = val('b_length_m'), W = val('b_width_m');
+    const hb = document.getElementById('b_have_building');
+    const noBuilding = hb && !hb.checked;  // sem o imóvel: desenha no tamanho sugerido (o último), se houver
+    const L = noBuilding ? (+form.dataset.sizeL || 0) : val('b_length_m'), W = noBuilding ? (+form.dataset.sizeW || 0) : val('b_width_m');
     if (!L || !W) return null;
     const gap = val('b_wall_gap_m') || 0, front = val('b_front_reserved_m') || 0, back = val('b_back_reserved_m') || 0;
     const av = val('b_avenue_m') || 0;
@@ -185,14 +187,17 @@
       const cx = x + w / 2, cy = W / 2;
       text(svg, cx, cy, label, { 'font-size': fs * 0.9, 'text-anchor': 'middle', fill: '#5b6770', transform: `rotate(-90 ${cx} ${cy})` });
     };
-    strip(st.gap, st.front, _t("Docas · {m} m", {m: fmt(st.front, 2)}), '#fff3cd', '#e0c068');
-    strip(L - st.gap - st.back, st.back, _t("Reservada · {m} m", {m: fmt(st.back, 2)}), '#fff3cd', '#e0c068');
-    st.avenues.forEach(a => strip(a.X, a.w, _t('Avenida {a} · {fmt} m', {a: a.n, fmt: fmt(a.w, 2)}), '#e3ecf7', '#b9cbe3'));
+    if (plOn('strips')) {
+      strip(st.gap, st.front, _t("Docas · {m} m", {m: fmt(st.front, 2)}), '#fff3cd', '#e0c068');
+      strip(L - st.gap - st.back, st.back, _t("Reservada · {m} m", {m: fmt(st.back, 2)}), '#fff3cd', '#e0c068');
+      st.avenues.forEach(a => strip(a.X, a.w, _t('Avenida {a} · {fmt} m', {a: a.n, fmt: fmt(a.w, 2)}), '#e3ecf7', '#b9cbe3'));
+    }
     // fileiras e corredores (servidor)
     if (server && server.shapes) {
       const sty = { aisle: ['#eef2f4', 'none'], cross: ['#eef2f4', 'none'], lane: ['#e8f0fe', '#9ab7e6'] };
       server.shapes.forEach(([k, x, y, w, d, name]) => {
         if (k === 'sector') {  // setor posicionado pelo sistema (os de posição fixa são desenhados abaixo, editáveis)
+          if (!plOn('sectors')) return;
           if (st.sectors.some(o => Math.abs(o.X * 100 - x) < 1 && Math.abs(o.Y * 100 - y) < 1)) return;
           addBrk(x / 100, y / 100, w / 100, d / 100);
           el('rect', { x: x / 100, y: y / 100, width: w / 100, height: d / 100, fill: 'rgba(59,140,90,.16)', stroke: '#3b8c5a',
@@ -236,14 +241,14 @@
         r.addEventListener('pointerdown', ev => startMove(ev, host, svg, o, kind, 'move', r, h));
       }
     };
-    st.zones.forEach(z => shape(z, 'zone'));
-    st.obstacles.forEach(o => shape(o, 'obstacle'));
-    st.sectors.forEach(o => shape(o, 'sector'));
+    if (plOn('zones')) st.zones.forEach(z => shape(z, 'zone'));
+    if (plOn('obs')) st.obstacles.forEach(o => shape(o, 'obstacle'));
+    if (plOn('sectors')) st.sectors.forEach(o => shape(o, 'sector'));
     if (full) chains(svg, st, brk, m, fs);
     svg._fs = fs; svg._inner = null;
     if (inside) drawInner(svg, st, fs);
     // ponto de referência (X/Y): marcador; na planta da etapa Posição dos SKUs, clique para marcar
-    if (st.ref) {
+    if (st.ref && (plOn('ref') || host.dataset.planMode === 'ref')) {  // na etapa de marcar a referência, sempre
       const g = el('g', { style: 'pointer-events:none' }, svg);
       el('circle', { cx: st.ref.x, cy: st.ref.y, r: fs * 0.6, fill: '#d62728', stroke: '#fff', 'stroke-width': fs * 0.15 }, g);
       el('circle', { cx: st.ref.x, cy: st.ref.y, r: fs * 1.4, fill: 'none', stroke: '#d62728', 'stroke-width': fs * 0.1 }, g);
@@ -393,25 +398,47 @@
     svg.addEventListener('pointermove', move); svg.addEventListener('pointerup', up);
   }
 
+  // ------------------------------------------------------------------ camadas (exibir/ocultar; a escolha fica no navegador)
+  const PL_KEYS = ['strips', 'zones', 'obs', 'sectors', 'ref'];
+  const PL_LBL = { strips: _t('Faixas e avenidas'), zones: _t('Zonas'), obs: _t('Obstáculos'), sectors: _t('Setores'), ref: _t('Referência') };
+  let PL = {};
+  try { PL = JSON.parse(ls.get('nk-plan-layers') || '{}') || {}; } catch (e) { PL = {}; }
+  const plOn = k => PL[k] !== false;
+  const TOOL_LAYER = { zone: 'zones', obstacle: 'obs', sector: 'sectors' };
+  function setLayer(k, on) { PL[k] = on; ls.set('nk-plan-layers', JSON.stringify(PL)); hosts.forEach(x => x._apply()); renderAll(); }
+
   // ------------------------------------------------------------------ montagem das áreas de desenho
   const hosts = [...document.querySelectorAll('.nk-plan')];
   function renderAll() { hosts.forEach(h => { if (h !== dragHost && h.querySelector('.nk-plan-body').style.display !== 'none') render(h); }); }
-  hosts.forEach(h => {
+  hosts.forEach((h, hi) => {
     const edit = h.dataset.planMode === 'edit';
-    h.innerHTML = '\n      <div class="d-flex flex-wrap align-items-center gap-3 small mb-2">\n        <div class="form-check form-switch mb-0"><input class="form-check-input nk-show" type="checkbox"><label class="form-check-label">' + _t('Mostrar planta') + '<\/label><\/div>\n        <span data-dims-control class="nk-dims-wrap"><\/span>\n        <div class="form-check form-switch mb-0 nk-rows-wrap"><input class="form-check-input nk-rows" type="checkbox"><label class="form-check-label" title="' + _t('Calcula as fileiras e corredores com o mesmo motor da otimização (sem salvar)') + '">' + _t('Mostrar fileiras') + '<\/label><\/div>\n        ' + (edit ? '<div class="btn-group btn-group-sm nk-tools" role="group">\n          <input type="radio" class="btn-check" name="nk-tool" value="select" id="nkt-sel" checked><label class="btn btn-outline-secondary" for="nkt-sel"><i class="bi bi-cursor"><\/i> ' + _t('Selecionar/mover') + '<\/label>\n          <input type="radio" class="btn-check" name="nk-tool" value="zone" id="nkt-zone"><label class="btn btn-outline-primary" for="nkt-zone"><i class="bi bi-bounding-box"><\/i> ' + _t('Desenhar zona') + '<\/label>\n          <input type="radio" class="btn-check" name="nk-tool" value="obstacle" id="nkt-obs"><label class="btn btn-outline-dark" for="nkt-obs"><i class="bi bi-square-fill"><\/i> ' + _t('Desenhar obstáculo') + '<\/label>\n          <input type="radio" class="btn-check" name="nk-tool" value="sector" id="nkt-sec"><label class="btn btn-outline-success" for="nkt-sec" title="' + _t('Setor em posição fixa (para o sistema escolher o lugar, informe só a área na tabela de setores)') + '"><i class="bi bi-door-open"><\/i> ' + _t('Desenhar setor') + '<\/label>\n        <\/div><span class="text-muted nk-help">' + _t('Arraste para desenhar · arraste a forma para mover · canto para redimensionar · Delete apaga a selecionada · medidas de 10 em 10 cm') + '<\/span>' : '') + '\n      <\/div>\n      <div class="nk-plan-body"><\/div>\n      <div class="nk-plan-note small text-muted mt-1"><\/div>';
+    h.innerHTML = '\n      <div class="d-flex flex-wrap align-items-center gap-3 small mb-2">\n        <div class="form-check form-switch mb-0"><input class="form-check-input nk-show" type="checkbox"><label class="form-check-label">' + _t('Mostrar planta') + '<\/label><\/div>\n        <span data-dims-control class="nk-dims-wrap"><\/span>\n        <div class="form-check form-switch mb-0 nk-rows-wrap"><input class="form-check-input nk-rows" type="checkbox"><label class="form-check-label" title="' + _t('Calcula as fileiras e corredores com o mesmo motor da otimização (sem salvar)') + '">' + _t('Mostrar fileiras') + '<\/label><\/div>\n        ' +
+      '<div class="dropdown nk-layers-wrap"><button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" title="' +
+      _t('Camadas: exibe ou oculta cada tipo de objeto da planta. Só muda a exibição neste navegador; nada é apagado.') + '"><i class="bi bi-layers"><\/i> ' + _t('Camadas') + '<\/button><div class="dropdown-menu p-2 small">' +
+      PL_KEYS.map(k => `<div class="form-check mb-1"><input class="form-check-input nk-lay" type="checkbox" data-layer="${k}" id="nkl-${hi}-${k}"><label class="form-check-label" for="nkl-${hi}-${k}">${PL_LBL[k]}<\/label><\/div>`).join('') +
+      '<\/div><\/div>\n        ' + (edit ? '<div class="btn-group btn-group-sm nk-tools" role="group">\n          <input type="radio" class="btn-check" name="nk-tool" value="select" id="nkt-sel" checked><label class="btn btn-outline-secondary" for="nkt-sel"><i class="bi bi-cursor"><\/i> ' + _t('Selecionar/mover') + '<\/label>\n          <input type="radio" class="btn-check" name="nk-tool" value="zone" id="nkt-zone"><label class="btn btn-outline-primary" for="nkt-zone"><i class="bi bi-bounding-box"><\/i> ' + _t('Desenhar zona') + '<\/label>\n          <input type="radio" class="btn-check" name="nk-tool" value="obstacle" id="nkt-obs"><label class="btn btn-outline-dark" for="nkt-obs"><i class="bi bi-square-fill"><\/i> ' + _t('Desenhar obstáculo') + '<\/label>\n          <input type="radio" class="btn-check" name="nk-tool" value="sector" id="nkt-sec"><label class="btn btn-outline-success" for="nkt-sec" title="' + _t('Setor em posição fixa (para o sistema escolher o lugar, informe só a área na tabela de setores)') + '"><i class="bi bi-door-open"><\/i> ' + _t('Desenhar setor') + '<\/label>\n        <\/div><span class="text-muted nk-help">' + _t('Arraste para desenhar · arraste a forma para mover · canto para redimensionar · Delete apaga a selecionada · medidas de 10 em 10 cm') + '<\/span>' : '') + '\n      <\/div>\n      <div class="nk-plan-body"><\/div>\n      <div class="nk-plan-note small text-muted mt-1"><\/div>';
     const show = h.querySelector('.nk-show'), rows = h.querySelector('.nk-rows'), body = h.querySelector('.nk-plan-body');
     const apply = () => {
       const on = ls.get('nk-plan-show') !== '0';
       show.checked = on; rows.checked = ls.get('nk-plan-rows') === '1';
       body.style.display = on ? '' : 'none';
       h.querySelector('.nk-rows-wrap').style.display = on ? '' : 'none';
+      h.querySelector('.nk-layers-wrap').style.display = on ? '' : 'none';
+      h.querySelectorAll('.nk-lay').forEach(c => { c.checked = plOn(c.dataset.layer); });
       h.querySelector('.nk-dims-wrap').style.setProperty('display', on ? '' : 'none', 'important');
       h.querySelectorAll('.nk-tools, .nk-help').forEach(e => { e.style.display = on ? '' : 'none'; });
       h.querySelector('.nk-plan-note').style.display = on ? '' : 'none';
     };
     show.addEventListener('change', () => { ls.set('nk-plan-show', show.checked ? '1' : '0'); hosts.forEach(x => x._apply()); renderAll(); });
     rows.addEventListener('change', () => { ls.set('nk-plan-rows', rows.checked ? '1' : '0'); serverKey = ''; hosts.forEach(x => x._apply()); refreshServer(); });
-    h.querySelectorAll('[name=nk-tool]').forEach(r => r.addEventListener('change', renderAll));
+    h.querySelectorAll('.nk-lay').forEach(c => {  // não dispara o recálculo do formulário
+      c.addEventListener('input', e => e.stopPropagation());
+      c.addEventListener('change', e => { e.stopPropagation(); setLayer(c.dataset.layer, c.checked); });
+    });
+    h.querySelectorAll('[name=nk-tool]').forEach(r => r.addEventListener('change', () => {
+      const k = TOOL_LAYER[r.value];  // desenhar numa camada oculta: ela volta a aparecer
+      if (r.checked && k && !plOn(k)) setLayer(k, true); else renderAll();
+    }));
     h._apply = apply;
     apply();
   });

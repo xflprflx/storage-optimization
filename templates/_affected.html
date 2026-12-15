@@ -1,0 +1,10 @@
+{# Módulos que usam o modelo/tipo: mudam na planta e no 3D ao salvar (structure_service.affected_bays) #}
+{% if affected %}{% set total = affected|sum(attribute='bays', start=[])|length %}
+<div class="alert alert-info small py-2" id="affectedBays">
+  <i class="bi bi-box-seam"></i> {{ _("Ao salvar, {n} módulo(s) que usam este cadastro mudam na planta e no 3D:", n=total) }}
+  {% for g in affected %}
+  <div class="mt-1"><b>{{ g.branch }}{% if g.warehouse %} · {{ g.warehouse }}{% endif %}</b>:
+    <span class="mono">{{ g.bays[:40]|join(', ') }}</span>{% if g.bays|length > 40 %} {{ _("e mais {n}", n=g.bays|length - 40) }}{% endif %}</div>
+  {% endfor %}
+</div>
+{% endif %}

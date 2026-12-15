@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import field_error, invalid, form_alert %}
+{% from "_macros.html" import dup_button, field_error, invalid, form_alert %}
 {% block title %}{{ _("Editar motivo") if item else _("Novo motivo de estante travada") }}{% endblock %}
 {% block content %}
 <div class="page-header">
   <h1><i class="bi bi-lock"></i> {{ _('Editar motivo') if item else _('Novo motivo de estante travada') }}</h1>
-  <a href="/lock-reasons" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar") }}</a>
+  <div class="d-flex gap-2">{% if item %}{{ dup_button('/lock-reasons/new?copy=' ~ item.id, _("Duplicar")) }}{% endif %}
+  <a href="/lock-reasons" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar") }}</a></div>
 </div>
 <div class="card" style="max-width: 720px"><div class="card-body">
   {{ form_alert(errors) }}

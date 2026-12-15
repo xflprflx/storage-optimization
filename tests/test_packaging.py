@@ -238,8 +238,10 @@ def test_migration_of_product_cases(db):
     modelo criado pelas medidas da caixa, habilitada em todas as filiais."""
     from sqlalchemy import text
 
+    from sqlalchemy import inspect
+
     from database import _migrate_product_cases, engine
-    from models import Branch, Product, ProductPackaging
+    from models import Branch, PackagingModel, Product, ProductPackaging
 
     pr = Product(sku="PKM-1", name="M", height=Decimal(10), width=Decimal(10), length=Decimal(10))
     db.add(pr)
@@ -247,7 +249,7 @@ def test_migration_of_product_cases(db):
         db.add(Branch(code="PKM", name="M"))
     db.commit()
     with engine.begin() as conn:
-        cols = {r[1] for r in conn.execute(text("PRAGMA table_info(products)"))}
+        cols = {c["name"] for c in inspect(conn).get_columns("products")}
         if "case_qty" not in cols:
             conn.execute(text("ALTER TABLE products ADD COLUMN case_qty INTEGER"))
             for c in ("case_model_id", "case_height", "case_width", "case_length", "case_weight", "pallet_type_id",
@@ -259,7 +261,9 @@ def test_migration_of_product_cases(db):
         _migrate_product_cases(conn)
     db.expire_all()
     k = db.query(ProductPackaging).filter_by(product_id=pr.id).one()
-    assert (k.inner_qty, k.model.code, float(k.model.height)) == (6, "EMB-21X31X41", 21.0)
+    m = k.model  # modelo pelas medidas da caixa: o já cadastrado com essas medidas ou um novo "EMB-21X31X41"
+    assert (k.inner_qty, float(m.height), float(m.width), float(m.length)) == (6, 21.0, 31.0, 41.0)
+    assert m.code == "EMB-21X31X41" or db.query(PackagingModel).filter_by(code="EMB-21X31X41").count() == 0
     assert db.query(Branch).count() == len(k.branches)
 
 
@@ -603,3 +607,64 @@ def test_sheet_packaging_inner_from_model_not_in_sku_list(db):
     db.delete(outer)
     db.delete(inner)
     db.commit()
+
+
+def test_inner_dimensions_decide_how_many_fit(client, db):
+    """Medidas internas (opcionais) do modelo: o cálculo de quantas peças ou caixas cabem usa o espaço interno; sem
+    elas, as externas. A arrumação nas bins continua pelas externas."""
+    from models import PackagingModel, Product, ProductPackaging
+    from services.packaging import dims_of, fill, space_of
+
+    db.add(PackagingModel(code="PKI-CUBO", name="cubo", height=Decimal(10), width=Decimal(10), length=Decimal(10)))
+    db.commit()
+    cubo = db.query(PackagingModel).filter_by(code="PKI-CUBO").one().id
+    base = {"code": "PKI-CX", "name": "Caixa", "height": "20", "width": "30", "length": "40", "cont_idx": "a",
+            "cont_model_a": str(cubo)}
+    # sem as internas: 2 × 3 × 4 = 24 cubos; com 18 × 28 × 38: 1 × 2 × 3 = 6
+    calc = client.post("/packaging-models/calc", data=base).json()
+    assert calc["rows"] == {"a": 24}
+    calc = client.post("/packaging-models/calc", data={**base, "in_height": "18", "in_width": "28",
+                                                       "in_length": "38"}).json()
+    assert calc["rows"] == {"a": 6}
+    # só uma interna, ou interna maior que a externa: recusado
+    assert client.post("/packaging-models/new", data={**base, "in_height": "18"}).status_code == 422
+    assert client.post("/packaging-models/new", data={**base, "in_height": "18", "in_width": "28",
+                                                      "in_length": "45"}).status_code == 422
+    r = client.post("/packaging-models/new", data={**base, "in_height": "18", "in_width": "28", "in_length": "38"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    m = db.query(PackagingModel).filter_by(code="PKI-CX").one()
+    assert (float(m.in_height), float(m.in_width), float(m.in_length)) == (18.0, 28.0, 38.0)
+    assert [c.qty for c in m.contents] == [6]
+    assert 'name="in_length"' in client.get(f"/packaging-models/{m.id}/edit").text
+    # embalagem do produto: a quantidade calculada usa o espaço interno; as medidas para as bins, as externas
+    pr = Product(sku="PKI-SKU", name="peça", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    k = ProductPackaging(product=pr, name="PKI-CX", model=m, inner_qty=None)
+    fill(k, pr)
+    assert k.inner_qty == 6
+    assert dims_of(k) == (20.0, 30.0, 40.0) and space_of(k) == (18.0, 28.0, 38.0)
+    db.rollback()
+
+
+def test_saving_the_project_keeps_the_sku_packagings(client, db, tmp_path):
+    """"Salvar e otimizar" refaz a configuração pelo formulário: as embalagens dos SKUs da planilha (que não vêm no
+    formulário) continuam no projeto, para o plano e para a filial criada por ele."""
+    from models import SiteProject
+    from services.site_examples import BY_SLUG, write_workbook
+    from services.site_import import import_file
+    from services.site_service import merged
+
+    cfg, _m, _e = import_file(db, write_workbook(BY_SLUG["unitizacao"], tmp_path / "u.xlsx"), merged(None))
+    sp = SiteProject(name="PKS-salvar", config=cfg)
+    db.add(sp)
+    db.commit()
+    packs = dict(cfg["sku_packs"])
+    assert packs
+    r = client.post(f"/optimization/site/{sp.id}", data={"name": "PKS-salvar", "d_source": "upload", "action": "save"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    assert db.get(SiteProject, sp.id).config["sku_packs"] == packs
+    client.post(f"/optimization/site/{sp.id}/clear-items")
+    db.expire_all()
+    assert db.get(SiteProject, sp.id).config["sku_packs"] == {}  # sem os SKUs do arquivo, sem as embalagens deles

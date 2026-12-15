@@ -76,7 +76,9 @@ def test_growth_suggestion(client, db, project):
     g = suggest_growth(db, cfg)
     assert not g.get("error") and g["shortage"] == 0 and g["max_factor"] >= g["factor"]
     cfg["demand"]["factor"] = f"{g['max_factor']:.4f}"
-    cfg["params"]["time_limit"] = "6"
+    # conferência com folga de tempo: o solver para no limite de tempo, e num computador lento (o runner do GitHub)
+    # 6 s chegaram a não bastar para achar o plano que cabe (falta de 424 un. num run; aqui passa sempre)
+    cfg["params"]["time_limit"] = "30"
     plan, errs = run_project(db, cfg)
     assert not errs and plan.shortage == 0  # no limite sugerido ainda cabe
 

@@ -34,6 +34,7 @@ ENV/
 # Variáveis de ambiente / segredos locais
 .env
 .env.*
+!.env.example
 
 # Testes e ferramentas
 .pytest_cache/
@@ -59,3 +60,4 @@ desktop.ini
 
 # Planilhas abertas no Excel (arquivos de bloqueio)
 ~$*
+nginx-sites/

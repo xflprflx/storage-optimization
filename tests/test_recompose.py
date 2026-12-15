@@ -75,7 +75,8 @@ def depot(client):
                     StructureKindPiece(piece_id=prat.id, qty=Decimal(1), per="level")]
         db.add(k)
         db.flush()
-        st = StructureType(code="RC-EST", name="Estante RC", kind=k.name, kind_id=k.id, width=Decimal(100),
+        # frente exclusiva (97): as estruturas de outros testes não entram como troca nas propostas daqui
+        st = StructureType(code="RC-EST", name="Estante RC", kind=k.name, kind_id=k.id, width=Decimal(97),
                            depth=Decimal(60), height=Decimal(200), levels=4, level_height=Decimal(45))
         bt = BinType(code="RC-BX", name="Caixa RC", height=Decimal(20), width=Decimal(30), length=Decimal(40))
         db.add_all([st, bt])
@@ -127,7 +128,7 @@ def test_recompose_swaps_structure_when_pieces_allow(client, db, depot):
     k.pieces = [StructureKindPiece(piece_id=col.id, qty=Decimal(2), per="module")]
     db.add(k)
     db.flush()
-    alt = StructureType(code="RC-GAV", name="Gaveteiro RC", kind=k.name, kind_id=k.id, width=Decimal(100),
+    alt = StructureType(code="RC-GAV", name="Gaveteiro RC", kind=k.name, kind_id=k.id, width=Decimal(97),
                         depth=Decimal(60), height=Decimal(200), levels=2, level_height=Decimal(30))
     db.add(alt)
     db.commit()
@@ -215,7 +216,7 @@ def test_recompose_never_swaps_across_storage_conditions(client, db, depot):
     k.pieces = [StructureKindPiece(piece_id=col.id, qty=Decimal(2), per="module")]
     db.add(k)
     db.flush()
-    alt = StructureType(code="RC-CAM", name="Câmara RC", kind=k.name, kind_id=k.id, width=Decimal(100),
+    alt = StructureType(code="RC-CAM", name="Câmara RC", kind=k.name, kind_id=k.id, width=Decimal(97),
                         depth=Decimal(60), height=Decimal(200), levels=2, level_height=Decimal(30))
     db.add(alt)
     db.commit()
@@ -247,7 +248,8 @@ def test_work_plan_recompose_fills_gained_levels(client, db, depot):
                                 max_level=Decimal(300))])
     db.commit()
     try:
-        res = propose(db, b, None, pieces="unlimited")
+        # só reespaçar: outras estruturas de outros testes (ex.: a da base comum, sem espessura) poderiam virar troca
+        res = propose(db, b, None, pieces="unlimited", allow_swap=False)
         ch = [c for c in res["changes"] if c["bay"] == "03"]
         n0 = db.query(ShelfLevel).filter_by(branch_id=b).count()
         fill = fill_after_recompose(db, b, None, ch)

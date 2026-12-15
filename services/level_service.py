@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from models import BinType, LevelCapacity, LocationBin, ShelfLevel, StorageLocation
 from services.addressing import normalize_code
 from services.i18n import N_, _, seps
+from services.addressing import join_parts
 
 EPS = 1e-9
 LevelKey = tuple  # (branch_id, warehouse_id|None, aisle, bay, level)
@@ -72,6 +73,69 @@ def ensure_level(db: Session, key: LevelKey) -> ShelfLevel:
         db.add(lvl)
         db.flush()
     return lvl
+
+
+def _mk():
+    """Chave de comparação de um código, igual à de `_eq`: com "07 = 7" (Configurações), o código canônico; sem, o
+    próprio código."""
+    from services.app_settings import canon, get
+
+    return canon if get("addr_zero_eq") else (lambda v: v)
+
+
+def _aisle_in(col, aisles) -> object:
+    """Filtro SQL "corredor é um destes" (pré-filtro das consultas em lote; a estante é conferida no Python)."""
+    from sqlalchemy import func
+
+    from services.app_settings import canon, get
+
+    if get("addr_zero_eq"):
+        return func.nk_canon(col).in_(sorted({canon(a) for a in aisles}))
+    return col.in_(sorted(set(aisles)))
+
+
+def _by_scope(keys) -> dict[tuple, list]:
+    out: dict[tuple, list] = {}
+    for k in keys:
+        out.setdefault((k[0], k[1]), []).append(k)
+    return out
+
+
+def get_levels(db: Session, keys: Iterable[LevelKey]) -> dict[LevelKey, ShelfLevel]:
+    """get_level de vários níveis numa consulta por filial/armazém (a mesma regra de códigos equivalentes)."""
+    mk = _mk()
+    out: dict[LevelKey, ShelfLevel] = {}
+    for (b, w), ks in _by_scope(set(keys)).items():
+        want: dict[tuple, list] = {}
+        for k in ks:
+            want.setdefault((mk(k[2]), mk(k[3]), mk(k[4])), []).append(k)
+        for sl in db.scalars(_scope(select(ShelfLevel), ShelfLevel, b, w)
+                             .where(_aisle_in(ShelfLevel.aisle, {k[2] for k in ks})).order_by(ShelfLevel.id)):
+            for k in want.get((mk(sl.aisle), mk(sl.bay), mk(sl.level)), ()):
+                out.setdefault(k, sl)
+    return out
+
+
+def ensure_levels(db: Session, keys: Iterable[LevelKey]) -> tuple[dict[LevelKey, ShelfLevel], set[LevelKey]]:
+    """ensure_level de vários níveis: ({chave: nível}, chaves cujo nível foi criado agora)."""
+    mk = _mk()
+    keys = list(dict.fromkeys(keys))
+    out = get_levels(db, keys)
+    made: dict[tuple, ShelfLevel] = {}
+    created: set[LevelKey] = set()
+    for k in keys:
+        if k in out:
+            continue
+        ck = (k[0], k[1], mk(k[2]), mk(k[3]), mk(k[4]))
+        if ck not in made:  # o equivalente já criado nesta chamada vale (como o ensure_level um a um)
+            b, w, a, bay, lv = k
+            made[ck] = ShelfLevel(branch_id=b, warehouse_id=w, aisle=a, bay=bay, level=lv, notes="")
+            db.add(made[ck])
+        created.add(k)
+        out[k] = made[ck]
+    if made:
+        db.flush()
+    return out, created
 
 
 def bay_levels(db: Session, branch_id: int, warehouse_id: Optional[int], aisle: str, bay: str) -> list[dict]:
@@ -145,29 +209,37 @@ class LevelUsage:
 
 
 def usage_for(db: Session, keys: Iterable[LevelKey]) -> dict[LevelKey, LevelUsage]:
-    """Calcula capacidade e uso de um conjunto de níveis (consultas agrupadas por estante)."""
+    """Calcula capacidade e uso de um conjunto de níveis. Em lote: uma consulta de níveis, uma de capacidades e uma de
+    bins por filial/armazém (pré-filtradas pelos corredores), em vez de três por estante."""
     keys = set(keys)
     res: dict[LevelKey, LevelUsage] = {k: LevelUsage(k) for k in keys}
-    bays: dict[tuple, set[str]] = {}
-    for b, w, a, bay, lv in keys:
-        bays.setdefault((b, w, a, bay), set()).add(lv)
-
+    mk = _mk()
     by_ck = {_ck(k): k for k in keys}  # códigos equivalentes ("07" = "7", conforme a configuração)
-    for (b, w, a, bay), lvls in bays.items():
-        # níveis cadastrados + capacidades
+    for (b, w), ks in _by_scope(keys).items():
+        bays: dict[tuple, list[tuple]] = {}  # estante (comparação) -> as estantes pedidas (como vieram nas chaves)
+        for k in ks:
+            lst = bays.setdefault((mk(k[2]), mk(k[3])), [])
+            if (k[2], k[3]) not in lst:
+                lst.append((k[2], k[3]))
+        aisles = {k[2] for k in ks}
+        # níveis cadastrados das estantes pedidas
         id_to_key: dict[int, LevelKey] = {}
-        for sl in db.scalars(_scope(select(ShelfLevel), ShelfLevel, b, w).where(
-                _eq(ShelfLevel.aisle, a), _eq(ShelfLevel.bay, bay))):
-            k = by_ck.get(_ck((b, w, a, bay, sl.level)), (b, w, a, bay, sl.level))
-            id_to_key[sl.id] = k
-            if k in res:
-                res[k].shelf_level_id = sl.id
-                res[k].height = float(sl.height_cm) if sl.height_cm is not None else None
+        sl_bay: dict[int, tuple] = {}  # nível -> estante (comparação)
+        for sl in db.scalars(_scope(select(ShelfLevel), ShelfLevel, b, w)
+                             .where(_aisle_in(ShelfLevel.aisle, aisles)).order_by(ShelfLevel.id)):
+            sl_bay[sl.id] = (mk(sl.aisle), mk(sl.bay))
+            for a, bay in bays.get(sl_bay[sl.id], ()):
+                k = by_ck.get(_ck((b, w, a, bay, sl.level)), (b, w, a, bay, sl.level))
+                id_to_key[sl.id] = k
+                if k in res:
+                    res[k].shelf_level_id = sl.id
+                    res[k].height = float(sl.height_cm) if sl.height_cm is not None else None
         if id_to_key:
             for lid, tid, mx, calc, manual in db.execute(
                     select(LevelCapacity.shelf_level_id, LevelCapacity.bin_type_id, LevelCapacity.max_bins,
                            LevelCapacity.calc_bins, LevelCapacity.manual_bins)
-                    .where(LevelCapacity.shelf_level_id.in_(list(id_to_key)))):
+                    .where(LevelCapacity.shelf_level_id.in_(list(id_to_key)))
+                    .order_by(LevelCapacity.id)):
                 k = id_to_key[lid]
                 if k in res:
                     res[k].capacity[tid] = mx
@@ -175,30 +247,32 @@ def usage_for(db: Session, keys: Iterable[LevelKey]) -> dict[LevelKey, LevelUsag
                         res[k].calc[tid] = calc
                     if manual:
                         res[k].manual[tid] = manual
-        # bins dos endereços desta estante (próprias e enviadas a outros níveis) + bins recebidas
+        # bins dos endereços das estantes (próprias e enviadas a outros níveis) + bins recebidas
         rows = db.execute(
-            _scope(select(StorageLocation.level, LocationBin.bin_type_id, LocationBin.quantity, LocationBin.shelf_level_id,
-                          StorageLocation.is_generic)
+            _scope(select(StorageLocation.aisle, StorageLocation.bay, StorageLocation.level, LocationBin.bin_type_id,
+                          LocationBin.quantity, LocationBin.shelf_level_id, StorageLocation.is_generic)
                    .join(LocationBin, LocationBin.location_id == StorageLocation.id), StorageLocation, b, w)
-            .where(_eq(StorageLocation.aisle, a), _eq(StorageLocation.bay, bay))
+            .where(_aisle_in(StorageLocation.aisle, aisles)).order_by(LocationBin.id)
         ).all()
-        for own_level, tid, qty, sl_id, generic in rows:
-            if sl_id is None:
-                if not own_level or generic:
-                    continue  # endereço acima do nível (ex.: só estante): não ocupa nível
-                k = by_ck.get(_ck((b, w, a, bay, own_level)), (b, w, a, bay, own_level))
-                if k in res:
-                    res[k].used[tid] = res[k].used.get(tid, 0) + qty
-            else:
-                k = id_to_key.get(sl_id)
-                if k in res:
-                    res[k].used[tid] = res[k].used.get(tid, 0) + qty
-                    if own_level != k[4]:
-                        res[k].borrowed[tid] = res[k].borrowed.get(tid, 0) + qty
-                if own_level and own_level != (k[4] if k else None):
-                    ok = (b, w, a, bay, own_level)
-                    if ok in res:
-                        res[ok].lent += qty
+        for la, lbay, own_level, tid, qty, sl_id, generic in rows:
+            lb = (mk(la), mk(lbay))
+            for a, bay in bays.get(lb, ()):
+                if sl_id is None:
+                    if not own_level or generic:
+                        continue  # endereço acima do nível (ex.: só estante): não ocupa nível
+                    k = by_ck.get(_ck((b, w, a, bay, own_level)), (b, w, a, bay, own_level))
+                    if k in res:
+                        res[k].used[tid] = res[k].used.get(tid, 0) + qty
+                else:
+                    k = id_to_key.get(sl_id) if sl_bay.get(sl_id) == lb else None  # só níveis desta estante
+                    if k in res:
+                        res[k].used[tid] = res[k].used.get(tid, 0) + qty
+                        if own_level != k[4]:
+                            res[k].borrowed[tid] = res[k].borrowed.get(tid, 0) + qty
+                    if own_level and own_level != (k[4] if k else None):
+                        ok = (b, w, a, bay, own_level)
+                        if ok in res:
+                            res[ok].lent += qty
     # Compartimentos (frações): sem capacidade própria, valem a da bin pai × compartimentos por pai
     fracs = [(bt.id, bt.parent_id, bt.per_parent) for bt in db.scalars(select(BinType).where(BinType.parent_id.is_not(None)))
              if bt.is_fraction]
@@ -288,7 +362,7 @@ def fit_structure(db: Session, keys: Optional[Iterable[LevelKey]] = None) -> lis
         sl = get_level(db, k)
         if sl is None or sl.height_cm is None or float(sl.height_cm) >= h - 1e-9:
             continue  # sem vão cadastrado: o nível já usa a altura das bins
-        changes.append(("-".join(k[2:]), float(sl.height_cm), h))
+        changes.append((join_parts(k[2:]), float(sl.height_cm), h))
         sl.height_cm = Decimal(str(h))
         bays.add(k[:4])
     if changes:
@@ -310,7 +384,7 @@ def structure_message(changes: list[tuple[str, float, float]]) -> str:
 def capacity_warnings(db: Session, keys: Iterable[LevelKey], type_codes: dict[int, str]) -> list[str]:
     msgs = []
     for k, u in sorted(usage_for(db, keys).items()):
-        code = "-".join(k[2:])
+        code = join_parts(k[2:])
         if u.over:
             parts = " + ".join(f"{n}× {type_codes.get(t, t)}" for t, n in u.used.items() if n)
             caps = " ou ".join(f"{m}× {type_codes.get(t, t)}" for t, m in u.capacity.items())
@@ -569,7 +643,7 @@ def spill_overflow(db: Session, bays: Optional[Iterable[tuple]] = None) -> list[
                         db.add(LocationBin(location_id=lid, bin_type_id=t, quantity=m, shelf_level_id=sl.id))
                     else:
                         tgt.quantity += m
-                    moves.append((address, m, t, "-".join(src[2:]), "-".join(dst[2:])))
+                    moves.append((address, m, t, join_parts(src[2:]), join_parts(dst[2:])))
                 placed = dict(chunk)
                 rest = [[t, n - placed.get(t, 0)] for t, n in rest if n - placed.get(t, 0) > 0]
                 last_idx = keys.index(dst)

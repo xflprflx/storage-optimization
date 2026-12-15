@@ -234,6 +234,16 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
     if h is not None and (h.data or {}).get("skus"):
         out["history"] = _history(db, h, prods, where, stock, locs, ids)
 
+    out["climate"] = None
+    if has_layout:  # condição de armazenagem (cercas da planta) × faixa exigida pelos produtos
+        from services.climate import conformity
+
+        cf = conformity(db, branch_id, warehouse_id)
+        out["climate"] = {"active": cf["climate"].active, "bad": len(cf["bad"]), "unv": len(cf["unv"]),
+                          "no_range": len(cf["no_range"])}
+    from services.direct_store import handling_issues
+
+    out["handling"] = handling_issues(db, branch_id, warehouse_id)
     out["insights"] = _insights(out, br, warehouse_id)
     return out
 
@@ -315,6 +325,35 @@ def _insights(d: dict, br, warehouse_id) -> list[dict]:
     if LV["over_n"]:
         add("danger", "layers", _("{n} nível(is) com mais bins do que a capacidade cadastrada.", n=LV["over_n"]),
             f"/levels?{scope}", _("Capacidade dos níveis"))
+    CL = d.get("climate")
+    if CL:
+        if CL["bad"]:
+            add("danger", "thermometer-half", _("{n} item(ns) do estoque guardados fora da faixa de armazenagem exigida "
+                                                "pelo produto.", n=CL["bad"]), f"/conformity?{scope}",
+                _("Conformidade"))
+        if CL["active"] and CL["no_range"]:
+            add("warning", "bounding-box", _("{n} endereço(s) sem faixa de armazenagem: fora das cercas da planta ou em "
+                                             "cercas em conflito.", n=CL["no_range"]), f"/conformity?{scope}",
+                _("Conformidade"))
+        if CL["unv"]:
+            add("warning" if CL["active"] else "info", "question-circle",
+                _("{n} item(ns) com faixa exigida estão em endereços sem faixa definida: não dá para verificar a "
+                  "conformidade.", n=CL["unv"]) if CL["active"] else
+                _("{n} item(ns) exigem faixa de armazenagem, mas a planta não tem cercas de condição: desenhe as cercas "
+                  "para verificar.", n=CL["unv"]), f"/conformity?{scope}" if CL["active"] else f"/layout/plan?{scope}",
+                _("Conformidade") if CL["active"] else _("Planta da filial"))
+    HD = d.get("handling") or {}
+    if HD.get("bin_on_direct"):
+        v = HD["bin_on_direct"]
+        add("danger", "bookshelf", _("{n} SKU(s) que exigem bin estão soltos num nível direto na estrutura: {v}. O Pool "
+                                     "leva para bins.", n=len(v), v=", ".join(v[:6]) + ("…" if len(v) > 6 else "")),
+            f"/optimization/pool?{scope}", _("Pool de bins"))
+    if HD.get("direct_off"):
+        v = HD["direct_off"]
+        add("warning", "bookshelf", _("{n} SKU(s) \"só direto na estrutura\" estão fora dos níveis diretos: {v}. "
+                                      "Marque níveis como diretos em Capacidade dos níveis e rode o Pool.",
+                                      n=len(v), v=", ".join(v[:6]) + ("…" if len(v) > 6 else "")),
+            f"/optimization/pool?{scope}", _("Pool de bins"))
     if L["idle"]:
         add("warning", "inbox", _("{n} endereço(s) sem saldo ainda têm {b} bin(s): espaço parado que o Pool pode "
                                   "reaproveitar.", n=L["idle"], b=L["idle_bins"]), f"/optimization/pool?{scope}",

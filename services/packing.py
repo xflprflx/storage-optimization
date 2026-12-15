@@ -12,6 +12,7 @@ from __future__ import annotations
 import itertools
 import math
 from dataclasses import dataclass, field
+from html import escape as _esc  # textos de cadastro dentro do SVG (marcado |safe nos templates)
 from typing import Optional
 from services.i18n import _, seps
 
@@ -228,7 +229,7 @@ def svg_mini(arr: BinArrangement, size: int = 70) -> str:
                 if abs(c * cw_ - ox) < 1e-6 and abs(r * cl_ - oz) < 1e-6:
                     continue
                 parts.append(f'<rect x="{0.5 + c * cw_ * sc:.1f}" y="{oy + .5 + r * cl_ * sc:.1f}" width="{cw_ * sc:.1f}" '
-                             f'height="{cl_ * sc:.1f}" fill="#e3e7ea"><title>{_("outro compartimento {label} da {code}", label=pr["label"], code=pr["code"])}</title></rect>')
+                             f'height="{cl_ * sc:.1f}" fill="#e3e7ea"><title>{_("outro compartimento {label} da {code}", label=_esc(pr["label"]), code=_esc(pr["code"]))}</title></rect>')
             if c != my_col:  # de frente, as outras colunas
                 parts.append(f'<rect x="{fx + .5 + c * cw_ * sc:.1f}" y="{oy + .5:.1f}" width="{cw_ * sc:.1f}" height="{th:.1f}" fill="#e3e7ea"/>')
         for c in range(1, nx):
@@ -254,10 +255,10 @@ def svg_mini(arr: BinArrangement, size: int = 70) -> str:
             cw, ch = max(dx * sc - .6, .6), max(dz * sc - .6, .6)
             if g:
                 parts.append(f'<rect x="{0.5 + (x + ox) * sc:.1f}" y="{oy + .5 + (z + oz) * sc:.1f}" width="{cw:.1f}" height="{ch:.1f}" '
-                             f'fill="none" stroke="{it.color}" stroke-width=".7" stroke-dasharray="2 1.5"><title>{it.sku}: reserva</title></rect>')
+                             f'fill="none" stroke="{it.color}" stroke-width=".7" stroke-dasharray="2 1.5"><title>{_esc(it.sku)}: reserva</title></rect>')
                 continue
             parts.append(f'<rect x="{0.5 + (x + ox) * sc:.1f}" y="{oy + .5 + (z + oz) * sc:.1f}" width="{cw:.1f}" height="{ch:.1f}" '
-                         f'fill="{it.color}" fill-opacity="{0.35 + 0.5 * n / max(it.ny, 1):.2f}"><title>{it.sku}: camada {n}</title></rect>')
+                         f'fill="{it.color}" fill-opacity="{0.35 + 0.5 * n / max(it.ny, 1):.2f}"><title>{_esc(it.sku)}: camada {n}</title></rect>')
             if size >= 60 and min(cw, ch) >= fs * 1.1:
                 parts.append(f'<text x="{0.5 + (x + ox) * sc + cw / 2:.1f}" y="{oy + .5 + (z + oz) * sc + ch / 2:.1f}" font-size="{fs * .8:.1f}" '
                              f'text-anchor="middle" dominant-baseline="central" fill="#fff">{n}</text>')
@@ -272,7 +273,7 @@ def svg_mini(arr: BinArrangement, size: int = 70) -> str:
                 continue
             numbered.add(round(yy, 1))
             parts.append(f'<text x="{fx - 1.5:.1f}" y="{yy:.1f}" font-size="{min(fs, max(dy * sc, 3.5)):.1f}" text-anchor="end" '
-                         f'dominant-baseline="central" fill="#1f2d33"><title>{_("Camada {n}: {cnt} un. de {sku}", n=n, cnt=cnt, sku=it.sku)}'
+                         f'dominant-baseline="central" fill="#1f2d33"><title>{_("Camada {n}: {cnt} un. de {sku}", n=n, cnt=cnt, sku=_esc(it.sku))}'
                          f'{_(" + {gh} de reserva", gh=gh) if gh else ""}</title>{n}</text>')
     parts.append(rim_line)
     parts.append("</svg>")

@@ -194,11 +194,14 @@ def _validate(db: Session, form: FormData, location_id: int | None):
         errors.add("bins", bin_err)
     data["bins"] = bin_items
     if not errors:
-        conflict = check_location_conflict(
-            db, data["branch_id"], data["warehouse_id"],
-            (data["aisle"], data["bay"], data["level"], data["position"], data["compartment"]),
-            exclude_id=location_id,
-        )
+        seg = (data["aisle"], data["bay"], data["level"], data["position"], data["compartment"])
+        old = db.get(StorageLocation, location_id) if location_id else None
+        same = old is not None and old.branch_id == data["branch_id"] and old.warehouse_id == data["warehouse_id"] and \
+            tuple(getattr(old, k) or "" for k in ("aisle", "bay", "level", "position", "compartment")) == seg
+        # mesmo código: só confere a duplicidade (um genérico e os sub-endereços dele, criados juntos pela
+        # importação com a opção, continuam editáveis)
+        conflict = check_location_conflict(db, data["branch_id"], data["warehouse_id"], seg, exclude_id=location_id,
+                                           hierarchy=not same)
         if conflict:
             errors.add("__all__", conflict)
     return errors, data
@@ -407,7 +410,14 @@ def assign_bins(form: FormData = Depends(form_data), db: Session = Depends(get_d
 
 
 @router.get("/new")
-def new_location(request: Request, db: Session = Depends(get_db)):
+def new_location(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    src = db.get(StorageLocation, copy) if copy else None
+    if src is not None:  # Duplicar: escopo, código e bins (no nível do endereço novo); o saldo não vem
+        data = {k: getattr(src, k) for k in ("branch_id", "warehouse_id", "aisle", "bay", "level", "position",
+                                             "compartment", "is_generic")}
+        data["bins"] = [(lb.bin_type_id, lb.quantity, None) for lb in src.bins]
+        return render(request, "locations/form.html", location=None, data=data, errors={}, level_options=[],
+                      copy_of=src.address, **_lookups(db))
     return render(request, "locations/form.html", location=None, data={"bins": []}, errors={}, level_options=[],
                   **_lookups(db))
 
@@ -531,6 +541,10 @@ def batch_run(request: Request, form: FormData = Depends(form_data), db: Session
             req = BatchRequest(data["branch_id"], data["warehouse_id"], rules, data["replace_unoccupied"], exceptions,
                                bin_items)
             result = run_batch(db, req, execute=(action == "execute"))
+            # níveis numéricos (1, 2, 3…): as estantes ficam com todos os níveis do modelo; os que o lote não
+            # endereçou viram níveis reservados (sem endereço), para ajustar depois no mapa
+            lv_vals = result.values_per_level.get("level") or []
+            all_levels = bool(lv_vals) and all(str(v).isdigit() for v in lv_vals)
             if action == "execute" and data["structure_type_id"] and result.new_paths:
                 # estantes geradas recebem a estrutura: vão dos níveis e capacidade de cada tipo de bin
                 from models import StructureType
@@ -540,8 +554,11 @@ def batch_run(request: Request, form: FormData = Depends(form_data), db: Session
                 bays = sorted({(data["branch_id"], data["warehouse_id"], seg[0], seg[1])
                                for seg, _x in result.new_paths if len(seg) >= 2})
                 if st is not None and bays:
-                    apply_structure(db, bays, st, create_levels=False)
+                    stats = apply_structure(db, bays, st, create_levels=all_levels)
                     result.structure_note = _("Modelo {code} aplicado a {len} estante(s).", code=st.code, len=len(bays))
+                    if stats.get("levels_created"):
+                        result.structure_note += " " + _("{n} nível(is) do modelo sem endereço ficaram reservados, "
+                                                         "para ajustar no mapa do estoque.", n=stats["levels_created"])
                 db.commit()
             if action == "execute" and bin_items:
                 spill_overflow(db, None)
@@ -556,10 +573,12 @@ def batch_run(request: Request, form: FormData = Depends(form_data), db: Session
     if result is not None and not result.executed and (result.new_paths or result.conflict_addresses):
         from urllib.parse import urlencode
 
+        from models import StructureType
         from services.layout_service import store_preview
 
+        pv_st = db.get(StructureType, data["structure_type_id"]) if data["structure_type_id"] and all_levels else None
         token = store_preview(data["branch_id"], data["warehouse_id"], result.new_paths, result.removed_ids,
-                              result.conflict_addresses, bin_items)
+                              result.conflict_addresses, bin_items, levels=pv_st.levels if pv_st is not None else 0)
         q = {"branch_id": data["branch_id"], "warehouse_id": data["warehouse_id"] or "none", "preview": token, "embed": 1}
         # abre no corredor do lote (o primeiro, se forem vários; o filtro do mapa troca de corredor)
         aisles = result.values_per_level.get("aisle") or sorted({seg[0] for seg, _x in result.new_paths})

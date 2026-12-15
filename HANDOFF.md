@@ -1,133 +1,177 @@
 # HANDOFF — Slotta (otimização de armazenagem)
 
 ## 1. Objetivo
-Slotta é uma aplicação web em pt-BR, com mais 5 idiomas, para quem planeja depósitos/filiais. Ela modela o estoque físico: filiais, armazéns, endereços, estantes/níveis, tipos de bin, produtos e saldos. Também otimiza a armazenagem, com bins por endereço, Pool, slotting/posição pela saída, rearranjo de estantes e recomposição das estruturas, e gera planos de movimentação/obra.
+Slotta é uma app web SSR em pt-BR, com mais 5 idiomas, para quem planeja depósitos e filiais. Ela modela o estoque físico: filiais, armazéns, endereços, estantes/níveis, tipos de bin e de estrutura, produtos e saldos. Também otimiza a armazenagem com estas ferramentas:
+- bins por endereço;
+- Pool de bins;
+- slotting;
+- rearranjo e recomposição de estruturas;
+- planta, mapa e 3D;
+- planos de obra e movimentação.
 
-O usuário final opera tudo pela UI SSR. O resultado esperado são telas completas, regras consistentes com o cadastro e desfazer onde houver edição. O README.md é o manual completo, por seção (ex.: "6.0.2.1 Editar no mapa do estoque"); consulte-o antes de mudar comportamento.
+É multiempresa. O resultado esperado são telas completas, regras coerentes com o cadastro e nada que se perca ao salvar. O README.md é o manual por seção; consulte-o antes de mudar comportamento. Não há CLAUDE.md.
 
 ## 2. Stack e arquitetura
-- Python ≥3.11 (aqui 3.13), FastAPI + Jinja2 (SSR), SQLAlchemy 2, SQLite (`slotta.db` na raiz, ignorado no git), OR-Tools, openpyxl, reportlab.
-- Front: Bootstrap + JS inline nos templates. CDN só cdn.jsdelivr.net. Sem build.
-- `main.py`: app, middlewares, inclui os `routers/*`. `database.py`: engine, `init_db()` = `create_all` + migrações manuais com `ALTER TABLE ADD COLUMN`.
-  - Tabela nova: basta o modelo, que entra via `create_all`.
-  - Coluna nova em tabela existente: adicione o ALTER em database.py, perto da linha 138.
-- Regras de negócio em `services/*`; routers finos. Respostas HTML via `render()` / `redirect(url, msg, level)` (routers/common.py).
-- i18n: `_()`/`_h()` no Jinja, `_t()` no JS (static/i18n.js), `N_`/`_` em Python (services/i18n.py). Chaves são o texto pt-BR; traduções em `locales/{en,es,fr,de,zh-CN}.json`.
-- Ajuda de campo: `services/field_help.py`, regras `R(path_regex, key, título, desc, "desenho:destaque")`.
-  - `key` = name do campo ou `#id`; vale a primeira regra que casa.
-  - Desenhos em `static/field_help.js` (ex.: `rack:top`, `rack:gap`, `rack:levels`, `addr:all`, `stock:qty`).
-  - `tests/test_field_help.py` exige regra para todo campo e que o desenho exista.
-- Env vars: `SLOTTA_DB_URL` (ou legado `NEOKIOSKI_DB_URL`), `SLOTTA_ADMIN_PASSWORD`, `SLOTTA_CJK_FONT`, `NK_OR_DEBUG`, `NK_OR_LOG`, `NK_PYTHON`/`NK_PORT` (start.sh).
+- **Base:** Python ≥3.11 (container: 3.13), FastAPI + Jinja2, SQLAlchemy 2, OR-Tools (CP-SAT), openpyxl, reportlab.
+- **Banco:** SQLite por padrão (`slotta.db`). Postgres 16 opcional com `SLOTTA_DB_URL=postgresql://…`.
+- **Front:** Bootstrap e JS inline nos templates, Three.js 0.160 via cdn.jsdelivr (importmap em `templates/site/view3d.html`), sem build.
+- **Camadas:**
+  - `main.py` monta os middlewares (auth, `SameOriginMiddleware` CSRF) e os `routers/*`.
+  - Os routers são finos; as regras ficam em `services/*`.
+  - `routers/common.py` tem `render()` e `redirect(url, msg, level)`.
+- **Migrações:** `database.py:init_db()` = `create_all` + `ALTER TABLE ADD COLUMN` manuais. Tabela nova entra só pelo modelo. Coluna nova em tabela existente precisa do ALTER nos blocos de database.py; exemplos: `products.handling` e `shelf_levels.direct`.
+- **Multiempresa:** `services/tenancy.py` acrescenta `company_id` em todo SELECT/UPDATE/DELETE do ORM. `text()` não é filtrado. Fora de requisição use `tenancy.use(id)`/`set_company`. Os testes rodam como a empresa 1.
+- **i18n:** `_()`/`_h()` no Jinja, `_t()` no JS e `N_`/`_` no Python. A chave é o texto pt-BR, e as traduções ficam em `locales/{en,es,fr,de,zh-CN}.json`.
+- **Ajuda de campo:** `services/field_help.py` `R(path_regex, key, título, desc, desenho)`. `tests/test_field_help.py` exige regra para todo input visível.
+- **Variáveis de ambiente:**
+  - `SLOTTA_DB_URL`, `SLOTTA_TEST_DB_URL` (banco externo dos testes, que é apagado), `SLOTTA_ADMIN_PASSWORD`, `SLOTTA_DOMAIN`, `SLOTTA_CJK_FONT`, `NK_OR_DEBUG`, `NK_OR_LOG`.
+  - Secrets do Actions: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY`.
 
-## 3. Mapa do código (o que mais mexemos)
+## 3. Mapa do código (o mais relevante)
 - `models/entities.py`: todos os modelos.
-  - Chave: StorageLocation, LocationBin (único `uq_location_bin_type_level` = location+bin_type+shelf_level), BinContent, StockItem, StockPolicy, ShelfLevel, LevelCapacity (calc_bins/manual_bins/max_bins).
-  - Estrutura e estantes: StructureType (`vaos()`), BayStructure (estante→modelo, first_level_cm, cap_params), BayLock, LockReason.
-  - Outros: UnaddressedStock (novo), RecompositionLog.
-- `services/map_edit.py`: edição visual do mapa, com desfazer em memória por usuário (`_UNDO`, `UNDO_MAX=20`).
-  - Foto e restauração: `snapshot`/`restore` cobrem endereços, bins, conteúdo, saldo, política padrão, níveis, capacidades, BayStructure, BayLock, `pending_ids` e `new_types`.
-  - Endereço e bins: `adjust_bins`, `move_bins`, `delete_location(keep_items)`, `rename_location(confirm_stock)`.
-  - Nível e lote: `update_level`, `delete_level`, `batch`.
-  - Estante: `parse_bays`, `bay_info`, `bay_structure(confirm_spill)`, `bay_locks`, `add_level`, `save_as_structure`, `_bay_vaos`, `_differs`.
-  - Pós-ação: `_finish()` aplica spill_overflow + fit_structure + capacity_warnings.
-- `routers/map_edit.py`: rotas JSON `/layout/edit/*`.
-  - Endereço/bins/nível/lote: bins, move, location/delete, location/rename, level, level/delete, batch.
-  - Estante: bay (GET), bay/structure, bay/locks, bay/level, bay/save-model.
-  - Desfazer: undo (GET/POST).
-  - `_out()` mapeia level: danger→400, confirm→409 (`confirm:true`), resto 200.
-- `templates/layout/index.html`: mapa SVG + edição.
-  - `api(path, body, confirmKey)` faz o fluxo 409→`confirm()`→reenvia com a chave.
-  - Painéis: `openLeaf`, `openLevel`, `openMulti`, `openBay`, `bayForms`, `openMove`.
-  - Toasts `toast(msg, level)`; arrastar/laço nos handlers mousedown/mouseup.
-- `routers/stock.py` + `templates/stock/pending.html`: "Saldos sem endereço" (`/stock/pending`, assign/discard).
-  - Link no Painel (`routers/dashboard.py` `_count_unaddressed`, `templates/dashboard.html`) e botão em `templates/stock/list.html`.
-- Níveis e estruturas:
-  - `services/level_service.py`: ensure_level, bay_levels, spill_overflow, fit_structure, matching_levels.
-  - `services/structure_service.py`: apply_structure, remove_structure, recalc_capacities, `_level_codes`.
-  - `services/bay_locks.py`: set_locks.
-  - `routers/levels.py`: tela "Capacidade dos níveis", equivalente em formulário.
-- Otimização: `services/recompose.py` (recomposição + undo via RecompositionLog), `services/pool_optimizer.py`, `services/slotting.py`, `services/run_store.py` (rodadas guardadas para Aplicar), `services/work_plan.py`, `services/rearrange.py`.
-- `scripts/i18n_extract.py`: extrai as chaves para `locales/messages.json`; `--check` falha se faltar tradução.
-- `tests/`: pytest, 195 testes. `conftest.py` tem a fixture `client` logada como admin. `tests/test_map_edit.py` tem as fixtures `bay` e `stype`.
+  - Product: `handling` = "any" | "bin" | "direct", mais faixa de condição.
+  - ShelfLevel: `direct`, `height_cm`. StructureType: `vaos()`. StructureKind: `appearance`, `column_cm`, `beam_cm`.
+  - Também: LocationBin, StockItem, BayStructure.
+- `services/direct_store.py`: armazenagem direto na estrutura (sem bin).
+  - `direct_levels`: espaço frente × profundidade × vão e endereços do nível.
+  - `lane_width`: busca binária da faixa com `bin_optimizer.capacity`.
+  - `plan_direct`, `blocked_widths`, `product_handling`.
+  - `handling_issues`: alertas do Raio-X.
+- `services/pool_service.py`: Pool.
+  - `_run_pool` → `_split_direct` → `_split_by_condition` → `optimize_pool`.
+  - `apply_pool` aplica também `PoolResult.direct`, com falta de espaço tratada em `complete_only`.
+- `services/pool_optimizer.py`: PoolBin, SkuDemand, PoolParams e PoolResult (`.direct`, `.shortage`).
+- `services/optimization_service.py`: Otimização por endereço, com `_run`, `apply` e `load_addresses`.
+  - `_direct_split` gera a situação "direto" (não aplicável) e tira os níveis diretos de `bay_levels`.
+- `services/bin_optimizer.py`: `capacity`, `optimize_address`, `STATUS_LABELS` (inclui "direto"), `APPLICABLE` e `Params` (`allow_other_levels`…).
+- `services/recompose.py`: recomposição.
+  - `_bays` monta `direct`/`hold` por estante.
+  - `_respace(..., hold)` e `_evaluate(..., direct)`: nível direto com saldo não perde vão nem profundidade.
+- `services/climate.py`: cercas de condição na planta (`conformity`), PR #28.
+- `services/layout_service.py`: dados do mapa do estoque.
+  - `leaf_json` traz `lane` (faixa estimada por volume) e o marcador estreito do endereço direto vazio; `level_json` traz `direct`.
+  - O desenho fica em `templates/layout/index.html`.
+- `services/branch_layout.py`:
+  - `layout_3d` desenha os blocos "Direto na estrutura" (tipo `DIRECT = -1`);
+  - `shelf_info` devolve `direct`;
+  - `level_stack`.
+- `services/appearance.py`: aparência 3D, com `parse`, `_repair`, `normalize`, `side_band` (regra de lateral), `prompt` e a biblioteca `_rack` etc.
+  - JS: `templates/site/view3d.html` (`sideOf`, `bandOf`, `frontMap`, `levelFit`, `updateLooks`) e `static/look3d.js` (`place`).
+- `services/branch_insights.py`: Raio-X (`build`, `_insights`).
+- `routers/optimization.py`: telas da otimização.
+  - Página do Pool: `templates/optimization/page.html`, com o card `id="direct"` antes do bloco `freed_addr`.
+  - `templates/optimization/pool.html` não é usado.
+  - Também ficam aqui `STATUS_CLS` e `POOL_STATUS`.
+- Cadastros relacionados:
+  - `routers/products.py`: `HANDLING`, `_pack_fields`.
+  - `services/product_importer.py`: `HANDLING_WORDS`, coluna Acondicionamento.
+  - `routers/levels.py` + `templates/levels/index.html`: checkbox `direct_<id>` e hidden `direct_on_<id>`.
+- `scripts/i18n_extract.py`: gera `locales/messages.json`; com `--check` falha se faltar tradução.
+- `tests/`: 285 testes.
+  - `tests/test_direct_store.py`: fixture `_site`, com uma estante 100×50, 4 níveis de 45 cm e o nível 2 direto.
+  - `tests/test_appearance.py`, `tests/test_multicompany.py`.
+- Deploy:
+  - `.github/workflows/deploy.yml`: push na `develop` → testes + `--check` → imagem GHCR → scp → `deploy/deploy.sh`.
+  - `docker-compose.prod.yml`.
 
 ## 4. Comandos
-- Instalar/rodar: `./start.sh` (cria .venv; porta 8000) ou `python -m uvicorn main:app --port 8000`.
-- Testes: `pip install -r requirements-dev.txt && python -m pytest -q`. Leva ~2–2,5 min; no harness, use timeout ≥600 s.
-- i18n: `python scripts/i18n_extract.py`, depois `python scripts/i18n_extract.py --check` (saída vazia + rc 0 = ok).
-- Build/deploy: não há. App local; deploy de produção apenas discutido, nada implementado.
-- Checagem de UI (Playwright pré-instalado, `NODE_PATH=$(npm root -g) node script.js`):
-  - Suba um servidor com `SLOTTA_DB_URL=sqlite:///<db de teste>` na porta 8767 e redirecione os arquivos do CDN para uma cópia local via `ctx.route`.
-  - Os scripts/DB usados ficavam no scratchpad da sessão, que pode ter sido apagado.
+- **Rodar:** `./start.sh`, ou `.venv/bin/uvicorn main:app --port 8000`.
+- **Testes SQLite:** `.venv/bin/python -m pytest -q -p no:warnings` (~4–5 min; use timeout ≥600 s).
+- **Testes Postgres (container):**
+  - Subir o banco: `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /var/tmp/pgslotta -o '-p 5433 -k /tmp' -l /var/tmp/pgslotta/log -w start"`.
+  - Rodar: `SLOTTA_TEST_DB_URL="postgresql://postgres@/slotta_test?host=/tmp&port=5433" .venv/bin/python -m pytest -q`.
+  - Se a pasta não existir: `initdb -D /var/tmp/pgslotta -U postgres -A trust` e `createdb slotta_test`.
+- **i18n:** `.venv/bin/python scripts/i18n_extract.py`, depois `... --check`. Saída vazia significa ok.
+- **Deploy:** automático no push/merge na `develop`, publica em https://189-12-102-239.sslip.io. Não verifiquei se o deploy dos merges #29/#30 concluiu.
+- **Checagem de UI com Playwright:**
+  - Servidor: `SLOTTA_ADMIN_PASSWORD=… SLOTTA_DB_URL=sqlite:///<db> .venv/bin/uvicorn main:app --port 8079`.
+  - Script: `NODE_PATH=$(npm root -g) node x.js`.
+  - O jsdelivr é bloqueado na rede do container. Sirva Bootstrap, ícones e Three a partir de cópias locais via `ctx.route`. O Three vem de `npm pack three@0.160.0` (o registry.npmjs.org é liberado).
+  - O 3D expõe `window.nk3dView` (camera, controls, data) para posicionar a câmera.
 
 ## 5. Estado atual
-- Branch `claude/practical-lamport-5rykpv`, HEAD `c348d0e`, enviada ao origin. Working tree limpa (só este HANDOFF.md novo, ainda não commitado).
-- Pronto, com testes passando (195) e verificado no navegador:
-  - Edição visual do mapa: bins, mover, nível, lote, renomear endereço, desfazer.
-  - Renomear endereço com saldo e excluir endereço com saldo, ambos com confirmação; excluir com saldo leva o saldo para Saldos sem endereço. Mover para nível cheio → erro vermelho, nada muda.
-  - Renomear para outra estante soma bins do mesmo tipo (corrige o IntegrityError `uq_location_bin_type_level`).
-  - Painel da estante: modelo aplicar/remover com confirmação de spill, travas, nível reservado, lote por estantes; salvar estante como novo modelo + selo "difere do modelo".
-- Nada pela metade, nada quebrado conhecido.
-- Não verificado: comportamento com Postgres ou outro banco (só SQLite testado); desfazer com vários usuários simultâneos editando a mesma estante.
+- **Branch:** `claude/exciting-goldberg-1jbtgb`, em 1295c89, igual ao `origin`. Fora este HANDOFF.md, nada a commitar. O PR #30 já foi mergeado (merge 3522dba na `develop`), então, para trabalho novo, reinicie a branch (seção 9).
+- **Pronto e verificado** (suítes SQLite verdes; Postgres na seção 8):
+  - #28: cercas de condição. Faixa por endereço, conformidade, e os otimizadores respeitam a faixa.
+  - #29: armazenagem direto na estrutura.
+    - Produto ganhou o campo Acondicionamento; o nível ganhou "Direto na estrutura".
+    - O Pool planeja faixas lado a lado (um endereço por SKU, empilhando até o vão) e aplica.
+    - A recomposição preserva o vão do nível direto com saldo.
+    - Mapa, 3D e Raio-X mostram e avisam.
+  - #30: a Otimização por endereço ignora níveis diretos e itens "só direto".
+  - #30: o 3D de modelo colado não espreme as divisórias de nicho; colar código de estrutura sem `each_level` gera aviso; o prompt da IA foi reforçado.
+  - Também conferi no navegador: card do Pool, mapa, tooltip e o 3D do nicho (capturas feitas aqui).
+- **Não verificado:**
+  - o deploy em produção depois de #29/#30;
+  - o JSON de nicho corrigido que passei ao usuário, com prateleira em cima por nível (só a variante com tampo fixo foi renderizada);
+  - o 3D dos blocos diretos foi conferido pelo JSON, não por captura.
+- **Quebrado/instável:** `tests/test_proposals.py::test_combined_proposal_applies_plan_and_recomposition` falha às vezes na suíte completa (tempo do solver), mais no Postgres; passa sozinho. Já falhava antes do #29.
 
 ## 6. Tarefa em andamento
-Nenhuma em aberto. A última entrega foi "Salvar como novo modelo" (commit c348d0e). Próximo passo concreto: commitar este HANDOFF.md, se o usuário quiser, e aguardar o próximo pedido. Candidatos estão na seção 10.
+Nenhuma. A última entrega foi o #30, já mergeado. Antes de qualquer novo trabalho, reinicie a branch a partir da `develop`.
 
 ## 7. Decisões
-- **Confirmação servidor-side**: a ação que precisa de "tem certeza?" (saldo, spill) devolve level `"confirm"`/409 sem gravar nada; o JS pergunta e reenvia com a flag.
-  - Flags: `keep_items`, `confirm_stock`, `confirm_spill`.
-  - O cliente só faz `confirm()` próprio em ações destrutivas sem regra no servidor.
-- **Erros = vermelho**: level `danger`/400. O cliente também usa `danger` em movimentos impossíveis detectados no JS.
-- **Desfazer = foto completa da(s) estante(s)**, restaurada com os mesmos ids. É em memória (some ao reiniciar o servidor); preferido a um log em banco por simplicidade.
-  - O desfazer é recusado (`ValueError` → danger) se a pendência de "Saldos sem endereço" já foi endereçada ou descartada, para não duplicar saldo.
-  - Modelos criados por `save_as_structure` saem no desfazer só se nenhuma estante os usa.
-- **Excluir endereço com saldo** preserva o saldo em `unaddressed_stock` (tela `/stock/pending`, endereçar parcial ou total, ou descartar), em vez de bloquear. Pedido do usuário.
-- **Renomear com saldo** é permitido com confirmação; só o código muda, e saldo, bins e conteúdo continuam no endereço.
-- **Ajustar estante nunca altera nem cria modelo**: as diferenças ficam no ShelfLevel/LevelCapacity/BayStructure da estante. Criar modelo só via "Salvar como novo modelo", que exige estante com modelo, porque frente e profundidade vêm do modelo de origem.
-- **Mover bins**: o destino é conferido depois de `_finish`; se o spill tirou bins do destino → `db.rollback()` + danger. Descartado: deixar o excedente "sumir" para outro nível em silêncio.
-- **Escopo do painel da estante**: renomear estante inteira e recomposição pelo mapa ficaram fora.
-  - Renomear estante mexeria na planta (`BranchLayout.data.rows[].bays`); foi oferecido e ainda não pedido.
-  - A recomposição já tem tela e desfazer próprios.
-- **Desempenho do otimizador**: o refactor manteve resultado idêntico.
-  - Itens: heaps no Pool, `heapq.merge`, `LevelLedger.fork`, run_store.
-  - Validação: planos e protos do modelo OR comparados em 30–60 cenários contra versões antigas.
+- **Direto na estrutura:**
+  - Decisões do usuário:
+    - SKUs no mesmo nível, em endereços diferentes, lado a lado;
+    - empilham até o vão, sem folga abaixo do vão.
+  - O espaço do nível (frente útil × profundidade da estrutura × vão) faz o papel da bin. A faixa é a menor largura inteira em cm em que a quantidade cabe, com o mesmo `capacity` e o enchimento máximo do Pool.
+  - Quem vai para os níveis diretos:
+    - "any" fica em bin, salvo se já estiver num nível direto;
+    - "bin" nunca vai para um nível direto;
+    - "direct" vai só para níveis diretos.
+  - Estoque de outro produto num endereço direto bloqueia a faixa dele.
+  - O slotting (ABC) não reposiciona faixas diretas; só o Pool planeja.
+  - No mapa e no 3D, a faixa é estimada pelo volume ÷ (prof. × vão) e pode diferir da faixa do Pool, que usa o encaixe.
+- **Nível direto é marcado por nível** (Capacidade dos níveis). Ofereci um campo "Armazenagem" no tipo de estrutura; o usuário preferiu trabalhar por nível e pedirá depois se precisar. Não implemente sem pedido.
+- **Cercas de condição na planta**, e não um campo no tipo de estrutura: o usuário disse que o mesmo tipo pode ter faixas diferentes. Ele também quis a altura considerada.
+- **Regra de lateral no 3D:** peça fixa na faixa de 15% de um lado que é alta (h ≥ 0,5) ou encostada na borda (x ≤ 0,02 ou x+w ≥ 0,98). Descartado: "só encostada na borda", que mudaria a porta da câmara fria. A mesma regra está em `appearance.side_band` e `sideOf`.
+- **Modelo colado fixo** (sem `each_level`) não é reencaixado nos níveis cadastrados; só gera aviso. Descartado: reencaixe automático, mágico demais.
+- **Pool não muda a quantidade de bins por endereço** (só redistribui o saldo e junta/separa compartimentos). Quem aumenta ou diminui bins é a Otimização por endereço. Informado ao usuário.
 
 ## 8. Armadilhas
-- `@router.get` decora a próxima função: inserir um helper entre o decorator e a rota gerou `FastAPIError: Invalid args for response field! ... Session`.
-- `LocationBin` tem unicidade (location, tipo, nível): ao mover/juntar linhas, some quantidades em vez de só trocar `shelf_level_id`. Foi a origem do erro `UNIQUE constraint failed: index 'uq_location_bin_type_level'` em rename_location.
-- O SQLite mantém o lock de escrita depois de um rollback de savepoint; chame `db.rollback()` (já feito em fill_after_recompose).
-- Nos testes:
-  - Fixtures que criam BinType/StructureType (códigos únicos globais) precisam de teardown, senão dá UNIQUE em `bin_types.code` em testes seguintes.
-  - Limpe também `map_edit._UNDO`.
-  - Depois de `db.expire_all()`, use ids guardados em variáveis, não `obj.id` (`ObjectDeletedError`).
-  - `_bins()` do test_map_edit ordena tuplas e quebra com `None` misturado a int; use `_rows_of`.
-- JS do mapa:
-  - O retângulo de área/capacidade interceptava cliques; use `pointer-events="none"` nos elementos decorativos.
-  - Use `.nk-bayhd` com pointer-events só em `body.nk-editing`.
-  - Shift+mousedown sem fonte inicia o laço; o nome da estante é excluído explicitamente.
-  - Os toasts no canto inferior esquerdo podem cobrir os nomes das estantes; em scripts Playwright, remova-os antes de clicar.
-- Fechamento tardio: closure em compreensão capturou `t` errado no ranking 4 do Pool; corrigido com a função `most_cap(t)`.
-- `_` não pode ser reatribuído (ex.: `_ = LocationBin`), senão quebra a tradução.
-- `fmt_dec` precisa tolerar None/Undefined no Jinja (antes dava 500 no Pool ilimitado).
-- Já saiu um commit com teste falhando; rode a suíte inteira antes de commitar.
+- `templates/optimization/pool.html` é código morto; a página do Pool é `optimization/page.html`. Perdi tempo editando o arquivo errado.
+- `dict(db.execute(select(a, b)))` dá `TypeError: 'ChunkedIteratorResult' object is not subscriptable`; use `.all()`.
+- Nunca use `git checkout origin/develop -- .`, que sobrescreve a árvore inteira; já aconteceu.
+- Testes que criam BinType/StructureType (código único global) precisam de teardown (fixture autouse, ex.: `_drop_bin_types` em test_direct_store).
+- Teste que depende de paginação quebra quando a suíte cria mais registros: `test_multicompany` agora busca `/products?q=VAZAMARCA`.
+- Instável: `test_combined_proposal_applies_plan_and_recomposition` (seção 5); rode-o sozinho para confirmar.
+- PR mergeado enquanto ainda se commitava na branch: o commit do 3D de nicho (784e34d) ficou de fora do #29 e foi recolhido no #30 via cherry-pick. Antes de push/PR, confira com `gh api repos/xflprflx/storage-optimization/pulls/<n> --jq .merged`.
+- No servidor de checagem, uvicorn sem `--reload`: reinicie depois de editar Python.
+- `Params` da otimização por endereço usa `allow_other_levels`, não `other_levels`.
+- Ao gerar texto em heredoc para editar JS com `\/` e `\n` literais, confira o escape: uma substituição já falhou por isso.
+- Nos testes, o enchimento máximo do Pool vem do parâmetro. Na tela foi 22 cm para 20 un. (enchimento < 100%), e não é bug.
 
-## 9. Preferências do usuário
-- Responder sempre em pt-BR. Quando ele diz "não implemente", apenas responder/explicar.
-- Antes de cada commit:
-  - `python -m pytest -q` verde;
-  - `i18n_extract.py` + `--check` vazio, com todas as 5 línguas traduzidas;
-  - locales gravados com `json.dumps(d, ensure_ascii=False, indent=0, sort_keys=True)+"\n"`;
-  - todo input novo com regra em field_help;
-  - README atualizado.
-- Commit e push na branch após cada funcionalidade (`git push -u origin claude/practical-lamport-5rykpv`). Nunca abrir PR sem pedido. Mensagens de commit em pt-BR, com o rodapé de coautoria/sessão exigido pelo harness.
-- Erros de ação impossível devem aparecer em vermelho; ações com impacto pedem confirmação, sem bloquear quando dá para preservar (ex.: saldo sem endereço).
-- Quer feedback visual e menos rolagem (ex.: plantas atual/proposta sempre visíveis, propostas em carrossel).
-- Performance é crítica: reclamou fortemente da lentidão do Pool e do Aplicar. Qualquer otimização deve provar resultado idêntico.
-- Explicações curtas e diretas sobre esforço e viabilidade.
+## 9. Minhas preferências (do usuário)
+- Responder em pt-BR, curto e direto. Quando ele pergunta "como"/"é possível", explicar e perguntar antes de implementar.
+- **NÃO mexer no repositório neokioski** ("NÃO! NÃO É PRA MEXER NO NEOKIOSKI! Vou fazer tudo separado").
+- O deploy dispara pelo push na `develop`; a `main` fica preservada ("não vou mexer na main pra preservá-la").
+- Fluxo git:
+  - desenvolva na `claude/exciting-goldberg-1jbtgb`; os PRs vão para a `develop`;
+  - depois do merge: `git fetch origin develop && git checkout -B claude/exciting-goldberg-1jbtgb origin/develop` e `git push --force-with-lease -u origin claude/exciting-goldberg-1jbtgb`.
+- Abrir PR só quando ele pedir ("faça o PR"), com `gh api repos/xflprflx/storage-optimization/pulls -f title=… -f head=claude/exciting-goldberg-1jbtgb -f base=develop -F body=@arquivo`.
+  - O corpo do PR fica em pt-BR, com seções e testes, e termina com a linha "🤖 Generated with [Claude Code](https://claude.com/claude-code)" e o link da sessão.
+- Commits em pt-BR, com o rodapé de coautoria/sessão que o harness fornecer. O stop hook exige commit e push antes de encerrar o turno.
+- Antes de commitar:
+  - suíte verde;
+  - i18n extraído e traduzido nas 5 línguas;
+  - locales gravados com `json.dump(dict(sorted(d.items())), f, ensure_ascii=False, indent=0)` + "\n";
+  - todo input novo com regra no field_help.
+- Performance importa: meça com `bench.py` (Pool ≈0,13 s e recomposição ≈0,40 s em 960 endereços). O script ficava no scratchpad e pode ter sumido.
+- Não quebrar o que funciona: mudanças "sem afetar tudo que já funciona".
 
 ## 10. Pendências (prioridade)
-1. Commitar o HANDOFF.md (se desejado).
-2. Oferecidos e não pedidos:
-   - renomear estante inteira pelo mapa, atualizando `BranchLayout` rows/bays;
-   - "aplicar o modelo novo às estantes iguais".
-3. Discutidos sem implementação: deploy em produção (Postgres, auth/roles, multitenancy) e chat de ajuda com IA (opção gratuita discutida). Nenhuma decisão tomada.
-4. Dúvida em aberto: o desfazer em memória se perde ao reiniciar o servidor. O usuário não pediu persistência.
+1. **README:** não documenta as cercas de condição (#28), a armazenagem direto na estrutura (#29/#30) nem a caminhada livre no 3D (#27). Acrescente seções perto de "6.0.10 Portas e condição de armazenagem" e "7.1 Capacidade calculada × limite manual". O usuário costuma exigir o README atualizado.
+2. Conferir o deploy de #29/#30 em https://189-12-102-239.sslip.io: aba Actions do repo, ou `gh api repos/xflprflx/storage-optimization/actions/runs?branch=develop&per_page=3`.
+3. O usuário estava ajustando o tipo "Nicho Aéreo" (NIA-0.325X0.414-2: 41,4×32,5×227 cm, 2 níveis de 27,5, 1º nível a 165, coluna 2 cm) com um código 3D colado. Passei um JSON com `each_level` (prateleira embaixo e em cima, 10 divisórias, fundo). Se ele voltar com problema no 3D, reproduza com esse tipo.
+4. Estabilizar `test_combined_proposal_applies_plan_and_recomposition` (tempo/semente do solver).
+5. Oferecidos e não pedidos:
+   - campo "Armazenagem: com bins / direto" no tipo de estrutura;
+   - slotting das faixas diretas;
+   - folga abaixo do vão.
+6. Pendências antigas, não reconferidas nesta sessão:
+   - o usuário precisa fechar e apagar o PR/branch criados por engano no neokioski (sem acesso daqui);
+   - renomear estante inteira pelo mapa;
+   - excluir empresa;
+   - restringir Configurações a administradores;
+   - tirar `_UNDO` e `run_store` da memória se houver várias réplicas.

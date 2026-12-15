@@ -41,8 +41,8 @@ from models import BayStructure, BranchLayout, StorageLocation, StructureType
 from services.addressing import scope_filter
 from services.layout_service import natural_key
 from services.route_sim import Node, dist
-from services.site_planner import is_floor
-from services.i18n import N_, _, tr
+from services.site_planner import col_gap, is_floor, run_offsets
+from services.i18n import N_, _, fmt_num, tr
 
 PALLET_H = 14.0  # altura do palete de madeira (cm): no "Palete no chão" as bins ficam em cima dele
 
@@ -53,6 +53,10 @@ END_MARGIN = 60.0  # a saída do corredor fica um pouco além da ponta das filei
 DEFAULT_BAY_W = 100.0
 DEFAULT_DEPTH = 60.0
 DEFAULT_PITCH = 50.0  # altura de cada nível quando a estante não tem estrutura (cm)
+# áreas só de exibição (não bloqueiam a caminhada), como no projeto de filial nova: setores, faixas reservadas, avenidas
+# e o contorno das zonas
+AREA_KINDS = {"sector": N_("Setor"), "reserved": N_("Faixa reservada"), "avenue": N_("Avenida"), "zone": N_("Zona"),
+              "fence": N_("Cerca de condição")}  # cerca: faixa de temperatura etc. dos endereços dentro (services/climate)
 SIDES = {"odd": N_("ímpares"), "even": "pares", "all": "todas"}
 # equipamento que anda no corredor (a largura mínima de cada um fica nas Configurações)
 EQUIP_LABELS = {"foot": N_("A pé"), "cart": N_("Carrinho de separação"), "jack": N_("Transpaleteira"),
@@ -89,6 +93,14 @@ class Bay:
     struct: Optional[StructureType] = None
     base: Optional[float] = None  # altura do 1º nível nesta estante (None = a da estrutura)
     door: Optional[dict] = None  # porta do tipo de estrutura (services/doors.door_of)
+    col: float = 0.0  # largura da coluna, por fora da frente útil (structure_kinds.column_of)
+    share: Optional[tuple] = None  # vizinhos com a mesma chave dividem a coluna
+
+
+def bay_offsets(bs: list, bay_w: float) -> tuple[list[float], float]:
+    """Início da frente útil de cada estante da fileira e o comprimento da fileira, com as colunas por fora da frente
+    (site_planner.run_offsets; espelho em rowBays de templates/layout/plan.html)."""
+    return run_offsets([(b.w or bay_w, b.col, b.share) for b in bs])
 
 
 def scope_bays(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict[str, list[Bay]]:
@@ -112,18 +124,22 @@ def scope_bays(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict
         if bs.first_level_cm is not None:
             bases[(canon(bs.aisle), canon(bs.bay))] = float(bs.first_level_cm)
     from services.doors import door_of
-    from services.structure_kinds import kind_of
+    from services.structure_kinds import column_of, kind_of
 
     door_by_st: dict[int, Optional[dict]] = {}
+    col_by_st: dict[int, tuple] = {}
     for t in {t.id: t for t in st.values()}.values():
-        door_by_st[t.id] = door_of(kind_of(db, t))
+        k = kind_of(db, t)
+        door_by_st[t.id] = door_of(k)
+        col_by_st[t.id] = column_of(db, t, k)
     out: dict[str, list[Bay]] = {}
     for (ca, cb), b in pairs.items():
         t = st.get((ca, cb))
         a = disp_a[ca]
         out.setdefault(a, []).append(Bay(a, b, float(t.width) if t else 0.0, float(t.depth) if t else None,
                                          float(t.height) if t else None, t.levels if t else None, t,
-                                         bases.get((ca, cb)), door_by_st.get(t.id) if t else None))
+                                         bases.get((ca, cb)), door_by_st.get(t.id) if t else None,
+                                         *(col_by_st[t.id] if t else (0.0, None))))
     for a in out:
         out[a].sort(key=lambda x: natural_key(x.bay))
     return dict(sorted(out.items(), key=lambda kv: natural_key(kv[0])))
@@ -133,6 +149,7 @@ def bays_json(bays: dict[str, list[Bay]]) -> dict:
     from services.site_planner import is_floor
 
     return {a: [{"bay": b.bay, "w": b.w or None, "d": b.d, "p": parity(b.bay),
+                 **({"c": b.col} if b.col else {}), **({"k": "-".join(f"{v:g}" for v in b.share)} if b.share else {}),
                  **({"f": 1} if b.struct is not None and is_floor(b.struct.kind) else {})} for b in bs]
             for a, bs in bays.items()}
 
@@ -180,7 +197,7 @@ def auto_layout(bays: dict[str, list[Bay]], mode: str = "aisle", aisle_w: float 
         return max([b.d for b in bs if b.d] or [DEFAULT_DEPTH])
 
     def length_of(bs):
-        return sum(b.w or DEFAULT_BAY_W for b in bs)
+        return bay_offsets(bs, DEFAULT_BAY_W)[1]
 
     pairs = []
     names = list(bays)
@@ -262,10 +279,26 @@ def clean(data: dict) -> dict:
             obstacles.append({"x": round(_num(o.get("x"), 0, 0, L), 1), "y": round(_num(o.get("y"), 0, 0, W), 1),
                               "w": round(_num(o.get("w"), 100, 1, L), 1), "d": round(_num(o.get("d"), 100, 1, W), 1),
                               "name": str(o.get("name") or _("Obstáculo"))[:60]})
+    areas = []
+    for a in data.get("areas") or []:
+        if isinstance(a, dict):
+            ar_ = {"kind": a.get("kind") if a.get("kind") in AREA_KINDS else "sector",
+                   "x": round(_num(a.get("x"), 0, 0, L), 1), "y": round(_num(a.get("y"), 0, 0, W), 1),
+                   "w": round(_num(a.get("w"), 300, 1, L), 1), "d": round(_num(a.get("d"), 300, 1, W), 1),
+                   "name": str(a.get("name") or _("Setor"))[:60]}
+            if ar_["kind"] == "fence":
+                from services.climate import clean_fence
+
+                ar_.update(clean_fence(a))
+            areas.append(ar_)
     ref = data.get("ref") or {}
-    return {"L": L, "W": W, "rows": rows, "obstacles": obstacles,
-            "ref": {"x": round(_num(ref.get("x"), 100, 0, L), 1), "y": round(_num(ref.get("y"), W / 2, 0, W), 1),
-                    "label": str(ref.get("label") or _("expedição"))[:60]}}
+    out_ref = {"x": round(_num(ref.get("x"), 100, 0, L), 1), "y": round(_num(ref.get("y"), W / 2, 0, W), 1),
+               "label": str(ref.get("label") or _("expedição"))[:60]}
+    # referência presa a uma área: fica no centro dela (e anda junto quando a área muda)
+    ar = next((a for a in areas if ref.get("area") and a["name"] == str(ref["area"])[:60]), None)
+    if ar is not None:
+        out_ref.update(area=ar["name"], x=round(min(L, ar["x"] + ar["w"] / 2), 1), y=round(min(W, ar["y"] + ar["d"] / 2), 1))
+    return {"L": L, "W": W, "rows": rows, "obstacles": obstacles, "areas": areas, "ref": out_ref}
 
 
 @dataclass
@@ -311,6 +344,7 @@ class Geometry:
     warn: list[str] = field(default_factory=list)
     net: object = None  # rede de caminhada (services/walk_net.WalkNet)
     doors: list = field(default_factory=list)  # portas de giro: {"bay", "pts" (áreas varridas), "hit" (no que bate)}
+    added: list = field(default_factory=list)  # corredores com fileira automática (fora da planta salva): fill_missing
 
     @property
     def ref(self) -> dict:
@@ -380,18 +414,18 @@ def build(data: dict, bays: dict[str, list[Bay]], with_net: bool = False) -> Geo
     info = []
     for ri, r in enumerate(rows):
         bs = row_bays(r, bays)
-        cur = 0.0
-        for b in bs:
+        offs, cur = bay_offsets(bs, r["bay_w"])  # as colunas ficam por fora da frente útil de cada estante
+        for b, at in zip(bs, offs):
             w = b.w or r["bay_w"]
             # profundidade da estrutura cadastrada (alinhada à face do corredor); sem estrutura, a da fileira
             bd = min(b.d, r["depth"]) if b.d else r["depth"]
             off = (r["depth"] - bd) if r["face"] == "+" else 0.0
             if r["orient"] == "h":
-                x, y, ww, dd = r["x"] + cur, r["y"] + off, w, bd
+                x, y, ww, dd = r["x"] + at, r["y"] + off, w, bd
                 along = x + w / 2
                 gx, gy = along, (r["y"] + r["depth"] if r["face"] == "+" else r["y"])
             else:
-                x, y, ww, dd = r["x"] + off, r["y"] + cur, bd, w
+                x, y, ww, dd = r["x"] + off, r["y"] + at, bd, w
                 along = y + w / 2
                 gx, gy = (r["x"] + r["depth"] if r["face"] == "+" else r["x"]), along
             key = (b.aisle, b.bay)
@@ -399,7 +433,6 @@ def build(data: dict, bays: dict[str, list[Bay]], with_net: bool = False) -> Geo
                 g.dup.append(f"{b.aisle}-{b.bay}")
             else:
                 g.placed[key] = PlacedBay(b, ri, x, y, ww, dd, along, gx, gy)
-            cur += w
         length = cur or r["bay_w"]
         rw, rd = (length, r["depth"]) if r["orient"] == "h" else (r["depth"], length)
         g.row_rects.append((r["x"], r["y"], rw, rd, ri))
@@ -620,15 +653,68 @@ def _net(g: Geometry):
     return net
 
 
+def fill_missing(data: dict, bays: dict[str, list[Bay]], aisle_w: float = 300.0) -> tuple[dict, list[str]]:
+    """Estantes sem fileira na planta salva (endereços gerados depois de desenhar a planta, num corredor novo ou fora da
+    lista fixa de uma fileira) ganham fileiras automáticas, montadas como na planta inicial (ímpares frente a frente
+    com as pares) e postas abaixo das fileiras que já existem; o imóvel cresce se precisar. A planta salva não muda:
+    o editor mostra as fileiras novas para conferir e salvar. Volta (planta, corredores que ganharam fileira)."""
+    rows = data.get("rows") or []
+    placed = {(b.aisle, b.bay) for r in rows for b in row_bays(r, bays)}
+    miss = {a: [b for b in bs if (a, b.bay) not in placed] for a, bs in bays.items()}
+    miss = {a: bs for a, bs in miss.items() if bs}
+    if not miss:
+        return data, []
+
+    def far(r):  # até onde a fileira vai em Y
+        return r["y"] + (r["depth"] if r["orient"] == "h" else bay_offsets(row_bays(r, bays), r["bay_w"])[1])
+
+    hx = [r["x"] for r in rows if r["orient"] == "h"]
+    sub = auto_layout(miss, aisle_w=aisle_w, front=min(hx) if hx else 400.0)
+    shift = (max(far(r) for r in rows) + aisle_w - 150.0) if rows else 0.0  # auto_layout começa em y = 150
+    nid = max([r["id"] for r in rows] + [0])
+    new_rows = []
+    for r in sub["rows"]:
+        bl = [b.bay for b in row_bays(r, miss)]
+        if bl:
+            nid += 1
+            new_rows.append({**r, "id": nid, "y": round(r["y"] + shift, 1), "bays": bl})
+    if not new_rows:
+        return data, []
+    out = {**data, "rows": rows + new_rows, "L": max(data.get("L") or 0, sub["L"]),
+           "W": max(data.get("W") or 0, round(sub["W"] + shift))}
+    return out, sorted({r["aisle"] for r in new_rows}, key=natural_key)
+
+
 def geometry(db: Session, branch_id: int, warehouse_id: Optional[int]) -> Optional[Geometry]:
     lay = get_layout(db, branch_id, warehouse_id)
     if lay is None or not (lay.data or {}).get("rows"):
         return None
-    return build(clean(lay.data), scope_bays(db, branch_id, warehouse_id), with_net=True)
+    bays = scope_bays(db, branch_id, warehouse_id)
+    data, added = fill_missing(clean(lay.data), bays)
+    g = build(data, bays, with_net=True)
+    g.added = added
+    return g
 
 
 def walk_m(g: Geometry, node: Node) -> float:
     return dist(g.ref_node(), node) / 100.0
+
+
+def bay_walks(g: Geometry) -> dict[str, float]:
+    """Caminhada (m) da referência até a parada de cada estante, pela rede de caminhada da planta (como na posição pela
+    saída): {"corredor|estante": m}. Estantes sem caminho até a referência ficam de fora."""
+    if g.net is None:
+        g.net = _net(g)
+    ref, out = g.ref_node(), {}
+    for (a, b), n in g.nodes.items():
+        n.net = g.net
+        try:
+            v = dist(ref, n) / 100.0
+        except Exception:  # noqa: BLE001 - parada sem ligação à rede
+            continue
+        if math.isfinite(v):
+            out[f"{a}|{b}"] = round(v, 2)
+    return out
 
 
 def svg(g: Geometry, width_px: int = 1000, mark: Optional[dict] = None) -> str:
@@ -648,6 +734,7 @@ def svg(g: Geometry, width_px: int = 1000, mark: Optional[dict] = None) -> str:
             x, y, w, h = c.center - c.width / 2, c.lo, c.width, c.hi - c.lo
         out.append(f'<rect x="{x:.0f}" y="{y:.0f}" width="{w:.0f}" height="{h:.0f}" fill="#e3e9ee"/>')
         out += flow_arrows(c, fs)
+    out += areas_svg(d.get("areas") or [], fs)
     for o in d["obstacles"]:
         out.append(f'<rect x="{o["x"]:.0f}" y="{o["y"]:.0f}" width="{o["w"]:.0f}" height="{o["d"]:.0f}" fill="#2b2f33" opacity=".85">'
                    f'<title>{_esc(o["name"])}</title></rect>')
@@ -683,6 +770,38 @@ def svg(g: Geometry, width_px: int = 1000, mark: Optional[dict] = None) -> str:
                f'{_esc(_("Referência: {label}", label=tr(ref["label"])))}</title></circle>')
     out.append("</svg>")
     return "".join(out)
+
+
+def areas_svg(areas: list, fs: float) -> list[str]:
+    """Setores, faixas reservadas, avenidas e zonas (só exibição), com as cores e os rótulos da planta do projeto de
+    filial nova (site_planner.floor_svg)."""
+    from services.site_planner import SHAPE_STYLE
+
+    out = []
+    for a in areas:
+        fill, stroke, dash = SHAPE_STYLE.get(a["kind"], ("none", "#999", ""))
+        x, y, w, d = a["x"], a["y"], a["w"], a["d"]
+        out.append(f'<rect x="{x:.0f}" y="{y:.0f}" width="{w:.0f}" height="{d:.0f}" fill="{fill}" stroke="{stroke}" '
+                   f'stroke-width="{fs / 10:.1f}"' + (f' stroke-dasharray="{fs / 3:.0f} {fs / 5:.0f}"' if dash else "")
+                   + f'><title>{_esc(a["name"])}</title></rect>')
+        cx, cy = x + w / 2, y + d / 2
+        if a["kind"] == "fence":  # cerca de condição: nome e faixa no canto
+            from services.climate import fences_of
+
+            rng = fences_of({"areas": [a]})[0].rng.text()
+            out.append(f'<text x="{x + fs * 0.3:.0f}" y="{y + fs:.0f}" font-size="{fs * 0.65:.0f}" fill="#0b6f8a">'
+                       f'{_esc(a["name"])} · {_esc(rng)}</text>')
+            continue
+        if a["kind"] == "zone":
+            out.append(f'<text x="{x + fs * 0.3:.0f}" y="{y - fs * 0.25 if y > fs else y + fs:.0f}" font-size="{fs * 0.7:.0f}" '
+                       f'fill="#4a6a94">{_esc(a["name"])}</text>')
+            continue
+        rot = f' transform="rotate(-90 {cx:.0f} {cy:.0f})"' if d > w * (1.6 if a["kind"] == "sector" else 1) else ""
+        col = {"sector": "#24613a", "reserved": "#8a6d1c"}.get(a["kind"], "#3b5b8c")
+        txt = _esc(a["name"]) + (f' · {fmt_num(round(w * d / 1e4, 2))} m²' if a["kind"] == "sector" else "")
+        out.append(f'<text x="{cx:.0f}" y="{cy:.0f}" font-size="{fs * 0.7:.0f}" text-anchor="middle" dominant-baseline="middle" '
+                   f'fill="{col}"' + (' font-weight="bold"' if a["kind"] == "sector" else "") + f'{rot}>{txt}</text>')
+    return out
 
 
 def label_spot(rect: tuple, orient: str, text: str, fs: float, others: list, L: float, W: float) -> tuple:
@@ -762,26 +881,26 @@ def shelf_info(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict
     stl = stl.where(ShelfLevel.warehouse_id.is_(None) if warehouse_id is None else ShelfLevel.warehouse_id == warehouse_id)
     levels: dict[tuple, dict] = {}
     by_id: dict[int, str] = {}
+    direct: set = set()  # (corredor, estante, nível) dos níveis direto na estrutura (sem bin)
     for sl in db.scalars(stl):
         levels.setdefault((canon(sl.aisle or ""), canon(sl.bay or "")), {})[sl.level] = \
             float(sl.height_cm) if sl.height_cm else None
         by_id[sl.id] = sl.level
-    return {"levels": levels, "by_id": by_id}
+        if getattr(sl, "direct", False):
+            direct.add((canon(sl.aisle or ""), canon(sl.bay or ""), level_id(sl.level)))
+    return {"levels": levels, "by_id": by_id, "direct": direct}
 
 
-def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> dict:
+def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam: float = 0.0) -> dict:
     """Níveis de uma estante, de baixo para cima: os da estrutura (1..N), os dos endereços e os cadastrados
     (inclusive reservados e dedicados), sem repetir os equivalentes. O 1º nível começa na altura `base` (a da
     estante ou, sem ela, a da estrutura; 0 = no piso). Cada nível com a base (z) e a altura: o vão cadastrado no nível
-    ou, sem ele, o vão da estrutura para aquele nível (vão por nível) ou a altura acima do 1º nível ÷ níveis (50 cm
-    sem estrutura); a sobra da altura da estrutura (altura − 1º nível − soma dos vãos) vira a espessura das
-    longarinas. Zona de ouro da pega: o meio do nível dentro da faixa da estrutura.
+    ou, sem ele, o vão útil da estrutura para aquele nível (50 cm sem estrutura). Entre um nível e o de cima, a espessura
+    do nível (`beam`, do tipo de estrutura): nada é repartido, a sobra da altura fica acima do último nível. Zona de ouro da pega: o meio do nível dentro da faixa da estrutura.
     {"levels": [{"n", "code", "z", "h", "gold"}], "index": {level_id: n}, "h": altura total}."""
     ids: dict = {}
-    for c in [str(i) for i in range(1, (st.levels if st is not None else 0) + 1)] + [c for c in codes if c] + list(shelf):
+    for c in [c for c in codes if c] + list(shelf):
         ids.setdefault(level_id(c), c)
-    if not ids:
-        ids[1] = "1"
     def phys(kv):  # ordem física (sempre numérica, qualquer que seja a ordenação de endereços configurada)
         k, c = kv
         if isinstance(k, int):
@@ -791,7 +910,27 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> d
             return (0, int(m.group(1)) + int(m.group(2)) / 1000.0, "")
         return (1, 0.0, str(c))
 
-    order = sorted(ids.items(), key=phys)
+    if st is not None:
+        # os níveis dos endereços ocupam os níveis da estrutura de baixo para cima, qualquer que seja o código (A, B…;
+        # 10, 20…), como na aplicação da estrutura; os que faltam completam a estrutura e os dedicados ("01D1") ficam
+        # logo acima do seu nível
+        ded = {k: c for k, c in ids.items() if re.fullmatch(r"\d+D\d+", str(c).upper())}
+        main = sorted(((k, c) for k, c in ids.items() if k not in ded), key=phys)
+        for i in range(len(main) + 1, st.levels + 1):
+            k = level_id(str(i))
+            if k not in ids:
+                main.append((k, str(i)))
+        order = []
+        for item in main:
+            order.append(item)
+            base_id = item[0]
+            order += sorted(((k, c) for k, c in ded.items()
+                             if level_id(re.fullmatch(r"(\d+)D\d+", str(c).upper()).group(1)) == base_id), key=phys)
+        order += sorted(((k, c) for k, c in ded.items() if (k, c) not in order), key=phys)
+    else:
+        order = sorted(ids.items(), key=phys)
+    if not order:
+        order = [(1, "1")]
     vao = {level_id(c): v for c, v in shelf.items() if v}
     n = len(order)
     if base is None:
@@ -799,17 +938,16 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> d
     if st is not None:
         H = float(st.height)
         pitch = max(1.0, H - base) / max(1, st.levels)
-        if st.level_heights:  # vão por nível da estrutura (de baixo para cima) para os níveis sem vão cadastrado
-            sv = st.vaos()
-            for i, (k, _c) in enumerate(order):
-                if not vao.get(k) and i < len(sv):
-                    vao[k] = sv[i]
+        # vão útil da estrutura (por nível, de baixo para cima) para os níveis sem vão cadastrado; os que passam dos
+        # níveis da estrutura (endereços a mais) ficam com o vão útil
+        sv = st.vaos()
+        for i, (k, _c) in enumerate(order):
+            if not vao.get(k):
+                vao[k] = sv[i] if i < len(sv) else float(st.level_height)
     else:
         pitch = DEFAULT_PITCH
         H = pitch * n
-    beam = 0.0
-    if st is not None and all(vao.get(k) for k, _c in order):
-        beam = max(0.0, (H - base - sum(vao[k] for k, _c in order)) / n)
+    gap = float(beam or 0) if st is not None else 0.0  # espessura do nível
     gold = [float(st.golden_from), float(st.golden_to)] if st is not None and st.golden_from is not None \
         and st.golden_to is not None else None
     out, index, acc = [], {}, base
@@ -818,8 +956,27 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None) -> d
         mid = acc + h / 2
         out.append({"n": i, "code": c, "z": acc, "h": h, "gold": bool(gold) and gold[0] <= mid <= gold[1]})
         index[k] = i
-        acc += h + (beam if vao.get(k) else 0.0)
-    return {"levels": out, "index": index, "h": max(H, acc), "has_gold": bool(gold)}
+        acc += h + (gap if vao.get(k) else 0.0)
+    top = out[-1]["z"] + out[-1]["h"] if out else acc  # o topo do último nível (sem a espessura de cima)
+    return {"levels": out, "index": index, "h": max(H, top), "has_gold": bool(gold)}
+
+
+def _f3(v) -> Optional[float]:
+    return round(float(v), 1) if v is not None else None
+
+
+def _stock_3d(locs, stock_of: dict, bins_of: dict, types: dict) -> dict:
+    """Saldos por endereço para o 3D: {endereço: {"cap": litros das bins do endereço (None = sem bin com volume),
+    "items": [[SKU, quantidade, litros (None = SKU sem medidas)], ...]}}. O visualizador empilha, em cada bin do
+    endereço, um bloco por SKU com a altura proporcional ao volume ÷ capacidade (o saldo espalhado igual pelas bins)."""
+    out = {}
+    for r in locs:
+        its = stock_of.get(r.id)
+        if not its:
+            continue
+        cap = sum(float(types[t].volume or 0) * q for t, q, _s in bins_of.get(r.id, []) if t in types)
+        out[r.address] = {"cap": round(cap, 3) if cap > 0 else None, "items": its}
+    return out
 
 
 def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[int], abc: Optional[dict] = None) -> dict:
@@ -839,6 +996,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     sku_of: dict[int, tuple] = {}
     vol_of: dict[int, float] = {}
     names: dict[str, str] = {}
+    stock_of: dict[int, list] = {}
     for i in range(0, len(ids), 900):
         chunk = ids[i:i + 900]
         for lid, tid, qty, sl_id in db.execute(select(LocationBin.location_id, LocationBin.bin_type_id, LocationBin.quantity,
@@ -854,9 +1012,18 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             uv = unit_volume_l(h, w, ln)
             if uv is not None:
                 vol_of[lid] = vol_of.get(lid, 0.0) + uv * float(q)
+            if q and float(q) > 0:  # saldos do endereço (blocos de volume dentro das bins no 3D)
+                stock_of.setdefault(lid, []).append([sku, float(q), round(uv * float(q), 3) if uv is not None else None])
     types = {t.id: t for t in db.scalars(select(BinType))}
     used_types = sorted({tid for bs in bins_of.values() for tid, _q, _s in bs if tid in types}, key=lambda t: types[t].code)
+    # compartimentos: a bin pai é desenhada (com a aparência dela e as divisórias); o tipo dela entra na lista
+    shells = sorted({types[t].parent_id for t in used_types if types[t].is_fraction and types[t].parent_id in types}
+                    - set(used_types), key=lambda t: types[t].code)
+    used_types += shells
     tidx = {t: i for i, t in enumerate(used_types)}
+    DIRECT = -1  # "tipo" dos blocos de produto dos níveis direto na estrutura (sem bin)
+    tidx[DIRECT] = len(used_types)
+    n_direct = 0
     # zona de ouro da caminhada: as 20% estantes mais perto da referência
     ref = g.ref_node()
     walks = sorted(dist(ref, n) for n in g.nodes.values())
@@ -864,6 +1031,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
 
     structs: dict[int, dict] = {}
     out_mods, out_bins, mod_idx = [], [], {}
+    out_pbins: list = []  # bins pai dos compartimentos (ver site_3d.pbin_entry)
+    from services.site_3d import pbin_entry
     fills_by_type: dict[int, list] = {}
     from services.app_settings import canon
 
@@ -871,6 +1040,9 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     for r in locs:
         by_bay.setdefault((canon(r.aisle or ""), canon(r.bay or "")), []).append(r)
     sh = shelf_info(db, branch_id, warehouse_id)
+    from services.structure_kinds import beam_of
+
+    beams: dict = {}
     back: set = set()
     for key, p in sorted(g.placed.items(), key=lambda kv: (natural_key(kv[0][0]), natural_key(kv[0][1]))):
         b = p.bay
@@ -890,7 +1062,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 structs[0] = {"id": 0, "code": _("Sem estrutura"), "name": _("Estante sem estrutura cadastrada"), "qty": 0,
                               "color": "#8a96a0", "golden": None, "golden_levels": []}
         structs[sid]["qty"] += 1
-        lv = level_stack(st, [r.level for r in rows_here], sh["levels"].get(ckey, {}), b.base)
+        lv = level_stack(st, [r.level for r in rows_here], sh["levels"].get(ckey, {}), b.base, beam_of(db, st, cache=beams))
         if structs[sid]["golden"]:
             structs[sid]["golden_levels"] = sorted({*structs[sid]["golden_levels"],
                                                     *[x["n"] for x in lv["levels"] if x["gold"]]})
@@ -903,7 +1075,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         out_mods.append({"x": round(p.x, 1), "y": round(p.y, 1), "w": round(p.w, 1), "d": round(p.d, 1),
                          "h": round(lv["h"], 1), "s": sid, "code": f"{b.aisle}-{b.bay}", "fx": front_x, "cap": False,
                          "ff": row.get("face") == "+",
-                         "levels": [{"n": x["n"], "z": round(x["z"], 1)} for x in lv["levels"]]})
+                         "levels": [{"n": x["n"], "z": round(x["z"], 1), "h": round(x["h"], 1)} for x in lv["levels"]]})
         # bins de cada nível: as do próprio nível do endereço, as enviadas a um nível extra (ou excedente) e, por
         # último, as de endereços genéricos da estante (sem nível), que preenchem a estante de baixo para cima
         per_level: dict[int, list] = {x["n"]: [] for x in lv["levels"]}
@@ -924,44 +1096,79 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         seen_addr: set = set()
         lv_of = {x["n"]: x for x in lv["levels"]}
 
+        opens: dict = {}  # (nível, tipo do compartimento, posição) -> bin pai em uso: lugar e células ocupadas
+
+        def place(n, bw, bd, spill):
+            """Vaga da próxima bin no nível n (bw ao longo da frente, bd de profundidade): (nível, frente, fundo)."""
+            cur, across = state[n]
+            if cur + bw > front + 1e-6 and cur > 0:
+                cur, across = 0.0, across + bd
+            if across + bd > depth + 1e-6:
+                nxt = [m for m in sorted(state) if m > n]
+                if spill and nxt:  # endereço genérico: passa para o nível de cima
+                    state[n] = [cur, across]
+                    n = nxt[0]
+                    cur, across = state[n]
+                else:
+                    across = 0.0  # não cabe: sobrepõe (desenho aproximado)
+            state[n] = [cur + bw, across]
+            return n, cur, across
+
+        def rect(cur, across, bw, bd):  # (x, y, largura em x, profundidade em y) na planta; across = a partir da frente
+            acr = (depth - across - bd) if row["face"] == "+" else across  # frente da bin no lado do corredor
+            return (p.x + cur, p.y + acr, bw, bd) if front_x else (p.x + acr, p.y + cur, bd, bw)
+
         def put(n, r, tid, q, spill):
             t = types.get(tid)
             if t is None or t.width is None or t.height is None or t.length is None:
                 return
-            bw, bh, bd = float(t.width), float(t.height), float(t.length)
-            if t.is_fraction and t.parent is not None and t.parent.width is not None:
-                bw = float(t.parent.width) / max(1, t.grid[0])
+            # a bin desenhada por fora (medidas externas; vazias = as internas)
+            bw, bh, bd = float(t.out_width), float(t.out_height), float(t.out_length)
+            pt = t.parent if t.is_fraction else None
+            if pt is not None and pt.out_width is None:
+                pt = None
+            if pt is not None:  # compartimento: célula da bin pai (colunas na frente × fileiras da frente ao fundo)
+                cols, rows = t.grid
+                pw, pd = float(pt.out_width), float(pt.out_length) if pt.out_length is not None else bd * rows
+                bh = float(pt.out_height) if pt.out_height is not None else bh
+                bw, bd = pw / cols, pd / rows
             bl_ = bins_of.get(r.id, [])
             cap = sum((float(types[tt].volume or 0) * qq) for tt, qq, _s in bl_ if tt in types)
             fill = round(vol_of[r.id] / cap * 100, 1) if r.id in vol_of and cap else None
             sku = sku_of.get(r.id, ("", ""))[0]
             for _x in range(q):
-                cur, across = state[n]
-                if cur + bw > front + 1e-6 and cur > 0:
-                    cur, across = 0.0, across + bd
-                if across + bd > depth + 1e-6:
-                    nxt = [m for m in sorted(state) if m > n]
-                    if spill and nxt:  # endereço genérico: passa para o nível de cima
-                        state[n] = [cur, across]
-                        n = nxt[0]
-                        cur, across = state[n]
-                    else:
-                        across = 0.0  # não cabe: sobrepõe (desenho aproximado)
+                o = None
+                if pt is not None:
+                    # só os compartimentos da mesma posição (endereço sem o compartimento) dividem a bin pai
+                    pk = (canon(r.level or ""), canon(r.position or "")) if (r.level or r.position) else r.address
+                    o = opens.get((n, tid, pk))
+                    if o is None or o["used"] >= cols * rows:  # bin pai nova
+                        n2, c0, a0 = place(n, pw, pd, spill)
+                        o = opens[(n2, tid, pk)] = {"n": n2, "cur": c0, "across": a0, "used": 0, "pb": None}
+                    n = o["n"]
+                    k, o["used"] = o["used"], o["used"] + 1
+                    cur, across = o["cur"] + (k % cols) * bw, o["across"] + (k // cols) * bd
+                else:
+                    n, cur, across = place(n, bw, bd, spill)
                 x_ = lv_of[n]
-                if both and r.address not in seen_addr and across > 1e-6:
+                a_first = o["across"] if o is not None else across
+                if both and r.address not in seen_addr and a_first > 1e-6:
                     back.add(r.address)  # a 1ª bin do endereço ficou no fundo: atendido pela face de trás
                 seen_addr.add(r.address)
-                acr = (depth - across - bd) if row["face"] == "+" else across  # frente da bin no lado do corredor
-                if front_x:
-                    bx, by, bwx, bdy = p.x + cur, p.y + acr, bw, bd
-                else:
-                    bx, by, bwx, bdy = p.x + acr, p.y + cur, bd, bw
+                bx, by, bwx, bdy = rect(cur, across, bw, bd)
+                bi = len(out_bins)
                 out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + (PALLET_H if floor_kind else 2.0), 1),
                                  round(bwx, 1), round(bdy, 1),
-                                 round(min(bh, x_["h"] - 4), 1), tidx[tid], fill, mi, r.address, sku, x_["gold"],
+                                 round(min(bh, x_["h"]), 1), tidx[tid], fill, mi, r.address, sku, x_["gold"],
                                  abc.get(sku, ""), wgold])
+                if o is not None:
+                    if o["pb"] is None:
+                        o["pb"] = len(out_pbins)
+                        px, py, pwx, pdy = rect(o["cur"], o["across"], pw, pd)
+                        out_pbins.append(pbin_entry(bi, (bx, by), (px, py, pwx, pdy, min(bh, x_["h"])), tidx[pt.id],
+                                                    cols, rows, t.div_thick))
+                    out_pbins[o["pb"]][10].append(bi)
                 fills_by_type.setdefault(tid, []).append(fill)
-                state[n] = [cur + bw, across]
 
         for n, items in per_level.items():
             for r, tid, q in items:
@@ -970,12 +1177,38 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         for r, tid, q in loose:
             if first is not None:
                 put(first, r, tid, q, True)
+        # níveis direto na estrutura: o produto solto, um bloco por endereço na faixa da frente que ocupa
+        # (volume ÷ profundidade × vão), lado a lado depois das bins do nível
+        for r in sorted(rows_here, key=lambda r: (natural_key(r.level or ""), natural_key(r.position or ""))):
+            if r.is_generic or not r.level or bins_of.get(r.id) or not vol_of.get(r.id):
+                continue
+            n = lv["index"].get(level_id(r.level))
+            if n is None or (ckey[0], ckey[1], level_id(r.level)) not in sh["direct"]:
+                continue
+            x_ = lv_of[n]
+            lh = max(1.0, x_["h"] - 2.0)
+            lane = max(1.0, min(front - state[n][0], vol_of[r.id] * 1000.0 / (depth * lh))) if depth > 0 else 1.0
+            cur = state[n][0]
+            state[n][0] = cur + lane
+            bx, by, bwx, bdy = rect(cur, 0.0, lane, depth)
+            sku = sku_of.get(r.id, ("", ""))[0]
+            out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + 2.0, 1), round(bwx, 1), round(bdy, 1),
+                             round(lh, 1), tidx[DIRECT], None, mi, r.address, sku, x_["gold"], abc.get(sku, ""), wgold])
+            n_direct += 1
     g.back_addrs = back
     out_types = []
+    shell_set = set(shells)
     for t in used_types:
         fs = [f for f in fills_by_type.get(t, []) if f is not None]
         out_types.append({"id": t, "code": types[t].code, "color": TYPE_PALETTE[tidx[t] % len(TYPE_PALETTE)],
-                          "placed": len(fills_by_type.get(t, [])), "fill": sum(fs) / len(fs) if fs else None})
+                          "placed": len(fills_by_type.get(t, [])), "fill": sum(fs) / len(fs) if fs else None,
+                          **({"shell": True} if t in shell_set else {}),
+                          # medidas (cm) [largura, comprimento, altura]: interna (conteúdo) e externa (a bin por fora)
+                          "dims": {"in": [_f3(types[t].width), _f3(types[t].length), _f3(types[t].height)],
+                                   "out": [_f3(types[t].out_width), _f3(types[t].out_length), _f3(types[t].out_height)]}})
+    if n_direct:
+        out_types.append({"id": DIRECT, "code": _("Direto na estrutura"), "color": "#d9a441", "placed": n_direct,
+                          "fill": None, "direct": True})
     allf = [b[7] for b in out_bins if b[7] is not None]
     areas = []
     for c in g.corridors:
@@ -997,16 +1230,17 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     return {"building": {"L": d["L"], "W": d["W"], "H": hmax + 60, "name": ""}, "areas": areas,
             "obstacles": [{**o, "h": min(300.0, hmax)} for o in d["obstacles"]], "sectors": [], "zones": [],
             "structs": list(structs.values()), "types": out_types, "modules": out_mods, "bins": out_bins,
-            "aisles": aisles, "skus": names, "ref": d["ref"],
-            "kpis": {"modules": len(out_mods), "bins": len(out_bins), "bin_fill": sum(allf) / len(allf) if allf else None,
+            "pbins": out_pbins,
+            "aisles": aisles, "skus": names, "ref": d["ref"], "stock": _stock_3d(locs, stock_of, bins_of, types),
+            "kpis": {"modules": len(out_mods), "bins": len(out_bins) - n_direct, "bin_fill": sum(allf) / len(allf) if allf else None,
                      "level_fill": None}}
 
 
 def from_plan(plan) -> dict:
     """Planta da filial a partir do plano do projeto de filial nova (para o cadastro gerado pelo projeto): cada trecho
     contínuo de fileira vira uma fileira com a lista fixa das estantes, na ordem; as cabeceiras (giradas 90°) viram
-    fileiras próprias; os obstáculos do imóvel entram como obstáculos (setores são áreas de trabalho, por onde se anda);
-    a referência é a do plano."""
+    fileiras próprias; os obstáculos do imóvel entram como obstáculos; setores, faixas reservadas, avenidas e zonas entram
+    como áreas só de exibição (por onde se anda); a referência é a do plano (presa ao setor, quando está no centro de um)."""
     from services.site_planner import ref_point
 
     fl = plan.floor
@@ -1029,11 +1263,14 @@ def from_plan(plan) -> dict:
         ms.sort(key=lambda m: m.x0)
         chunk = [ms[0]]
         for m in ms[1:] + [None]:
-            if m is not None and abs(m.x0 - (chunk[-1].x0 + chunk[-1].struct.width)) < 1.0:
+            if m is not None and abs(m.x0 - (chunk[-1].x0 + chunk[-1].struct.width)
+                                     - col_gap(chunk[-1].struct, m.struct)) < 1.0:
                 chunk.append(m)
                 continue
             zn, r = chunk[0].zone, chunk[0].row
-            x0, x1 = chunk[0].x0, chunk[-1].x0 + chunk[-1].struct.width
+            # a fileira começa na coluna do 1º módulo (build põe as colunas de novo, pelas estruturas)
+            x0 = chunk[0].x0 - chunk[0].struct.col
+            x1 = chunk[-1].x0 + chunk[-1].struct.width + chunk[-1].struct.col
             X, Y, _w, _d = zn.to_global(x0, r.y, x1 - x0, r.depth)
             add(X, Y, _w, _d, "v" if zn.rot else "h", "+" if r.side == "L" else "-", r.depth,
                 chunk[0].struct.width, chunk[0].aisle, [c.bay for c in chunk])
@@ -1042,13 +1279,15 @@ def from_plan(plan) -> dict:
         ms.sort(key=lambda m: m.y0 or 0.0)
         chunk = [ms[0]]
         for m in ms[1:] + [None]:  # cabeceiras encostadas umas nas outras = uma fileira
-            if m is not None and abs((m.y0 or 0.0) - ((chunk[-1].y0 or 0.0) + chunk[-1].struct.width)) < 1.0:
+            if m is not None and abs((m.y0 or 0.0) - ((chunk[-1].y0 or 0.0) + chunk[-1].struct.width)
+                                     - col_gap(chunk[-1].struct, m.struct)) < 1.0:
                 chunk.append(m)
                 continue
             zn, m0 = chunk[0].zone, chunk[0]
             seg = zn.segments[m0.segment] if m0.segment < len(zn.segments) else (zn.x_start, zn.x_end)
-            width = sum(c.struct.width for c in chunk)
-            X, Y, _w, _d = zn.to_global(m0.x0, m0.y0 or 0.0, m0.struct.depth, width)
+            y0 = (m0.y0 or 0.0) - m0.struct.col
+            width = (chunk[-1].y0 or 0.0) + chunk[-1].struct.width + chunk[-1].struct.col - y0
+            X, Y, _w, _d = zn.to_global(m0.x0, y0, m0.struct.depth, width)
             add(X, Y, _w, _d, "h" if zn.rot else "v", "-" if m0.x0 <= seg[0] + 1.0 else "+", m0.struct.depth,
                 m0.struct.width, m0.aisle, [c.bay for c in chunk])
             chunk = [m] if m is not None else []
@@ -1058,9 +1297,17 @@ def from_plan(plan) -> dict:
     obstacles = [{"x": round(o.x_m * 100, 1), "y": round(o.y_m * 100, 1), "w": round(o.length_m * 100, 1),
                   "d": round(o.width_m * 100, 1), "name": (o.name or _("Obstáculo"))[:60]}
                  for o in (getattr(fl, "obstacles", None) or []) if getattr(o, "kind", "obstacle") == "obstacle"]
+    areas = [{"kind": k, "x": round(X, 1), "y": round(Y, 1), "w": round(w, 1), "d": round(d, 1), "name": str(lbl or "")[:60]}
+             for k, X, Y, w, d, lbl in fl.shapes() if k in AREA_KINDS]
     ref = (plan.slotting or {}).get("ref") or ref_point(plan, {})
+    out_ref = {"x": round(ref["x"], 1), "y": round(ref["y"], 1), "label": str(ref.get("label") or _("expedição"))[:60]}
+    # referência no centro de um setor (ou faixa) do projeto: fica presa a ele
+    hit = next((a for a in areas if a["kind"] != "zone" and a["name"]
+                and abs(a["x"] + a["w"] / 2 - ref["x"]) < 1 and abs(a["y"] + a["d"] / 2 - ref["y"]) < 1), None)
+    if hit is not None:
+        out_ref["area"] = hit["name"]
     return {"L": round(fl.length_cm, 1), "W": round(fl.width_cm, 1), "rows": rows, "obstacles": obstacles,
-            "ref": {"x": round(ref["x"], 1), "y": round(ref["y"], 1), "label": str(ref.get("label") or _("expedição"))[:60]}}
+            "areas": areas, "ref": out_ref}
 
 
 def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc_ids: Optional[list] = None) -> dict:
@@ -1082,6 +1329,9 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
     st_of = {(canon(b.aisle), canon(b.bay)): b.struct for bs in bays.values() for b in bs}
     base_of = {(canon(b.aisle), canon(b.bay)): b.base for bs in bays.values() for b in bs}
     sh = shelf_info(db, branch_id, warehouse_id)
+    from services.structure_kinds import beam_of
+
+    beams: dict = {}
     codes: dict[tuple, list] = {}
     for _i, a, bay, lv, _g in rows:
         codes.setdefault((canon(a), canon(bay)), []).append(lv)
@@ -1104,7 +1354,7 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
             out[lid] = None
             continue
         if k not in stacks:
-            stacks[k] = level_stack(st, codes.get(k, []), sh["levels"].get(k, {}), base_of.get(k))
+            stacks[k] = level_stack(st, codes.get(k, []), sh["levels"].get(k, {}), base_of.get(k), beam_of(db, st, cache=beams))
         stk = stacks[k]
         gold_of = {x["n"]: x["gold"] for x in stk["levels"]}
         yes = no = 0
@@ -1120,7 +1370,7 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
             t = tdim.get(tid)
             per = 1
             if t is not None and t.width and t.length:
-                per = max(1, int(float(st.width) // float(t.width)) * max(1, int(float(st.depth) // float(t.length))))
+                per = max(1, int(float(st.width) // float(t.out_width)) * max(1, int(float(st.depth) // float(t.out_length))))
             left = q
             for n in sorted(free):
                 if left <= 0:

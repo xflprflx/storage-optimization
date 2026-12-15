@@ -15,8 +15,11 @@
 </div>
 
 {% set r = result %}
+{% include "imports/_decision.html" %}
+{% if not decision or decision.action == 'allow' %}
 <div class="alert {% if r.error_count == 0 %}alert-success{% elif r.rows_ok %}alert-warning{% else %}alert-danger{% endif %}">
   {{ _h("<strong>{filename}</strong>: {rows_read} linha(s) lida(s) em {chunks} lote(s) · {rows_ok} processada(s) · {error_count} com erro · {v} s", filename=(filename), rows_read=(r.rows_read|dec), chunks=(r.chunks), rows_ok=(r.rows_ok|dec), error_count=(r.error_count|dec), v=((r.elapsed_ms / 1000)|round(2))) }}
+  {% if r.pending %}<br><b>{{ _h("{n} linha(s) aguardando a sua decisão (tabela abaixo).", n=(r.pending|length)) }}</b>{% endif %}
   {% if qty_labels %}<br><small>{{ _h("Quantidade = soma de: <b>{qty_labels}</b>", qty_labels=(qty_labels|join(' + '))) }}</small>{% endif %}
 </div>
 
@@ -40,6 +43,8 @@
   {% endfor %}
 </div>
 
+{% endif %}
+{% include "imports/_pending.html" %}
 {% if r.notes %}
 <div class="alert alert-info small">
   <strong><i class="bi bi-link-45deg"></i> {{ _("Associações automáticas") }}</strong> {{ _h("— códigos que o Excel costuma converter em número (ex.: <span class=\"mono\">01</span> → <span class=\"mono\">1</span>) foram ligados aos cadastros existentes:") }}

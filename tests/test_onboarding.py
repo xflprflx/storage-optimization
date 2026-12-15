@@ -97,3 +97,17 @@ def test_result_steps_exist_after_a_run(client, seeded):
     for st in TOURS["optimization"]["s"]:
         if st["cond"]:
             assert any(_present(body, s) for s in st["s"]), st["s"]
+
+
+def test_reset_keeps_the_steps_done_by_the_data(client, seeded):
+    """Reiniciar zera só os tours: as etapas que contam pelo cadastro continuam marcadas (os dados existem)."""
+    import re
+
+    def checked():
+        page = client.get("/onboarding").text
+        return set(re.findall(r'class="nk-onb-step[^"]*\bdone\b[^"]*".*?<div class="fw-semibold">\d+\. ([^<]+?)\s*[<]',
+                              page, re.S))
+
+    assert "Filial" in checked()
+    client.post("/onboarding/reset", follow_redirects=False)
+    assert "Filial" in checked()

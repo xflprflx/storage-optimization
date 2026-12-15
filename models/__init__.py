@@ -6,9 +6,11 @@ from models.entities import (  # noqa: F401
     BinType,
     Branch,
     BranchLayout,
+    Company,
     Dimensions,
     LevelCapacity,
     LockReason,
+    StandardMeasure,
     LocationBin,
     OptimizationRun,
     PackagingModel,
@@ -29,6 +31,8 @@ from models.entities import (  # noqa: F401
     StructurePiece,
     StructureType,
     User,
+    TenantMixin,
+    UserCompany,
     UserSession,
     Warehouse,
     branch_warehouse,
@@ -42,9 +46,11 @@ __all__ = [
     "BinType",
     "Branch",
     "BranchLayout",
+    "Company",
     "LevelCapacity",
     "LocationBin",
     "LockReason",
+    "StandardMeasure",
     "OptimizationRun",
     "PackagingModel",
     "PackagingModelContent",
@@ -59,6 +65,8 @@ __all__ = [
     "StructurePiece",
     "StructureType",
     "User",
+    "TenantMixin",
+    "UserCompany",
     "UserSession",
     "Dimensions",
     "Product",
@@ -68,3 +76,10 @@ __all__ = [
     "Warehouse",
     "branch_warehouse",
 ]
+
+# filtro automático por empresa em todas as sessões (services/tenancy.py)
+from sqlalchemy.orm import Session as _Session  # noqa: E402
+
+from services import tenancy as _tenancy  # noqa: E402
+
+_tenancy.install(_Session, TenantMixin)

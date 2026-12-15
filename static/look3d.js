@@ -7,9 +7,16 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 // item (cm, coordenadas da planta): x, y = canto; z = base; W = largura ao longo da frente, D = profundidade, H = altura;
 // fx = frente ao longo de X da planta; ff = corredor do lado maior (frente "longe" do canto). Devolve a caixa da peça
 // na planta (x, y, z, w, d, h) e o eixo do cilindro na cena ('x', 'y' = altura, 'z' = Y da planta).
+// peça da lateral do modelo: 'l' | 'r' | '' (a mesma regra de view3d.html e appearance.side_band)
+export const sideOf = p => p.l || p.u || !(p.h >= 0.5 || p.x <= 0.02 || p.x + p.w >= 0.98) ? ''
+  : (p.x + p.w <= 0.15 ? 'l' : (p.x >= 0.85 ? 'r' : ''));
+
 export function place(p, it) {
   let u0 = p.x, du = p.w, t0 = p.z, dt = p.d;
-  if (it.ff) { u0 = 1 - u0 - du; t0 = 1 - t0 - dt; }  // virada 180°: a frente olha para o outro lado
+  // x do modelo = da esquerda para a direita de quem olha de frente (do corredor): com a frente para Y menor (ou X
+  // menor), a esquerda de quem olha fica no lado maior da planta; virada 180° (ff), a frente olha para o outro lado
+  if (!it.ff) u0 = 1 - u0 - du;
+  if (it.ff) t0 = 1 - t0 - dt;
   const o = { z: it.z + p.y * it.H, h: p.h * it.H, ax: p.a || 'y' };
   if (it.fx) {
     o.x = it.x + u0 * it.W; o.w = du * it.W; o.y = it.y + t0 * it.D; o.d = dt * it.D;
@@ -18,6 +25,19 @@ export function place(p, it) {
     if (o.ax === 'x') o.ax = 'z'; else if (o.ax === 'z') o.ax = 'x';
   }
   return o;
+}
+
+// base do desenho (pés, compressor, rodapé: look.f = o topo dela, em fração da altura; services/appearance.base_top):
+// as peças fixas são refeitas por trechos para a base terminar no 1º nível cadastrado (z1, em cm), e o que fica acima
+// dela (laterais, porta, topo) ocupa o resto da altura. O cadastro manda nos níveis, não o desenho.
+export function fitBase(p, look, H, z1) {
+  const F = look && look.f;
+  if (!F || p.l || z1 == null || !(H > 0)) return p;
+  const f1 = Math.min(Math.max(z1 / H, 0), 0.95);
+  if (Math.abs(f1 - F) < 1e-4) return p;
+  const m = y => y <= F ? y * f1 / F : f1 + (y - F) * (1 - f1) / (1 - F);
+  const y0 = m(p.y), y1 = m(p.y + p.h);
+  return { ...p, y: y0, h: Math.max(y1 - y0, 0.0005) };
 }
 
 // geometrias de lado 1 com a origem no canto (escala = tamanho): caixa e cilindros nos três eixos
@@ -72,15 +92,21 @@ export function mountPreview(host) {
   function draw(look, dims, levels, opts = {}) {
     group.clear();
     const W = Math.max(+dims.w || 0, 1), H = Math.max(+dims.h || 0, 1), D = Math.max(+dims.d || 0, 1);
-    const it = { x: -W / 2, y: -D / 2, z: 0, W, D, H, fx: true, ff: false };
+    // módulos por equipamento (opts.units): N seções lado a lado, uma lateral só entre elas, e as peças "each_unit"
+    // uma vez sobre o equipamento inteiro (como no 3D da planta)
+    const N = look && opts.units >= 2 ? opts.units : 1, TW = W * N;
+    const it = { x: -TW / 2, y: -D / 2, z: 0, W, D, H, fx: true, ff: false };
     if (look) {
       look.parts.forEach(p => {
         const bases = p.l ? (levels.length ? levels : [0]) : [0];
-        bases.forEach(zb => {
-          const o = place(p, { ...it, z: zb });
+        const side = sideOf(p);
+        const mods = p.u && N > 1 ? [{ ...it, W: TW }]
+          : Array.from({ length: N }, (_, k) => ({ ...it, x: it.x + k * W })).filter((_, k) => !(side === 'l' && k > 0));
+        mods.forEach(m => bases.forEach(zb => {
+          const o = place(p, { ...m, z: zb });
           if (o.z < -0.01) return;  // peça do nível abaixo do piso (longarina do 1º nível no chão)
           add({ ...o, s: p.s }, partColor(p, look, view, tmpC), p.o == null ? 1 : p.o);
-        });
+        }));
       });
     } else if (opts.kind === 'struct') {  // desenho simples: montantes e bandejas
       const P = 4, col = new THREE.Color(opts.floor ? '#b8864b' : '#8a96a0');
@@ -89,9 +115,9 @@ export function mountPreview(host) {
     } else {
       add({ x: it.x + 0.5, y: it.y + 0.5, z: 0, w: W - 1, d: D - 1, h: H }, view);
     }
-    const r = Math.max(W, H, D) / 100;
+    const r = Math.max(TW, H, D) / 100;
     grid.scale.setScalar(Math.max(0.3, r / 3));
-    camera.position.set(r * 1.25, r * 0.95, r * 1.6);
+    camera.position.set(r * 1.25, r * 0.95, -r * 1.6);  // de frente (a frente fica em Z menor), um pouco de lado
     const tgt = new THREE.Vector3(0, H / 200, 0);
     if (controls) { controls.target.copy(tgt); controls.update(); } else camera.lookAt(tgt);
   }

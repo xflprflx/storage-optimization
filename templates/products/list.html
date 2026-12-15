@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons, material_select, search_help %}
+{% from "_macros.html" import dup_button, bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons, material_select, search_help %}
 {% block title %}{{ _("Produtos") }}{% endblock %}
 {% block content %}
 <div class="page-header">
   <h1><i class="bi bi-tag"></i> {{ _("Produtos") }}</h1>
   <div class="d-flex gap-2" data-tour="prod-actions">
+    <a href="/products/measures" class="btn btn-outline-secondary"><i class="bi bi-rulers"></i> {{ _("Medidas em lote") }}</a>
     <a href="/imports/products" class="btn btn-outline-secondary"><i class="bi bi-upload"></i> {{ _("Importar") }}</a>
     <a href="/products/new" class="btn btn-accent"><i class="bi bi-plus-lg"></i> {{ _("Novo produto") }}</a>
   </div>
@@ -58,6 +59,7 @@
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-secondary" href="/products/{{ p.id }}" title="{{ _("Detalhes") }}"><i class="bi bi-eye"></i></a>
             <a class="btn btn-sm btn-outline-primary" href="/products/{{ p.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            {{ dup_button('/products/new?copy=' ~ p.id) }}
             {{ delete_button('/products/' ~ p.id ~ '/delete', '', _('Excluir o produto {sku}? Os saldos dele também serão excluídos.', sku=p.sku)) }}
           </td>
         </tr>

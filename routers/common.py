@@ -21,11 +21,27 @@ from services import i18n
 from services.i18n import N_, _, _h, fmt_num, seps
 
 
+def _static_version() -> str:
+    """Muda quando algum arquivo de static/ muda: vai na URL dos scripts (?v=) para o navegador não usar a cópia
+    antiga do cache depois de um deploy (um módulo antigo sem uma função nova trava a página inteira)."""
+    import hashlib
+
+    h = hashlib.sha1()
+    for p in sorted((BASE_DIR / "static").rglob("*")):
+        if p.is_file() and p.suffix in (".js", ".css"):
+            try:
+                h.update(str(p.relative_to(BASE_DIR)).encode() + p.read_bytes())
+            except OSError:
+                pass
+    return h.hexdigest()[:10]
+
+
+_STATIC_V = _static_version()
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 templates.env.finalize = i18n.finalize
 templates.env.globals.update(_=_, _h=_h, fmt_datetime=i18n.fmt_datetime, tr=i18n.tr, LANGUAGES=i18n.LANGUAGES, get_lang=i18n.get_lang,
                              unit_label=i18n.unit_label, js_i18n=i18n.js_bootstrap, units_mode=i18n.get_units_mode,
-                             i18n_version=i18n.catalog_version, fmt_money=i18n.fmt_money, currency=i18n.currency)
+                             i18n_version=i18n.catalog_version, static_v=lambda: _STATIC_V, fmt_money=i18n.fmt_money, currency=i18n.currency)
 
 
 def _sim_times():
@@ -35,6 +51,15 @@ def _sim_times():
 
 
 templates.env.globals["sim_times"] = _sim_times  # tempos padrão da simulação (Configurações)
+
+
+def _addr_seps():
+    from services.app_settings import addr_seps
+
+    return list(addr_seps())
+
+
+templates.env.globals["addr_seps"] = _addr_seps  # separadores do endereço (Configurações)
 
 
 # --------------------------------------------------------------------------- #
@@ -91,6 +116,15 @@ def to_date(value: Any):
 
 templates.env.filters["todate"] = to_date
 templates.env.filters["dec_input"] = dec_input
+
+
+def _kind_base(kind) -> float:
+    from services.appearance import kind_base
+
+    return kind_base(kind)
+
+
+templates.env.filters["kind_base"] = _kind_base
 
 
 def _num(value: Any) -> str:
@@ -179,7 +213,37 @@ def render(request: Request, name: str, status_code: int = 200, **context):
     # o nível do aviso vai em `msg_level` (não em `level`: telas com filtro de nível, como Capacidade dos níveis)
     context.setdefault("flash_level", request.query_params.get("msg_level", "success"))
     context.setdefault("help_version", HELP_VERSION)
-    return templates.TemplateResponse(request, name, context, status_code=status_code)
+    resp = templates.TemplateResponse(request, name, context, status_code=status_code)
+    return _with_tables(request, resp)
+
+
+def _with_tables(request: Request, resp):
+    """Numera as tabelas da tela (botão Exportar) ou, no modo exportação (`?_export=xlsx|csv&_t=n`), devolve a planilha
+    da tabela n com todas as linhas (a paginação não limita nesse modo)."""
+    from fastapi.responses import HTMLResponse
+
+    from services import table_export as tx
+
+    if not (resp.media_type or "").startswith("text/html"):
+        return resp
+    html = resp.body.decode("utf-8")
+    fmt = request.query_params.get("_export")
+    if fmt in tx.FORMATS and tx.exporting() and resp.status_code == 200:
+        found = tx.tables(html)
+        want = to_int(request.query_params.get("_t"))
+        pick = next((t for t in found if t["idx"] == want), None) if want is not None else None
+        if pick is None:
+            pick = max(found, key=lambda t: len(t["rows"]), default={"rows": [], "head": 0})
+        rows = tx.clean(pick["rows"], pick["head"])
+        head = min(pick["head"], len(rows))
+        return tx.response(rows, head, fmt, tx.page_title(html))
+    return HTMLResponse(tx.mark_tables(html), status_code=resp.status_code)
+
+
+def copy_name(value, maxlen: int) -> str:
+    """Duplicar: o nome que identifica o cadastro ganha " (cópia)" (cabendo no tamanho do campo)."""
+    v, suffix = str(value or ""), " " + _("(cópia)")
+    return (v[:max(maxlen - len(suffix), 1)].rstrip() + suffix) if v else v
 
 
 def redirect(url: str, msg: Optional[str] = None, level: str = "success") -> RedirectResponse:
@@ -225,6 +289,10 @@ class Page:
 
 
 def paginate(db: Session, stmt, page: int = 1, per_page: int = 50) -> Page:
+    from services import table_export
+
+    if table_export.exporting():  # Exportar: todas as linhas (até o limite), não só a página
+        page, per_page = 1, table_export.per_page(per_page)
     page = max(1, page)
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     pages = max(1, math.ceil(total / per_page))
@@ -316,7 +384,8 @@ def text_search(stmt, q: str, *columns, address_columns=(), fields: Optional[dic
                    "exact": f"% {_esc(compact)} %", "glob": f"% {_like_pattern(compact, 'glob')} %"
                    }.get(md, f"%{_esc(compact)}%")
             for col in addr:
-                conds.append(func.nk_fold(" " + func.replace(col, "-", "") + " ").like(pat, escape="\\"))
+                bare = func.replace(func.replace(func.replace(col, "-", ""), ".", ""), "/", "")  # qualquer separador
+                conds.append(func.nk_fold(" " + bare + " ").like(pat, escape="\\"))
         stmt = stmt.where(or_(*conds) if conds else false())
     return stmt
 

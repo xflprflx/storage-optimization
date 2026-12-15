@@ -18,6 +18,7 @@ Também calcula, por endereço, o % de enchimento:
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -118,13 +119,15 @@ _PREVIEW_MAX = 30
 
 
 def store_preview(branch_id: int, warehouse_id: Optional[int], new_paths: list, removed_ids: set, conflicts: dict,
-                  bins: list) -> str:
-    """Guarda a simulação do lote para o mapa desenhar (endereços novos, removidos e em conflito)."""
+                  bins: list, levels: int = 0) -> str:
+    """Guarda a simulação do lote para o mapa desenhar (endereços novos, removidos e em conflito). `levels`: níveis
+    do modelo de estrutura escolhido; as estantes do lote mostram os que ficam sem endereço como reservados."""
     import uuid
 
     token = uuid.uuid4().hex
     _PREVIEWS[token] = {"branch_id": branch_id, "warehouse_id": warehouse_id, "new": list(new_paths),
-                        "removed": set(removed_ids), "conflicts": dict(conflicts), "bins": list(bins)}
+                        "removed": set(removed_ids), "conflicts": dict(conflicts), "bins": list(bins),
+                        "levels": int(levels or 0)}
     while len(_PREVIEWS) > _PREVIEW_MAX:
         _PREVIEWS.pop(next(iter(_PREVIEWS)))
     return token
@@ -179,12 +182,12 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
     for i, bt in enumerate(bin_types):
         bt_info[bt.id] = {
             "id": bt.id, "code": bt.code, "name": bt.name, "color": BIN_PALETTE[i % len(BIN_PALETTE)],
-            "w": _f(bt.width), "h": _f(bt.height), "d": _f(bt.length),
+            "w": _f(bt.out_width), "h": _f(bt.out_height), "d": _f(bt.out_length),  # por fora (medidas externas)
             "vol": _f(bt.volume), "max_weight": _f(bt.max_weight), "fw": footprint_width(bt),
             # compartimento: desenhado dentro da bin pai, com as divisórias
             "frac": ({"nx": bt.grid[0], "nz": bt.grid[1], "k": bt.per_parent, "grid": bt.grid_label,
                       "label": bt.fraction_label, "parent": bt.parent.code if bt.parent else "",
-                      "pw": _f(bt.parent.width) if bt.parent else None, "ph": _f(bt.parent.height) if bt.parent else None}
+                      "pw": _f(bt.parent.out_width) if bt.parent else None, "ph": _f(bt.parent.out_height) if bt.parent else None}
                      if bt.is_fraction else None),
         }
 
@@ -267,11 +270,28 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
         li = linfo(sl_key[sl.id])
         li["sl_id"], li["notes"] = sl.id, sl.notes
         li["height"] = float(sl.height_cm) if sl.height_cm is not None else None
+        li["direct"] = bool(getattr(sl, "direct", False))
     if sl_key:
         for lid, tid, mx in db.execute(select(LevelCapacity.shelf_level_id, LevelCapacity.bin_type_id,
                                               LevelCapacity.max_bins)
                                        .where(LevelCapacity.shelf_level_id.in_(list(sl_key)))):
             linfo(sl_key[lid])["caps"][tid] = mx
+    if preview and preview.get("levels"):
+        # prévia do lote com modelo de estrutura: os níveis do modelo acima (ou abaixo) dos endereços gerados
+        # aparecem como reservados, como ficarão ao gerar (apply_structure cria os níveis que faltam)
+        from services.structure_service import _level_codes
+
+        have: dict[tuple, set] = defaultdict(set)
+        for k in levels_info:
+            have[k[:2]].add(k[2])
+        for lf in leaves.values():
+            if len(lf.seg) >= 3 and not lf.generic:
+                have[lf.seg[:2]].add(lf.seg[2])
+        for bk in {lf.seg[:2] for lf in leaves.values() if lf.mark == "new" and len(lf.seg) >= 3}:
+            zs = {c.lstrip("0") or "0" for c in have[bk]}
+            for code in _level_codes(sorted(have[bk]), preview["levels"]):
+                if (code.lstrip("0") or "0") not in zs:
+                    linfo(bk + (code,))
     # Bins de níveis extras que pertencem a endereços FORA do filtro de corredor não ocorrem
     # (nível extra é sempre da mesma estante, logo do mesmo corredor).
 
@@ -307,6 +327,21 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
              "bin_volume_l": 0.0, "used_volume_l": 0.0, "over": 0, "levels_over": 0, "extra_blocks": 0,
              "levels_tall": 0}
 
+    # Condição de armazenagem (cercas da planta): faixa do endereço e conformidade dos itens
+    clim: dict = {}
+    has_fences = False
+    try:
+        from services.climate import address_climate, conformity
+
+        cl = address_climate(db, branch_id, warehouse_id, [i for i in ids if i > 0])
+        has_fences = cl.active
+        if has_fences:
+            bc = conformity(db, branch_id, warehouse_id, cl)["by_loc_conf"]
+            for lid, (st, rng, names) in cl.by_loc.items():
+                clim[lid] = [st, rng.text() if rng else "", bc.get(lid, ""), ", ".join(names)]
+    except Exception:  # a cor por condição é auxiliar: nunca derruba o mapa
+        clim, has_fences = {}, False
+
     def leaf_json(leaf: LeafData) -> dict:
         bins = []
         width = height = depth = 0.0
@@ -340,7 +375,21 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
             else:
                 cap_w_known = False
         has_dims = bool(bins) and known_w and width > 0 and height > 0
-        if not has_dims:
+        # Direto na estrutura (sem bin): a caixa é a faixa da frente que o produto ocupa — volume ÷ (prof. × vão)
+        lane = mark_w = None
+        dkey = leaf.seg[:3] if len(leaf.seg) >= 3 and not leaf.generic else None
+        if dkey and not bins and (levels_info.get(dkey) or {}).get("direct"):
+            st_ = bay_st.get(dkey[:2])
+            lh = (levels_info[dkey].get("height") or (st_["level_h"] if st_ else None))
+            vol = sum((q or 0) * (uv or 0) for _s, _n, q, uv, _w in leaf.items)
+            if st_ and lh and st_["depth"] and vol > 0:
+                lane = min(st_["width"], vol * 1000.0 / (st_["depth"] * lh))
+                width, height, depth, has_dims = max(lane, 1.0), lh, st_["depth"], True
+            elif st_ and lh and not leaf.items:  # endereço vazio do nível direto: marcador estreito na altura do vão
+                mark_w = (DEFAULT_SIZE_CM[0] / 4, lh * 0.6, st_["depth"])
+        if mark_w:
+            width, height, depth = mark_w  # sem bin por definição: não conta como "sem dimensão"
+        elif not has_dims:
             width, height, depth = DEFAULT_SIZE_CM
             if not extra:
                 stats["no_dims"] += 1
@@ -388,6 +437,7 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
             "fill_w": None if fill_w is None else round(fill_w, 1),
             "fill_partial": not (vol_complete and w_complete),
             "cap_vol": round(cap_vol, 2), "used_vol": round(used_vol, 2), "mark": leaf.mark, "raw": list(leaf.raw),
+            "clim": clim.get(leaf.id), "lane": None if lane is None else round(lane, 1),
         }
 
     def level_json(key: tuple, reserved: bool) -> dict:
@@ -423,7 +473,7 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
                 "fraction": None if fraction is None else round(fraction, 4), "unknown": unknown,
                 "usable_w": max(widths) if widths else None, "usable_h": max(heights) if heights else None,
                 "height": li["height"] if li["height"] is not None else (st["level_h"] if st else None),
-                "tall": tall, "extra": li["extra"]}
+                "tall": tall, "extra": li["extra"], "direct": bool(li.get("direct"))}
 
     def to_json(node: dict, path: tuple = ()) -> dict:
         out = {"code": node["code"], "depth": node["depth"]}
@@ -449,5 +499,5 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
     stats["used_volume_l"] = round(stats["used_volume_l"], 1)
     return {"too_many": False, "total": total, "aisles_all": aisles_all, "aisles": aisles,
             "bin_types": list(bt_info.values()), "stats": stats, "default_size": DEFAULT_SIZE_CM,
-            "level_names": LEVEL_NAMES}
+            "level_names": LEVEL_NAMES, "has_fences": has_fences}
 

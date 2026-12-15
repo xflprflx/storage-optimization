@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons %}
+{% from "_macros.html" import dup_button, bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons %}
 {% block title %}{{ _("Modelos de estrutura") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -47,6 +47,7 @@
           <td class="text-end">{{ usage.get(s.id, 0) or '' }}{% if usage.get(s.id) %} {{ _("estante(s)") }}{% endif %}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="/structures/{{ s.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            {{ dup_button('/structures/new?copy=' ~ s.id) }}
             {{ delete_button('/structures/' ~ s.id ~ '/delete', '', _('Excluir o modelo ') ~ s.code ~ '?') }}
           </td>
         </tr>

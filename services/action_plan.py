@@ -15,11 +15,12 @@ from datetime import datetime
 from typing import Optional
 
 from services.layout_service import natural_key
+from services.addressing import split_address
 from services.i18n import N_, _, localize_number_text
 
 
 def _addr_key(address: str):
-    return tuple(natural_key(p) for p in str(address or "").split("-"))
+    return tuple(natural_key(p) for p in split_address(address))
 
 
 def _fmt(v, places=0) -> str:
@@ -142,7 +143,7 @@ def build_address_plan(results, summary, types, scope: list, params: list, conte
                                      "divisória: os compartimentos de uma mesma bin pai)", n=sp["join"], parent=pc, made=sp["join"] * sp["k"], child=cc),
                                    "", f"{sp['join'] * sp['k']}× {cc}", "change"))
     for r in act:
-        aisle = r.address.split("-")[0]
+        aisle = (split_address(r.address) or [""])[0]
         before_lv = _placement_by_level(r.current_placement, r.own_level) if r.current_placement else {"": dict(r.current)}
         after_lv = _placement_by_level(r.placement, r.own_level) if r.placement else {"": dict(r.suggested or {})}
         if not r.current_placement and not r.current:

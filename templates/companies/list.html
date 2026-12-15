@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Empresas") }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-buildings"></i> {{ _("Empresas") }}</h1>
+</div>
+<div class="card mb-3" style="max-width: 560px"><div class="card-body">
+  <form method="post" action="/companies/new" class="d-flex gap-2 align-items-end" autocomplete="off">
+    <div class="flex-grow-1">
+      <label class="form-label small mb-0" for="c_name">{{ _("Nova empresa") }}</label>
+      <input class="form-control" name="name" id="c_name" maxlength="150" required placeholder="{{ _("Nome da empresa") }}">
+    </div>
+    <button class="btn btn-accent"><i class="bi bi-plus-lg"></i> {{ _("Criar") }}</button>
+  </form>
+</div></div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm table-hover mb-0 align-middle" data-no-resize>
+      <thead><tr><th>{{ _("Empresa") }}</th><th>{{ _("Usuários") }}</th><th>{{ _("Situação") }}</th><th>{{ _("Criada em") }}</th><th></th></tr></thead>
+      <tbody>
+      {% for c in companies %}
+        <tr class="{{ 'text-muted' if not c.active }}">
+          <td>{{ c.name }}{% if c.id == me.company_id %} <span class="badge text-bg-light border">{{ _("ativa agora") }}</span>{% endif %}</td>
+          <td>{{ n_users.get(c.id, 0) }}</td>
+          <td>{% if c.active %}<span class="badge text-bg-success">{{ _("ativa") }}</span>{% else %}<span class="badge text-bg-secondary">{{ _("inativa") }}</span>{% endif %}</td>
+          <td class="small">{{ fmt_datetime(c.created_at) if c.created_at else '—' }}</td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="/companies/{{ c.id }}"><i class="bi bi-pencil"></i> {{ _("Editar") }}</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<div class="form-text mt-2">{{ _("Cada empresa vê só os próprios cadastros (filiais, armazéns, produtos, endereços, estoque, projetos e configurações). Um usuário pode acessar várias empresas e troca a empresa ativa no menu do usuário. Como superadmin, você acessa todas.") }}</div>
+{% endblock %}

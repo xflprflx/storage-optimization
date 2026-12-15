@@ -170,6 +170,7 @@
           <th>{{ _("Nível") }}</th><th title="{{ _("Modelo de estrutura da estante") }}">{{ _("Modelo") }}</th><th class="text-end">{{ _("Endereços") }}</th>
           {% for bt in bin_types %}<th class="text-center" title="{{ bt.name }}">{{ _h("Cabem<br><span class=\"mono\">{code}</span>", code=(bt.code)) }}</th>{% endfor %}
           <th class="text-center" title="{{ _("Distância entre este nível e o de cima (cm)") }}">{{ _h("Vão<br>(cm)") }}</th>
+          <th class="text-center" title="{{ _("Nível sem bins: os produtos ficam direto na estrutura, lado a lado") }}">{{ _h("Direto na<br>estrutura") }}</th>
           <th>{{ _("Bins no nível") }}</th><th style="width:170px">{{ _("Uso") }}</th><th>{{ _("Observação") }}</th><th></th>
         </tr></thead>
         <tbody>
@@ -194,6 +195,8 @@
             {% endfor %}
             <td class="text-center"><input class="form-control form-control-sm text-end mx-auto" style="width:72px" inputmode="decimal" name="height_{{ r.level.id }}" data-u="cm" value="{{ r.level.height_cm|dec_input }}" title="{{ _("Distância até o nível de cima (cm). Nunca fica menor que a bin mais alta do nível: a estrutura acompanha a bin.") }}">
               {% if r.tallest %}<div class="text-muted" style="font-size:.7rem">{{ _h("bin {tallest}", tallest=(r.tallest|dec)) }}</div>{% endif %}</td>
+            <td class="text-center"><input type="hidden" name="direct_on_{{ r.level.id }}" value="1">
+              <input class="form-check-input" type="checkbox" name="direct_{{ r.level.id }}" value="1" {% if r.level.direct %}checked{% endif %}></td>
             <td class="text-nowrap">
               {% for tid, n in u.used.items() %}{% if n %}{% set bt = (bin_types|selectattr('id', 'equalto', tid)|first) %}
                 <span class="badge text-bg-light border mono">{{ n }}× {{ bt.code if bt else tid }}{% if u.borrowed.get(tid) %} <span class="text-info-emphasis" title="{{ _("de endereços de outros níveis") }}">{{ _h("({v} emprest.)", v=(u.borrowed[tid])) }}</span>{% endif %}</span>
@@ -216,7 +219,7 @@
             </td>
           </tr>
         {% else %}
-          <tr><td colspan="{{ bin_types|length + 9 }}" class="text-center text-muted py-4">{{ _("Nenhum nível encontrado.") }}</td></tr>
+          <tr><td colspan="{{ bin_types|length + 10 }}" class="text-center text-muted py-4">{{ _("Nenhum nível encontrado.") }}</td></tr>
         {% endfor %}
         </tbody>
       </table>

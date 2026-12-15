@@ -21,7 +21,7 @@ from routers.common import (
     text_search,
 )
 from services.addressing import normalize_code
-from services.bin_type_service import derived_dims, parse_grid, refresh_children
+from services.bin_type_service import derived_dims, parse_grid, refresh_children, thick_error
 from services.i18n import N_, _
 
 router = APIRouter(prefix="/bin-types", tags=[N_("Tipos de Bin")])
@@ -33,6 +33,9 @@ NUM_FIELDS = (
     ("max_weight", N_("Capacidade de peso")),
     ("max_volume", N_("Capacidade de volume")),
     ("cost", N_("Custo por bin")),
+    ("ext_height", N_("Altura externa")),
+    ("ext_width", N_("Largura externa")),
+    ("ext_length", N_("Comprimento externo")),
 )
 
 
@@ -66,6 +69,12 @@ def _validate(db: Session, form: FormData, bin_type_id: int | None):
     data.update(parent_id=parent.id if parent else None, split_axis="grid",
                 div_w=grid[0] if grid else None, div_l=grid[1] if grid else None,
                 fraction_num=1 if grid else None, fraction_den=grid[0] * grid[1] if grid else None)
+    # espessura das divisórias (cm, nos dois sentidos): só para compartimentos
+    data["div_thick"] = f_dec(form, "div_thick", errors, _("Espessura da divisória")) if parent is not None else None
+    if data["div_thick"] is not None and data["div_thick"] == 0:
+        data["div_thick"] = None
+    if grid and parent is not None and (msg_t := thick_error(parent, *grid, data["div_thick"])):
+        errors.add("div_thick", msg_t)
     data["allow_split"] = parent is not None and str(form.get("allow_split") or "").lower() in {"1", "on", "true"}
     if grid and parent is None and not msg:
         errors.add("parent_id", _("Informe a bin pai do compartimento."))
@@ -78,6 +87,10 @@ def _validate(db: Session, form: FormData, bin_type_id: int | None):
             errors.add("parent_id", _("A bin pai precisa ser uma bin inteira (não um compartimento)."))
         elif bin_type_id and db.scalar(select(BinType.id).where(BinType.parent_id == bin_type_id)):
             errors.add("parent_id", _("Este tipo é bin pai de compartimentos; não pode ser compartimento."))
+    for ext, inner, label in (("ext_height", "height", _("Altura externa")), ("ext_width", "width", _("Largura externa")),
+                              ("ext_length", "length", _("Comprimento externo"))):
+        if data.get(ext) is not None and data.get(inner) is not None and data[ext] < data[inner] and not errors.get(ext):
+            errors.add(ext, _("{label}: não pode ser menor que a medida interna ({v} cm).", label=label, v=f"{float(data[inner]):g}"))
     from services.appearance import form_values
 
     data.update(form_values(form, "bin", errors, (data.get("width"), data.get("height"), data.get("length"))))
@@ -90,7 +103,7 @@ def _validate(db: Session, form: FormData, bin_type_id: int | None):
         errors.add("over_cm", _("Máximo acima da borda: deve ser maior que zero (ou deixe vazio = até o vão do nível)."))
     data["dims_auto"] = False
     if parent is not None and grid and not errors.get("parent_id"):
-        dims = derived_dims(parent, *grid)
+        dims = derived_dims(parent, *grid, data.get("div_thick"))
         if all(data.get(k) is None for k in ("height", "width", "length")):
             data["dims_auto"] = True
             data.update({k: dims[k] for k in ("height", "width", "length")})
@@ -137,8 +150,30 @@ def list_bin_types(request: Request, q: str = "", sort: str = "", dir: str = "",
     return render(request, "bin_types/list.html", page=pg, q=q, sort=srt, usage=_usage(db, [b.id for b in pg.items]))
 
 
+def _bin_data(bt: BinType) -> dict:
+    """Dados do formulário do tipo de bin (editar e duplicar)."""
+    from services.appearance import code_text
+
+    data = {k: getattr(bt, k) for k in ("code", "name", "height", "width", "length", "ext_height", "ext_width", "ext_length",
+                                        "max_weight", "max_volume", "cost",
+                                        "parent_id", "dims_auto", "look_model", "open_top", "over_cm", "store_as",
+                                        "allow_split", "div_thick")}
+    data["look_code"] = code_text(bt.appearance)
+    data["div_w_txt"], data["div_l_txt"] = (str(bt.grid[0]), str(bt.grid[1])) if bt.is_fraction else ("", "")
+    if bt.dims_auto:  # dimensões vindas da bin pai: o formulário mostra vazio (continua automático)
+        for k in ("height", "width", "length", "max_weight", "max_volume"):
+            data[k] = None
+    return data
+
+
 @router.get("/new")
-def new_bin_type(request: Request, db: Session = Depends(get_db)):
+def new_bin_type(request: Request, copy: int = 0, db: Session = Depends(get_db)):
+    src = db.get(BinType, copy) if copy else None  # Duplicar: medidas, divisão e aparência vêm junto; o código, não
+    if src is not None:
+        data = _bin_data(src)
+        data["code"] = ""
+        return render(request, "bin_types/form.html", bin_type=None, data=data, errors={}, parents=_parents(db),
+                      copy_of=src.code)
     return render(request, "bin_types/form.html", bin_type=None, data={}, errors={}, parents=_parents(db))
 
 
@@ -165,16 +200,7 @@ def edit_bin_type(bin_type_id: int, request: Request, db: Session = Depends(get_
     bt = db.get(BinType, bin_type_id)
     if not bt:
         return redirect("/bin-types", _("Tipo de bin não encontrado."), "danger")
-    from services.appearance import code_text
-
-    data = {k: getattr(bt, k) for k in ("code", "name", "height", "width", "length", "max_weight", "max_volume", "cost",
-                                        "parent_id", "dims_auto", "look_model", "open_top", "over_cm", "store_as",
-                                        "allow_split")}
-    data["look_code"] = code_text(bt.appearance)
-    data["div_w_txt"], data["div_l_txt"] = (str(bt.grid[0]), str(bt.grid[1])) if bt.is_fraction else ("", "")
-    if bt.dims_auto:  # dimensões vindas da bin pai: o formulário mostra vazio (continua automático)
-        for k in ("height", "width", "length", "max_weight", "max_volume"):
-            data[k] = None
+    data = _bin_data(bt)
     return render(request, "bin_types/form.html", bin_type=bt, data=data, errors={},
                   usage=_usage(db, [bt.id]).get(bt.id, (0, 0)), parents=_parents(db, bt.id))
 

@@ -62,9 +62,16 @@ PRODUCT_FIELDS: dict[str, tuple[str, bool, tuple[str, ...]]] = {
     "pallet_layer": (N_("Caixas por camada"), False, ("caixasporcamada", "lastro", "casesperlayer", "ti")),
     "pallet_layers": (N_("Camadas"), False, ("camadas", "layers", "hi", "alturadopalete")),
     "store_pref": (N_("Guardar em (automático/unidades/caixa)"), False, ("guardarem", "storepref", "guardar")),
+    "handling": (N_("Acondicionamento (bin/estrutura/qualquer)"), False, ("acondicionamento", "handling", "acondicionar")),
     "unitization": (N_("Unitização do SKU (conforme a filial/nunca)"), False, ("unitizacaodosku", "unitizacao", "unitization")),
     "mixed_packs": (N_("Embalagens diferentes por bin (sim/não)"), False, ("embalagensdiferentesporbin", "embalagensdiferentes",
                                                                            "mixedpacks")),
+    # faixa exigida (conformidade com as cercas de condição da planta)
+    "temp_min": (N_("Temperatura mínima (°C)"), False, ("temperaturaminima", "tempmin", "temperaturamin", "tmin")),
+    "temp_max": (N_("Temperatura máxima (°C)"), False, ("temperaturamaxima", "tempmax", "temperaturamax", "tmax")),
+    "rh_max": (N_("Umidade máxima (%)"), False, ("umidademaxima", "umidademax", "rhmax", "umidade")),
+    "light_protect": (N_("Proteger da luz (sim/não)"), False, ("protegerdaluz", "protegidodaluz", "fotossensivel", "lightprotect")),
+    "hazard_class": (N_("Classe de risco"), False, ("classederisco", "classerisco", "risco", "hazardclass", "onu")),
 }
 DECIMAL_FIELDS = ("height", "width", "length", "weight", "min_level", "max_level", "case_height", "case_width",
                   "case_length", "case_weight")
@@ -72,6 +79,9 @@ PRODUCT_DECIMALS = ("height", "width", "length", "weight")
 INT_FIELDS = ("case_qty", "pallet_layer", "pallet_layers")
 PREF_WORDS = {"units": ("unidade", "unit", "solta", "un"), "cases": ("caixa", "case", "box", "caja"),
               "auto": ("auto", "automatico", "automático")}
+# acondicionamento: "exige bin", "só direto na estrutura", "qualquer"
+HANDLING_WORDS = {"bin": ("bin", "exige", "caixa plast"), "direct": ("estrutura", "direto", "sem bin", "structure", "direct"),
+                  "any": ("qualquer", "ambos", "any", "both", "tanto")}
 POLICY_DECIMALS = ("min_level", "max_level")  # política de estoque do produto na filial
 
 
@@ -107,6 +117,7 @@ class ImportResult:
     bin_contents_set: int = 0
     products_deleted: int = 0
     elapsed_ms: int = 0
+    pending: list[dict] = field(default_factory=list)  # linhas aguardando decisão (endereço genérico + sub-endereços)
 
     MAX_LISTED = 500
 
@@ -159,10 +170,27 @@ def _parse_row(line: int, row: list[str], mapping: dict[str, Optional[int]], opt
     data["store_pref"] = next((k for k, ws in PREF_WORDS.items() if any(pref.startswith(w) for w in ws)), None) if pref else None
     if pref and data["store_pref"] is None:
         raise ValueError(_("Guardar em inválido: {raw} (use automático, unidades ou caixa)", raw=pref))
+    hd = get_cell(row, mapping.get("handling")).strip().casefold()
+    data["handling"] = next((k for k, ws in HANDLING_WORDS.items() if any(hd.startswith(w) for w in ws)), None) if hd else None
+    if hd and data["handling"] is None:
+        raise ValueError(_("Acondicionamento inválido: {raw} (use bin, estrutura ou qualquer)", raw=hd))
     un = get_cell(row, mapping.get("unitization")).strip().casefold()
     data["unitization"] = ("never" if un.startswith(("nunca", "never", "nao", "não", "no")) else "branch") if un else None
     mx = get_cell(row, mapping.get("mixed_packs")).strip().casefold()
     data["mixed_packs"] = (mx in {"s", "sim", "1", "x", "true", "yes", "y", "si", "oui", "ja", "是"}) if mx else None
+    for f in ("temp_min", "temp_max", "rh_max"):  # temperatura pode ser negativa
+        raw = get_cell(row, mapping.get(f))
+        try:
+            data[f] = parse_decimal(raw)
+        except ValueError:
+            raise ValueError(_("{v} inválido(a): {raw}", v=PRODUCT_FIELDS[f][0], raw=f"{raw!r}"))
+    if data["temp_min"] is not None and data["temp_max"] is not None and data["temp_min"] > data["temp_max"]:
+        raise ValueError(_("Temperatura: a máxima deve ser maior ou igual à mínima."))
+    if data["rh_max"] is not None and not (0 <= data["rh_max"] <= 100):
+        raise ValueError(_("Umidade máxima: de 0 a 100%."))
+    lp = get_cell(row, mapping.get("light_protect")).strip().casefold()
+    data["light_protect"] = (lp in {"s", "sim", "1", "x", "true", "yes", "y", "si", "oui", "ja", "是"}) if lp else None
+    data["hazard_class"] = get_cell(row, mapping.get("hazard_class")).strip().upper()[:20]
     return data
 
 
@@ -270,6 +298,13 @@ def _process_chunk(
             prod.unitization = p["unitization"]
         if p.get("mixed_packs") is not None:
             prod.mixed_packs = p["mixed_packs"]
+        for f in ("temp_min", "temp_max", "rh_max", "light_protect"):  # faixa exigida: só os campos preenchidos
+            if p.get(f) is not None:
+                setattr(prod, f, p[f])
+        if p.get("hazard_class"):
+            prod.hazard_class = p["hazard_class"]
+        if p.get("handling"):
+            prod.handling = p["handling"]
         if p.get("case_model") and p["case_model"] not in pk_models:
             result.warn(p["line"], _("Modelo de embalagem {code} não cadastrado (ignorado).", code=p["case_model"]))
         if p.get("pallet_type") and p["pallet_type"] not in pk_pallets:

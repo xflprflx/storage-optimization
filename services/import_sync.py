@@ -29,6 +29,10 @@ def blocked_reason(error_count: int, rows_ok: int) -> Optional[str]:
     return None
 
 
+def pending_reason(n: int) -> str:
+    return _("Sincronização NÃO executada: {n} linha(s) aguardam a sua decisão sobre o endereço genérico junto com os sub-endereços. Decida e importe o arquivo de novo para sincronizar — nada foi excluído.", n=n)
+
+
 def _few(xs: list[str], n: int = 10) -> str:
     xs = sorted(xs)
     return ", ".join(xs[:n]) + (f"… (+{len(xs) - n})" if len(xs) > n else "")

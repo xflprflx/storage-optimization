@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons %}
+{% from "_macros.html" import dup_button, bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons %}
 {% block title %}{{ _("Peças de estrutura") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -37,6 +37,7 @@
           <td class="text-end">{% if usage.get(p.id) %}{{ _h("{n} tipo(s)", n=usage.get(p.id)) }}{% endif %}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="/structure-pieces/{{ p.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            {{ dup_button('/structure-pieces/new?copy=' ~ p.id) }}
             {{ delete_button('/structure-pieces/' ~ p.id ~ '/delete', '', _('Excluir a peça ') ~ p.code ~ '?') }}
           </td>
         </tr>

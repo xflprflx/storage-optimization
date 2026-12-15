@@ -321,19 +321,22 @@ def _run_levels(db, ids, cascade):
 
 
 def _impact_users(db, ids):
-    from services.auth import current_user
+    """Usuários da empresa ativa: excluir tira o usuário da empresa (e remove a conta de quem só acessava ela)."""
+    from models import UserCompany
+    from services.auth import company_admins, current_user
 
-    me = (current_user() or {}).get("id")
+    me = current_user() or {}
+    cid = me.get("company_id")
     sessions = _count_by(db, UserSession.user_id, ids)
-    users = list(db.scalars(select(User).where(User.id.in_(ids))))
-    keep_admins = db.scalar(select(func.count()).select_from(User).where(
-        User.is_admin.is_(True), User.active.is_(True), User.id.not_in(ids))) or 0
+    rows = db.execute(select(User, UserCompany).join(UserCompany, UserCompany.user_id == User.id)
+                      .where(User.id.in_(ids), UserCompany.company_id == cid)).all()
+    keep_admins = company_admins(db, cid, list(ids)) if cid else 0
     out = {}
-    for u in users:
+    for u, m in rows:
         block = None
-        if u.id == me:
+        if u.id == me.get("id"):
             block = _("é você: não dá para excluir o próprio usuário")
-        elif u.is_admin and u.active and not keep_admins:
+        elif m.is_admin and u.active and not keep_admins:
             block = _("é preciso manter pelo menos um administrador ativo")
         out[u.id] = {"name": f"{u.username}" + (f" — {u.name}" if u.name else ""),
                      "rel": {N_("sessões abertas"): sessions.get(u.id, 0)}, "block": block, "hard": bool(block)}
@@ -341,8 +344,20 @@ def _impact_users(db, ids):
 
 
 def _run_users(db, ids, cascade):
-    db.execute(delete(UserSession).where(UserSession.user_id.in_(ids)))
-    db.execute(delete(User).where(User.id.in_(ids)))
+    from models import UserCompany
+    from services.auth import current_user
+
+    cid = (current_user() or {}).get("company_id")
+    ids = list(db.scalars(select(UserCompany.user_id).where(UserCompany.user_id.in_(ids), UserCompany.company_id == cid)))
+    db.execute(delete(UserCompany).where(UserCompany.user_id.in_(ids), UserCompany.company_id == cid))
+    db.flush()
+    # sem outra empresa (e não superadmin): a conta sai de vez
+    gone = [u.id for u in db.scalars(select(User).where(User.id.in_(ids), User.is_superadmin.is_(False)))
+            if not db.scalar(select(func.count()).select_from(UserCompany).where(UserCompany.user_id == u.id))]
+    db.execute(delete(UserSession).where(UserSession.user_id.in_(ids), UserSession.company_id == cid))
+    if gone:
+        db.execute(delete(UserSession).where(UserSession.user_id.in_(gone)))
+        db.execute(delete(User).where(User.id.in_(gone)))
 
 
 KINDS: dict[str, dict] = {

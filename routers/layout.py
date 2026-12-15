@@ -117,9 +117,13 @@ def plan_editor(request: Request, branch_id: str = "", warehouse_id: str = "", d
     projects = list(db.execute(select(SiteProject.id, SiteProject.name).order_by(SiteProject.updated_at.desc())))
     from services.branch_layout import get_layout
 
+    from services.branch_layout import AREA_KINDS
+    from services.site_planner import SHAPE_STYLE
+
     lay = get_layout(db, br.id, wid)
     return render(request, "layout/plan.html", branch=br, wid=wid, wlabel=wlabel, qs=_plan_qs(br, wid), projects=projects,
-                  has_prev=bool(lay is not None and (lay.data or {}).get("_prev")), equips=_equip_options(), **lk)
+                  has_prev=bool(lay is not None and (lay.data or {}).get("_prev")), equips=_equip_options(),
+                  area_kinds=list(AREA_KINDS.items()), area_style={k: SHAPE_STYLE[k] for k in AREA_KINDS}, **lk)
 
 
 def _equip_options() -> list[tuple[str, str]]:
@@ -143,7 +147,13 @@ def plan_data(branch_id: str = "", warehouse_id: str = "", db: Session = Depends
         return JSONResponse({"error": _("Filial não encontrada.")}, status_code=404)
     bays = scope_bays(db, br.id, wid)
     lay = get_layout(db, br.id, wid)
-    data = clean(lay.data) if lay is not None else auto_layout(bays)
+    added: list = []
+    if lay is not None:  # estantes geradas depois da planta: fileiras automáticas, para conferir e salvar
+        from services.branch_layout import fill_missing
+
+        data, added = fill_missing(clean(lay.data), bays)
+    else:
+        data = auto_layout(bays)
     from services.bay_locks import fixed_bays
 
     bj = bays_json(bays)
@@ -152,7 +162,7 @@ def plan_data(branch_id: str = "", warehouse_id: str = "", db: Session = Depends
             if e["bay"] == b:
                 e["lock"] = why or True
     return {"saved": lay is not None, "updated": str(lay.updated_at) if lay is not None else "", "data": data,
-            "bays": bj, **_geom_info(build(data, bays))}
+            "bays": bj, "added": added, **_geom_info(build(data, bays))}
 
 
 @router.post("/layout/plan/auto")
@@ -253,6 +263,18 @@ async def plan_check(request: Request, db: Session = Depends(get_db)):
     return {"data": data, **_geom_info(build(data, scope_bays(db, br.id, wid)))}
 
 
+@router.post("/layout/plan/walk")
+async def plan_walk(request: Request, db: Session = Depends(get_db)):
+    """Caminhada da referência até cada estante da planta em edição (zona de ouro da caminhada no editor)."""
+    from services.branch_layout import bay_walks, build, clean, scope_bays
+
+    body = await request.json()
+    br, wid, _w = _plan_scope(db, body.get("branch_id"), body.get("warehouse_id"))
+    if br is None:
+        return JSONResponse({"error": _("Filial não encontrada.")}, status_code=404)
+    return {"walk": bay_walks(build(clean(body.get("data") or {}), scope_bays(db, br.id, wid)))}
+
+
 @router.post("/layout/plan/save")
 async def plan_save(request: Request, db: Session = Depends(get_db)):
     from models import BranchLayout
@@ -343,9 +365,30 @@ def plan_3d_json(branch_id: str = "", warehouse_id: str = "", db: Session = Depe
 
     data = enrich(db, layout_3d(db, g, br.id, wid, _branch_abc(db, br.id)))
     data["building"]["name"] = f"{br.code} - {br.name}"
+    notes = []
+    if g.added:
+        notes.append(_("corredor(es) {v} fora da planta salva: desenhados numa posição automática, abaixo das outras "
+                       "fileiras — confira e salve em Planta da filial", v=", ".join(g.added)))
     if g.unplaced:
-        data["note"] = _("fora da planta: {v}{v2}", v=', '.join(g.unplaced[:6]), v2='…' if len(g.unplaced) > 6 else '')
+        notes.append(_("fora da planta: {v}{v2}", v=', '.join(g.unplaced[:6]), v2='…' if len(g.unplaced) > 6 else ''))
+    if notes:
+        data["note"] = " · ".join(notes)
+    _climate_3d(db, br.id, wid, data)
     return data
+
+
+def _climate_3d(db: Session, bid: int, wid, data: dict) -> None:
+    """Cercas de condição (volumes) e, por endereço, [estado, faixa, conformidade dos itens] para a cor "Condição"."""
+    from services.climate import address_climate, conformity
+
+    cl = address_climate(db, bid, wid)
+    if not cl.active:
+        return
+    bc = conformity(db, bid, wid, cl)["by_loc_conf"]
+    data["fences"] = [{"name": f.name, "x": f.x, "y": f.y, "w": f.w, "d": f.d, "z0": f.z_from, "z1": f.z_to,
+                       "text": f.rng.text()} for f in cl.fences]
+    data["clim"] = {cl.addr[lid]: [st, rng.text() if rng else "", bc.get(lid, "")]
+                    for lid, (st, rng, _n) in cl.by_loc.items() if lid in cl.addr}
 
 
 def branch_route_setup(db: Session, branch_id: int, wid: Optional[int]):
@@ -469,13 +512,15 @@ async def rearrange_start(request: Request, db: Session = Depends(get_db)):
     bid = br.id
 
     cmp = str(form.get("cmp") or "") if assign is not None else ""
+    allow_loss = form.get("allow_loss") == "1"
 
     def fn(progress, cancelled):
         from services.proposals import stamp
 
         with SessionLocal() as s:
             st0 = stamp(s, bid, wid)
-            res = propose_branch(s, bid, wid, assign=assign, progress=progress, cancelled=cancelled)
+            res = propose_branch(s, bid, wid, assign=assign, progress=progress, cancelled=cancelled,
+                                 allow_loss=allow_loss)
             return {**res, "stamp": st0, "cmp": cmp} if not res.get("error") else res
 
     token = jobs.start(_rearr_owner(br, wid), fn)
@@ -484,8 +529,9 @@ async def rearrange_start(request: Request, db: Session = Depends(get_db)):
                   title=_("Proposta de rearranjo das estantes"), icon="bi-arrows-move",
                   job_base=f"/layout/plan/rearrange/job/{token}",
                   back_url=back, back_label=_("Voltar à planta"),
-                  intro=_("O sistema testa obras na planta desenhada — passagens transversais e troca de corredores de lugar — e "
-                          "percorre os pedidos do histórico em cada uma. Leva alguns segundos (mais em plantas grandes)."))
+                  intro=_("O sistema testa obras na planta desenhada — passagens transversais, troca de corredores de lugar, "
+                          "largura dos corredores e giro de blocos de fileiras para o outro sentido — e percorre os pedidos "
+                          "do histórico em cada uma. Leva alguns segundos (mais em plantas grandes)."))
 
 
 def _rearr_job(db: Session, token: str):
@@ -557,10 +603,23 @@ def _variant_plans(db: Session, bid: int, wid: Optional[int], variants: list) ->
         g = g_cur if v.get("current") else build(v["data"], bays)
         moved = {(p.bay.aisle, p.bay.bay) for p in g.placed.values()
                  if pos.get((p.bay.aisle, p.bay.bay)) not in (None, (round(p.x), round(p.y)))}
-        mark = {k: (MARK_MOVED, _("muda de lugar")) for k in moved}
-        plans.append({"idx": i, "svg": layout_svg(g, 900, mark), "title": v["label"],
-                      "count": _("{m} estante(s) mudam de lugar", m=len(moved)) if moved else ""})
+        rot = {tuple(k) for k in v.get("rotated") or []}
+        mark = {k: (MARK_ROTATED, _("gira para o outro sentido")) if k in rot else (MARK_MOVED, _("muda de lugar"))
+                for k in moved | (rot & set(g.placed))}
+        plans.append({"idx": i, "svg": layout_svg(g, 900, mark), "title": v["label"], "count": _moved_text(moved, rot, v)})
     return layout_svg(g_cur, 900), plans
+
+
+def _moved_text(moved: set, rot: set, v: dict) -> str:
+    """"12 estante(s) mudam de lugar · 40 giram · 3 saem" (o que aparece em cima da planta da variação)."""
+    parts = []
+    if moved - rot:
+        parts.append(_("{m} estante(s) mudam de lugar", m=len(moved - rot)))
+    if rot:
+        parts.append(_("{n} giram para o outro sentido", n=len(rot)))
+    if v.get("lost"):
+        parts.append(_("{n} saem da planta", n=len(v["lost"])))
+    return " · ".join(parts)
 
 
 @router.post("/layout/plan/rearrange/apply")
@@ -637,11 +696,12 @@ async def combined_start(request: Request, db: Session = Depends(get_db)):
     except ValueError:
         min_gain = 1
     bid, cmp = br.id, (str(form.get("cmp") or "") if assign is not None else "")
+    allow_loss = form.get("allow_loss") == "1"
 
     def fn(progress, cancelled):
         with SessionLocal() as s:
             res = propose_combined(s, bid, wid, assign=assign, pieces=pieces, min_gain=min_gain, progress=progress,
-                                   cancelled=cancelled)
+                                   cancelled=cancelled, allow_loss=allow_loss)
             return {**res, "cmp": cmp} if not res.get("error") else res
 
     token = jobs.start(_rearr_owner(br, wid), fn)
@@ -650,7 +710,8 @@ async def combined_start(request: Request, db: Session = Depends(get_db)):
                   title=_("Proposta combinada: rearranjo + recomposição"), icon="bi-intersect",
                   job_base=f"/layout/plan/combined/job/{token}",
                   back_url=back if back.startswith("/") else f"/layout/plan?{_plan_qs(br, wid)}", back_label=_("Voltar"),
-                  intro=_("O sistema testa as variações da planta (passagens transversais e troca de corredores) e, em cada "
+                  intro=_("O sistema testa as variações da planta (passagens transversais, troca de corredores, largura dos "
+                          "corredores e giro de blocos de fileiras) e, em cada "
                           "uma, a recomposição das estruturas com as estantes vizinhas daquela planta. Leva mais que as "
                           "propostas separadas: uma recomposição por variação."))
 
@@ -683,7 +744,7 @@ def combined_result(token: str, request: Request, db: Session = Depends(get_db))
                   sel=sel)
 
 
-MARK_RECOMP, MARK_MOVED, MARK_BOTH = "#f4a259", "#8ec5ff", "#c39bd3"
+MARK_RECOMP, MARK_MOVED, MARK_BOTH, MARK_ROTATED = "#f4a259", "#8ec5ff", "#c39bd3", "#7fd6a4"
 
 
 def _combined_svgs(db: Session, bid: int, wid: Optional[int], res: dict) -> tuple[list, str, int]:
@@ -706,12 +767,15 @@ def _combined_svgs(db: Session, bid: int, wid: Optional[int], res: dict) -> tupl
         recomp = {(c["aisle"], c["bay"]) for c in o["recomp"].get("changes") or []}
         moved = {(p.bay.aisle, p.bay.bay) for p in g.placed.values()
                  if pos.get((p.bay.aisle, p.bay.bay)) not in (None, (round(p.x), round(p.y)))}
+        rot = {tuple(k) for k in v.get("rotated") or []} & set(g.placed)
         mark = {}
-        for k in recomp | moved:
-            both = k in recomp and k in moved
-            mark[k] = (MARK_BOTH if both else MARK_RECOMP if k in recomp else MARK_MOVED,
-                       _("recompor e mudar de lugar") if both else _("recompor") if k in recomp else _("muda de lugar"))
-        out.append({"svg": layout_svg(g, 900, mark), "recomp": len(recomp), "moved": len(moved)})
+        for k in recomp | moved | rot:
+            both = k in recomp and (k in moved or k in rot)
+            mark[k] = (MARK_BOTH if both else MARK_RECOMP if k in recomp else MARK_ROTATED if k in rot else MARK_MOVED,
+                       _("recompor e mudar de lugar") if both else _("recompor") if k in recomp
+                       else _("gira para o outro sentido") if k in rot else _("muda de lugar"))
+        out.append({"svg": layout_svg(g, 900, mark), "recomp": len(recomp), "moved": len(moved - rot), "rotated": len(rot),
+                    "lost": len(v.get("lost") or [])})
     sel = next((i for i, o in enumerate(res["options"]) if o["best_walk"]), None)
     if sel is None:
         sel = next((i for i, o in enumerate(res["options"]) if o["best_gain"]), 0)
@@ -734,7 +798,7 @@ def _moved_bays(db: Session, bid: int, wid: Optional[int], cur_data, data) -> se
 
 
 def work_plan_page(request: Request, db: Session, bid: int, wid: Optional[int], title: str, moved: set, changes: list,
-                   cmp: str, back: str, base: str, hidden: dict):
+                   cmp: str, back: str, base: str, hidden: dict, variant: Optional[dict] = None):
     """Plano de obra e movimentação (tela ou planilha com ?fmt=xlsx): estantes que mudam de lugar, estantes a
     recompor, bins para os níveis ganhos e as movimentações de SKUs da proposta do otimizador."""
     from fastapi.responses import Response
@@ -749,7 +813,10 @@ def work_plan_page(request: Request, db: Session, bid: int, wid: Optional[int], 
     stored = route_compare.load(cmp) if cmp else None
     moves = opt_moves(db, stored.get("before") or {}, stored.get("after") or {}) \
         if stored and stored.get("branch_id") == bid else None
-    plan = build_plan(db, bid, wid, moved, changes, times, fill=fill, moves=moves, title=title)
+    v = variant or {}
+    plan = build_plan(db, bid, wid, moved, changes, times, fill=fill, moves=moves, title=title,
+                      rotated={tuple(k) for k in v.get("rotated") or []}, lost={tuple(k) for k in v.get("lost") or []},
+                      laterals=v.get("laterals"))
     if qp.get("fmt") == "xlsx":
         return Response(to_xlsx(plan), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                         headers={"Content-Disposition": 'attachment; filename="plano_de_obra.xlsx"'})
@@ -779,7 +846,8 @@ def rearrange_workplan(token: str, request: Request, db: Session = Depends(get_d
     moved = set() if v.get("current") else _moved_bays(db, br.id, wid, cur, v.get("data"))
     return work_plan_page(request, db, br.id, wid, _("Plano de obra e movimentação · {label} · {scope}", label=v["label"],
                                                        scope=f"{br.code} - {br.name} · {wlabel}"),
-                          moved, changes, res.get("cmp") or "", back, request.url.path, {"idx": idx})
+                          moved, changes, res.get("cmp") or "", back, request.url.path, {"idx": idx},
+                          variant=None if v.get("current") else v)
 
 
 @router.get("/layout/plan/combined/job/{token}/workplan")

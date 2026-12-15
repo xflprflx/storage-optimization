@@ -62,6 +62,11 @@
 {% endif %}
 {%- endmacro %}
 
+{# Duplicar: abre o formulário de novo cadastro preenchido com os dados deste (url = .../new?copy=id) #}
+{% macro dup_button(url, label='') -%}
+<a class="btn btn-sm btn-outline-secondary" href="{{ url }}" title="{{ _("Duplicar") }}"><i class="bi bi-copy"></i>{% if label %} {{ label }}{% endif %}</a>
+{%- endmacro %}
+
 {% macro delete_button(action, label, confirm_text) -%}
 <form method="post" action="{{ action }}" class="d-inline" onsubmit="return confirm({{ confirm_text|tojson }});">
   <button class="btn btn-sm btn-outline-danger" title="{{ _("Excluir") }}"><i class="bi bi-trash"></i>{% if label %} {{ label }}{% endif %}</button>

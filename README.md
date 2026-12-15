@@ -35,6 +35,63 @@ python -m pip install -r requirements.txt
 python -m uvicorn main:app --port 8000
 ```
 
+### Banco PostgreSQL (opcional)
+
+O padrão é o SQLite (`slotta.db`), que não precisa de nada instalado. Para usar um PostgreSQL (versão 13 ou superior),
+crie um banco vazio e aponte para ele a variável de ambiente `SLOTTA_DB_URL` (o driver `psycopg` já vem no
+`requirements.txt`; o `start.sh`/`start.bat` instala):
+```bash
+createdb -U postgres slotta
+SLOTTA_DB_URL=postgresql://usuario:senha@localhost:5432/slotta ./start.sh
+```
+No Windows (cmd): `set SLOTTA_DB_URL=postgresql://usuario:senha@localhost:5432/slotta` e depois `start.bat`, na mesma
+janela. A variável vale só nessa janela; sem ela, o app usa o SQLite. Senha com `@`, `:`, `/` ou `#` precisa ser
+codificada na URL (ex.: `@` → `%40`).
+- As tabelas são criadas no primeiro uso. Os dados de um `slotta.db` existente **não** são copiados.
+- O usuário do banco precisa poder criar a extensão `unaccent` (busca sem acentos) e funções; o app cria as funções
+  `nk_fold` e `nk_canon` ao iniciar.
+- Resultados iguais aos do SQLite: as otimizações e as telas foram comparadas nos dois bancos com os mesmos dados.
+  Diferença conhecida só em letras raras na busca sem acentos (ex.: no PostgreSQL, "ø" e "æ" viram "o" e "ae").
+- O desfazer do mapa continua em memória, por processo: rode um único processo do app (sem `--workers`).
+
+### Docker (servidor)
+
+`Dockerfile` + `docker-compose.yml` sobem o app e um PostgreSQL 16:
+```bash
+cp .env.example .env    # preencha POSTGRES_PASSWORD e SLOTTA_ADMIN_PASSWORD (só letras e números)
+docker compose up -d --build
+```
+- O app fica em `127.0.0.1:8000` do servidor (`SLOTTA_PORT` muda). Publique pelo proxy reverso (Nginx, Traefik…) com
+  HTTPS, repassando `X-Forwarded-Proto`, com upload grande liberado (até 200 MB) e timeout longo (≥ 300 s: as
+  otimizações podem demorar).
+- **Uma réplica e um processo só** (sem `--workers` nem `scale`): desfazer, rodadas do "Aplicar" e jobs ficam na
+  memória do processo.
+- Dados: volume `pgdata` (banco) e `uploads` (planilhas enviadas, temporárias). Backup:
+  `docker compose exec db pg_dump -U slotta slotta > backup.sql`.
+- Atualizar: `git pull && docker compose up -d --build`. O banco se ajusta sozinho ao iniciar.
+- Sem `SLOTTA_DB_URL` (imagem rodada sozinha), usa SQLite em `/app/data/slotta.db`: monte um volume nessa pasta.
+
+**Produção (VPS própria na Hostinger, com nginx e certbot próprios):**
+- **Deploy:** a cada push na branch `develop` (a `main` não dispara deploy), `.github/workflows/deploy.yml` roda os
+  testes, monta a imagem e manda para o GHCR. Depois copia o compose e a pasta `deploy/` para `~/slotta` da VPS e
+  roda `deploy/deploy.sh`.
+- **`docker-compose.prod.yml`:** o app (sem porta no host), o Postgres, o nginx (portas 80/443) e o certbot
+  (renovação automática).
+- **O `deploy.sh`:**
+  - cria o `.env` na primeira vez, com a senha do banco gerada na própria VPS;
+  - sobe tudo e emite o certificado Let's Encrypt;
+  - instala o site https e agenda o backup diário (`deploy/backup.sh`, 3h, 14 dias em `~/backups/slotta`);
+  - se o nginx recusar o site https, tira o arquivo e volta ao estado anterior.
+- **Domínio:** a *variable* `SLOTTA_DOMAIN` do GitHub, por exemplo o nome que a Hostinger dá à VPS
+  (`srvNNNNNN.hstgr.cloud`) ou um domínio próprio com registro A para o IP da VPS. Sem ela, o deploy usa
+  `<ip-da-vps>.sslip.io`, um nome gratuito que aponta para o próprio IP. Em todos os casos o certificado é válido.
+- **Pré-requisitos na VPS:** Ubuntu com Docker (Compose ≥ 2.24) e firewall com as portas 22, 80 e 443 abertas.
+- **Secrets do repositório:** `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` e `SLOTTA_ADMIN_PASSWORD` (senha do admin,
+  usada só com o banco vazio). *Variables* opcionais: `SLOTTA_DOMAIN` e `LETSENCRYPT_EMAIL`.
+- **Rollback:** `SLOTTA_TAG=<sha> docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --no-build`.
+- **Deploy recria o processo:** o desfazer, as rodadas do "Aplicar" e os jobs em andamento se perdem. Evite fazer
+  deploy durante otimizações.
+
 ---
 
 ## 🔐 Acesso (login e usuários)
@@ -46,7 +103,28 @@ Todas as telas exigem login. No primeiro uso (banco sem usuários) o sistema cri
 - para outra senha inicial, defina a variável `SLOTTA_ADMIN_PASSWORD` antes do primeiro início.
 
 Administradores criam usuários em **menu do usuário → Usuários** (senha provisória, perfil, ativar/desativar). Cada
-pessoa troca a própria senha em **Minha conta**. Detalhes:
+pessoa troca a própria senha em **Minha conta**.
+
+### Empresas (multiempresa)
+
+Cada **empresa** tem os próprios cadastros e nenhuma vê os da outra: filiais, armazéns, endereços, produtos, saldos,
+tipos de bin, estruturas, plantas, projetos, resultados de otimização e configurações. O mesmo código (SKU, filial,
+armazém...) pode existir em empresas diferentes.
+
+- **Superadmin** (o `admin` criado no primeiro uso): cria, renomeia e desativa empresas em **menu do usuário →
+  Empresas** e dá acesso aos usuários. Ele acessa todas as empresas.
+- **Administrador da empresa**: gerencia os usuários *dela* em **Usuários** (o perfil de administrador é por empresa).
+  Ele não altera nome, senha ou situação de quem também acessa outras empresas; isso fica com o superadmin.
+- **Usuário com várias empresas**: troca a empresa ativa no **menu do usuário** (o nome da empresa aparece ao lado do
+  usuário). A escolha vale para a sessão.
+- Banco de versão anterior: na primeira inicialização, os dados viram a empresa **"Minha empresa"**, os usuários
+  ganham acesso a ela e os administradores viram superadmin.
+- Para desenvolvedores: todo modelo com `TenantMixin` recebe `company_id` da empresa ativa e toda consulta ORM é
+  filtrada por ela, inclusive as subconsultas (`services/tenancy.py`). Sem empresa ativa, a consulta falha (nunca mostra
+  tudo). Manutenção sem filtro: `with tenancy.system():`; como uma empresa: `with tenancy.use(id):`. SQL textual
+  (`text()`) não é filtrado: inclua `WHERE company_id = :c`.
+
+Detalhes do login:
 
 - senhas guardadas só como hash PBKDF2-SHA256 (600 mil iterações); sessões no banco, cookie `HttpOnly`/`SameSite=Lax`,
   válidas por 14 dias com uso;
@@ -61,7 +139,7 @@ pessoa troca a própria senha em **Minha conta**. Detalhes:
 
 - **Barra do topo:** a marca (volta ao Painel), o idioma e as unidades, o **Guia**, o usuário e a **ajuda nos campos**.
 - **Menu lateral** (sidenav), por assunto:
-  - *Estoque*: Mapa do estoque, Planta da filial e Saldos;
+  - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Saldos e Conformidade;
   - *Planejamento*: **Otimização de bins** (Por endereço, Pool, Projeto de filial nova, Resultados salvos) e
     **Simulador** (Simular trajeto e 3D, Histórico de pedidos, Tempos padrão);
   - *Dados*: Cadastros e Importações;
@@ -118,6 +196,8 @@ As importações ficam em **Importações** (`/imports`), na mesma ordem. O hist
   *Capacidade dos níveis → Aplicar modelo*.
 
 Os tipos de bin também importam *Aberta em cima (sim/não)* e *Máximo acima da borda (cm)* (ver 6.0.11).
+
+**Endereço genérico junto com sub-endereços** (importação de saldos e de endereços): por padrão, a hierarquia é estrita. Um endereço que para antes do último nível (ex.: `H.06.09`) e os sub-endereços dele (`H.06.09.01`) não convivem, e a linha que criaria o segundo dá *conflito de hierarquia*. A opção tem três escolhas: **Não permitir** (o padrão, com o conflito), **Permitir** (cria os dois, e cada um recebe o próprio saldo) e **Analisar caso a caso**. No caso a caso, essas linhas não são gravadas na hora: aparecem numa tabela no fim da importação, com os botões Permitir e Não permitir em cada linha e uma caixa de marcar por linha (e uma para todas) para decidir várias de uma vez. Permitir importa só aquelas linhas; Não permitir as descarta. Enquanto houver linhas esperando, a sincronização (zerar saldos ausentes ou excluir endereços) não roda. As pendências ficam guardadas por até 24 h. Endereço igual (o mesmo código, com qualquer separador ou sem zeros à esquerda) continua sendo o mesmo endereço. No 3D e na capacidade, as bins do genérico ocupam a estante (ou o nível) de baixo para cima, junto com as dos sub-endereços. Editar um desses endereços sem mudar o código continua possível. Mudar o código ou cadastrar um novo na tela segue a regra estrita.
 
 *Nota: Ao sincronizar dados na importação, os registros que não constarem na nova planilha e que não estiverem em uso serão removidos automaticamente.*
 
@@ -176,6 +256,9 @@ O **cadastro do produto é único** e vale para todas as filiais: SKU, nome, tip
 
 - **Tela do produto:** a tabela *Política de estoque por filial* tem filial, endereço padrão (a busca mostra só endereços daquela filial), mínimo e máximo. Dá para adicionar outra filial ou remover uma. O detalhe e a lista (coluna *Mín.–Máx. por filial*) mostram as políticas.
 - **Endereço padrão automático:** continua a regra de antes, agora por filial. Com saldo na filial, o padrão é um dos endereços onde o produto está (o de maior saldo, se o escolhido não tiver saldo).
+- **Medidas e peso em lote** (Cadastros → *Medidas e peso em lote*, ou o botão *Medidas em lote* em Produtos): filtre os SKUs (busca, tipo de material e situação das medidas, como "falta alguma medida ou o peso"), informe altura, largura, comprimento e/ou peso (campo vazio não muda), marque as linhas (tocar na linha também marca; o checkbox do cabeçalho marca a página, e há a opção *todos do filtro*) e clique em **Aplicar nos itens selecionados**. Antes de gravar, a tela mostra as medidas e uma caixa em 3D com elas e pede a confirmação. Feita para o celular: os filtros recolhem e o botão de aplicar fica fixo embaixo da tela.
+- **Coleta de medidas** (Cadastros → *Coleta de medidas*), como uma lista de separação: escolha a filial e o filtro (por padrão, só os SKUs sem altura, largura ou comprimento; uma opção mostra também os que já têm). Antes de começar, cadastre as medidas que se repetem (A × L × C e o peso, opcional), que ficam guardadas no aparelho. Na coleta, a tela mostra um SKU por vez, com o endereço (o padrão da filial ou o de maior saldo), na ordem dos endereços. Toque na medida pré-cadastrada (grava na hora), em **Nova medida** (pode virar pré-cadastrada) ou em **Pular**. **Desfazer último** volta o SKU às medidas de antes.
+- **Medidas padrão** (Cadastros → *Medidas padrão*, tabela `standard_measures`): as medidas que se repetem nos SKUs da empresa (A × L × C da unidade, peso opcional e um **apelido** curto e único, como *Caixa P* ou *Fardo 12*, que é o texto dos botões da coleta e dos atalhos; criada na coleta sem apelido, ganha um automático: M1, M2…). Valem para todos os usuários e aparelhos da empresa. As medidas do SKU continuam sendo atributos do produto: aplicar uma medida padrão copia os valores para o SKU, e excluir a medida padrão não mexe nos SKUs. Na coleta de medidas, cada uma vira um botão (e a *Nova medida* pode virar medida padrão); nas medidas em lote, um atalho que preenche o formulário. A coluna *Usos* conta quantas vezes cada uma foi aplicada na coleta (o desfazer desconta), e as mais usadas aparecem primeiro. As medidas que versões anteriores guardavam só no aparelho são importadas na primeira vez que a coleta abre.
 - **Importação de produtos:** dimensões atualizam o cadastro único. Min/max e endereço padrão vão para a política da filial da linha (ou da filial do endereço).
 - **Otimizações** (Por endereço, Pool, cenários min/max) e **projeto de filial nova:** usam a política da filial do escopo ou de referência. "Todas as filiais" soma as políticas. Ao gerar o cadastro de uma filial nova, os produtos que já existem são reaproveitados, e só a política da filial nova é criada (min/max do arquivo e endereço padrão).
 - **Migração automática** de bancos antigos (os campos ficavam no produto):
@@ -676,8 +759,17 @@ O painel *Situação* lista as estantes que ficaram **fora da planta** e as que 
 - **Simulador de trajeto da filial:** mede pelo menor caminho na planta (corredores, contornando fileiras e obstáculos, com a mão única) e desenha as rotas do pedido escolhido, com as paradas numeradas. SKUs sem saldo usam os endereços atribuídos (saldo zero), como na filial recém-criada pelo projeto.
 - **Rótulos das ruas:** o nome da fileira vai para um lado livre (esquerda/direita ou acima/abaixo) — não fica escondido sob outra fileira ou obstáculo, nem fora do imóvel (editor, planta do simulador e 3D).
 - **3D da filial** (`/layout/plan/3d`): as bins de cada endereço ficam no **nível onde estão de fato** — o próprio, um **nível extra** escolhido no endereço ou o nível do **excedente** —, e as de um **endereço genérico da estante** (sem nível) preenchem a estante de baixo para cima. Cada estante na sua posição, com a frente e a **profundidade da estrutura cadastrada** (alinhada ao corredor; sem estrutura, a da fileira), os níveis com o **vão cadastrado de cada nível** (Capacidade dos níveis; a sobra da altura da estrutura vira a espessura das longarinas; sem vão, altura ÷ níveis) e as bins cadastradas em cada endereço, com as medidas do tipo de bin, lado a lado, na ordem das posições (bins que não cabem na profundidade aparecem sobrepostas). Tem as mesmas cores (tipo de bin, ocupação, estrutura, SKU, zonas de ouro, curva ABC pelo histórico), a **simulação de caminhada** e a **gravação em vídeo**.
+  - **Saldos nas bins** (chave, ligada por padrão, lembrada no navegador): dentro de cada bin, um bloco por SKU, na cor do SKU, empilhado do fundo, com a altura proporcional ao **volume do saldo ÷ a capacidade das bins do endereço** (o saldo espalhado igual pelas bins do endereço). As bins ficam transparentes (a aparência detalhada das bins é desligada enquanto a chave está ligada). SKU sem medidas e endereço com bins sem volume não são desenhados; a busca também acha o SKU de qualquer saldo do endereço.
+  - **Saldo acima da capacidade:** a bin do endereço fica **vermelha, com contorno vermelho** (os blocos dos SKUs não usam tons de vermelho) e a chave **Excesso acima da bin** (ligada por padrão; só com os saldos ligados) desenha o que passa de 100% num bloco vermelho acima da bin, com a altura proporcional ao excesso, limitada ao espaço livre até o nível de cima (mínimo de 4 cm, para ser visto). Na cor **Ocupação**, acima de 100% é **roxo**, fora da escala, e a legenda conta essas bins.
+  - Ao **clicar numa bin**, o painel lista os saldos do endereço (quantidade e % da capacidade, com aviso quando passa de 100%) e o botão **Arranjo das unidades** abre o packing 3D daquela bin, com o saldo do endereço dividido igualmente entre as bins dele (cálculo só sob demanda, numa aba nova).
 
 Obstáculos aparecem na planta e no 3D e **desviam o trajeto**. Remover a planta volta a estimar a caminhada pelo endereço.
+
+**Camadas da planta:** no painel da *Planta da filial*, o quadro **Camadas** exibe ou oculta cada tipo de objeto: fileiras, corredores, obstáculos, áreas (setores, faixas, avenidas e zonas), cercas, área de abertura das portas, grade e referência. O que fica oculto some do desenho e não pode ser selecionado, nem pelo clique nem pela seleção por área. Ocultar não apaga nada e não muda a planta salva. A escolha fica guardada no navegador. Ao criar um objeto de uma camada oculta (botões *Fileira*, *Obstáculo*, *Área*, *Cerca* ou *Referência*), a camada volta a aparecer.
+
+- **No 3D** (da filial e do projeto de filial nova), o menu **Camadas** na barra tem: corredores (piso), nomes dos corredores, áreas (setores, faixas, avenidas e zonas), obstáculos, portas (folhas e área de abertura), referência e cercas. As cercas começam ocultas e aparecem sempre no modo de cor *Condição*. Bins, estruturas, zona de ouro e paredes continuam com as chaves próprias.
+- **No editor de planta do projeto de filial nova**, o menu **Camadas** (ao lado de *Mostrar fileiras*) tem: faixas e avenidas (docas, reservada, avenidas), zonas, obstáculos, setores e referência. Ao escolher a ferramenta *Desenhar zona*, *obstáculo* ou *setor*, a camada correspondente volta a aparecer. Na etapa de marcar a referência, ela aparece sempre.
+- Nas três telas, a escolha fica guardada no navegador, e ocultar não muda nada no que foi salvo nem nos cálculos.
 
 ## 6.0.4 Exclusão em massa
 
@@ -693,14 +785,32 @@ Obstáculos aparecem na planta e no 3D e **desviam o trajeto**. Remover a planta
   some; nível com endereços perde só as capacidades cadastradas (os endereços continuam) — numa estante com
   estrutura, ele volta só com a capacidade calculada. Nível que guarda bins de outros endereços não é excluído: mova
   as bins antes.
-- **Usuários** (só administradores): *Excluir selecionados* remove os usuários e as sessões deles. Você mesmo e o
-  último administrador ativo nunca são excluídos (aparecem em vermelho na prévia, com o motivo). Para manter o
-  histórico de acesso, prefira desativar.
+- **Usuários** (só administradores): *Excluir selecionados* tira os usuários da empresa ativa; quem não acessa outra
+  empresa é removido de vez, com as sessões. Você mesmo e o último administrador ativo da empresa nunca são excluídos
+  (aparecem em vermelho na prévia, com o motivo). Para manter o histórico de acesso, prefira desativar.
+
+## 6.0.4.1 Duplicar cadastros
+
+O botão **Duplicar** (ícone de cópia, na lista e no formulário de edição) abre o formulário de **novo** já preenchido com os dados do original (`…/new?copy=<id>`). Um aviso no topo diz de qual cadastro é a cópia. Ao salvar, cria um registro novo com a validação normal; o original não muda.
+
+- O que identifica o cadastro fica **vazio** (código, SKU) ou ganha **"(cópia)"** no nome (motivos de estante travada, tipos de estrutura).
+- Vale para: Motivos de estante travada, Peças de estrutura, Tipos de estrutura (com a composição de peças e a aparência), Modelos de estrutura, Tipos de bin, Modelos de embalagem (com o conteúdo), Armazéns (com as filiais), Endereços (com as bins, no nível do endereço novo, sem saldo), Embalagens do produto (com os paletes) e Produtos (o cadastro e a política de cada filial, sem o endereço padrão; as embalagens do produto não são copiadas).
+- Ficam de fora: Usuários, Saldos e Filiais.
+
+## 6.0.4.2 Exportar tabelas (Excel/CSV)
+
+Toda tabela com dados ganha o botão **Exportar** (acima dela), com **Excel (.xlsx)** e **CSV**.
+
+- **Listas paginadas** (Produtos, Saldos, Endereços…): o servidor gera o arquivo com **todas as linhas do filtro**, não só a página (até 50.000), refazendo a consulta com `?_export=xlsx|csv`.
+- **Demais tabelas** (relatórios, prévias, tabelas montadas pela tela): exporta o que está na tela.
+- As colunas de checkbox e de ações e os textos só de celular saem; "—" vira célula vazia. No Excel os números viram número (no formato do idioma), códigos com zero à esquerda continuam texto, e o cabeçalho fica fixo. O CSV sai em UTF-8 com BOM, com `;` quando o idioma usa vírgula decimal.
+- Para tirar o botão de uma tabela, use a classe `nk-noexport`.
 
 ## 6.0.5 Configurações de endereço e níveis extras
 
 **Cadastros → Configurações** (`/settings`; também guarda os padrões da **Simulação de separação**: tempos, pedidos por trajeto do lote, espera para agrupar e vídeo/câmera da caminhada 3D):
 - **Ordenação dos números:** numérica (2, 3, 10) ou alfabética (10, 2, 3). Vale para o mapa, a planta, o 3D e a ordem da lista de separação no simulador (a ordem física dos níveis — mapa, 3D, vão e capacidade por nível, excedente — é sempre pelo número).
+- **Separadores do endereço:** o caractere entre cada parte do código — corredor → estante, estante → nível, nível → posição e posição → compartimento —, entre hífen, ponto e barra (ex.: `A.01.01.01-B`). Ao salvar uma troca, o código de **todos os endereços da empresa é regravado** (a mensagem diz quantos); endereços e códigos de nível novos já saem no formato. A leitura (importações, cadastro, buscas) aceita o código com qualquer um dos três separadores, então `A-01-01-01-B` encontra `A.01.01.01-B`. Resultados e históricos gravados antes da troca guardam o texto antigo.
 - **Zeros à esquerda não diferenciam** (`07` = `7`, em qualquer parte do endereço): `F.07.01.01` e `F.7.01.02-A` ficam na mesma estante. Com a opção ligada, o cadastro recusa um endereço equivalente a um existente (e a hierarquia compara assim), e estantes/níveis são agrupados pelo código equivalente (estrutura, capacidade dos níveis, mapa, planta, 3D e posição pela saída). Os códigos gravados não mudam. As importações já reconheciam `07` = `7` ao procurar um endereço.
 
 **Bins em outro nível da estante:**
@@ -816,9 +926,48 @@ O serviço fica em `services/appearance.py` e o desenho em `static/look3d.js`.
   prévia e é recusado ao salvar.
 - **Prévia** no próprio cadastro, atualizada a cada mudança, com o modelo automático escolhido.
 - **No 3D**, cada peça de um modelo é desenhada de uma vez para todos os itens (instancing). A frente do modelo fica
-  voltada para o corredor. A opção **Aparência detalhada** volta ao desenho simples. Plantas com mais de 300 mil
+  voltada para o corredor, e a esquerda do modelo fica à esquerda de quem olha do corredor (como na foto). A dobradiça
+  da porta (6.0.10) segue a mesma vista, na planta e no 3D. A opção **Aparência detalhada** volta ao desenho simples. Plantas com mais de 300 mil
   peças abrem com ela desligada. Os tipos com *Paletes no piso* mantêm o desenho próprio. O clique numa bin continua mostrando o
   endereço.
+- **Laterais da estrutura** (modelo colado): só contam como lateral as peças fixas na faixa de 15% de um lado que
+  são altas (altura ≥ 50% da estrutura, como montante, quadro ou porta) ou encostadas na borda. As outras, como as
+  divisórias e os blocos dos primeiros e últimos nichos, mantêm a posição e não são espremidas na coluna. A mesma
+  regra está em `appearance.side_band` e no `sideOf` do 3D.
+- **Peças do equipamento:** nos tipos com *Módulos por equipamento* (6.0.9), as peças com `"each_unit": true` são
+  desenhadas uma vez sobre o equipamento inteiro; as outras, em cada seção.
+- **Modelo colado fixo:** um código de estrutura sem nenhuma peça `each_level` gera um aviso. O desenho fica fixo e
+  não acompanha os níveis cadastrados (1º nível, vão, quantidade). O app não reencaixa as peças sozinho. O prompt da
+  IA pede `each_level` para prateleiras, divisórias de nicho e fundos.
+- **Base do desenho segue o 1º nível:** em refrigeradores, freezers e armários, a base (pés, rodízios, caixa do
+  compressor, rodapé) é detectada no código colado. São as peças fixas largas (pelo menos metade da largura) e baixas
+  (até 40% da altura) que começam perto do piso (até 10% da altura). O topo da base vai no look (`f`,
+  `appearance.base_top`). No 3D (`fitBase` em `static/look3d.js`), a base estica ou encolhe para terminar
+  exatamente no **1º nível cadastrado**, e o que fica acima dela (laterais, porta, topo) ocupa o resto da altura.
+  Assim, quantidade, vão e altura dos níveis vêm do cadastro, não do desenho. Com o 1º nível no piso, a base some.
+  O formulário do modelo de estrutura avisa, ao lado de *Altura do 1º nível*, quando a base do desenho vai mudar de
+  altura ou sumir.
+
+### Caminhada livre no 3D
+
+No 3D da filial e do projeto de filial nova, o botão com o ícone de pessoa, ao lado da régua, abre a **caminhada
+livre**. É uma visita em primeira pessoa, na altura dos olhos, sem simular pedidos.
+
+| Comando | Ação |
+|---|---|
+| <kbd>↑</kbd>/<kbd>↓</kbd> ou <kbd>W</kbd>/<kbd>S</kbd> | andar para a frente e para trás |
+| <kbd>←</kbd>/<kbd>→</kbd> | virar |
+| <kbd>A</kbd>/<kbd>D</kbd> | andar de lado |
+| <kbd>Q</kbd>/<kbd>E</kbd> | olhar para cima e para baixo |
+| <kbd>Shift</kbd> | correr |
+| arrastar o mouse / roda | olhar em volta / um passo para a frente ou para trás |
+| <kbd>Esc</kbd> ou X | sair; a câmera volta para onde estava |
+
+- Começa na referência (expedição) ou no ponto livre mais perto dela, olhando para o centro do imóvel.
+- Anda na velocidade de caminhada configurada (m/s).
+- Não atravessa estantes, obstáculos nem paredes: desliza ao longo deles.
+- O clique numa bin continua mostrando o endereço.
+- Abrir a caminhada livre fecha a simulação de pedidos, e vice-versa.
 
 ## 6.0.9 Tipos de estrutura, peças e recomposição das estruturas
 
@@ -859,6 +1008,23 @@ da numeração (uma letra por corredor: a vizinha é o nº + 2; com uma letra po
 - **Importação e exemplos:** coluna *Vizinhos compartilham a lateral (sim/não)* e *Por* = lateral na importação de
   tipos de estrutura; a mesma coluna na aba Estruturas da planilha do projeto e nas planilhas de exemplo (estante e
   porta-palete: sim; câmara refrigerada: não).
+
+**Equipamentos com várias portas** (tipo de estrutura → *Módulos por equipamento*): serve para um freezer ou armário
+de várias portas ou seções em que cada seção é uma estante (ex.: freezer de 3 portas, com as estantes R.01, R.02 e
+R.03). Com N preenchido, o 3D trata as seções como partes de um equipamento só:
+- Os módulos vizinhos do tipo, na mesma profundidade, formam um equipamento a cada N, na ordem dos códigos das
+  estantes. O que sobra no fim forma um equipamento menor.
+- Dentro do equipamento há uma lateral só entre as seções, mesmo sem *Vizinhos compartilham a lateral*. Entre dois
+  equipamentos, cada um tem as suas laterais.
+- **Código da aparência:** a seção (laterais, porta, prateleiras com `each_level`) é desenhada em cada módulo, com a
+  largura dele. As peças com `"each_unit": true` (base, tampo, pés, painel de controle, grelhas) são desenhadas uma
+  vez sobre o equipamento inteiro; nelas, x e w são frações da largura do equipamento. Com N preenchido, o prompt da
+  IA já pede o desenho assim, e a prévia do cadastro mostra as N seções juntas.
+- **Larguras diferentes:** cada seção usa a frente do próprio modelo de estrutura. Para portas de larguras diferentes,
+  cadastre modelos diferentes do mesmo tipo (ex.: 60 cm e 80 cm). As peças por seção acompanham a largura de cada uma,
+  e as peças do equipamento vão de uma ponta à outra.
+- Só muda o desenho: capacidade, endereços, porta e simulador continuam por estante. Vazio = cada módulo é uma
+  estrutura, como antes. A importação de tipos de estrutura aceita a coluna *Módulos por equipamento*.
 
 **Recomposição das estruturas** (`services/recompose.py`): flag **Propor recomposição das estruturas** na otimização
 (Por endereço e Pool, cartão Restrições → Estruturas) ou o botão em **Capacidade dos níveis**. Para cada estante com
@@ -959,6 +1125,54 @@ dividida pelas folhas. A porta de giro varre, no corredor, um setor de círculo 
   uma abertura). No lote, uma vez por trajeto, dividida entre os pedidos. O cabeçalho mostra os segundos de porta por
   pedido.
 - **3D**: o arco no piso e as folhas da porta, que abrem quando um separador para na estante.
+
+## 6.0.10.1 Cercas de condição na planta e conformidade
+
+A condição do tipo de estrutura (6.0.10) é uma categoria. As **cercas de condição** dizem a faixa que cada *local*
+garante. Assim, o mesmo tipo de estrutura pode ficar em lugares com condições diferentes. O serviço fica em
+`services/climate.py`.
+
+**Cerca na planta:** na *Planta da filial*, o botão **Cerca** desenha um retângulo arrastando o mouse. Cada cerca tem:
+- temperatura mínima e máxima (°C, aceita negativos);
+- umidade máxima (%);
+- protegido da luz;
+- classes de risco permitidas (ex.: `3, 8`);
+- faixa de altura opcional (a partir de / até, em cm do piso), por exemplo para separar os níveis altos de um salão quente.
+
+**Faixa de cada endereço:** vem do centro da estante e da altura da base do nível. Ela é calculada na hora e não fica
+gravada no endereço: mover a cerca ou a estante muda a faixa junto.
+- Cerca dentro de outra (ex.: câmara fria dentro do salão): vale a de dentro.
+- Cercas sobrepostas com faixas diferentes: o endereço fica **em conflito**.
+- Endereço com bins em níveis de faixas diferentes: vale o que todos os níveis garantem juntos.
+- Estados: com faixa, fora das cercas, estante fora da planta ou em conflito. O painel *Situação* da planta lista as
+  estantes fora das cercas.
+
+**Faixa exigida no produto:** temperatura mínima e máxima, umidade máxima, proteger da luz e classe de risco. Os campos
+estão no cadastro e na importação de produtos, nas colunas opcionais *Temperatura mínima (°C)*, *Temperatura máxima
+(°C)*, *Umidade máxima (%)*, *Proteger da luz (sim/não)* e *Classe de risco*.
+
+Um item é **conforme** quando a faixa do local fica dentro da exigida pelo produto. Além disso, a umidade não pode
+passar da máxima, o produto que pede proteção da luz precisa ficar em local protegido e a classe de risco precisa ser
+permitida. Produto sem exigência é conforme em qualquer lugar. Produto com exigência num endereço sem faixa fica
+**não verificado**, nunca conforme por omissão.
+
+**Onde aparece:**
+- **Conformidade** (menu *Estoque*, `/conformity`): endereços com e sem faixa, itens fora da faixa com o motivo, itens
+  não verificados e itens conformes.
+- **Mapa do estoque**: cor *Condição* e a faixa no tooltip. Aceita `?color=climate&highlight=ENDEREÇO`, usado pelos
+  links do relatório.
+- **3D**: cor *Condição*, com as cercas como volumes translúcidos (`?color=climate`).
+- **Raio-X**: itens fora da faixa, endereços sem faixa e itens não verificados. Sem cercas, sugere desenhá-las.
+- **Editar no mapa**: mover ou ajustar bins avisa quando um item fica fora da faixa.
+
+**Otimizadores:** as regras só valem quando a planta tem pelo menos uma cerca. Sem cercas, nada muda.
+- **Pool de bins**: cada pool é dividido por faixa. O SKU vai para uma faixa compatível, de preferência a dos endereços
+  onde já está. Sem faixa compatível no escopo, fica com falta de bin e um aviso; nunca vai para fora da faixa.
+- **Posição pela saída (trocas)**: só entre endereços da mesma faixa.
+- **Recomposição**: descarta a opção que levaria o conteúdo de um nível para outra faixa (ex.: um nível que sai da
+  cerca de altura). A tela mostra quantas opções foram descartadas.
+- **Projeto de filial nova**: continua com a condição do tipo de estrutura (6.0.10), porque a filial nova ainda não tem
+  cercas.
 
 ## 6.0.11 Bins abertas em cima (a carga passa da borda)
 
@@ -1109,9 +1323,18 @@ cabe, quando o lastro não cabe na base ou quando a embalagem não tem medidas.
 **Modelos de embalagem** (Cadastros → Modelos de embalagem): caixas-padrão com medidas externas e tara, usadas por
 várias embalagens. Um modelo em uso não pode ser excluído.
 
+- **Medidas internas (opcionais):** altura, largura e comprimento do espaço para o conteúdo. Quando informadas (as
+  três, sem passar das externas), o cálculo de *quantas peças ou caixas cabem* usa esse espaço. Isso vale para a
+  quantidade vazia da embalagem do produto, o *Contém* do modelo, o botão Calcular e o aviso "não cabem pelas medidas".
+- Sem as internas, o cálculo usa as externas, sem descontar a parede: pode prometer mais peças do que cabem de verdade.
+- A arrumação da caixa nas bins e nos paletes usa sempre as medidas externas.
+- Quantidade informada vale sempre; as medidas só calculam a vazia e avisam o que não cabe.
+
 **Importações:**
 - **1. Filiais**: coluna opcional *Unitização* (desligada, só caixas, caixas e paletes);
-- **6.0 Modelos de embalagem** (`/imports/packaging_models`): código, nome, medidas, tara e *Contém* — um ou mais
+- **6.0 Modelos de embalagem** (`/imports/packaging_models`): código, nome, medidas, tara, medidas internas
+  (opcionais: *Altura interna*, *Largura interna*, *Comprimento interno*, também na aba Embalagens da planilha do
+  projeto) e *Contém* — um ou mais
   modelos com a quantidade (`CX-P:4, CX-M:2`; com um só, vale também a coluna *Quantidade*; vazia = quantas cabem);
 - **6.1 Embalagens do produto** (`/imports/packagings`): uma linha por produto × modelo de embalagem × palete — SKU,
   Modelo de embalagem, Quantidade, Feita de (outro modelo do produto), Peso cheia, Filiais habilitadas (todas, nenhuma
@@ -1204,6 +1427,63 @@ Com a estrutura aplicada à estante, ninguém precisa digitar a capacidade dos n
 Vários tipos no mesmo nível continuam somando frações (2 de 6 CX-P + 1 de 3 CX-G = 67%); a soma das larguras, mais
 exata, não é usada.
 
+### 7.2 Armazenagem direto na estrutura (sem bin)
+
+Alguns itens ficam soltos no nível, sem bin (caixas grandes, fardos). O serviço fica em `services/direct_store.py`.
+
+**Cadastros:**
+- **Produto → Acondicionamento**:
+  - *Em bin ou direto na estrutura* (padrão);
+  - *Exige bin*;
+  - *Só direto na estrutura (sem bin)*.
+
+  Na importação de produtos, a coluna opcional *Acondicionamento* aceita `bin`, `estrutura` ou `qualquer`.
+- **Capacidade dos níveis → Direto na estrutura**: marca o nível como sem bins. A marcação é feita por nível, não no
+  tipo de estrutura.
+
+**Pool de bins:** só o Pool planeja os níveis diretos.
+- O espaço do nível faz o papel da bin: **frente útil × profundidade da estrutura × vão do nível**. O produto empilha
+  até a altura do vão, sem folga abaixo dele.
+- Cada SKU fica num **endereço próprio do nível, lado a lado**. Ele ocupa a **faixa** mínima da frente, em cm inteiros,
+  em que a quantidade cabe. O encaixe é o mesmo das bins (rotação, caixas, enchimento máximo). A soma das faixas não
+  passa da frente útil.
+- Quem vai para os níveis diretos:
+  - os SKUs *Só direto*;
+  - os SKUs *Em bin ou direto* que já estão num nível direto. Os outros ficam em bin.
+- Os *Exige bin* nunca vão para um nível direto. As bins em endereços de níveis diretos saem do pool.
+- Os SKUs que já estão num nível direto e cabem ali ficam onde estão.
+- O estoque de outro produto num endereço direto bloqueia a faixa que ele ocupa.
+- As cercas de condição (6.0.10.1) e a condição do tipo de estrutura continuam valendo.
+- O quadro **Direto na estrutura (sem bin)** mostra, por SKU, a situação de hoje, o plano, a faixa da frente e a
+  situação. *Aplicar* move o saldo. Quando falta espaço, o plano fica incompleto, e *Aplicar só os completos* deixa
+  esses SKUs de fora.
+
+**Otimização por endereço:**
+- O endereço de um nível direto não recebe sugestão de bins. Ele aparece com a situação **Direto na estrutura (sem
+  bin)**, que não é aplicável, com o motivo "o Pool de bins planeja este nível". Há aviso quando existem SKUs *Exige
+  bin* soltos nele ou bins cadastradas no nível.
+- O endereço que só tem SKUs *Só direto* recebe a mesma situação, com a indicação de usar o Pool.
+- O SKU *Só direto* misturado com outros sai do cálculo das bins do endereço e aparece numa observação.
+- Com *Outros níveis da estante*, um nível direto não recebe bins de outros endereços.
+
+**Recomposição:** os níveis diretos não contam bins livres no ganho. Um nível direto com produto não fica com vão nem
+profundidade menores que os atuais.
+
+**Mapa, 3D e Raio-X:**
+- **Mapa**: o nível direto tem fundo âmbar e o rótulo "direto na estrutura". O endereço com produto mostra a faixa
+  aproximada que ocupa, também no tooltip. O endereço vazio aparece como um marcador estreito e não conta como "sem
+  dimensão".
+- **3D**: cada endereço direto com produto vira um bloco *Direto na estrutura* do tamanho da faixa, com legenda e
+  painel próprios.
+- **Raio-X**: alerta para SKUs *Exige bin* soltos num nível direto e para SKUs *Só direto* fora dos níveis diretos.
+
+**Limitações:**
+- O slotting (curva ABC) não reposiciona as faixas diretas.
+- No mapa e no 3D, a faixa é estimada por volume ÷ (profundidade × vão). A faixa do Pool usa o encaixe geométrico, por
+  isso os números podem diferir um pouco.
+- O Pool não muda a quantidade de bins dos endereços comuns: só redistribui o saldo e junta ou separa compartimentos.
+  Quem aumenta ou diminui bins é a Otimização por endereço.
+
 ---
 
 ## Idiomas e unidades de medida
@@ -1262,10 +1542,13 @@ python -m pytest tests
 
 Os testes usam um banco SQLite próprio, em pasta temporária (não tocam no banco do app), e entram como administrador (`tests/conftest.py`). Além das regras de negócio, eles conferem que todo texto está traduzido (`test_i18n.py`), que todo campo tem ajuda (`test_field_help.py`) e que todo seletor dos tours existe na tela (`test_onboarding.py`).
 
+Para rodar a suíte num PostgreSQL, use `SLOTTA_TEST_DB_URL` com um banco **descartável** (o schema `public` é apagado no
+início): `SLOTTA_TEST_DB_URL=postgresql://postgres@localhost/slotta_test python -m pytest tests`.
+
 ## Estrutura do Projeto
 
 - `main.py`: entrypoint FastAPI.
-- `database.py`: motor SQLite + WAL, sessões e migrações automáticas (tabelas e colunas novas, ajustes de dados na inicialização).
+- `database.py`: motor SQLite + WAL (ou PostgreSQL, com `SLOTTA_DB_URL`), sessões e migrações automáticas (tabelas e colunas novas, ajustes de dados na inicialização).
 - `models/`: entidades SQLAlchemy.
 - `services/`: regras de negócio (otimizadores, projeto de filial nova, planta, simulador, 3D, importações, i18n, ajuda dos campos, onboarding).
 - `routers/` e `templates/`: telas (Jinja2 + Bootstrap 5) e os endpoints JSON pontuais.

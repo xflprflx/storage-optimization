@@ -22,6 +22,7 @@ Etapas:
      SKUs pelas posições, gerando endereços Corredor-Estante-Nível-Posição.
 """
 from __future__ import annotations
+from html import escape as _esc  # nomes de zonas, obstáculos e estruturas dentro do SVG (|safe no template)
 
 import math
 import string
@@ -104,6 +105,51 @@ class Building:
         return self.length_m * self.width_m
 
 
+def run_offsets(items: list) -> tuple[list[float], float]:
+    """Módulos lado a lado numa fileira, com as colunas por fora da frente útil: items = [(frente, coluna, chave de
+    compartilhamento)] na ordem da fileira -> (início da frente útil de cada um, comprimento total com as colunas).
+    Vizinhos com a mesma chave dividem uma coluna (a mais larga das duas); os demais têm uma coluna de cada lado."""
+    out, cur, prev = [], 0.0, None
+    for w, col, share in items:
+        if prev is not None and share is not None and share == prev[2]:
+            cur += max(prev[1], col)
+        else:
+            cur += (prev[1] if prev is not None else 0.0) + col
+        out.append(cur)
+        cur += w
+        prev = (w, col, share)
+    return out, cur + (prev[1] if prev is not None else 0.0)
+
+
+def level_bases(base: float, vaos: list, beam: float = 0.0) -> list[float]:
+    """Base de cada nível (cm do piso), como na estrutura real: o 1º na altura `base` e cada um em cima do de baixo —
+    o vão útil do de baixo + a espessura do nível (longarina/prateleira, cadastrada no tipo; vazio = 0). Nada é
+    repartido: o que sobrar da altura fica acima do último nível."""
+    out, z = [], float(base)
+    for v in vaos:
+        out.append(round(z, 4))
+        z += float(v) + float(beam or 0)
+    return out
+
+
+def level_top(base: float, vaos: list, beam: float = 0.0) -> float:
+    """Topo do último nível (cm do piso): o 1º nível + os vãos + as espessuras entre os níveis (a de cima do último
+    não entra: o vão dele vai até o topo do montante)."""
+    return float(base) + sum(float(v) for v in vaos) + float(beam or 0) * max(0, len(vaos) - 1)
+
+
+def col_gap(a, b) -> float:
+    """Espaço entre a frente útil de dois módulos vizinhos (StructureSpec): a coluna compartilhada ou as duas."""
+    return max(a.col, b.col) if a.share is not None and a.share == b.share else a.col + b.col
+
+
+def cap_fit(depth: float, s) -> int:
+    """Quantos módulos da estrutura cabem lado a lado na profundidade de uma faixa (cabeceiras), com as colunas."""
+    if s.span <= 0:
+        return 0
+    return max(0, int(math.floor((depth - (s.col if s.share is not None else 0.0)) / s.span + EPS)))
+
+
 @dataclass
 class StructureSpec:
     id: int
@@ -127,8 +173,17 @@ class StructureSpec:
     kind: str = ""  # tipo (Estante, Porta-palete, Palete no chão…)
     condition: str = ""  # condição de armazenagem do tipo ("" = ambiente): só recebe SKUs da mesma condição
     door: Optional[dict] = None  # porta do tipo (services/doors.door_of): a de giro pede corredor para abrir
+    col: float = 0.0  # largura da coluna (cm), por fora da frente útil (structure_kinds.column_of)
+    share: Optional[tuple] = None  # chave de compartilhamento da coluna entre vizinhos (None = cada um tem as suas)
+    beam: float = 0.0  # espessura do nível (cm, do tipo de estrutura): entre o vão de um nível e a base do de cima
     # vão por nível: tipo de bin -> níveis (1 = de baixo) em que ele cabe (preenchido no cálculo; vazio = todos)
     fit_levels: dict = field(default_factory=dict, repr=False)
+
+    @property
+    def span(self) -> float:
+        """Comprimento que cada módulo ocupa na fileira (cm): a frente útil + as colunas (a compartilhada conta uma
+        vez por módulo; a da ponta da fileira entra em `run_offsets`)."""
+        return self.width + self.col * (1 if self.share is not None else 2)
 
     def vao(self, n: int) -> float:
         """Vão útil do nível `n` (1 = de baixo)."""
@@ -146,13 +201,9 @@ class StructureSpec:
         return max(0.0, self.height - self.base) / max(1, self.levels)
 
     def z(self, n: int) -> float:
-        """Base do nível `n` (cm do piso): a altura do 1º nível + os vãos dos níveis de baixo + as longarinas (a sobra
-        da altura, repartida). Sem vãos por nível, o passo é a altura acima do 1º nível ÷ níveis."""
-        if not self.level_hs:
-            return self.base + (n - 1) * self.pitch
-        vs = [self.vao(k) for k in range(1, self.levels + 1)]
-        beam = max(0.0, (self.height - self.base - sum(vs)) / max(1, self.levels))
-        return self.base + sum(vs[:n - 1]) + beam * (n - 1)
+        """Base do nível `n` (cm do piso): a altura do 1º nível + os vãos úteis dos níveis de baixo + a espessura de
+        cada um deles (level_bases)."""
+        return self.base + sum(self.vao(k) for k in range(1, n)) + self.beam * (n - 1)
 
     def is_golden(self, n: int) -> bool:
         """O nível `n` (1 = de baixo) está na zona de ouro: a altura de pega (meio do vão) cai na faixa."""
@@ -602,7 +653,7 @@ def choose_floor(b: Building, structs: list[StructureSpec]) -> Floor:
     depth = max((s.depth for s in structs), default=0.0)
     options = ["length", "width"] if b.orientation == "auto" else [b.orientation]
     floors = [build_floor(b, depth, o) for o in options]
-    narrow = min((s.width for s in structs), default=1.0) or 1.0
+    narrow = min((s.span for s in structs), default=1.0) or 1.0
     best = max(floors, key=lambda f: (len(f.rows) * len(f.segments) * math.floor(f.seg_len / narrow + EPS), f.along == "length"))
     if len({s.depth for s in structs}) > 1:
         best.notes.append(_("Estruturas com profundidades diferentes: as fileiras foram dimensionadas pela maior ({depth} cm).", depth=f"{depth:g}"))
@@ -692,7 +743,7 @@ def build_layout(b: Building, structs: list[StructureSpec]) -> Layout:
 
 def _slots(lay: Layout, structs: list[StructureSpec]) -> int:
     """Medida da capacidade de armazenagem da planta: módulos da estrutura mais estreita que cabem nos trechos."""
-    narrow = min((s.width for s in structs), default=100.0) or 100.0
+    narrow = min((s.span for s in structs), default=100.0) or 100.0
     return sum(int(math.floor(ln.length / narrow + EPS)) for z in lay.zones for ln in z.lanes)
 
 
@@ -854,11 +905,12 @@ def level_capacity(t: BinSpec, s: StructureSpec, prm: SiteParams, parent: Option
         return 0
     vao = s.vao(n) if n else s.max_vao
     # bin aberta em cima com carga acima da borda (projeto): o nível precisa comportar a carga (altura útil)
-    if t.uh + prm.top_gap_cm > vao + EPS or t.l > s.depth + EPS or t.w > s.width + EPS:
+    # medidas EXTERNAS: o espaço que a bin ocupa no nível (com a carga acima da borda, se aberta em cima)
+    if t.need_h + prm.top_gap_cm > vao + EPS or t.ol > s.depth + EPS or t.ow > s.width + EPS:
         return 0
     usable = s.width * prm.level_fill
-    per_row = int(math.floor((usable + prm.side_gap_cm) / (t.w + prm.side_gap_cm) + EPS))
-    deep = int(math.floor(s.depth / t.l + EPS))
+    per_row = int(math.floor((usable + prm.side_gap_cm) / (t.ow + prm.side_gap_cm) + EPS))
+    deep = int(math.floor(s.depth / t.ol + EPS))
     return max(0, per_row * deep)
 
 
@@ -893,6 +945,7 @@ class LevelPlaced:
     used: int = 0
     load: float = 0.0
     positions: list[Position] = field(default_factory=list)
+    pad: int = 0  # células vazias nas bins pai: cada posição usa as suas bins pai (compartimentos não se misturam)
 
 
 @dataclass
@@ -1005,6 +1058,7 @@ class SitePlan:
     # entradas do cálculo, para as vistas (3D): tipos de bin, compartimentos (tipo -> (bin pai, nº por pai)) e regras
     specs: dict = field(default_factory=dict, repr=False)
     parents: dict = field(default_factory=dict, repr=False)
+    grids: dict = field(default_factory=dict, repr=False)  # compartimento -> (colunas, fileiras, espessura da divisória)
     params: Optional[SiteParams] = field(default=None, repr=False)
 
     @property
@@ -1107,7 +1161,7 @@ class SitePlan:
 VT = 10 ** 7  # tipo "virtual" = tipo + condição × VT (o solver separa a demanda por condição de armazenagem)
 
 
-def _solve_by_condition(floor, active, demands, choices, fixed_need, caps, prm, types):
+def _solve_by_condition(floor, active, demands, choices, fixed_need, caps, prm, types, cells=lambda t, n: n):
     """Sem condição de armazenagem, o solver de sempre. Com condição (em algum SKU ou estrutura), cada tipo de bin vira
     um tipo por condição que só cabe nas estruturas da mesma condição: a demanda refrigerada só conta com estruturas
     refrigeradas (e a ambiente, com as ambiente). A solução volta aos tipos reais (cada estrutura tem uma condição)."""
@@ -1121,7 +1175,7 @@ def _solve_by_condition(floor, active, demands, choices, fixed_need, caps, prm, 
     for d in demands:
         if id(d) not in chosen:
             for t, n in (d.bins or {}).items():
-                need[vt(t, d.condition)] = need.get(vt(t, d.condition), 0) + n
+                need[vt(t, d.condition)] = need.get(vt(t, d.condition), 0) + cells(t, n)
     ch = [(d, [{vt(t, d.condition): n for t, n in o.items()} for o in opts]) for d, opts in choices]
     cond_of = {s.id: s.condition for s in active}
     caps_v = {(vt(t, c), sid): (v if cond_of.get(sid, "") == c else 0) for (t, sid), v in caps.items() for c in conds}
@@ -1247,13 +1301,19 @@ def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpe
             # critério que depende das bins (custo, nº de bins): o solver escolhe entre as melhores opções de bins do
             # SKU (inclui a mais barata), pesando-as contra as estruturas que elas ocupam
             choices.append((d, [dict(o) for o in opts[:OPTIONS_COST]]))
+    def cells(t, n):  # compartimentos: arredonda para bins pai inteiras (posições diferentes não dividem bin pai)
+        per = parents[t][1] if t in parents else 1
+        return -(-n // per) * per if per > 1 else n
+
     fixed_need: dict[int, int] = {}
     chosen = {id(d) for d, _x in choices}
     for d in demands:
         if id(d) in chosen:
             continue
         for t, n in (d.bins or {}).items():
-            fixed_need[t] = fixed_need.get(t, 0) + n
+            fixed_need[t] = fixed_need.get(t, 0) + cells(t, n)
+    # o solver conta as células das bins pai: cada SKU usa as suas (a sobra da última fica vazia)
+    solve_choices = [(d, [{t: cells(t, n) for t, n in o.items()} for o in opts]) for d, opts in choices]
 
     # ---- quantidade de estruturas (e, no custo total, as bins de cada SKU) ----
     # Peso: o solver usa a capacidade efetiva de cada nível (bins que cabem sem passar da carga máxima, pelo peso
@@ -1268,7 +1328,7 @@ def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpe
                 if d.status == "falta":
                     d.status, d.note = "ok", ""
         solve_caps = _weight_caps(caps, demands, choices, active, stat)
-        sol = _solve_by_condition(floor, active, demands, choices, fixed_need, solve_caps, prm, types)
+        sol = _solve_by_condition(floor, active, demands, solve_choices, fixed_need, solve_caps, prm, types, cells)
         for (d, opts), k in zip(choices, sol.get("picks") or []):
             d.bins = opts[k]
         _finish(plan, floor, structs, active, sol, caps, types, demands, prm, parents)
@@ -1355,8 +1415,8 @@ def _finish(plan, floor, structs, active, sol, caps, types, demands, prm, parent
     end_caps = sol.get("caps", [])
 
     # ---- linhas de resumo ----
-    narrow = {s.id: sum(math.floor(ln.length / s.width + EPS) for z in floor.zones if z.allows(s.id) for ln in z.lanes)
-              if s.width > 0 else 0 for s in active}
+    narrow = {s.id: sum(math.floor(max(ln.length - s.col, 0.0) / s.span + EPS) for z in floor.zones
+                        if z.allows(s.id) for ln in z.lanes) if s.span > 0 else 0 for s in active}
     for s in structs:
         line = StructLine(struct=s, qty=qty.get(s.id, 0), floor_max=narrow.get(s.id, 0))
         line.levels_by_type = {t: n for (t, sid), n in z.items() if sid == s.id and n > 0}
@@ -1374,7 +1434,9 @@ def _finish(plan, floor, structs, active, sol, caps, types, demands, prm, parent
         if t in parents:
             pspec, per = parents[t]
             line.parent_code = pspec.code
-            line.parents = -(-line.needed // per)
+            # cada posição usa as suas bins pai; o que não coube conta como se dividisse as bins pai
+            own = [p_.bins for m in plan.modules for lv in m.levels if lv.type_id == t for p_ in lv.positions]
+            line.parents = sum(-(-b_ // per) for b_ in own) + -(-max(0, line.needed - sum(own)) // per)
             line.parent_cost = pspec.cost
     plan.types = list(by_t.values())
     plan.demands = demands
@@ -1389,7 +1451,10 @@ def _solve(floor: Layout, active: list[StructureSpec], need: dict[int, int], cap
     zones = floor.zones
     # trechos de fileira de todas as zonas (já cortados pelos obstáculos): (zona, trecho) e comprimento (mm)
     segs = [(zi, li) for zi, zn in enumerate(zones) for li in range(len(zn.lanes))]
-    glen = [int(math.floor(zones[zi].lanes[li].length * 10 + EPS)) for zi, li in segs]
+    # as colunas ficam por fora da frente útil: cada módulo ocupa o seu passo (StructureSpec.span) e cada trecho
+    # reserva a coluna que fecha a última fileira de cada tipo com coluna compartilhada
+    close = sum({sh: max(x.col for x in active if x.share == sh) for sh in {x.share for x in active if x.share}}.values())
+    glen = [max(0, int(math.floor((zones[zi].lanes[li].length - close) * 10 + EPS))) for zi, li in segs]
     if not segs or all(v <= 0 for v in glen):
         fixed = [s for s in active if s.mode == "fixed" and s.qty > 0]
         return {"info": {**info, "status": _("inviável")},
@@ -1403,7 +1468,7 @@ def _solve(floor: Layout, active: list[StructureSpec], need: dict[int, int], cap
 
     t0 = time.monotonic()
     m = cp_model.CpModel()
-    w = {s.id: max(1, int(round(s.width * 10))) for s in active}
+    w = {s.id: max(1, int(math.ceil(s.span * 10 - EPS))) for s in active}
     per = {(s.id, g): (glen[g] // w[s.id] if zones[segs[g][0]].allows(s.id) else 0) for s in active for g in range(len(segs))}
     n = {(s.id, g): m.NewIntVar(0, per[(s.id, g)], f"n_{s.id}_{g}") for s in active for g in range(len(segs))
          if per[(s.id, g)] > 0}
@@ -1427,7 +1492,7 @@ def _solve(floor: Layout, active: list[StructureSpec], need: dict[int, int], cap
                         continue
                     cap_lanes[(zi, bk.id, k, e)] = gs
                     for s in active:
-                        cmax = int(math.floor(bk.depth / s.width + EPS)) if s.width > 0 else 0
+                        cmax = cap_fit(bk.depth, s)
                         if cmax <= 0 or dmm[s.id] > min(glen[g] for g in gs) or not zn.allows(s.id):
                             continue
                         if (s.door or {}).get("type") == "swing":
@@ -1622,11 +1687,11 @@ def _place(plan: SitePlan, floor: Layout, active: list[StructureSpec], seg_mods:
         row = zn.rows[ln.row]
         start = cap_at.get((zi, row.block, ln.seg, 0)) if ln.full_start else None
         x = ln.x0 + (start[0].depth if start else 0.0)
-        for sid in sorted(mods, key=lambda i: by_id[i].code):
-            for _x in range(mods[sid]):
-                s = by_id[sid]
-                plan.modules.append(ModulePlaced(struct=s, row=row, x0=x, levels=lv_of(s), segment=ln.seg, zone=zn))
-                x += s.width
+        seq = [by_id[sid] for sid in sorted(mods, key=lambda i: by_id[i].code) for _x in range(mods[sid])]
+        offs, run = run_offsets([(s.width, s.col, s.share) for s in seq])  # colunas por fora da frente útil
+        for s, off in zip(seq, offs):
+            plan.modules.append(ModulePlaced(struct=s, row=row, x0=x + off, levels=lv_of(s), segment=ln.seg, zone=zn))
+        x += run
         if ln.full_end:
             row_end[(zi, ln.row, ln.seg)] = x
     # cabeceiras: no início do trecho, antes das fileiras; no fim, encostadas na fileira mais longa da faixa
@@ -1643,9 +1708,10 @@ def _place(plan: SitePlan, floor: Layout, active: list[StructureSpec], seg_mods:
         else:
             x0 = zn.segments[k][1] - s.depth
         row = zn.rows[bk.rows[0]]
-        for i in range(q):
+        offs, _run = run_offsets([(s.width, s.col, s.share)] * q)
+        for off in offs:
             caps_mods.append(ModulePlaced(struct=s, row=row, x0=x0, levels=lv_of(s), rotated=True,
-                                          y0=bk.y + i * s.width, faces=zn.seg_ends[k][e], segment=k, zone=zn))
+                                          y0=bk.y + off, faces=zn.seg_ends[k][e], segment=k, zone=zn))
     # endereço. Modo "aisle": a letra é do corredor (única em toda a planta, zona por zona) e a estante é ímpar de um
     # lado e par do outro, na ordem ao longo do corredor. Modo "row": a letra é da rua (fileira), e as fileiras de
     # frente uma para a outra têm letras diferentes; estantes 01, 02, 03… ao longo da fileira
@@ -1766,6 +1832,7 @@ def _place(plan: SitePlan, floor: Layout, active: list[StructureSpec], seg_mods:
             # seguidas na lista sejam vizinhas na planta (itens que saem juntos ficam lado a lado)
             slots.sort(key=lambda lv: (math.floor(ease(lv) / SLOT_BUCKET_M), _bay_key(owner[id(lv)]), lv.n))
             order = _slot_order(order, sl.get("affinity") or {})
+        per_cells = (plan.parents or {}).get(t, (None, 1))[1] or 1  # compartimentos por bin pai
         si = 0
         for d in order:
             k = d.bins[t]
@@ -1776,14 +1843,14 @@ def _place(plan: SitePlan, floor: Layout, active: list[StructureSpec], seg_mods:
             w_bin = math.ceil(per_bin_units - EPS) * unit_w  # peso máximo de uma bin (unidades arredondadas para cima)
 
             def room(lv) -> int:  # bins que ainda cabem no nível (capacidade e carga máxima)
-                free = lv.cap - lv.used
+                free = lv.cap - lv.used - lv.pad
                 s_ = owner[id(lv)].struct
                 if prm.enforce_weight and s_.max_load and w_bin > 0:
                     free = min(free, max(0, int((s_.max_load - lv.load) // w_bin)))
                 return free
 
             while k > 0:
-                while si < len(slots) and slots[si].used >= slots[si].cap:  # níveis cheios saem da frente
+                while si < len(slots) and slots[si].used + slots[si].pad >= slots[si].cap:  # níveis cheios saem da frente
                     si += 1
                 # 1º nível (a partir do primeiro não cheio) que comporta a bin: um nível barrado só pelo peso continua
                 # disponível para bins mais leves
@@ -1824,6 +1891,7 @@ def _place(plan: SitePlan, floor: Layout, active: list[StructureSpec], seg_mods:
                                              s.code, t, take, d.sku, d.name, units, units * unit_w,
                                              dist_m=round(mdist[id(mod)], 1), golden=s.is_golden(lv.n)))
                 lv.used += take
+                lv.pad += (-take) % per_cells  # a bin pai da posição não recebe compartimentos de outra posição
                 lv.load += units * unit_w
                 placed_pts.setdefault(d.sku, []).append(mpt[id(mod)])
                 d.placed_bins += take
@@ -2030,6 +2098,7 @@ SHAPE_STYLE = {  # tipo -> (preenchimento, contorno, tracejado)
     "reserved": ("#fff3cd", "#e0c068", ""), "avenue": ("#e3ecf7", "#b9cbe3", ""), "aisle": ("#eef2f4", "none", ""),
     "cross": ("#eef2f4", "none", ""), "lane": ("none", "#c9d1d6", "3 2"), "obstacle": ("#2b2f33", "#111111", ""),
     "zone": ("none", "#6f8fb8", "6 3"),
+    "fence": ("none", "#0b8fb0", "8 4"),  # cerca de condição (faixa de temperatura etc.: services/climate)
 }
 
 
@@ -2188,18 +2257,18 @@ def floor_svg(plan: SitePlan, width_px: int = 1000) -> str:
             if w * sc < 60:  # zona estreita: nome na vertical, dentro da zona
                 tx, ty = (X + w / 2) * sc, (Y + 12) * sc
                 out.append(f'<text x="{tx:.1f}" y="{ty:.1f}" font-size="9" fill="#4a6a94" '
-                           f'transform="rotate(90 {tx:.1f} {ty:.1f})">{label}'
+                           f'transform="rotate(90 {tx:.1f} {ty:.1f})">{_esc(label)}'
                            f'<tspan class="nk-dim-fo"> · {size}</tspan></text>')
             else:  # acima da zona; encostada no topo do imóvel: logo abaixo da borda
                 ty = Y * sc - 3 if Y * sc > 14 else Y * sc + 11
-                out.append(f'<text x="{(X + 15) * sc:.1f}" y="{ty:.1f}" font-size="10" fill="#4a6a94">{label}'
+                out.append(f'<text x="{(X + 15) * sc:.1f}" y="{ty:.1f}" font-size="10" fill="#4a6a94">{_esc(label)}'
                            f'<tspan class="nk-dim-fo"> · {size} · X {_m(X)} · Y {_m(Y)}</tspan></text>')
         if label and kind in ("obstacle", "sector"):
             cx, cy = (X + w / 2) * sc, (Y + d / 2) * sc
             rot = f' transform="rotate(-90 {cx:.1f} {cy:.1f})"' if kind == "sector" and d > w * 1.6 else ""
             out.append(f'<text x="{cx:.1f}" y="{cy:.1f}" font-size="11" text-anchor="middle" dominant-baseline="middle" '
                        f'fill="{"#ffffff" if kind == "obstacle" else "#24613a"}"'
-                       + (' font-weight="bold"' if kind == "sector" else "") + f'{rot}>{label}'
+                       + (' font-weight="bold"' if kind == "sector" else "") + f'{rot}>{_esc(label)}'
                        + (f'<tspan class="nk-dim-s" font-weight="normal"> · {_m(w * d / 100)} m²</tspan>' if kind == "sector" else "")
                        + '</text>')
             if d * sc >= 30:
@@ -2210,7 +2279,7 @@ def floor_svg(plan: SitePlan, width_px: int = 1000) -> str:
             cx, cy = (X + w / 2) * sc, (Y + d / 2) * sc
             rot = f' transform="rotate(-90 {cx:.1f} {cy:.1f})"' if d > w else ""
             out.append(f'<text x="{cx:.1f}" y="{cy:.1f}" font-size="11" text-anchor="middle" dominant-baseline="middle" '
-                       f'fill="{"#8a6d1c" if kind == "reserved" else "#3b5b8c"}"{rot}>{label}'
+                       f'fill="{"#8a6d1c" if kind == "reserved" else "#3b5b8c"}"{rot}>{_esc(label)}'
                        f'<tspan class="nk-dim-f"> · {_m(min(w, d))} m</tspan></text>')
     for txt, X, Y, vertical in aisle_labels(plan):
         rot = f' transform="rotate(90 {X * sc:.1f} {Y * sc:.1f})"' if vertical else ""
@@ -2229,7 +2298,7 @@ def floor_svg(plan: SitePlan, width_px: int = 1000) -> str:
         out.append(f'<rect x="{X * sc:.1f}" y="{Y * sc:.1f}" width="{w * sc:.1f}" height="{d * sc:.1f}" '
                    f'fill="{color[m.struct.id]}" fill-opacity="{op:.2f}" '
                    + ('stroke="#1f2d33" stroke-width="1" stroke-dasharray="2 1"' if m.rotated else 'stroke="#fff" stroke-width="0.6"')
-                   + f'><title>{title}</title></rect>')
+                   + f'><title>{_esc(title)}</title></rect>')
         if is_floor(m.struct.kind):  # palete no chão: tábuas do palete (listras) por cima da cor da estrutura
             out.append(f'<rect x="{X * sc:.1f}" y="{Y * sc:.1f}" width="{w * sc:.1f}" height="{d * sc:.1f}" '
                        f'fill="url(#nkPallet)" pointer-events="none"/>')
@@ -2243,7 +2312,7 @@ def floor_svg(plan: SitePlan, width_px: int = 1000) -> str:
                    f'fill="rgba(245,190,40,.12)" stroke="#d4a017" stroke-width="1.5" stroke-dasharray="6 3">'
                    f'<title>{_("Zona de ouro da caminhada: até {m} m da referência", m=_m(lim * 100))}</title></polygon>'
                    f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="5" fill="#d62728" stroke="#fff" stroke-width="1.5">'
-                   f'<title>{_("Ponto de referência: {label}", label=tr(ref["label"]))}</title></circle>')
+                   f'<title>{_("Ponto de referência: {label}", label=_esc(tr(ref["label"])))}</title></circle>')
     # cotas: total (externa) e encadeada (interna), em cima (X) e à esquerda (Y)
     xs, ys = dim_chains(fl, 30 / sc, 30 / sc)
     g = ['<g class="nk-dim-fo" stroke="#5b6770" stroke-width="0.8" font-size="9" fill="#1f2d33">']
@@ -2288,7 +2357,7 @@ def floor_svg(plan: SitePlan, width_px: int = 1000) -> str:
         rot = f' transform="rotate(-90 {cx - 3:.1f} {cy:.1f})"' if vertical else ""
         style = 'fill="#ffffff"' if ob else 'stroke="#fff" stroke-width="2" paint-order="stroke"'
         g.append(f'<text x="{cx - 3 if vertical else cx:.1f}" y="{cy if vertical else cy - 3:.1f}" text-anchor="middle" '
-                 f'{style}{rot}>{label}</text>')
+                 f'{style}{rot}>{_esc(label)}</text>')
     g.append("</g>")
     out += g
     desc = (f"{len(fl.zones)} zonas" if fl.mixed else

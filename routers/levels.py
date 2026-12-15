@@ -15,9 +15,10 @@ from models import (BinType, Branch, LevelCapacity, LocationBin, LockReason, She
 from routers.common import f_int, f_str, form_data, redirect, render, to_int
 from services.addressing import normalize_code
 from services.file_reader import parse_decimal
-from services.level_service import (ensure_level, fit_structure, matching_levels, set_capacity, set_height, set_manual,
+from services.level_service import (ensure_level, ensure_levels, fit_structure, matching_levels, set_capacity, set_height, set_manual,
                                    spill_message, spill_overflow, structure_message, usage_for)
 from services.i18n import N_, _
+from services.addressing import join_parts
 
 router = APIRouter(prefix="/levels", tags=[N_("Capacidade dos níveis")])
 PER_PAGE = 100
@@ -80,12 +81,16 @@ def levels_page(request: Request, branch_id: str = "", warehouse_id: str = "", a
     pages = max(1, math.ceil(total / PER_PAGE))
     page = min(max(1, page), pages)
     page_keys = keys[(page - 1) * PER_PAGE : page * PER_PAGE]
-    levels = {k: ensure_level(db, k) for k in page_keys}
-    from services.structure_service import recalc_capacities
-
-    recalc_capacities(db, {k[:4] for k in page_keys})  # níveis novos da estante (endereços criados depois)
-    db.commit()
+    levels, created = ensure_levels(db, page_keys)
     usage = usage_for(db, page_keys)
+    # níveis novos (endereços criados depois) ou ainda sem capacidade: refaz a conta só dessas estantes
+    redo = {k[:4] for k in page_keys if k in created or not usage[k].has_capacity}
+    if redo:
+        from services.structure_service import recalc_capacities
+
+        recalc_capacities(db, redo)
+        usage = usage_for(db, page_keys)
+    db.commit()
     loc_counts = {}
     for a, b_, lv, n in db.execute(
         select(StorageLocation.aisle, StorageLocation.bay, StorageLocation.level, func.count())
@@ -106,7 +111,7 @@ def levels_page(request: Request, branch_id: str = "", warehouse_id: str = "", a
         sl = levels[k]
         u = usage[k]
         tallest = max((bt_h[t][1] for t, n in u.used.items() if n and t in bt_h), default=None)
-        rows.append({"key": k, "code": "-".join(k[2:]), "level": sl, "usage": u, "tallest": tallest,
+        rows.append({"key": k, "code": join_parts(k[2:]), "level": sl, "usage": u, "tallest": tallest,
                      "locations": loc_counts.get(k[2:], 0), "struct": bay_st.get(k[2:4]), "lock": bay_lk.get(k[2:4])})
     from services.recompose import last_log
 
@@ -169,6 +174,12 @@ def save_capacities(form: FormData = Depends(form_data), db: Session = Depends(g
             if sl.height_cm != val:
                 sl.height_cm = val
                 heights_bays.add((sl.branch_id, sl.warehouse_id, sl.aisle, sl.bay))
+                changed += 1
+        if name.startswith("direct_on_"):  # caixa "direto na estrutura" (desmarcada não vem no formulário)
+            sl = db.get(ShelfLevel, to_int(name[10:]))
+            on = form.get(f"direct_{name[10:]}") in ("1", "on", "true")
+            if sl and sl.direct != on:
+                sl.direct = on
                 changed += 1
         if name.startswith("notes_"):
             sl = db.get(ShelfLevel, to_int(name[6:]))

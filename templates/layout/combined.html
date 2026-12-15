@@ -2,7 +2,7 @@
 {% import "layout/_compare.html" as cmp with context %}
 {% block title %}{{ _h("Proposta combinada — {code}", code=(branch.code)) }}{% endblock %}
 {% block content %}
-{% set MARK_RECOMP, MARK_MOVED, MARK_BOTH = '#f4a259', '#8ec5ff', '#c39bd3' %}
+{% set MARK_RECOMP, MARK_MOVED, MARK_BOTH, MARK_ROTATED = '#f4a259', '#8ec5ff', '#c39bd3', '#7fd6a4' %}
 {% set ACT = {'respace': _('Reespaçar os níveis'), 'swap': _('Trocar a estrutura')} %}
 <div class="page-header mb-2">
   <div>
@@ -20,15 +20,15 @@
   <form method="post" action="/layout/plan/combined" class="ms-auto m-0" onsubmit="document.body.style.cursor = 'progress'">
     <input type="hidden" name="branch_id" value="{{ branch.id }}"><input type="hidden" name="warehouse_id" value="{{ wid or 'none' }}">
     <input type="hidden" name="cmp" value="{{ res.cmp or '' }}"><input type="hidden" name="pieces" value="{{ res.pieces_mode }}">
-    <input type="hidden" name="min_gain" value="{{ res.min_gain }}">
+    <input type="hidden" name="min_gain" value="{{ res.min_gain }}">{% if res.allow_loss %}<input type="hidden" name="allow_loss" value="1">{% endif %}
     <button class="btn btn-sm btn-warning"><i class="bi bi-arrow-repeat"></i> {{ _("Gerar de novo") }}</button></form></div>{% endif %}
 {% if res.partial %}<div class="alert alert-info py-1 small mb-2"><i class="bi bi-info-circle"></i> {{ _("Busca cancelada: a tabela tem só as opções testadas até ali.") }}</div>{% endif %}
 
 {% set plans = [] %}
 {% for s in svgs %}{% set _x = plans.append({'idx': loop.index0, 'svg': s.svg, 'title': res.options[loop.index0].variant.label,
-    'count': _('{r} a recompor, {m} mudam de lugar', r=s.recomp, m=s.moved)}) %}{% endfor %}
+    'count': _('{r} a recompor, {m} mudam de lugar', r=s.recomp, m=s.moved) ~ ((' · ' ~ _('{n} giram para o outro sentido', n=s.rotated)) if s.rotated else '') ~ ((' · ' ~ _('{n} saem da planta', n=s.lost)) if s.lost else '')}) %}{% endfor %}
 {{ cmp.panels(cur_svg, plans, _("Antes: planta atual"), _("Depois:"),
-              [(MARK_RECOMP, _("estante a recompor")), (MARK_MOVED, _("muda de lugar")), (MARK_BOTH, _("as duas coisas"))]) }}
+              [(MARK_RECOMP, _("estante a recompor")), (MARK_MOVED, _("muda de lugar")), (MARK_ROTATED, _("gira para o outro sentido")), (MARK_BOTH, _("as duas coisas"))]) }}
 
 {% call cmp.carousel(res.options|length, _("Opções")) %}
   {% for o in (res.options|selectattr('variant.current')|list) + (res.options|rejectattr('variant.current')|list) %}{% set v = o.variant %}{% set rc = o.recomp %}{% set vi = res.options.index(o) %}
@@ -48,6 +48,7 @@
       {% if not o.feasible %}<div class="small text-danger">{{ _("Não cabe nas peças existentes (laterais a mais ou peças da recomposição): gere com peças ilimitadas.") }}</div>{% endif %}
       {% if v.what %}<div class="nk-what small text-muted">{% for w in v.what %}<div>{{ w }}</div>{% endfor %}</div>{% endif %}
       {% include "layout/_moves.html" %}
+      {% include "layout/_rotate.html" %}
       {% if rc.changes %}<details class="small"><summary>{{ _("Estantes a recompor") }}</summary>
         <table class="table table-sm mb-0 mt-1"><tbody>
         {% for c in rc.changes[:40] %}<tr><td class="mono">{{ c.aisle }}-{{ c.bay }}</td><td>{{ ACT.get(c.kind, c.kind) }}</td>

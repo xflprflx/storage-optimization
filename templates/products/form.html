@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import field_error, invalid, form_alert %}
+{% from "_macros.html" import dup_button, field_error, invalid, form_alert %}
 {% block title %}{{ _h("{v} produto", v=(_('Editar') if product else _('Novo'))) }}{% endblock %}
 {% block content %}
 <div class="page-header">
   <h1><i class="bi bi-tag"></i> {{ _('Editar produto ') ~ product.sku if product else _('Novo produto') }}</h1>
-  <a href="{{ '/products/' ~ product.id if product else '/products' }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar") }}</a>
+  <div class="d-flex gap-2">{% if product %}{{ dup_button('/products/new?copy=' ~ product.id, _("Duplicar")) }}{% endif %}
+  <a href="{{ '/products/' ~ product.id if product else '/products' }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar") }}</a></div>
 </div>
 <div class="card" style="max-width: 900px">
   <div class="card-body">
@@ -63,10 +64,39 @@
             <option value="{{ v }}" {% if (data.get('store_pref') or 'auto') == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
           </select>
         </div>
+        <div class="col-md-4">
+          <label class="form-label" for="handling">{{ _("Acondicionamento") }}</label>
+          <select class="form-select" name="handling" id="handling">
+            {% for v, lbl in [('any', _('Em bin ou direto na estrutura')), ('bin', _('Exige bin')), ('direct', _('Só direto na estrutura (sem bin)'))] %}
+            <option value="{{ v }}" {% if (data.get('handling') or 'any') == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+          </select>
+        </div>
         <div class="col-md-3 d-flex align-items-end">
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" name="mixed_packs" value="1" id="mixed_packs" {% if data.get('mixed_packs') %}checked{% endif %}>
             <label class="form-check-label" for="mixed_packs">{{ _("Embalagens diferentes por bin") }}</label>
+          </div>
+        </div>
+      </div>
+      <hr class="my-4">
+      <h6 class="text-muted text-uppercase small mb-1"><i class="bi bi-thermometer-half"></i> {{ _("Faixa de armazenagem exigida") }}</h6>
+      <div class="form-text mt-0 mb-2">{{ _("Conferida com as cercas de condição da planta da filial: o local tem de garantir uma faixa dentro desta. Vazio = sem exigência.") }}</div>
+      <div class="row g-3">
+        {% for key, label, unit in [('temp_min', _('Temperatura mínima'), '°C'), ('temp_max', _('Temperatura máxima'), '°C'), ('rh_max', _('Umidade máxima'), '%')] %}
+        <div class="col-md-2">
+          <label class="form-label" for="{{ key }}">{{ label }} <small class="text-muted">({{ unit }})</small></label>
+          <input class="form-control text-end {{ invalid(errors, key) }}" name="{{ key }}" id="{{ key }}" inputmode="decimal" value="{{ data.get(key)|dec_input }}">
+          {{ field_error(errors, key) }}
+        </div>
+        {% endfor %}
+        <div class="col-md-3">
+          <label class="form-label" for="hazard_class">{{ _("Classe de risco") }}</label>
+          <input class="form-control" name="hazard_class" id="hazard_class" maxlength="20" value="{{ data.get('hazard_class') or '' }}" placeholder="{{ _("Ex.: 3 (inflamável)") }}">
+        </div>
+        <div class="col-md-3 d-flex align-items-end">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="light_protect" value="1" id="light_protect" {% if data.get('light_protect') %}checked{% endif %}>
+            <label class="form-check-label" for="light_protect">{{ _("Proteger da luz") }}</label>
           </div>
         </div>
       </div>

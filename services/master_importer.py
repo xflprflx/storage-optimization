@@ -66,6 +66,9 @@ BIN_TYPE_FIELDS = {
     "height": (N_("Altura (cm)"), False, ("altura", "alturacm", "height", "alt")),
     "width": (N_("Largura (cm)"), False, ("largura", "larguracm", "width", "larg")),
     "length": (N_("Comprimento (cm)"), False, ("comprimento", "comprimentocm", "length", "profundidade", "comp")),
+    "ext_height": (N_("Altura externa (cm)"), False, ("alturaexterna", "alturaexternacm", "extheight", "altext")),
+    "ext_width": (N_("Largura externa (cm)"), False, ("larguraexterna", "larguraexternacm", "extwidth", "largext")),
+    "ext_length": (N_("Comprimento externo (cm)"), False, ("comprimentoexterno", "comprimentoexternocm", "extlength", "compext")),
     "max_weight": (N_("Peso máximo (kg)"), False, ("pesomax", "pesomaxkg", "pesomaximo", "pesomaximokg", "maxweight", "capacidadekg", "peso")),
     "max_volume": ("Volume (L)", False, ("volume", "volumel", "volumelitros", "maxvolume", "litros")),
     "cost": (N_("Custo por bin (R$)"), False, ("custo", "custor", "custobin", "custoporbin", "preco", "preço", "valor", "cost")),
@@ -73,6 +76,7 @@ BIN_TYPE_FIELDS = {
     "over_cm": (N_("Máximo acima da borda (cm)"), False, ("maximoacimadaborda", "maximoacimadabordacm", "acimadaborda", "maxacima", "overhang", "sobreborda")),
     "parent": (N_("Bin pai"), False, ("binpai", "pai", "parent", "tipopai", "bininteira")),
     "div_w": (N_("Divisões na largura"), False, ("divisoesnalargura", "divisoeslargura", "colunas", "nalargura", "divlargura", "divisoesl")),
+    "div_thick": (N_("Espessura da divisória (cm)"), False, ("espessuradadivisoria", "espessuradivisoria", "divisoria", "espessuradivisoriacm", "divthick")),
     "div_l": (N_("Divisões no comprimento"), False, ("divisoesnocomprimento", "divisoescomprimento", "fileiras", "nocomprimento", "divcomprimento", "divisoesc")),
     "fraction": (N_("Fração (ex.: 1/2) — alternativa às divisões"), False, ("fracao", "fração", "fraction", "compartimento")),
     "split_axis": (N_("Divisão (largura/comprimento)"), False, ("divisao", "divisão", "eixo", "split", "dividirna")),
@@ -116,6 +120,7 @@ class MasterResult:
     error_count: int = 0
     notes: list = field(default_factory=list)
     counters: dict = field(default_factory=dict)  # rótulo -> valor (cards da tela de resultado)
+    pending: list = field(default_factory=list)  # linhas aguardando decisão (endereço genérico + sub-endereços)
     elapsed_ms: int = 0
     chunks: int = 0
     MAX_LISTED = 500
@@ -138,15 +143,16 @@ class MasterOptions:
     replace_bins: bool = True  # endereços: as bins do arquivo substituem as do endereço
     sync: bool = False  # excluir o que não está no arquivo (só o que não está em uso)
     drop_levels: bool = False  # endereços + sync: excluir também a posição física (nível) que ficar vazia
+    mixed_hierarchy: str = "deny"  # endereços: genérico (H-06-09) + sub-endereços (H-06-09-01): "deny" | "allow" | "ask"
 
 
 def _sync(res: MasterResult, opts: MasterOptions, fn) -> None:
     """Roda a sincronização se o arquivo veio limpo; senão avisa e não exclui nada."""
-    from services.import_sync import blocked_reason
+    from services.import_sync import blocked_reason, pending_reason
 
     if not opts.sync:
         return
-    why = blocked_reason(res.error_count, res.rows_ok)
+    why = blocked_reason(res.error_count, res.rows_ok) or (pending_reason(len(res.pending)) if res.pending else None)
     if why:
         res.notes.append(why)
         return
@@ -164,6 +170,14 @@ def _dec(row, mapping, key, label, allow_zero=True) -> Optional[Decimal]:
     return v
 
 
+class PendingRow(ValueError):
+    """Linha que só esbarra na hierarquia (genérico x sub-endereços): fica pendente para o usuário decidir."""
+
+    def __init__(self, address: str, msg: str):
+        super().__init__(msg)
+        self.address = address
+
+
 def _run(db: Session, path: Path, opts: MasterOptions, result: MasterResult, handle) -> MasterResult:
     t0 = time.perf_counter()
     n = 0
@@ -172,6 +186,8 @@ def _run(db: Session, path: Path, opts: MasterOptions, result: MasterResult, han
         try:
             handle(line, row)  # cada handler valida tudo antes de gravar
             result.rows_ok += 1
+        except PendingRow as exc:  # "analisar caso a caso": decidida no fim da importação
+            result.pending.append({"line": line, "address": exc.address, "msg": str(exc), "row": row})
         except ValueError as exc:
             result.error(line, str(exc))
         n += 1
@@ -291,7 +307,7 @@ def import_warehouses(db: Session, path: Path, mapping: dict, opts: MasterOption
 # Tipos de bin
 # --------------------------------------------------------------------------- #
 def import_bin_types(db: Session, path: Path, mapping: dict, opts: MasterOptions) -> MasterResult:
-    from services.bin_type_service import derived_dims, parse_grid
+    from services.bin_type_service import derived_dims, parse_grid, thick_error
     from services.level_service import fit_structure, structure_message
 
     res = MasterResult(counters={N_("Tipos criados"): 0, N_("Tipos atualizados"): 0})
@@ -306,7 +322,8 @@ def import_bin_types(db: Session, path: Path, mapping: dict, opts: MasterOptions
             raise ValueError(_("Código vazio"))
         if len(code) > 30:
             raise ValueError(_("Código com mais de 30 caracteres"))
-        vals = {k: _dec(row, mapping, k, labels[k], allow_zero=False) for k in ("height", "width", "length", "max_weight", "max_volume")}
+        vals = {k: _dec(row, mapping, k, labels[k], allow_zero=False) for k in ("height", "width", "length", "max_weight", "max_volume",
+                                                                                "ext_height", "ext_width", "ext_length")}
         vals["cost"] = _dec(row, mapping, "cost", labels["cost"])
         oraw = get_cell(row, mapping.get("open_top")) if mapping.get("open_top") is not None else None
         if oraw is not None and str(oraw).strip():  # aberta em cima: a carga pode passar da borda
@@ -329,10 +346,13 @@ def import_bin_types(db: Session, path: Path, mapping: dict, opts: MasterOptions
         if bool(frac) != bool(parent):
             raise ValueError(_("Bin pai e divisão (ou fração) precisam ser informadas juntas"))
         if parent is not None:
+            thick = _dec(row, mapping, "div_thick", labels["div_thick"], allow_zero=True)
+            if (msg_t := thick_error(parent, *frac, thick)):
+                raise ValueError(msg_t)
             vals.update(parent_id=parent.id, div_w=frac[0], div_l=frac[1], fraction_num=1, fraction_den=frac[0] * frac[1],
-                        split_axis="grid")
+                        split_axis="grid", div_thick=thick or None)
             if all(vals.get(k) is None for k in ("height", "width", "length")):
-                d = derived_dims(parent, *frac)
+                d = derived_dims(parent, *frac, thick)
                 vals.update(dims_auto=True, height=d["height"], width=d["width"], length=d["length"])
                 for k in ("max_weight", "max_volume"):
                     if vals.get(k) is None:
@@ -462,8 +482,10 @@ def import_locations(db: Session, path: Path, mapping: dict, opts: MasterOptions
         gen = None if graw is None or not str(graw).strip() else \
             str(graw).strip().casefold() in {"s", "sim", "1", "x", "true", "verdadeiro", "yes", "y"}
         if lid is None:
-            conflict = check_location_conflict(db, bid, wid, parts)
+            conflict = check_location_conflict(db, bid, wid, parts, hierarchy=opts.mixed_hierarchy != "allow")
             if conflict:
+                if opts.mixed_hierarchy == "ask" and check_location_conflict(db, bid, wid, parts, hierarchy=False) is None:
+                    raise PendingRow(address, f"{address}: {conflict}")
                 raise ValueError(f"{address}: {conflict}")
             loc = StorageLocation(branch_id=bid, warehouse_id=wid, aisle=parts[0], bay=parts[1], level=parts[2],
                                   position=parts[3], compartment=parts[4], address=address, is_generic=bool(gen))
@@ -620,6 +642,9 @@ PACKAGING_MODEL_FIELDS = {
     "width": (N_("Largura (cm)"), False, ("largura", "larguracm", "width")),
     "length": (N_("Comprimento (cm)"), False, ("comprimento", "comprimentocm", "length")),
     "tare": (N_("Tara (kg)"), False, ("tara", "tarakg", "pesovazio", "tare")),
+    "in_height": (N_("Altura interna (cm)"), False, ("alturainterna", "alturainternacm")),
+    "in_width": (N_("Largura interna (cm)"), False, ("largurainterna", "largurainternacm")),
+    "in_length": (N_("Comprimento interno (cm)"), False, ("comprimentointerno", "comprimentointernocm")),
     "inner": (N_("Contém (modelos: CX-P:4, CX-M:2)"), False, ("contem", "contém", "feitade", "inner")),
     "inner_qty": (N_("Quantidade"), False, ("quantidade", "qtd", "qtde", "qty")),
     "notes": (N_("Observações"), False, ("observacoes", "obs", "notas", "notes")),
@@ -630,7 +655,7 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
     """Modelos de embalagem: código, nome, medidas, tara e a hierarquia (contém N de outro modelo — em linha anterior
     ou já cadastrado; quantidade vazia = quantas cabem pelas medidas)."""
     from models import PackagingModel
-    from services.packaging import fit_in_case
+    from services.packaging import fit_in_case, inside_of
 
     res = MasterResult(counters={N_("Modelos criados"): 0, N_("Modelos atualizados"): 0})
     models = {m.code: m for m in db.scalars(select(PackagingModel))}
@@ -650,7 +675,7 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
             raise ValueError(_("Código vazio"))
         if len(code) > 30:
             raise ValueError(_("Código com mais de 30 caracteres"))
-        vals = {k: num(row, k) for k in ("height", "width", "length", "tare")}
+        vals = {k: num(row, k) for k in ("height", "width", "length", "tare", "in_height", "in_width", "in_length")}
         m = models.get(code)
         if m is None and not all(vals[k] for k in ("height", "width", "length")):
             raise ValueError(_("Informe altura, largura e comprimento da caixa."))
@@ -690,8 +715,7 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
 
             have = {c.inner_model_id: c for c in m.contents}
             for inner, q in contents:
-                fit = fit_in_case((float(inner.height), float(inner.width), float(inner.length)), None,
-                                  (float(m.height), float(m.width), float(m.length)))
+                fit = fit_in_case((float(inner.height), float(inner.width), float(inner.length)), None, inside_of(m))
                 if not fit:
                     raise ValueError(_("O modelo {code} não cabe neste pelas medidas.", code=inner.code))
                 if q and q > fit:

@@ -9,6 +9,18 @@
   .nk3d-legend { left: .6rem; bottom: .6rem; max-width: 280px; max-height: 45%; overflow: auto; }
   .nk3d-info { right: .6rem; top: 3rem; width: 280px; display: none; }
   .nk3d-tools { position: absolute; right: .6rem; top: .6rem; display: flex; gap: .35rem; }
+  .nk3d-tools .btn.active { background: #e7f1ff; color: #0b5ed7; border-color: #9ec5fe !important; }
+  .nk3d-meas { left: 50%; bottom: .6rem; transform: translateX(-50%); display: none; align-items: center; gap: .6rem;
+    white-space: nowrap; padding: .3rem .4rem .3rem .65rem; }
+  .nk3d-meas .btn-close { font-size: .6rem; }
+  .nk3d-free { left: 50%; bottom: .6rem; transform: translateX(-50%); display: none; align-items: center; gap: .6rem; font-size: .82rem; }
+  .nk3d-free kbd { font-size: .7rem; padding: .05rem .3rem; }
+  .nk3d-free .btn-close { font-size: .6rem; }
+  .nk3d-cross { left: 50%; top: 50%; transform: translate(-50%, -50%); display: none; width: 14px; height: 14px; padding: 0; background: none;
+    border: 0; box-shadow: none; pointer-events: none; }
+  .nk3d-cross::before, .nk3d-cross::after { content: ''; position: absolute; background: rgba(31, 45, 51, .55); }
+  .nk3d-cross::before { left: 6px; top: 0; width: 2px; height: 14px; }
+  .nk3d-cross::after { left: 0; top: 6px; width: 14px; height: 2px; }
   .nk3d-walk { right: .6rem; bottom: .6rem; width: 340px; max-height: calc(100% - 4rem); overflow: auto; display: none; }
   .nk3d-clock { left: .6rem; top: .6rem; display: none; font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
   .nk3d-clock small { display: block; font-size: .72rem; font-weight: 400; color: #5b6770; }
@@ -26,7 +38,7 @@
   .nk3d-stops .now { font-weight: 700; }
   .nk3d-wrap.nk3d-max { position: fixed; inset: 0; z-index: 1080; height: 100vh; border-radius: 0; }
   .nk3d-wrap:fullscreen { height: 100vh; border-radius: 0; }
-  .nk3d-help { left: .6rem; top: .6rem; color: #5b6770; }
+  .nk3d-help { left: .6rem; top: .6rem; color: #5b6770; max-width: calc(100% - 22rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nk3d-sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: .35rem; }
   .nk3d-grad { height: 10px; border-radius: 3px; background: linear-gradient(90deg, #d73027, #fee08b, #1a9850); }
   .nk3d-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #5b6770; text-align: center; padding: 2rem; }
@@ -53,6 +65,7 @@
       <option value="golden">{{ _("Zonas de ouro (pega e caminhada)") }}</option>
       <option value="abc">{{ _("Curva ABC (saída)") }}</option>
       <option value="unit">{{ _("Unitização (unidades, caixas, palete fechado)") }}</option>
+      <option value="climate">{{ _("Condição (cercas e conformidade)") }}</option>
     </select></div>
   <div class="d-flex align-items-center gap-1"><span class="text-muted">{{ _("Corredor:") }}</span>
     <div class="dropdown">
@@ -70,9 +83,27 @@
   <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkBins" checked><label class="form-check-label" for="nkBins">{{ _("Bins") }}</label></div>
   <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkStructs" checked><label class="form-check-label" for="nkStructs">{{ _("Estruturas") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkGoldWrap"><input class="form-check-input" type="checkbox" id="nkGold" checked><label class="form-check-label" for="nkGold" title="{{ _("Faixa de altura da zona de ouro de cada estrutura") }}">{{ _("Zona de ouro") }}</label></div>
+  <div class="form-check form-switch mb-0" id="nkStockWrap" title="{{ _("Desenha os saldos dentro das bins: um bloco por SKU, com a altura proporcional ao volume do saldo ÷ a capacidade das bins do endereço. As bins ficam transparentes.") }}"><input class="form-check-input" type="checkbox" id="nkStock" checked><label class="form-check-label" for="nkStock">{{ _("Saldos nas bins") }}</label></div>
+  <div class="form-check form-switch mb-0" id="nkOverWrap" title="{{ _("Com os saldos ligados: o volume que passa da capacidade das bins vira um bloco vermelho acima da bin, com a altura proporcional ao excesso (limitada ao espaço livre até o nível de cima).") }}"><input class="form-check-input" type="checkbox" id="nkOver" checked><label class="form-check-label" for="nkOver">{{ _("Excesso acima da bin") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkLoadsWrap" title="{{ _("Desenha as caixas empilhadas nos paletes fechados (lastro × camadas).") }}"><input class="form-check-input" type="checkbox" id="nkLoads" checked><label class="form-check-label" for="nkLoads">{{ _("Caixas nos paletes") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkLookWrap" title="{{ _("Desenha bins e estruturas com a aparência do cadastro (modelo da biblioteca ou código gerado por IA). Desligado: caixas e montantes simples, mais leve em plantas muito grandes.") }}"><input class="form-check-input" type="checkbox" id="nkLook" checked><label class="form-check-label" for="nkLook">{{ _("Aparência detalhada") }}</label></div>
   <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkWalls"><label class="form-check-label" for="nkWalls">{{ _("Paredes") }}</label></div>
+  <div class="dropdown">
+    <button type="button" class="btn btn-sm btn-light border dropdown-toggle" id="nkLayersBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+            title="{{ _("Camadas: exibe ou oculta cada tipo de objeto do 3D. Só muda a exibição neste navegador; nada é apagado.") }}"><i class="bi bi-layers"></i> {{ _("Camadas") }}</button>
+    <div class="dropdown-menu p-2 small" id="nkLayers" style="min-width:210px">
+      {% for key, label, hint, on in [("corridors", _("Corredores"), _("Piso dos corredores entre as fileiras"), true),
+                                      ("labels", _("Nomes dos corredores"), _("Nome de cada corredor no piso"), true),
+                                      ("areas", _("Áreas"), _("Setores, faixas reservadas, avenidas e zonas"), true),
+                                      ("obs", _("Obstáculos"), _("Pilares, paredes, escritórios"), true),
+                                      ("doors", _("Portas"), _("Portas de giro das estruturas e a área de abertura no piso"), true),
+                                      ("ref", _("Referência"), _("Ponto de referência (expedição)"), true),
+                                      ("fences", _("Cercas"), _("Cercas de condição. No modo de cor Condição, aparecem sempre."), false)] %}
+      <div class="form-check mb-1" title="{{ hint }}"><input class="form-check-input nk-layer3" type="checkbox" id="nkL_{{ key }}" data-layer="{{ key }}"{{ ' checked' if on else '' }}>
+        <label class="form-check-label" for="nkL_{{ key }}">{{ label }}</label></div>
+      {% endfor %}
+    </div>
+  </div>
   <div class="btn-group btn-group-sm" role="group">
     <button type="button" class="btn btn-outline-secondary" data-view="persp" title="{{ _("Vista em perspectiva") }}"><i class="bi bi-box"></i> 3D</button>
     <button type="button" class="btn btn-outline-secondary" data-view="top" title="{{ _("Vista de cima") }}"><i class="bi bi-grid-3x3"></i> {{ _("Topo") }}</button>
@@ -81,13 +112,30 @@
 </div></div>
 
 <div class="nk3d-wrap" id="nk3d">
-  <div class="nk3d-panel nk3d-help">{{ _("Arraste para girar · botão direito para mover · roda para aproximar (em direção ao mouse) · duplo clique centraliza no ponto · clique numa bin para ver o endereço") }}</div>
+  <div class="nk3d-panel nk3d-help" title="{{ _("Arraste para girar · botão direito para mover · roda para aproximar (em direção ao mouse) · duplo clique centraliza no ponto · clique numa bin para ver o endereço") }}">{{ _("Arraste para girar · botão direito para mover · roda para aproximar (em direção ao mouse) · duplo clique centraliza no ponto · clique numa bin para ver o endereço") }}</div>
   <div class="nk3d-panel nk3d-legend" id="nkLegend"></div>
   <div class="nk3d-panel nk3d-info" id="nkInfo"></div>
   <div class="nk3d-tools">
     <button type="button" class="btn btn-sm btn-success{{ '' if v3.routes_url else ' d-none' }}" id="nkWalkBtn" title="{{ _("Simula a separação de um pedido da aba Pedidos: a caminhada pela lista de separação, em serpentina e pela rota otimizada (e grava em vídeo)") }}"><i class="bi bi-person-walking"></i> {{ _("Simular caminhada") }}</button>
+    <button type="button" class="btn btn-sm btn-light border" id="nkFreeBtn" aria-pressed="false" title="{{ _("Caminhada livre: ande pelo local em primeira pessoa com as setas (ou W A S D) e olhe em volta arrastando o mouse") }}"><i class="bi bi-person-arms-up"></i></button>
+    <div class="btn-group btn-group-sm" role="group">
+      <button type="button" class="btn btn-light border" id="nkDimsBtn" aria-pressed="false" title="{{ _("Mostrar medidas: clique numa bin ou numa estante para ver a régua nas 3 dimensões (largura, comprimento e altura)") }}"><i class="bi bi-rulers"></i></button>
+      <button type="button" class="btn btn-light border" id="nkMeasBtn" aria-pressed="false" title="{{ _("Medir: clique em dois pontos para ver a distância entre eles (Esc cancela o ponto)") }}"><i class="bi bi-arrows-angle-expand"></i></button>
+    </div>
     <button type="button" class="btn btn-sm btn-light border" id="nkFull" title="{{ _("Maximiza a vista 3D (Esc volta)") }}"><i class="bi bi-arrows-fullscreen"></i></button>
   </div>
+  <div class="nk3d-panel nk3d-meas" id="nkMeas">
+    <i class="bi text-secondary" id="nkMeasIco"></i><span id="nkMeasText"></span>
+    <button type="button" class="btn btn-sm btn-link p-0 text-decoration-none" id="nkMeasClear">{{ _("Limpar") }}</button>
+    <button type="button" class="btn-close" id="nkMeasClose" aria-label="{{ _("Fechar") }}"></button>
+  </div>
+  <div class="nk3d-panel nk3d-free" id="nkFree">
+    <i class="bi bi-person-arms-up text-secondary"></i>
+    <span>{{ _h("<kbd>↑</kbd><kbd>↓</kbd> andam · <kbd>←</kbd><kbd>→</kbd> viram · <kbd>A</kbd><kbd>D</kbd> de lado · arraste o mouse para olhar · roda avança · <kbd>Shift</kbd> corre · <kbd>Esc</kbd> sai") }}</span>
+    <span class="text-muted text-nowrap" id="nkFreePos"></span>
+    <button type="button" class="btn-close" id="nkFreeClose" aria-label="{{ _("Sair da caminhada livre") }}"></button>
+  </div>
+  <div class="nk3d-panel nk3d-cross" id="nkCross"></div>
   <div class="nk3d-panel nk3d-hud" id="nkHud">
     <div class="d-flex align-items-start gap-2">
       <div class="flex-grow-1"><div class="fw-semibold" id="nkHudHead"></div><div id="nkHudSub"></div></div>
@@ -168,10 +216,15 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { place, geometries, geoOf, material, partColor } from '/static/look3d.js';
+import { place, fitBase, geometries, geoOf, material, partColor } from '/static/look3d.js?v={{ static_v() }}';
 
 const host = document.getElementById('nk3d'), msg = document.getElementById('nkMsg');
 const $ = id => document.getElementById(id);
+const layer3 = k => { const e = $('nkL_' + k); return !e || e.checked; };  // camada do 3D marcada (menu Camadas)
+try {  // a escolha das camadas fica no navegador
+  const st = JSON.parse(localStorage.getItem('nk3dLayers') || 'null');
+  if (st) document.querySelectorAll('.nk-layer3').forEach(e => { if (typeof st[e.dataset.layer] === 'boolean') e.checked = st[e.dataset.layer]; });
+} catch (err) { /* sem armazenamento local */ }
 const fmt = (v, d = 1) => v == null ? '—' : (Math.round(v * 10 ** d) / 10 ** d).toLocaleString(NK_I18N.locale, { maximumFractionDigits: d });
 const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const M = v => v / 100;  // cm -> m (cena em metros)
@@ -205,7 +258,7 @@ controls.maxDistance = 2000;
 controls.screenSpacePanning = true;
 // perto demais do alvo, a roda continua avançando: o alvo é empurrado para a frente (atravessa a cena)
 renderer.domElement.addEventListener('wheel', e => {
-  if (e.deltaY >= 0) return;
+  if (e.deltaY >= 0 || FW.on) return;
   const dist = camera.position.distanceTo(controls.target), step = 1.5;
   if (dist > step) return;
   const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
@@ -224,10 +277,13 @@ const LBL = Math.max(0.6, Math.max(M(B.L), M(B.W)) / 45);  // altura dos rótulo
 // piso, áreas e paredes
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(L, W), new THREE.MeshLambertMaterial({ color: '#fbfcfd' }));
 floor.rotation.x = -Math.PI / 2; floor.position.set(L / 2, 0, W / 2); scene.add(floor);
+// camadas (exibir/ocultar, menu Camadas): cada tipo de objeto num grupo
+const LAYER = Object.fromEntries(['corridors', 'areas', 'obs', 'ref'].map(k => { const g = new THREE.Group(); scene.add(g); return [k, g]; }));
 const areaColor = { aisle: '#e3e9ee', cross: '#e3e9ee', reserved: '#fff3cd', avenue: '#dbe7f5' };
 data.areas.forEach(a => {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(M(a.w), M(a.d)), new THREE.MeshLambertMaterial({ color: areaColor[a.kind] || '#eee' }));
-  m.rotation.x = -Math.PI / 2; m.position.set(M(a.x + a.w / 2), 0.002, M(a.y + a.d / 2)); scene.add(m);
+  m.rotation.x = -Math.PI / 2; m.position.set(M(a.x + a.w / 2), 0.002, M(a.y + a.d / 2));
+  LAYER[a.kind === 'aisle' || a.kind === 'cross' ? 'corridors' : 'areas'].add(m);
 });
 const outline = (x, y, w, d, color, dashed, yy = 0.004) => {
   const pts = [[x, y], [x + w, y], [x + w, y + d], [x, y + d], [x, y]].map(([a, b]) => new THREE.Vector3(M(a), yy, M(b)));
@@ -236,7 +292,7 @@ const outline = (x, y, w, d, color, dashed, yy = 0.004) => {
   const ln = new THREE.Line(g, mat); if (dashed) ln.computeLineDistances(); scene.add(ln); return ln;
 };
 outline(0, 0, B.L, B.W, '#1f2d33', false);
-data.zones.forEach(z => outline(z.x, z.y, z.w, z.d, '#2f6db5', true));
+data.zones.forEach(z => LAYER.areas.add(outline(z.x, z.y, z.w, z.d, '#2f6db5', true)));
 const walls = new THREE.Group();
 [[L / 2, 0, L, 0.1], [L / 2, W, L, 0.1], [0, W / 2, 0.1, W], [L, W / 2, 0.1, W]].forEach(([x, z, w, d]) => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, H, d), new THREE.MeshLambertMaterial({ color: '#c9d1d6', transparent: true, opacity: 0.25 }));
@@ -245,8 +301,8 @@ const walls = new THREE.Group();
 walls.visible = false; scene.add(walls);
 data.obstacles.forEach(o => {
   const m = new THREE.Mesh(new THREE.BoxGeometry(M(o.w), M(o.h), M(o.d)), new THREE.MeshLambertMaterial({ color: '#2b2f33' }));
-  m.position.set(M(o.x + o.w / 2), M(o.h) / 2, M(o.y + o.d / 2)); scene.add(m);
-  scene.add(label(o.name, M(o.x + o.w / 2), M(o.h) + 0.4, M(o.y + o.d / 2), '#2b2f33'));
+  m.position.set(M(o.x + o.w / 2), M(o.h) / 2, M(o.y + o.d / 2));
+  LAYER.obs.add(m, label(o.name, M(o.x + o.w / 2), M(o.h) + 0.4, M(o.y + o.d / 2), '#2b2f33'));
 });
 function label(text, x, y, z, color = '#5b6770', size = LBL) {
   const c = document.createElement('canvas'), ctx = c.getContext('2d');
@@ -260,16 +316,26 @@ function label(text, x, y, z, color = '#5b6770', size = LBL) {
 }
 (data.sectors || []).forEach(o => {  // setores: área no piso (verde) com o nome e a área
   const m = new THREE.Mesh(new THREE.BoxGeometry(M(o.w), 0.04, M(o.d)), new THREE.MeshLambertMaterial({ color: '#bfe6cb', transparent: true, opacity: 0.9 }));
-  m.position.set(M(o.x + o.w / 2), 0.02, M(o.y + o.d / 2)); scene.add(m);
-  outline(o.x, o.y, o.w, o.d, '#3b8c5a', true, 0.045);
-  scene.add(label(nkU.text(`${o.name} · ${fmt(o.w * o.d / 10000)} m²`), M(o.x + o.w / 2), 0.6, M(o.y + o.d / 2), '#24613a'));
+  m.position.set(M(o.x + o.w / 2), 0.02, M(o.y + o.d / 2));
+  LAYER.areas.add(m, outline(o.x, o.y, o.w, o.d, '#3b8c5a', true, 0.045),
+                  label(nkU.text(`${o.name} · ${fmt(o.w * o.d / 10000)} m²`), M(o.x + o.w / 2), 0.6, M(o.y + o.d / 2), '#24613a'));
+});
+// cercas de condição da planta: volumes translúcidos, visíveis no modo de cor "Condição"
+const FENCES = new THREE.Group(); FENCES.visible = false; scene.add(FENCES);
+(data.fences || []).forEach(f => {
+  const z0 = f.z0 || 0, z1 = f.z1 != null ? f.z1 : Math.max(B.H || 0, z0 + 100), h = Math.max(1, z1 - z0);
+  const m = new THREE.Mesh(new THREE.BoxGeometry(M(f.w), M(h), M(f.d)), new THREE.MeshBasicMaterial({ color: '#0dcaf0', transparent: true, opacity: 0.08, depthWrite: false }));
+  m.position.set(M(f.x + f.w / 2), M(z0 + h / 2), M(f.y + f.d / 2));
+  const e = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), new THREE.LineBasicMaterial({ color: '#0b8fb0' }));
+  e.position.copy(m.position);
+  FENCES.add(m, e, label(`${f.name} · ${f.text}`, M(f.x + f.w / 2), M(z0 + h) + 0.3, M(f.y + f.d / 2), '#0b6e88'));
 });
 let refLabel = null;
 if (data.ref) {  // ponto de referência da separação (expedição): marcador
   const pin = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.2, 16), new THREE.MeshLambertMaterial({ color: '#d62728' }));
-  pin.rotation.x = Math.PI; pin.position.set(M(data.ref.x), 0.6, M(data.ref.y)); scene.add(pin);
+  pin.rotation.x = Math.PI; pin.position.set(M(data.ref.x), 0.6, M(data.ref.y));
   refLabel = label(_t('Referência: {label}', {label: data.ref.label}), M(data.ref.x), 1.6, M(data.ref.y), '#d62728');
-  scene.add(refLabel);
+  LAYER.ref.add(pin, refLabel);
 }
 const aisleLabels = new THREE.Group();
 data.aisles.forEach(a => aisleLabels.add(label(a.label.replace(/^Corredor\s*/i, ''), M(a.x), 0.5, M(a.y), '#24548c', LBL * 0.8)));
@@ -278,7 +344,7 @@ scene.add(aisleLabels);
 // ------------------------------------------------------------------ estruturas (montantes e níveis) e bins
 const structById = Object.fromEntries(data.structs.map(s => [s.id, s]));
 const mods = data.modules;
-const aisleOf = m => m.code.split('-')[0];
+const aisleOf = m => nkAddrSplit(m.code)[0] || m.code;
 [...new Set(mods.map(aisleOf))].sort((a, b) => a.localeCompare(b, NK_I18N.locale, { numeric: true }))
   .forEach(a => $('nkAisleList').insertAdjacentHTML('beforeend', `<div class="form-check"><input class="form-check-input" type="checkbox" value="${esc(a)}" id="nkA-${esc(a)}">` +
     `<label class="form-check-label" for="nkA-${esc(a)}">${esc(a)}</label></div>`));
@@ -293,7 +359,64 @@ $('nkCut').max = Math.ceil(maxH / 5) * 5; $('nkCut').value = $('nkCut').max;
 
 const box = new THREE.BoxGeometry(1, 1, 1);
 box.translate(0.5, 0.5, 0.5);  // origem no canto: escala = tamanho
-const POST = 4, PLATE = 2.5, PALLET = 14;  // cm (PALLET: altura do palete de madeira do "Palete no chão")
+const POST = 4, PLATE = 2.5, PALLET = 14;
+// peça da lateral do modelo (montantes e travessas encostados num lado): 'l' | 'r' | ''
+// lateral: peça fixa na faixa de 15% de um lado, encostada na borda ou alta (montante, quadro, porta); divisórias baixas
+// do miolo (nichos, gavetas) que só estão perto da borda não são lateral (appearance.side_band: a mesma regra)
+const sideOf = p => p.l || p.u || !(p.h >= 0.5 || p.x <= 0.02 || p.x + p.w >= 0.98) ? ''
+  : (p.x + p.w <= 0.15 ? 'l' : (p.x >= 0.85 ? 'r' : ''));
+// lado do modelo -> lado na planta ('lo' = começo da frente, 'hi' = fim), como em place: a esquerda de quem olha de
+// frente fica no fim (frente ao longo de X, corredor em Y menor) ou no começo (frente ao longo de Y, corredor em X menor);
+// com a frente virada, o contrário
+const planSide = (ms, m) => !ms ? '' : ((ms === 'l') === (!!m.fx === !!m.ff) ? 'lo' : 'hi');
+// a frente cadastrada é o espaço livre entre as colunas: as colunas ficam por fora do módulo; entre vizinhos, no vão
+// que o servidor abre (appearance.share_sides; m.gap[lado] = cm do vão da coluna compartilhada, que fica centrada
+// nele). Largura das laterais do modelo (fração da frente): {l, r}
+const bandOf = look => look._band || (look._band = look.parts.reduce((b, p) => {
+  const s = sideOf(p); if (s === 'l') b.l = Math.max(b.l, p.x + p.w); else if (s === 'r') b.r = Math.max(b.r, 1 - p.x); return b;
+}, { l: 0, r: 0 }));
+// quanto a coluna do lado ('lo'/'hi' da planta) fica afastada do módulo: 0 = encostada; no vão compartilhado, centrada
+const gapOff = (m, ps, post) => { const g = (m.gap || {})[ps]; return g != null ? (g - post) / 2 : 0; };  // vão menor que a coluna: centrada nele
+// largura do modelo -> frente na planta (cm a partir do começo do módulo, no sentido do modelo): as laterais ficam fora
+// da frente livre e o miolo — bandejas, longarinas, fundo — vai de coluna a coluna, para nada ficar solto entre elas
+// coluna cadastrada no tipo (structs[].col, cm): as laterais do modelo ficam com essa largura
+function frontMap(look, m, W) {
+  const b = bandOf(look), mid = Math.max(1 - b.l - b.r, 1e-6), col = structById[m.s]?.col;
+  const cL = col && b.l ? col : b.l * W, cR = col && b.r ? col : b.r * W;
+  const oL = gapOff(m, planSide('l', m), cL), oR = gapOff(m, planSide('r', m), cR);
+  return u => u <= b.l ? -oL - (b.l - u) / (b.l || 1) * cL : u >= 1 - b.r ? W + oR + (u - 1 + b.r) / (b.r || 1) * cR
+    : (u - b.l) / mid * W;
+}
+// peça "por nível" abaixo da base (longarina): cabe no espaço real entre o nível e o de baixo (a espessura que sobra da
+// altura, appearance/level_gap), sem invadir o vão útil do nível de baixo
+function levelFit(p, m, li, H) {
+  const lv = m.levels, below = -p.y * H;
+  if (!(below > 0) || lv[li].h == null || (li && lv[li - 1].h == null)) return p;
+  const room = li ? lv[li].z - (lv[li - 1].z + lv[li - 1].h) : lv[li].z;
+  if (below <= room + 0.01) return p;
+  const f = Math.max(room, 0.5) / below;
+  return { ...p, y: p.y * f, h: p.h * f };
+}
+function fitPart(p, look, m, W) {  // a peça com x/w (fração da frente) refeitos pelo frontMap
+  const f = frontMap(look, m, W), a = f(p.x), z = f(p.x + p.w);
+  return { ...p, x: a / W, w: (z - a) / W };
+}  // cm (PALLET: altura do palete de madeira do "Palete no chão")
+// equipamento (tipo com "módulos por equipamento"; appearance.share_sides): a caixa que vai da lateral de fora do 1º
+// módulo à do último, com as larguras reais de cada um; as peças "each_unit" são frações dela
+function unitIt(U) {
+  const ms = U.map(j => mods[j]), f = ms[0], fx = !!f.fx, P = fx ? 'x' : 'y', S = fx ? 'w' : 'd';
+  let lo = Infinity, hi = -Infinity;
+  ms.forEach(m => {
+    const look = structById[m.s]?.look, W = m[S];
+    let eL = 0, eR = 0;  // quanto as laterais do modelo passam da frente livre (esquerda/direita do modelo)
+    if (look) { const fm = frontMap(look, m, W); eL = -fm(0); eR = fm(1) - W; }
+    const [eLo, eHi] = planSide('l', m) === 'lo' ? [eL, eR] : [eR, eL];
+    lo = Math.min(lo, m[P] - eLo); hi = Math.max(hi, m[P] + W + eHi);
+  });
+  const H = Math.max(...ms.map(m => m.h));
+  return fx ? { x: lo, y: f.y, W: hi - lo, D: f.d, H, fx: true, ff: !!f.ff }
+    : { x: f.x, y: lo, W: hi - lo, D: f.w, H, fx: false, ff: !!f.ff };
+}
 const nPosts = mods.length * 4, nPlates = mods.reduce((s, m) => s + m.levels.length, 0);
 const posts = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), nPosts);
 const plates = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.85 }), nPlates);
@@ -309,6 +432,73 @@ scene.add(posts, plates, bins, gold);
 const LOADS = data.loads || [];
 const loads = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, LOADS.length));
 scene.add(loads);
+// saldos nas bins: em cada bin do endereço, um bloco por SKU empilhado do fundo, altura = volume ÷ capacidade das bins
+// do endereço (o saldo espalhado igual pelas bins); a soma passa de 100% = bloco no topo, avisado no painel
+const STOCK = data.stock || {}, SEG = [];
+data.bins.forEach((b, i) => {
+  const e = STOCK[b[9]];
+  if (!e || !e.cap || data.types[b[6]]?.direct) return;
+  let f = 0;
+  e.items.forEach(([sku, _q, v]) => {
+    if (!v || f >= 1) return;
+    const f1 = Math.min(1, f + v / e.cap);
+    SEG.push([i, f, f1, sku]); f = f1;
+  });
+});
+const stockMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, SEG.length));
+scene.add(stockMesh);
+if (!SEG.length) document.getElementById('nkStockWrap').style.display = 'none';
+// saldo acima da capacidade: a bin em vermelho e, se ligado, o excesso num bloco vermelho acima dela
+const OVR = data.bins.map(b => {
+  const e = STOCK[b[9]];
+  if (!e || !e.cap || data.types[b[6]]?.direct) return 0;
+  const r = e.items.reduce((a, it) => a + (it[2] || 0), 0) / e.cap;
+  return r > 1.001 ? r : 0;
+});
+const OVI = OVR.map((r, i) => r ? i : -1).filter(i => i >= 0);
+const overBins = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#e03131', transparent: true, opacity: 0.3, depthWrite: false }), Math.max(1, OVI.length));
+const overTop = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#e03131' }), Math.max(1, OVI.length));
+const overEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#c92a2a' }));
+scene.add(overBins, overTop, overEdges);
+function edgesOf(out, x, y, z, w, d, h) {  // as 12 arestas da caixa (planta x,y; altura z), na escala da cena
+  const X = [M(x), M(x + w)], Y = [M(z), M(z + h)], Z = [M(y), M(y + d)];
+  const P = (i, j, k) => [X[i], Y[j], Z[k]];
+  for (const [a, b] of [[[0,0,0],[1,0,0]],[[0,0,1],[1,0,1]],[[0,1,0],[1,1,0]],[[0,1,1],[1,1,1]],[[0,0,0],[0,1,0]],[[1,0,0],[1,1,0]],
+    [[0,0,1],[0,1,1]],[[1,0,1],[1,1,1]],[[0,0,0],[0,0,1]],[[1,0,0],[1,0,1]],[[0,1,0],[0,1,1]],[[1,1,0],[1,1,1]]]) out.push(...P(...a), ...P(...b));
+}
+if (!OVI.length) document.getElementById('nkOverWrap').style.display = 'none';
+try { const v = localStorage.getItem('nk-3d-over'); if (v != null) $('nkOver').checked = v === '1'; } catch (e) { /* sem armazenamento */ }
+const roomAbove = b => {  // espaço livre acima da bin até a bandeja do nível de cima (ou o alto da estante)
+  const m = mods[b[8]], top = b[2] + b[5], up = m.levels.map(l => l.z).filter(z => z > top - 0.1).sort((x, y) => x - y)[0];
+  return Math.max((up != null ? up - PLATE : m.h) - top, 0);
+};
+try { const v = localStorage.getItem('nk-3d-stock'); if (v != null) $('nkStock').checked = v === '1'; } catch (e) { /* sem armazenamento */ }
+// compartimentos (services/site_3d.pbin_entry): a bin pai desenhada uma vez, com a aparência do tipo pai e as
+// divisórias do cadastro; os compartimentos (data.bins) ficam nas células
+const PB = data.pbins || [], CELL = {};
+PB.forEach((pb, k) => pb[10].forEach(i => { CELL[i] = k; }));
+const pbox = pb => { const c = data.bins[pb[0]]; return { x: c[0] + pb[1], y: c[1] + pb[2], z: c[2], w: pb[3], d: pb[4], h: pb[5], mi: c[8] }; };
+const shellLook = (pb, on) => on && !!data.types[pb[6]]?.look;
+const nDivs = PB.reduce((a, pb) => a + Math.max(0, pb[7] - 1) + Math.max(0, pb[8] - 1), 0);
+const divs = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#8f9ba3' }), Math.max(1, nDivs));
+scene.add(divs);
+function updateDivs(showMod, cut, on) {  // divisórias: colunas ao longo da frente, fileiras da frente para o fundo
+  let k = 0;
+  PB.forEach(pb => {
+    const b = pbox(pb), m = mods[b.mi], vis = shellLook(pb, on) && showMod(m) && b.z + b.h <= cut + 0.1;
+    const t = Math.max(pb[9] || 0, 0.4), ins = 1.2, hh = Math.max(b.h - 1.5, 0.5);
+    const [cols, rows] = [pb[7], pb[8]];
+    for (let i = 1; i < cols; i++) {  // ao longo da frente
+      if (m.fx) setBox(divs, k++, b.x + b.w * i / cols - t / 2, b.y + ins, b.z + 1, t, b.d - 2 * ins, hh, vis);
+      else setBox(divs, k++, b.x + ins, b.y + b.d * i / cols - t / 2, b.z + 1, b.w - 2 * ins, t, hh, vis);
+    }
+    for (let j = 1; j < rows; j++) {  // da frente para o fundo
+      if (m.fx) setBox(divs, k++, b.x + ins, b.y + b.d * j / rows - t / 2, b.z + 1, b.w - 2 * ins, t, hh, vis);
+      else setBox(divs, k++, b.x + b.w * j / rows - t / 2, b.y + ins, b.z + 1, t, b.d - 2 * ins, hh, vis);
+    }
+  });
+  divs.count = k; divs.instanceMatrix.needsUpdate = true; divs.computeBoundingSphere();
+}
 if (!LOADS.length) document.getElementById('nkLoadsWrap').style.display = 'none';
 if (!data.bins.some(b => b[14] && b[14] !== 'u')) document.querySelector('#nkColor option[value=unit]')?.remove();
 // aparência (services/appearance.py): cada peça de um modelo é um InstancedMesh com todos os itens daquele cadastro
@@ -317,10 +507,11 @@ const lookStructs = new THREE.Group(), lookBins = new THREE.Group(), LG = geomet
 scene.add(binsPick, lookStructs, lookBins);
 (function buildLooks() {
   const group = (arr, key) => arr.reduce((acc, x, i) => { (acc[key(x)] ||= []).push(i); return acc; }, {});
-  const modsBy = group(mods, m => m.s), binsBy = group(data.bins, b => b[6]);
+  const modsBy = group(mods, m => m.s), binsBy = {}, pbBy = group(PB, pb => pb[6]);
+  data.bins.forEach((b, i) => { if (CELL[i] == null) (binsBy[b[6]] ||= []).push(i); });  // compartimentos: a bin pai
   const add = (look, of, items, grp) => {
     [true, false].forEach(fx => {
-      const its = items.filter(i => !!(of === 'mod' ? mods[i] : mods[data.bins[i][8]]).fx === fx);
+      const its = items.filter(i => !!(of === 'mod' ? mods[i] : of === 'pbin' ? mods[pbox(PB[i]).mi] : mods[data.bins[i][8]]).fx === fx);
       if (!its.length) return;
       look.parts.forEach(p => {
         const n = p.l && of === 'mod' ? its.reduce((a, i) => a + mods[i].levels.length, 0) : its.length;
@@ -333,6 +524,7 @@ scene.add(binsPick, lookStructs, lookBins);
   };
   data.structs.forEach(s => { if (s.look && modsBy[s.id]) add(s.look, 'mod', modsBy[s.id], lookStructs); });
   data.types.forEach((t, ti) => { if (t.look && binsBy[ti]) add(t.look, 'bin', binsBy[ti], lookBins); });
+  data.types.forEach((t, ti) => { if (t.look && pbBy[ti]) add(t.look, 'pbin', pbBy[ti], lookBins); });
   const total = LOOKS.reduce((a, L) => a + L.mesh.instanceMatrix.count, 0);
   if (!LOOKS.length) $('nkLookWrap').style.display = 'none';
   else if (total > 300000) { $('nkLook').checked = false; $('nkLookWrap').title += ' ' + _t('Desligada ao abrir: a planta tem muitas peças ({n}).', { n: total.toLocaleString(NK_I18N.locale) }); }
@@ -347,10 +539,11 @@ data.bins.forEach(b => { if (b[9] != null && ADDR_MOD[b[9]] == null) ADDR_MOD[b[
   mods.forEach((m, mi) => {
     const dr = structById[m.s]?.door;
     if (!dr || dr.type !== 'swing') return;
-    // frente e lado como no 3D (place): origem = canto esquerdo da frente, eu = ao longo da frente, et = para dentro
+    // frente e lado como no 3D (place) e em doors.frame: origem = canto esquerdo da frente para quem olha do corredor,
+    // eu = ao longo da frente (da esquerda para a direita), et = para dentro
     let o, eu, et, W;
-    if (m.fx) { W = m.w; [o, eu, et] = m.ff ? [[m.x + m.w, m.y + m.d], [-1, 0], [0, -1]] : [[m.x, m.y], [1, 0], [0, 1]]; }
-    else { W = m.d; [o, eu, et] = m.ff ? [[m.x + m.w, m.y], [0, 1], [-1, 0]] : [[m.x, m.y + m.d], [0, -1], [1, 0]]; }
+    if (m.fx) { W = m.w; [o, eu, et] = m.ff ? [[m.x, m.y + m.d], [1, 0], [0, -1]] : [[m.x + m.w, m.y], [-1, 0], [0, 1]]; }
+    else { W = m.d; [o, eu, et] = m.ff ? [[m.x + m.w, m.y + m.d], [0, -1], [-1, 0]] : [[m.x, m.y], [0, 1], [1, 0]]; }
     const leaves = dr.leaves === 2 ? [[0, 1, W / 2], [W, -1, W / 2]] : (dr.hinge === 'right' ? [[W, -1, W]] : [[0, 1, W]]);
     const g = new THREE.Group(); doorGroup.add(g);
     const D = { mi, g, k: 0, leaves: [] };
@@ -389,22 +582,37 @@ function doorsTick() {  // abre as portas das estantes onde algum separador est�
   });
 }
 const col2 = new THREE.Color(), colS = new THREE.Color();
-function updateLooks(showMod, cut, mode, on) {
+function updateLooks(showMod, cut, mode, on, onBins = on) {
   LOOKS.forEach(L => {
-    L.mesh.visible = on;
-    if (!on) return;
+    const show = L.of === 'mod' ? on : onBins;  // saldos ligados: bins simples e transparentes
+    L.mesh.visible = show;
+    if (!show) return;
     let k = 0;
     L.items.forEach(i => {
-      if (L.of === 'mod') {
+      if (L.of === 'mod' && L.p.u && mods[i].u != null && data.units) {  // peça do equipamento: uma vez, pelo 1º módulo
+        const U = data.units[mods[i].u];
+        if (U[0] !== i) return;
+        const ui = unitIt(U), o = place(fitBase(L.p, L.look, ui.H, mods[i].levels[0]?.z), { ...ui, z: 0 });
+        const vis = U.some(j => showMod(mods[j])) && o.z >= -0.01 && o.z < cut;
+        setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, Math.max(Math.min(o.z + o.h, cut) - o.z, 0.01), vis);
+        L.mesh.setColorAt(k++, partColor(L.p, L.look, colS.set(structById[mods[i].s]?.color || '#888'), col2));
+      } else if (L.of === 'mod') {
         const m = mods[i], show = showMod(m);
         colS.set(structById[m.s]?.color || '#888');
         const it = { x: m.x, y: m.y, W: m.fx ? m.w : m.d, D: m.fx ? m.d : m.w, H: m.h, fx: m.fx, ff: !!m.ff };
-        (L.p.l ? m.levels.map(l => l.z) : [0]).forEach(z => {
-          const o = place(L.p, { ...it, z });
-          const vis = show && o.z >= -0.01 && o.z < cut;
+        const shared = m.share && m.share.includes(planSide(sideOf(L.p), m));  // lateral desenhada pelo vizinho
+        (L.p.l ? m.levels.map((l, li) => [l.z, levelFit(L.p, m, li, it.H)]) : [[0, fitBase(L.p, L.look, it.H, m.levels[0]?.z)]]).forEach(([z, p]) => {
+          const o = place(fitPart(p, L.look, m, it.W), { ...it, z });
+          const vis = show && !shared && o.z >= -0.01 && o.z < cut;
           setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, Math.max(Math.min(o.z + o.h, cut) - o.z, 0.01), vis);
           L.mesh.setColorAt(k++, partColor(L.p, L.look, colS, col2));
         });
+      } else if (L.of === 'pbin') {  // a bin pai dos compartimentos, na cor do tipo pai
+        const b = pbox(PB[i]), m = mods[b.mi];
+        const it = { x: b.x + 0.5, y: b.y + 0.5, z: b.z, W: (m.fx ? b.w : b.d) - 1, D: (m.fx ? b.d : b.w) - 1, H: b.h, fx: m.fx, ff: !!m.ff };
+        const o = place(L.p, it);
+        setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, o.h, showMod(m) && b.z + b.h <= cut + 0.1);
+        L.mesh.setColorAt(k++, partColor(L.p, L.look, colS.set(data.types[PB[i][6]]?.color || '#888'), col2));
       } else {
         const b = data.bins[i], m = mods[b[8]];
         const it = { x: b[0] + 0.5, y: b[1] + 0.5, z: b[2], W: (m.fx ? b[3] : b[4]) - 1, D: (m.fx ? b[4] : b[3]) - 1, H: b[5], fx: m.fx, ff: !!m.ff };
@@ -424,17 +632,21 @@ const setBox = (mesh, i, x, y, z, w, d, h, show) => {  // x,y = planta (cm); z =
   tmp.scale.set(show ? Math.max(M(w), 1e-4) : 1e-6, show ? Math.max(M(h), 1e-4) : 1e-6, show ? Math.max(M(d), 1e-4) : 1e-6);
   tmp.updateMatrix(); mesh.setMatrixAt(i, tmp.matrix);
 };
-let selected = null, findSet = null;
+let selected = null, findSet = null, findQ = '';
 const selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: '#e11d48', depthTest: false }));
 selBox.visible = false; selBox.renderOrder = 20; scene.add(selBox);
 
+const OVER_FILL = '#862e9c';  // ocupação acima de 100%: fora da escala
 const fillColor = f => {
   if (f == null) return col.set('#b8c0c6');
+  if (f > 100.05) return col.set(OVER_FILL);
   const t = Math.max(0, Math.min(1, f / 100));
   const a = new THREE.Color('#d73027'), b = new THREE.Color('#fee08b'), c = new THREE.Color('#1a9850');
   return t < 0.5 ? col.copy(a).lerp(b, t / 0.5) : col.copy(b).lerp(c, (t - 0.5) / 0.5);
 };
 const skuColor = sku => { let h = 0; for (const ch of sku) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return col.setHSL((h % 360) / 360, 0.55, 0.55); };
+// blocos dos saldos: a mesma ideia, sem os tons de vermelho (reservados ao saldo acima da capacidade)
+const stockColor = sku => { let h = 0; for (const ch of sku) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return col.setHSL((40 + h % 280) / 360, 0.55, 0.55); };
 function binColor(b, mode) {
   if (findSet) return findSet.has(b) ? col.set('#e11d48') : col.set('#d5dade');
   if (mode === 'fill') return fillColor(b[7]);
@@ -443,21 +655,40 @@ function binColor(b, mode) {
   if (mode === 'golden') return b[11] && b[13] ? col.set('#e0a800') : b[11] ? col.set('#f6d365') : b[13] ? col.set('#f39c4a') : col.set('#c3cbd1');
   if (mode === 'abc') return col.set({ A: '#d62728', B: '#ff9f1c', C: '#9fb3c0' }[b[12]] || '#d5dade');
   if (mode === 'unit') return col.set({ c: '#c8a165', p: '#e07b39' }[b[14]] || '#9fb3c0');
+  if (mode === 'climate') return col.set(climColor(data.clim?.[b[9]]));
   return col.set(data.types[b[6]]?.color || '#888');
 }
 
+const CLIM = { ok: '#9edcf0', good: '#2f9e44', bad: '#e03131', unv: '#f59f00', none: '#adb5bd', conflict: '#ae3ec9' };
+function climColor(c) {
+  if (!c) return CLIM.none;
+  if (c[2] === 'bad') return CLIM.bad;
+  if (c[0] === 'conflict') return CLIM.conflict;
+  if (c[2] === 'unv') return CLIM.unv;
+  return c[0] !== 'ok' ? CLIM.none : c[2] === 'ok' ? CLIM.good : CLIM.ok;
+}
 function rebuild() {
   const sel = aisleSel(), cut = +$('nkCut').value, mode = $('nkColor').value;
   aisleText();
   $('nkCutV').textContent = nkU.text(`${fmt(cut / 100, 2)} m`);
   const showMod = m => !sel.size || sel.has(aisleOf(m));
   const useLook = $('nkLook').checked;
+  const stockOn = SEG.length > 0 && $('nkStock').checked, lookB = useLook && !stockOn;
+  const bm = bins.material;
+  if (bm.transparent !== stockOn) { bm.transparent = stockOn; bm.opacity = stockOn ? 0.18 : 1; bm.depthWrite = !stockOn; bm.needsUpdate = true; }
   let ip = 0, il = 0;
   mods.forEach(m => {
     const s = structById[m.s], show = showMod(m) && !(useLook && s?.look), color = s?.color || '#888';
     const hh = Math.min(m.h, cut), floor = !!(s && s.floor);  // "Palete no chão": sem montantes nem bandejas
-    [[0, 0], [m.w - POST, 0], [0, m.d - POST], [m.w - POST, m.d - POST]].forEach(([dx, dy]) => {
-      setBox(posts, ip, m.x + dx, m.y + dy, 0, POST, POST, hh, show && !floor);
+    const pw = s?.col || POST;  // largura da coluna ao longo da frente: a cadastrada no tipo ou a do desenho simples
+    const pwx = m.fx ? pw : POST, pwy = m.fx ? POST : pw;
+    [[0, 0], [m.w, 0], [0, m.d - POST], [m.w, m.d - POST]].forEach(([dx, dy], c) => {
+      if (!m.fx) [dx, dy] = [[0, 0], [m.w - POST, 0], [0, m.d], [m.w - POST, m.d]][c];
+      const lo = m.fx ? dx === 0 : dy === 0;  // montante no começo da frente?
+      const shared = m.share && m.share.includes(lo ? 'lo' : 'hi');  // lateral desenhada pelo vizinho
+      // por fora do módulo (a frente é o espaço livre entre as colunas); compartilhada: centrada no vão entre os dois
+      const out = lo ? -(pw + gapOff(m, 'lo', pw)) : gapOff(m, 'hi', pw);
+      setBox(posts, ip, m.x + dx + (m.fx ? out : 0), m.y + dy + (m.fx ? 0 : out), 0, pwx, pwy, hh, show && !floor && !shared);
       posts.setColorAt(ip++, col.set(color).multiplyScalar(0.8));
     });
     m.levels.forEach(l => {
@@ -477,10 +708,32 @@ function rebuild() {
   gold.instanceMatrix.needsUpdate = true; gold.computeBoundingSphere();
   data.bins.forEach((b, i) => {
     const m = mods[b[8]], vis = showMod(m) && b[2] + b[5] <= cut + 0.1;
-    setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && !(useLook && data.types[b[6]]?.look));
+    const pb = PB[CELL[i]];
+    if (pb && shellLook(pb, lookB)) {  // compartimento dentro da bin pai desenhada: o fundo da célula, na cor
+      setBox(bins, i, b[0] + 1, b[1] + 1, b[2] + 0.5, b[3] - 2, b[4] - 2, Math.min(b[5], 1.2), vis);
+    } else setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && !(stockOn && OVR[i]) && (pb || !(lookB && data.types[b[6]]?.look)));
     setBox(binsPick, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis);  // clique: vale também com a aparência
     bins.setColorAt(i, binColor(b, mode));
   });
+  SEG.forEach(([bi, f0, f1, sku], k) => {
+    const b = data.bins[bi], m = mods[b[8]], H = Math.max(b[5] - 2, 0.5);
+    const vis = stockOn && showMod(m) && b[2] + b[5] <= cut + 0.1;
+    setBox(stockMesh, k, b[0] + 2, b[1] + 2, b[2] + 1 + H * f0, b[3] - 4, b[4] - 4, Math.max(H * (f1 - f0), 0.3), vis);
+    stockMesh.setColorAt(k, findSet ? (findSet.has(b) && (b[9].toUpperCase().includes(findQ) || sku.toUpperCase().includes(findQ)) ? col.set('#e11d48') : col.set('#d5dade')) : stockColor(sku));
+  });
+  const overOn = stockOn && $('nkOver').checked;
+  $('nkOver').disabled = !stockOn;
+  const ev = [];
+  OVI.forEach((bi, k) => {
+    const b = data.bins[bi], vis = stockOn && showMod(mods[b[8]]) && b[2] + b[5] <= cut + 0.1;
+    setBox(overBins, k, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis);
+    if (vis) edgesOf(ev, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5]);  // contorno vermelho da bin estourada
+    const h = Math.max(Math.min(Math.max(b[5] - 2, 0.5) * (OVR[bi] - 1), roomAbove(b)), 4);  // mínimo visível: 4 cm
+    setBox(overTop, k, b[0] + 2, b[1] + 2, b[2] + b[5], b[3] - 4, b[4] - 4, h, vis && overOn);
+  });
+  if (OVI.length) [overBins, overTop].forEach(x => { x.instanceMatrix.needsUpdate = true; x.computeBoundingSphere(); });
+  overEdges.geometry.setAttribute('position', new THREE.Float32BufferAttribute(ev, 3)); overEdges.geometry.computeBoundingSphere();
+  if (SEG.length) { stockMesh.instanceMatrix.needsUpdate = true; if (stockMesh.instanceColor) stockMesh.instanceColor.needsUpdate = true; stockMesh.computeBoundingSphere(); }
   const showLoads = $('nkLoads').checked;
   LOADS.forEach((c, i) => {
     const b = data.bins[c[6]], m = mods[b[8]];
@@ -491,8 +744,10 @@ function rebuild() {
   if (LOADS.length) { loads.instanceMatrix.needsUpdate = true; if (loads.instanceColor) loads.instanceColor.needsUpdate = true; loads.computeBoundingSphere(); }
   [posts, plates, bins, binsPick].forEach(x => { x.instanceMatrix.needsUpdate = true; if (x.instanceColor) x.instanceColor.needsUpdate = true; });
   bins.computeBoundingSphere(); posts.computeBoundingSphere(); plates.computeBoundingSphere(); binsPick.computeBoundingSphere();
-  updateLooks(showMod, cut, mode, useLook);
+  updateLooks(showMod, cut, mode, useLook, lookB);
+  updateDivs(showMod, cut, lookB);
   DOORS.forEach(D => { D.g.visible = showMod(mods[D.mi]); });
+  FENCES.visible = mode === 'climate' || layer3('fences');
   legend(mode);
 }
 
@@ -500,7 +755,8 @@ function legend(mode) {
   const el = $('nkLegend');
   if (findSet) { el.innerHTML = _t('<b>Busca:<\/b> {findSet} bin(s) encontradas <span class="nk3d-sw" style="background:#e11d48"><\/span>', {findSet: findSet.size}); return; }
   if (mode === 'fill') {
-    el.innerHTML = '<b>' + _t('Ocupação das bins') + '<\/b> <span class="text-muted">' + _t('(volume dos produtos ÷ volume da bin)') + '<\/span>\n      <div class="nk3d-grad my-1"><\/div><div class="d-flex justify-content-between"><span>0%<\/span><span>50%<\/span><span>100%<\/span><\/div>\n      <div class="mt-1">' + _t('<span class="nk3d-sw" style="background:#b8c0c6"><\/span>sem dimensões · média {fmt}%', {fmt: fmt(data.kpis.bin_fill)}) + '<\/div>';
+    el.innerHTML = '<b>' + _t('Ocupação das bins') + '<\/b> <span class="text-muted">' + _t('(volume dos produtos ÷ volume da bin)') + '<\/span>\n      <div class="nk3d-grad my-1"><\/div><div class="d-flex justify-content-between"><span>0%<\/span><span>50%<\/span><span>100%<\/span><\/div>\n      <div class="mt-1">' + _t('<span class="nk3d-sw" style="background:#b8c0c6"><\/span>sem dimensões · média {fmt}%', {fmt: fmt(data.kpis.bin_fill)}) + '<\/div>'
+      + '<div><span class="nk3d-sw" style="background:' + OVER_FILL + '"><\/span>' + _t('acima de 100% · {n} bin(s)', {n: data.bins.filter(b => b[7] > 100.05).length}) + '<\/div>';
   } else if (mode === 'struct') {
     el.innerHTML = _t('<b>Estruturas<\/b>{structs}', {structs: data.structs.map(s => `<div><span class="nk3d-sw" style="background:${s.color}"></span>${esc(s.code)} (${s.qty})</div>`).join('')});
   } else if (mode === 'abc') {
@@ -517,10 +773,15 @@ function legend(mode) {
     el.innerHTML = '<b>' + _t('Unitização') + '<\/b>' + [['u', '#9fb3c0', _t('unidades soltas')], ['c', '#c8a165', _t('embalagens inteiras (caixas)')], ['p', '#e07b39', _t('palete fechado')]]
       .map(([c, cl, t]) => '<div><span class="nk3d-sw" style="background:' + cl + '"><\/span>' + _t('{t} · {n} bins', {t, n: n(c)}) + '<\/div>').join('')
       + (LOADS.length ? '<div class="text-muted">' + _t('{n} caixas desenhadas nos paletes', {n: LOADS.length}) + '<\/div>' : '');
+  } else if (mode === 'climate') {
+    const n = k => data.bins.filter(b => climColor(data.clim?.[b[9]]) === CLIM[k]).length;
+    el.innerHTML = '<b>' + _t('Condição de armazenagem') + '<\/b><div class="text-muted">' + _t('{n} cerca(s) desenhada(s) na planta', {n: (data.fences || []).length}) + '<\/div>'
+      + [['good', _t('itens conformes')], ['bad', _t('item fora da faixa')], ['unv', _t('não verificado')], ['ok', _t('com faixa, vazio')], ['none', _t('sem faixa')], ['conflict', _t('cercas em conflito')]]
+        .map(([k, t]) => '<div><span class="nk3d-sw" style="background:' + CLIM[k] + '"><\/span>' + _t('{t} · {bins} bins', {t, bins: n(k)}) + '<\/div>').join('');
   } else if (mode === 'sku') {
     el.innerHTML = '<b>SKU<\/b> <span class="text-muted">' + _t('uma cor por SKU · {keys} SKUs', {keys: Object.keys(data.skus).length}) + '<\/span>';
   } else {
-    el.innerHTML = _t('<b>Tipos de bin<\/b>{types}', {types: data.types.map(t => '<div><span class="nk3d-sw" style="background:' + t.color + '"><\/span>' + _t('{esc} · {placed} bins · ocupação {fmt}%', {esc: esc(t.code), placed: t.placed, fmt: fmt(t.fill)}) + '<\/div>').join('')});
+    el.innerHTML = _t('<b>Tipos de bin<\/b>{types}', {types: data.types.filter(t => !t.shell).map(t => '<div><span class="nk3d-sw" style="background:' + t.color + '"><\/span>' + (t.direct ? _t('{esc} · {placed} endereço(s) sem bin', {esc: esc(t.code), placed: t.placed}) : _t('{esc} · {placed} bins · ocupação {fmt}%', {esc: esc(t.code), placed: t.placed, fmt: fmt(t.fill)})) + '<\/div>').join('')});
   }
 }
 
@@ -549,6 +810,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   const r = renderer.domElement.getBoundingClientRect();
   mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(mouse, camera);
+  if (TOOL.mode) { toolClick(); return; }  // régua: medidas ou medir
   const hit = bins.visible ? ray.intersectObject(binsPick)[0] : null;
   select(hit ? hit.instanceId : null);
 });
@@ -559,10 +821,171 @@ function select(i) {
   const b = data.bins[i], m = mods[b[8]], t = data.types[b[6]], s = structById[m.s];
   selBox.scale.set(M(b[3]), M(b[5]), M(b[4])); selBox.position.set(M(b[0] + b[3] / 2), M(b[2] + b[5] / 2), M(b[1] + b[4] / 2)); selBox.visible = true;
   const same = data.bins.filter(x => x[9] === b[9]).length;
-  info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>' + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
+  info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + (t?.direct ? '<i class="bi bi-bookshelf"><\/i> ' + _t('Direto na estrutura (sem bin) · faixa de {fmt} cm da frente', {fmt: fmt(m.fx ? b[3] : b[4])}) + '<\/div>' : _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>') + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
+  info.insertAdjacentHTML('beforeend', stockHtml(b, t, same));
   info.style.display = 'block';
   info.querySelector('.btn-close').addEventListener('click', () => select(null));
 }
+
+// saldos do endereço no painel (SKU, quantidade, % da capacidade das bins) e o arranjo das unidades de uma bin
+function stockHtml(b, t, same) {
+  const e = STOCK[b[9]];
+  if (!e || !e.items.length) return '';
+  const tot = e.items.reduce((a, it) => a + (it[2] || 0), 0);
+  const rows = e.items.slice(0, 12).map(([sku, q, v]) => '<div class="d-flex gap-2"><span class="nk3d-sw" style="background:#' + stockColor(sku).getHexString() + '"><\/span>'
+    + '<span class="mono">' + esc(sku) + '<\/span><span class="ms-auto text-nowrap">' + fmt(q) + (v == null ? ' · <span class="text-warning-emphasis">' + _t('sem medidas') + '<\/span>' : e.cap ? ' · ' + fmt(v / e.cap * 100) + '%' : '') + '<\/span><\/div>').join('');
+  const more = e.items.length > 12 ? '<div class="text-muted">' + _t('+{n} SKU(s)', { n: e.items.length - 12 }) + '<\/div>' : '';
+  const over = e.cap && tot > e.cap * 1.001 ? '<div class="text-danger">' + _t('O volume do saldo passa da capacidade das bins ({fmt}%).', { fmt: fmt(tot / e.cap * 100) }) + '<\/div>' : '';
+  const noCap = !e.cap && !t?.direct ? '<div class="text-muted">' + _t('As bins do endereço não têm volume cadastrado: os saldos não são desenhados.') + '<\/div>' : '';
+  let link = '';
+  if (t && !t.direct && t.id != null && t.id >= 0) {
+    const n = Math.max(1, same), qs = new URLSearchParams({ bt: t.id, title: b[9] });
+    e.items.forEach(([sku, q]) => qs.append('i', `${sku}:${Math.ceil(q / n)}`));
+    link = '<a class="btn btn-sm btn-outline-primary mt-1" target="_blank" href="/packing/3d?' + qs + '" title="' + esc(_t('O saldo do endereço dividido igualmente entre as {n} bin(s); abre em outra aba.', { n })) + '"><i class="bi bi-box-seam"><\/i> ' + _t('Arranjo das unidades') + '<\/a>';
+  }
+  return '<hr class="my-1"><div class="fw-semibold">' + _t('Saldos no endereço') + '<\/div>' + rows + more + over + noCap + link;
+}
+
+// medidas do tipo de bin no painel: externa (a bin por fora) e interna (o espaço do conteúdo), L × C × A
+function dimsHtml(t) {
+  const d = t && t.dims;
+  if (!d || !d.out || d.out.some(v => v == null)) return '';
+  const f = a => nkU.text(`${a.map(v => fmt(v)).join(' × ')} cm`);
+  const same = d.in && d.in.every((v, k) => v === d.out[k]);
+  return '<div class="small">' + _t('Medidas (L × C × A): externa {out}', {out: f(d.out)}) +
+    (d.in && !same ? ' · ' + _t('interna {inn}', {inn: f(d.in)}) : '') + '<\/div>';
+}
+
+// ------------------------------------------------------------------ régua: medidas (3 dimensões) e medir
+// "Medidas": clique numa bin ou estante -> cotas de largura, comprimento (profundidade) e altura em volta dela.
+// "Medir": dois cliques em qualquer ponto -> a distância (e as componentes horizontal e vertical).
+const TOOL = { mode: '', a: null };
+const RUL = new THREE.Group(), MEAS = new THREE.Group();
+scene.add(RUL, MEAS);
+const rulMat = new THREE.LineBasicMaterial({ color: '#0b7285', depthTest: false });
+const measMat = new THREE.LineBasicMaterial({ color: '#d6336c', depthTest: false });
+const dotGeo = new THREE.SphereGeometry(1, 12, 8), dotMat = new THREE.MeshBasicMaterial({ color: '#d6336c', depthTest: false });
+const P = (x, y, z) => new THREE.Vector3(M(x), M(z), M(y));  // cm da planta (x, y, altura) -> cena
+const lenTxt = v => nkU.text(v >= 100 ? `${fmt(v / 100, 2)} m` : `${fmt(v, 1)} cm`);
+function clearGroup(g) {
+  while (g.children.length) {
+    const c = g.children.pop();
+    if (c.geometry && c.geometry !== dotGeo) c.geometry.dispose();
+    if (c.isSprite) { c.material.map.dispose(); c.material.dispose(); }
+  }
+}
+function lines(g, mat, pts) {
+  const l = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), mat);
+  l.renderOrder = 30; g.add(l);
+}
+// rótulo da régua: tamanho fixo na tela (legível de perto e de longe), ancorado pela borda `anchor` no ponto
+function tag(g, text, pos, color, anchor) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d');
+  ctx.font = 'bold 40px system-ui, sans-serif';
+  c.width = Math.ceil(ctx.measureText(text).width) + 20; c.height = 54;
+  ctx.font = 'bold 40px system-ui, sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(1.5, 1.5, c.width - 3, c.height - 3);
+  ctx.fillStyle = color; ctx.textBaseline = 'middle'; ctx.fillText(text, 10, 29);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, sizeAttenuation: false }));
+  const h = 0.032;  // altura na tela (fração da vista)
+  sp.scale.set(h * c.width / c.height, h, 1); sp.position.copy(pos); sp.center.set(...anchor); sp.renderOrder = 31;
+  g.add(sp);
+}
+// cota de a até b (cm), com os traços das pontas na direção `tk` (cm); o rótulo fica no meio, ancorado para fora
+function dim(g, a, b, tk, k, txt, anchor) {
+  const at = (p, s) => P(p[0] + tk[0] * s, p[1] + tk[1] * s, p[2] + tk[2] * s);
+  lines(g, rulMat, [P(...a), P(...b), at(a, -k), at(a, k), at(b, -k), at(b, k)]);
+  tag(g, txt, P((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), '#0b7285', anchor);
+}
+// régua nas 3 dimensões de uma caixa (cm: x, y = planta; z = altura); front = a frente vai ao longo de x
+function showDims(bx, front, names, title) {
+  clearGroup(RUL);
+  const { x, y, z, w, d, h } = bx, big = Math.max(w, d, h), o = Math.max(1.5, big * 0.06), k = Math.max(0.8, big * 0.03);
+  const [nw, nd] = front ? [names[0], names[1]] : [names[1], names[0]];
+  dim(RUL, [x, y - o, z], [x + w, y - o, z], [0, 0, 1], k, `${nw} ${lenTxt(w)}`, [0.5, 1.15]);  // ao longo de x: rótulo embaixo
+  dim(RUL, [x + w + o, y, z], [x + w + o, y + d, z], [0, 0, 1], k, `${nd} ${lenTxt(d)}`, [-0.05, 0.5]);  // ao longo de y: à direita
+  dim(RUL, [x - o, y - o, z], [x - o, y - o, z + h], [1, -1, 0], k, `${names[2]} ${lenTxt(h)}`, [1.05, 0.5]);  // altura: à esquerda
+  lines(RUL, rulMat, [P(x, y, z), P(x, y - o, z), P(x + w, y, z), P(x + w, y - o, z), P(x + w, y, z), P(x + w + o, y, z),
+    P(x + w, y + d, z), P(x + w + o, y + d, z), P(x, y, z + h), P(x - o, y - o, z + h)]);  // linhas de chamada
+  toolMsg(title);
+}
+const skip = new Set([gold, selBox, RUL, MEAS]);
+function pickPoint() {  // primeiro ponto visível sob o mouse (ignora a zona de ouro e a própria régua)
+  const hits = ray.intersectObjects(scene.children, true).filter(hh => {
+    for (let o = hh.object; o; o = o.parent) { if (skip.has(o) || !o.visible) return false; }
+    return !hh.object.isSprite && !hh.object.isLine;
+  });
+  return hits[0] || null;
+}
+function moduleAt(p) {  // estante que contém o ponto (cm), com folga para as colunas por fora da frente
+  const pad = 15;
+  return mods.find(m => p.x >= m.x - pad && p.x <= m.x + m.w + pad && p.y >= m.y - pad && p.y <= m.y + m.d + pad && p.z <= m.h + pad);
+}
+function toolClick() {
+  if (TOOL.mode === 'dims') {
+    const hb = bins.visible ? ray.intersectObject(binsPick)[0] : null;
+    if (hb && data.bins[hb.instanceId]) {
+      const b = data.bins[hb.instanceId], m = mods[b[8]], t = data.types[b[6]];
+      select(hb.instanceId);
+      $('nkInfo').style.display = 'none';
+      showDims({ x: b[0], y: b[1], z: b[2], w: b[3], d: b[4], h: b[5] }, m.fx, [_t('Largura'), _t('Comprimento'), _t('Altura')],
+        _t('Bin {code} (por fora)', {code: t?.code || ''}) + ' · ' + b[9]);
+      return;
+    }
+    const hp = pickPoint();
+    const m = hp && moduleAt({ x: hp.point.x * 100, y: hp.point.z * 100, z: hp.point.y * 100 });
+    if (!m) { clearGroup(RUL); toolHint(); return; }
+    showDims({ x: m.x, y: m.y, z: 0, w: m.w, d: m.d, h: m.h }, m.fx, [_t('Frente'), _t('Profundidade'), _t('Altura')],
+      _t('Estante {code}', {code: m.code}) + (structById[m.s] ? ' · ' + structById[m.s].code : ''));
+    return;
+  }
+  const hp = pickPoint();
+  if (!hp) return;
+  const p = hp.point.clone(), dot = new THREE.Mesh(dotGeo, dotMat);
+  dot.scale.setScalar(Math.max(0.012, camera.position.distanceTo(p) * 0.006)); dot.position.copy(p); dot.renderOrder = 30;
+  MEAS.add(dot);
+  if (!TOOL.a) { TOOL.a = p; toolHint(); return; }
+  const a = TOOL.a, dist = a.distanceTo(p) * 100, dv = Math.abs(p.y - a.y) * 100, dh = Math.hypot(p.x - a.x, p.z - a.z) * 100;
+  lines(MEAS, measMat, [a, p]);
+  tag(MEAS, lenTxt(dist), a.clone().add(p).multiplyScalar(0.5), '#d6336c', [0.5, -0.2]);
+  TOOL.a = null;
+  toolMsg(_t('{d} · horizontal {h} · vertical {v}', {d: lenTxt(dist), h: lenTxt(dh), v: lenTxt(dv)}));
+}
+// a barra da ferramenta: uma linha só, embaixo no meio (a dica ou o último resultado)
+function toolMsg(text, muted) {
+  $('nkMeasText').textContent = text;
+  $('nkMeasText').classList.toggle('text-muted', !!muted);
+  $('nkMeasClear').style.display = RUL.children.length || MEAS.children.length ? '' : 'none';
+}
+function toolHint() {
+  toolMsg(TOOL.mode === 'dims' ? _t('Clique numa bin ou numa estante.')
+    : (TOOL.a ? _t('Clique no segundo ponto (Esc cancela).') : _t('Clique no primeiro ponto.')), true);
+}
+function setTool(mode) {
+  TOOL.mode = TOOL.mode === mode ? '' : mode;
+  TOOL.a = null;
+  [['nkDimsBtn', 'dims'], ['nkMeasBtn', 'measure']].forEach(([id, md]) => {
+    const on = TOOL.mode === md;
+    $(id).classList.toggle('active', on); $(id).setAttribute('aria-pressed', on);
+  });
+  clearGroup(RUL); clearGroup(MEAS);
+  $('nkMeas').style.display = TOOL.mode ? 'flex' : 'none';
+  if (TOOL.mode) {
+    select(null);
+    $('nkMeasIco').className = 'bi text-secondary ' + (TOOL.mode === 'dims' ? 'bi-rulers' : 'bi-arrows-angle-expand');
+    toolHint();
+  }
+  renderer.domElement.style.cursor = TOOL.mode ? 'crosshair' : '';
+}
+$('nkDimsBtn').addEventListener('click', () => setTool('dims'));
+$('nkMeasBtn').addEventListener('click', () => setTool('measure'));
+$('nkMeasClose').addEventListener('click', () => setTool(TOOL.mode));
+$('nkMeasClear').addEventListener('click', () => { clearGroup(RUL); clearGroup(MEAS); TOOL.a = null; toolHint(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && TOOL.mode === 'measure' && TOOL.a) {  // cancela o ponto marcado
+    TOOL.a = null; const last = MEAS.children[MEAS.children.length - 1]; if (last) MEAS.remove(last); toolHint();
+  }
+});
 
 // ------------------------------------------------------------------ controles
 $('nkColor').addEventListener('change', rebuild);
@@ -571,17 +994,32 @@ $('nkAisleAll').addEventListener('click', e => { e.preventDefault(); document.qu
 $('nkAisleInv').addEventListener('click', e => { e.preventDefault(); document.querySelectorAll('#nkAisleList input').forEach(i => { i.checked = !i.checked; }); rebuild(); });
 $('nkCut').addEventListener('input', rebuild);
 $('nkBins').addEventListener('change', e => { bins.visible = lookBins.visible = e.target.checked; if (!e.target.checked) select(null); });
-$('nkStructs').addEventListener('change', e => { posts.visible = plates.visible = lookStructs.visible = doorGroup.visible = e.target.checked; });
+$('nkStructs').addEventListener('change', e => { posts.visible = plates.visible = lookStructs.visible = e.target.checked; applyLayers3(); });
 $('nkLook').addEventListener('change', rebuild);
 $('nkLoads').addEventListener('change', rebuild);
+$('nkOver').addEventListener('change', () => { try { localStorage.setItem('nk-3d-over', $('nkOver').checked ? '1' : '0'); } catch (e) { /* idem */ } rebuild(); });
+$('nkStock').addEventListener('change', () => { try { localStorage.setItem('nk-3d-stock', $('nkStock').checked ? '1' : '0'); } catch (e) { /* idem */ } rebuild(); });
 $('nkWalls').addEventListener('change', e => { walls.visible = e.target.checked; });
 $('nkGold').addEventListener('change', e => { gold.visible = e.target.checked; });
+function applyLayers3() {
+  ['corridors', 'areas', 'obs', 'ref'].forEach(k => { LAYER[k].visible = layer3(k); });
+  aisleLabels.visible = layer3('labels');
+  doorGroup.visible = layer3('doors') && $('nkStructs').checked;
+}
+document.querySelectorAll('.nk-layer3').forEach(e => e.addEventListener('change', () => {
+  try { localStorage.setItem('nk3dLayers', JSON.stringify(Object.fromEntries([...document.querySelectorAll('.nk-layer3')].map(x => [x.dataset.layer, x.checked])))); }
+  catch (err) { /* sem armazenamento local */ }
+  if (e.dataset.layer === 'fences') rebuild(); else applyLayers3();
+}));
+applyLayers3();
 let findTimer = null;
 $('nkFind').addEventListener('input', () => {
   clearTimeout(findTimer);
   findTimer = setTimeout(() => {
     const q = $('nkFind').value.trim().toUpperCase();
-    findSet = q ? new Set(data.bins.filter(b => b[10].toUpperCase().includes(q) || b[9].toUpperCase().includes(q))) : null;
+    findQ = q;  // também os SKUs dos saldos do endereço, não só o 1º
+    findSet = q ? new Set(data.bins.filter(b => b[10].toUpperCase().includes(q) || b[9].toUpperCase().includes(q)
+      || (STOCK[b[9]]?.items || []).some(it => it[0].toUpperCase().includes(q)))) : null;
     rebuild();
     if (findSet && findSet.size) {  // aproxima da primeira bin encontrada
       const b = [...findSet][0];
@@ -590,7 +1028,10 @@ $('nkFind').addEventListener('input', () => {
     }
   }, 250);
 });
-try { const c = localStorage.getItem('nk-3d-color'); if (c) $('nkColor').value = c; } catch (e) { /* sem armazenamento */ }
+if (!(data.fences || []).length) document.querySelector('#nkColor option[value=climate]')?.remove();
+try { const c = localStorage.getItem('nk-3d-color'); if (c && document.querySelector(`#nkColor option[value="${c}"]`)) $('nkColor').value = c; } catch (e) { /* sem armazenamento */ }
+{ const c = new URLSearchParams(location.search).get('color');  // link do relatório de conformidade
+  if (c && document.querySelector(`#nkColor option[value="${CSS.escape(c)}"]`)) $('nkColor').value = c; }
 $('nkColor').addEventListener('change', () => { try { localStorage.setItem('nk-3d-color', $('nkColor').value); } catch (e) { /* idem */ } });
 
 // ------------------------------------------------------------------ simulação de caminhada (um pedido percorrido em 3D)
@@ -1138,6 +1579,110 @@ $('nkFull').addEventListener('click', () => {
   if (host.requestFullscreen) host.requestFullscreen().catch(() => host.classList.add('nk3d-max'));
   else host.classList.add('nk3d-max');
 });
+// ------------------------------------------------------------------ caminhada livre (primeira pessoa: setas e mouse)
+// Anda pelo piso na altura dos olhos, sem atravessar estantes, obstáculos e paredes. Não mexe na simulação de pedidos:
+// ao entrar, a simulação (se aberta) é fechada; ao sair, a câmera volta para onde estava.
+const FW = { on: false, yaw: 0, pitch: 0, keys: new Set(), drag: null, saved: null, eye: 1.6 };
+const FW_R = 0.25;  // raio da pessoa (m): distância mínima das estantes e paredes
+const FW_KEYS = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight'];
+let fwBlocks = [];
+function fwBlockers() {  // retângulos no piso (m): [x0, z0, x1, z1]
+  const out = mods.map(m => [M(m.x), M(m.y), M(m.x + m.w), M(m.y + m.d)]);
+  data.obstacles.forEach(o => out.push([M(o.x), M(o.y), M(o.x + o.w), M(o.y + o.d)]));
+  return out;
+}
+function fwFree(x, z) {
+  if (x < FW_R || z < FW_R || x > L - FW_R || z > W - FW_R) return false;
+  return !fwBlocks.some(([a, b, c, d]) => x > a - FW_R && x < c + FW_R && z > b - FW_R && z < d + FW_R);
+}
+function fwStart() {  // a referência (expedição) ou o ponto livre mais perto dela / do centro
+  const p0 = data.ref ? [M(data.ref.x), M(data.ref.y)] : [L / 2, W / 2];
+  for (let r = 0; r < Math.max(L, W); r += 0.5) {
+    for (let k = 0; k < Math.max(1, Math.round(r * 8)); k++) {
+      const a = k / Math.max(1, Math.round(r * 8)) * Math.PI * 2, x = p0[0] + r * Math.cos(a), z = p0[1] + r * Math.sin(a);
+      if (fwFree(x, z)) return [x, z];
+    }
+  }
+  return p0;
+}
+function freeWalk(on) {
+  if (on === FW.on) return;
+  FW.on = on;
+  $('nkFreeBtn').classList.toggle('active', on); $('nkFreeBtn').setAttribute('aria-pressed', on);
+  $('nkFree').style.display = on ? 'flex' : 'none';
+  $('nkCross').style.display = on ? 'block' : 'none';
+  FW.keys.clear(); FW.drag = null;
+  document.querySelector('.nk3d-help').style.display = on ? 'none' : '';
+  if (on) {
+    if (TOOL.mode) setTool(TOOL.mode);  // fecha a régua
+    if ($('nkWalk').style.display === 'block') openWalk(false);  // a simulação de pedidos usa a câmera
+    FW.saved = { pos: camera.position.clone(), target: controls.target.clone() };
+    fwBlocks = fwBlockers();
+    const [x, z] = fwStart();
+    camera.position.set(x, FW.eye, z);
+    FW.yaw = Math.atan2(W / 2 - z, L / 2 - x); FW.pitch = 0;  // olhando para o centro do imóvel
+    controls.enabled = false;
+    renderer.domElement.style.cursor = 'grab';
+  } else {
+    controls.enabled = true;
+    if (FW.saved) { camera.position.copy(FW.saved.pos); controls.target.copy(FW.saved.target); }
+    camera.up.set(0, 1, 0); controls.update();
+    renderer.domElement.style.cursor = '';
+  }
+}
+function freeTick(dt) {
+  const k = FW.keys, run = k.has('ShiftLeft') || k.has('ShiftRight') ? 2.5 : 1;
+  const v = Math.min(3, Math.max(0.2, nkU.get($('nkWalkV')) || 1.2)) * run;
+  if (k.has('ArrowLeft')) FW.yaw -= 1.6 * dt;
+  if (k.has('ArrowRight')) FW.yaw += 1.6 * dt;
+  if (k.has('KeyQ')) FW.pitch = Math.min(1.35, FW.pitch + 1.2 * dt);
+  if (k.has('KeyE')) FW.pitch = Math.max(-1.35, FW.pitch - 1.2 * dt);
+  const fwd = (k.has('ArrowUp') || k.has('KeyW') ? 1 : 0) - (k.has('ArrowDown') || k.has('KeyS') ? 1 : 0);
+  const side = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
+  if (fwd || side) fwMove((fwd * Math.cos(FW.yaw) - side * Math.sin(FW.yaw)) * v * dt, (fwd * Math.sin(FW.yaw) + side * Math.cos(FW.yaw)) * v * dt);
+  camera.position.y = FW.eye;
+  const c = Math.cos(FW.pitch);
+  camera.lookAt(camera.position.x + Math.cos(FW.yaw) * c, FW.eye + Math.sin(FW.pitch), camera.position.z + Math.sin(FW.yaw) * c);
+  controls.target.set(camera.position.x + Math.cos(FW.yaw) * 2, FW.eye, camera.position.z + Math.sin(FW.yaw) * 2);
+  $('nkFreePos').textContent = _t('{x} × {y} m', {x: fmt(camera.position.x, 1), y: fmt(camera.position.z, 1)});
+}
+function fwMove(dx, dz) {  // desliza pelas estantes: cada eixo separado; começando dentro de um bloqueio, deixa sair
+  const p = camera.position, stuck = !fwFree(p.x, p.z);
+  if (stuck || fwFree(p.x + dx, p.z)) p.x += dx;
+  if (stuck || fwFree(p.x, p.z + dz)) p.z += dz;
+}
+$('nkFreeBtn').addEventListener('click', () => freeWalk(!FW.on));
+$('nkFreeClose').addEventListener('click', () => freeWalk(false));
+$('nkWalkBtn').addEventListener('click', () => freeWalk(false), true);  // simulação de pedidos: sai da caminhada livre
+const fwTyping = e => /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable;
+document.addEventListener('keydown', e => {
+  if (!FW.on || fwTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === 'Escape') { freeWalk(false); return; }
+  if (FW_KEYS.includes(e.code)) { FW.keys.add(e.code); e.preventDefault(); }
+});
+document.addEventListener('keyup', e => FW.keys.delete(e.code));
+window.addEventListener('blur', () => FW.keys.clear());
+renderer.domElement.addEventListener('pointerdown', e => {
+  if (!FW.on || e.button !== 0) return;
+  FW.drag = [e.clientX, e.clientY]; renderer.domElement.style.cursor = 'grabbing';
+  renderer.domElement.setPointerCapture?.(e.pointerId);
+});
+renderer.domElement.addEventListener('pointermove', e => {
+  if (!FW.on || !FW.drag) return;
+  FW.yaw += (e.clientX - FW.drag[0]) * 0.005;
+  FW.pitch = Math.max(-1.35, Math.min(1.35, FW.pitch - (e.clientY - FW.drag[1]) * 0.005));
+  FW.drag = [e.clientX, e.clientY];
+});
+const fwUp = () => { if (FW.on) { FW.drag = null; renderer.domElement.style.cursor = 'grab'; } };
+renderer.domElement.addEventListener('pointerup', fwUp);
+renderer.domElement.addEventListener('pointercancel', fwUp);
+renderer.domElement.addEventListener('wheel', e => {  // roda: um passo para a frente / para trás
+  if (!FW.on) return;
+  e.preventDefault();
+  const st = -Math.sign(e.deltaY) * 0.6;
+  fwMove(Math.cos(FW.yaw) * st, Math.sin(FW.yaw) * st);
+}, { passive: false });
+
 const qs = new URLSearchParams(location.search);
 if (qs.get('walk')) openWalk(true, qs.get('order') || '', qs.get('day') || '');
 
@@ -1146,8 +1691,9 @@ resize();
 view('persp');
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
-  walkTick(Math.min(clock.getDelta(), 0.1));
-  controls.update();
+  const dt = Math.min(clock.getDelta(), 0.1);
+  walkTick(dt);
+  if (FW.on) freeTick(dt); else controls.update();
   if (camera.position.y < 0.15) camera.position.y = 0.15;  // a câmera não atravessa o piso
   renderer.render(scene, camera);
   if (WK.rec) recFrame();
@@ -1160,6 +1706,7 @@ renderer.domElement.addEventListener('dblclick', e => {
   const hit = ray.intersectObjects([bins.visible ? binsPick : null, plates, posts, floor].filter(o => o && o.visible))[0];
   if (hit) { controls.target.copy(hit.point); controls.update(); }
 });
-window.nk3dView = { scene, camera, controls, bins, data, select, view, rebuild, walk: WK, openWalk, play, pause, doors: DOORS, update };  // para testes e depuração
+window.nk3dView = { scene, camera, controls, bins, data, select, view, rebuild, walk: WK, openWalk, play, pause, doors: DOORS, update,
+  tool: TOOL, setTool, ruler: RUL, measure: MEAS, free: FW, freeWalk };  // para testes e depuração
 </script>
 {% endblock %}

@@ -168,7 +168,7 @@ def prompt(bays: dict) -> str:
 def parse(text: str, bays: dict) -> tuple[Optional[dict], str, list[str]]:
     """Resposta da IA -> (planta no formato do editor, erro, avisos dos consertos)."""
     from services.app_settings import canon
-    from services.branch_layout import DEFAULT_BAY_W, DEFAULT_DEPTH, clean, row_bays
+    from services.branch_layout import DEFAULT_BAY_W, DEFAULT_DEPTH, bay_offsets, clean, row_bays
 
     if not (text or "").strip():
         return None, _("Cole a resposta da IA."), []
@@ -309,7 +309,7 @@ def parse(text: str, bays: dict) -> tuple[Optional[dict], str, list[str]]:
     # imóvel: o informado; sem ele (ou menor que o desenho), o que cobre fileiras e obstáculos
     def extent(r):
         n = len(row_bays(r, bays)) or 1
-        ln = sum(bb.w or r["bay_w"] for bb in row_bays(r, bays)) or n * r["bay_w"]
+        ln = bay_offsets(row_bays(r, bays), r["bay_w"])[1] or n * r["bay_w"]  # com as colunas
         return (r["x"] + (ln if r["orient"] == "h" else r["depth"]), r["y"] + (r["depth"] if r["orient"] == "h" else ln))
     ex = [extent(r) for r in rows] + [(o["x"] + o["w"], o["y"] + o["d"]) for o in obstacles]
     need_L, need_W = max([e[0] for e in ex] or [0.0]), max([e[1] for e in ex] or [0.0])

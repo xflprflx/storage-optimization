@@ -166,7 +166,7 @@ def test_3d_payload_carries_the_appearance(client, seeded):
     assert st["look"]["model"] == "shelving"  # tipo "Estante": estante de aço
     assert all("look" in t for t in d["types"]) and all("ff" in m for m in d["modules"])
     html = client.get(f"/layout/plan/3d?branch_id={seeded['b']}&warehouse_id={seeded['w']}").text
-    assert 'id="nkLook"' in html and "/static/look3d.js" in html
+    assert 'id="nkLook"' in html and "/static/look3d.js?v=" in html  # versão na URL: depois do deploy o navegador não usa o módulo antigo
 
 
 def test_pasted_code_previews_even_before_the_measurements(client):
@@ -234,3 +234,136 @@ def test_piece_colors_from_the_ai_and_the_register(client, db):
     assert 'name="cp_color" value="#ffcc00"' in page and 'data-code="CL-MONT"' in page
     db.delete(db.get(StructureType, st.id))
     db.commit()
+
+
+def test_bins_start_in_the_usable_area_of_the_structure():
+    from services.appearance import fit_bins, look_of, usable_insets
+
+    rack = look_of("struct", "rack", None, (100, 200, 60))
+    left, right, floor = usable_insets(rack, 100, 200)
+    assert left == pytest.approx(6) and right == pytest.approx(6) and floor == pytest.approx(0)
+    assert usable_insets(None, 100, 200) == (4.0, 4.0, 2.5)  # desenho simples: montante de 4 cm e bandeja de 2,5 cm
+    cold = look_of("struct", "cold_room", None, (100, 200, 60))
+    assert usable_insets(cold, 100, 200)[:2] == pytest.approx((6, 6))  # a porta e a cortina não contam como montante
+
+    def bin_(x, y, z, w, mi=0):  # [x, y, z, w, d, h, tipo, ocupação, módulo]
+        return [x, y, z, w, 40, 30, 0, None, mi]
+
+    # a frente cadastrada é o espaço livre entre as colunas: lateral livre por fora (as bins usam a frente inteira);
+    # lateral compartilhada centrada na divisa (meia coluna para dentro de cada módulo)
+    data = {"structs": [{"id": 1, "look": rack, "h": 200}, {"id": 2, "look": None, "h": 200, "floor": True}],
+            "modules": [{"x": 100, "y": 0, "w": 100, "d": 60, "h": 200, "s": 1, "fx": True, "ff": False},
+                        {"x": 0, "y": 500, "w": 60, "d": 100, "h": 200, "s": 1, "fx": False, "ff": True,
+                         "shared": ["lo"]},
+                        {"x": 300, "y": 0, "w": 100, "d": 60, "h": 200, "s": 1, "fx": True, "ff": False,
+                         "shared": ["lo", "hi"]},
+                        {"x": 500, "y": 0, "w": 100, "d": 60, "h": 200, "s": 2, "fx": True, "ff": False}],
+            "bins": [bin_(100, 0, 2, 30), bin_(130, 0, 2, 30), bin_(100, 0, 52, 30),  # 2 cm acima da base do nível
+                     bin_(0, 500, 2, 30, 1),  # frente ao longo de Y, começo compartilhado
+                     bin_(300, 0, 2, 40, 2), bin_(340, 0, 2, 40, 2), bin_(380, 0, 2, 40, 2),  # fila maior que a frente
+                     bin_(500, 0, 14, 30, 3)],  # palete no chão: fica como está
+            "loads": [[101, 1, 32, 10, 10, 10, 0, 0], [1, 501, 32, 10, 10, 10, 3, 0]]}
+    fit_bins(data)
+    b = data["bins"]
+    assert [b[0][0], b[1][0], b[2][0]] == [100, 130, 100] and [b[0][2], b[2][2]] == [0, 50]  # em cima da longarina
+    assert b[3][1] == 500 and b[3][0] == 0  # lado compartilhado: a coluna fica no vão entre os módulos
+    assert [b[4][0], b[5][0], b[6][0]] == [290, 330, 370]  # não cabe na frente: centrada no módulo
+    assert b[7][:3] == [500, 0, 14]
+    assert data["loads"][0][:3] == [101, 1, 30] and data["loads"][1][:3] == [1, 501, 30]  # as caixas andam junto
+
+
+def test_levels_follow_the_registered_clearance_and_beam(db):
+    """A planta e o 3D põem cada nível como na estrutura real: o 1º na altura cadastrada e cada um em cima do de baixo
+    (vão útil + espessura do nível, do tipo). Nada é repartido: o que sobra da altura fica acima do último nível."""
+    from decimal import Decimal
+
+    from models import StructureKind, StructureType
+    from services.branch_layout import level_stack
+    from services.site_planner import StructureSpec, level_bases, level_top
+    from services.structure_kinds import beam_of
+
+    def st_(levels, vao):
+        return StructureType(code=f"E{levels}", name="E", kind="Mini Porta Palete", width=Decimal(100),
+                             depth=Decimal(50), height=Decimal(220), levels=levels, level_height=Decimal(vao),
+                             first_level_cm=Decimal(6), level_heights=None)
+
+    # medidas reais: 9 níveis de 21,5 e 14 de 9,5 com prateleira de 2,5 cm — terminam juntas porque as medidas fecham
+    for levels, vao in ((9, 21.5), (14, 9.5)):
+        stk = level_stack(st_(levels, vao), [str(i) for i in range(1, levels + 1)], {}, beam=2.5)
+        top = stk["levels"][-1]
+        assert stk["levels"][0]["z"] == 6 and all(x["h"] == vao for x in stk["levels"])
+        assert top["z"] + top["h"] == pytest.approx(level_top(6, [vao] * levels, 2.5))
+        spec = StructureSpec(1, "E", "E", 100, 50, 220, levels, vao, base=6, beam=2.5)
+        assert [round(spec.z(n), 3) for n in range(1, levels + 1)] == [round(x["z"], 3) for x in stk["levels"]]
+    assert level_bases(6, [21.5] * 3, 2.5) == [6, 30, 54]
+    assert level_top(6, [21.5] * 9, 2.5) == pytest.approx(219.5)  # 6 + 193,5 + 8 × 2,5: sobra 0,5 cm no topo
+    st = st_(9, 21.5)
+    z = lambda stack: [round(x["z"], 2) for x in stack["levels"]]  # noqa: E731
+    assert z(level_stack(st, [str(i) for i in range(1, 10)], {}))[:3] == [6, 27.5, 49]  # sem espessura: encostados
+    # endereços com um nível a mais que a estrutura: ele fica com o vão útil, em cima do último
+    lv = level_stack(st_(14, 9.5), [str(i) for i in range(1, 16)], {}, beam=2.5)["levels"]
+    assert len(lv) == 15 and all(x["h"] == 9.5 for x in lv) and lv[-1]["z"] == pytest.approx(6 + 14 * 12)
+    st.level_heights = [30, 20]  # vão por nível; os outros ficam com o vão útil
+    lv = level_stack(st, [str(i) for i in range(1, 10)], {}, beam=2.5)["levels"]
+    assert [x["h"] for x in lv[:3]] == [30, 20, 21.5] and [x["z"] for x in lv[:3]] == [6, 38.5, 61]
+    # a espessura vem do tipo de estrutura
+    k = StructureKind(name="Mini Porta Palete", floor=False, notes="", beam_cm=Decimal("2.5"))
+    db.add(k)
+    db.flush()
+    assert beam_of(db, st, k) == 2.5 and beam_of(db, None) == 0.0
+
+
+def test_niche_dividers_are_not_sides_and_fixed_models_are_flagged():
+    """Nicho: as divisórias do miolo perto da borda não são lateral (só as encostadas na borda ou altas); um modelo de
+    estrutura sem nenhuma peça "por nível" é avisado (não acompanha os níveis cadastrados)."""
+    import json
+
+    from services.appearance import normalize, parse, side_band
+
+    fixed = {"parts": [{"shape": "box", "x": 0, "y": 0.6, "z": 0, "w": 1, "h": 0.015, "d": 1, "color": "#d8dadc"},
+                       {"shape": "box", "x": 0, "y": 0.615, "z": 0, "w": 0.01, "h": 0.37, "d": 1, "color": "#d8dadc",
+                        "repeat": {"count": 10, "dx": 0.11, "dy": 0, "dz": 0}}]}
+    look, _e = normalize(fixed, structure=True)
+    left, right = side_band(look)
+    assert round(left, 3) == 0.01 and round(right, 3) == 0.01  # antes: 0,12 (dois nichos espremidos na coluna)
+    obj, err, notes = parse(json.dumps(fixed), (41.4, 227, 32.5), True)
+    assert not err and any("each_level" in n for n in notes)
+    per_level = {"parts": [dict(p, each_level=True, y=0) for p in fixed["parts"]]}
+    _o, err, notes = parse(json.dumps(per_level), (41.4, 227, 32.5), True)
+    assert not err and not any("each_level" in n for n in notes)
+    # montante alto encostado na borda e porta alta perto da borda (câmara fria) continuam lateral
+    tall = {"parts": [{"shape": "box", "x": 0.88, "y": 0, "z": 0, "w": 0.05, "h": 0.97, "d": 0.01, "color": "#a8d8f0"},
+                      {"shape": "box", "x": 0, "y": 0, "z": 0, "w": 0.06, "h": 1, "d": 1, "color": "#eef2f4"}]}
+    left, right = side_band(normalize(tall, structure=True)[0])
+    assert round(left, 2) == 0.06 and round(right, 2) == 0.12
+
+
+def test_base_top_finds_the_feet_and_compressor_and_the_form_warns():
+    """Base do desenho (pés, compressor): o topo vai no look ("f") para o 3D levá-lo ao 1º nível cadastrado; porta-
+    palete, estante e peças por nível não contam; o formulário do modelo recebe a base de cada tipo."""
+    from services.appearance import base_top, kind_base
+
+    fridge = {"parts": [
+        {"shape": "cylinder", "axis": "y", "x": 0.05, "y": 0, "z": 0.05, "w": 0.05, "h": 0.035, "d": 0.05, "color": "#2b2f33"},
+        {"shape": "box", "x": 0, "y": 0.035, "z": 0, "w": 1, "h": 0.185, "d": 1, "color": "#eef1f2"},
+        {"shape": "box", "x": 0.12, "y": 0.07, "z": -0.003, "w": 0.28, "h": 0.006, "d": 0.005, "color": "#9aa3a8"},
+        {"shape": "box", "x": 0, "y": 0.22, "z": 0, "w": 0.04, "h": 0.65, "d": 1, "color": "#eef1f2"},
+        {"shape": "box", "x": 0, "y": 0.87, "z": 0, "w": 1, "h": 0.13, "d": 1, "color": "#eef1f2"},
+        {"shape": "box", "x": 0.05, "y": -0.012, "z": 0.07, "w": 0.9, "h": 0.012, "d": 0.86, "color": "#9aa3a8",
+         "each_level": True}]}
+    look, err = normalize(fridge, structure=True)
+    assert not err and look["f"] == 0.22
+    unit = {"parts": [{"shape": "box", "x": 0, "y": 0.03, "z": 0.01, "w": 1, "h": 0.15, "d": 0.99, "color": "#b9bcbf",
+                       "each_unit": True},
+                      {"shape": "box", "x": 0.03, "y": 0, "z": 0.1, "w": 0.94, "h": 0.01, "d": 0.8, "color": "#444444",
+                       "each_level": True}]}
+    assert normalize(unit, structure=True)[0]["f"] == 0.18
+    assert "f" not in normalize(fridge, structure=False)[0]  # bin: sem níveis
+    for key in LIBRARY_STRUCTS:
+        assert "f" not in look_of("struct", key, None, (100, 200, 60))
+    assert base_top([{"x": 0, "y": 0, "w": 1, "h": 0.9}]) == 0.0  # parede inteira não é base
+    assert base_top([{"x": 0, "y": 0, "w": 1, "h": 0.2, "l": 1}]) == 0.0
+
+    class K:
+        look_model, appearance, name = CUSTOM, fridge, "Refrigerador"
+    assert kind_base(K) == 0.22 and kind_base(None) == 0.0

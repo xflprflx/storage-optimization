@@ -56,6 +56,13 @@
       <input type="hidden" name="f_missing" value="{{ missing }}">
       <div class="card-header bg-white"><strong><i class="bi bi-box"></i> {{ _("Medidas a aplicar") }}</strong></div>
       <div class="card-body">
+        {% if measures %}
+        <div class="small text-muted mb-1">{{ _("Medidas padrão (toque para preencher):") }}</div>
+        <div class="d-flex flex-wrap gap-1 mb-2" id="msStd">
+          {% for m in measures[:12] %}<button type="button" class="btn btn-sm btn-outline-success mono" data-h="{{ m.height }}" data-w="{{ m.width }}" data-l="{{ m.length }}" data-kg="{{ m.weight or '' }}" title="{{ m.name }}">{{ m.height|dec }}×{{ m.width|dec }}×{{ m.length|dec }}{% if m.weight %} · {{ m.weight|dec }} kg{% endif %}</button>{% endfor %}
+          <a class="btn btn-sm btn-link" href="/standard-measures">{{ _("Gerenciar") }}</a>
+        </div>
+        {% endif %}
         <div class="row g-2">
           {% for key, label in dim_fields %}
           <div class="col-6">
@@ -172,6 +179,13 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const modal = new bootstrap.Modal(document.getElementById('msConfirm'));
 
+  document.getElementById('msStd')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-h]'); if (!b) return;
+    for (const [k, d] of [['height', 'h'], ['width', 'w'], ['length', 'l'], ['weight', 'kg']]) {
+      const v = parseFloat(b.dataset[d]);
+      nkU.set(document.getElementById('ms_' + k), isNaN(v) ? null : v);
+    }
+  });
   document.getElementById('msApply2').addEventListener('click', () => document.getElementById('msApply').click());
   document.getElementById('msApply').addEventListener('click', () => {
     const vals = {};

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_macros.html" import dup_button, delete_button %}
+{% block title %}{{ _("Medidas padrão") }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-bounding-box"></i> {{ _("Medidas padrão") }}</h1>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="/products/measures/walk" class="btn btn-outline-secondary"><i class="bi bi-signpost-split"></i> {{ _("Coleta de medidas") }}</a>
+    <a href="/standard-measures/new" class="btn btn-accent"><i class="bi bi-plus-lg"></i> {{ _("Nova medida padrão") }}</a>
+  </div>
+</div>
+<div class="small text-muted mb-3">{{ _("As medidas que se repetem nos SKUs da empresa (A × L × C da unidade e, se quiser, o peso). Na coleta de medidas, cada uma vira um botão (um toque grava no SKU); nas medidas em lote, um atalho que preenche o formulário. Valem para todos os usuários e aparelhos da empresa. As mais usadas aparecem primeiro.") }}</div>
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover mb-0 align-middle">
+      <thead><tr><th>{{ _("Medida") }}</th><th class="text-end">{{ _("Peso") }} <small class="text-muted">(kg)</small></th>
+        <th class="text-end" title="{{ _("Quantas vezes foi aplicada num SKU") }}">{{ _("Usos") }}</th><th class="text-end" style="width:120px">{{ _("Ações") }}</th></tr></thead>
+      <tbody>
+      {% for m in items %}
+        <tr>
+          <td><span class="mono fw-semibold text-nowrap">{{ m.height|dec }} × {{ m.width|dec }} × {{ m.length|dec }} cm</span>{% if m.name %}<div class="small text-muted">{{ m.name }}</div>{% endif %}</td>
+          <td class="text-end">{{ m.weight|dec if m.weight else '—' }}</td>
+          <td class="text-end">{{ m.uses or '' }}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-primary" href="/standard-measures/{{ m.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            {{ dup_button('/standard-measures/new?copy=' ~ m.id) }}
+            {{ delete_button('/standard-measures/' ~ m.id ~ '/delete', '', _('Excluir a medida padrão? Os SKUs que a receberam continuam com as medidas.')) }}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="4" class="text-center text-muted py-4">{{ _("Nenhuma medida padrão cadastrada.") }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

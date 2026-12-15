@@ -630,12 +630,16 @@ R(PBT, "q", "Busca", "Procura pelo código ou nome do tipo de bin.", "find:text"
 
 # =========================================================================== produtos
 PPR = r"/products"
+PSTD = r"/standard-measures"
+R(PSTD, "height|width|length", "Medida da unidade (cm)", "Altura, largura e comprimento da unidade do produto. Obrigatórios.", "prod:h")
+R(PSTD, "weight", "Peso da unidade (kg), opcional", "Vazio: ao aplicar esta medida num SKU, o peso dele não muda.", "prod:weight")
+R(PSTD, "name", "Nome (opcional)", "Um apelido para reconhecer a medida (ex.: caixa pequena de parafusos). Aparece junto da medida.", "prod:name")
 PMW = r"/products/measures/walk"
 R(PMW, "branch_id", "Filial", "A filial onde você vai percorrer os endereços. A lista traz só os SKUs com saldo ou endereço padrão nela, na ordem dos endereços.", "scope:branch")
 R(PMW, "all", "Mostrar também os que já têm medidas", "Desmarcado (padrão): só os SKUs sem altura, largura ou comprimento. Marcado: todos os do filtro, para conferir ou corrigir.", "prod:h")
-R(PMW, r"#wkp_(h|w|l)|#wkn_(h|w|l)", "Medida (cm)", "Altura, largura e comprimento da unidade do produto. Na coleta, cada medida pré-cadastrada vira um botão.", "prod:h")
+R(PMW, r"#wkp_(h|w|l)|#wkn_(h|w|l)", "Medida (cm)", "Altura, largura e comprimento da unidade do produto. Na coleta, cada medida padrão vira um botão.", "prod:h")
 R(PMW, r"#wkp_kg|#wkn_kg", "Peso (kg), opcional", "Peso da unidade. Vazio = o peso atual do SKU não muda.", "prod:weight")
-R(PMW, "#wknKeep", "Guardar como pré-cadastrada", "A nova medida também vira um botão para os próximos SKUs (fica guardada neste aparelho).", "prod:h")
+R(PMW, "#wknKeep", "Guardar como medida padrão", "A nova medida também vira uma medida padrão da empresa: um botão para os próximos SKUs, em todos os aparelhos.", "prod:h")
 R(PMW, "#wkAll", "Mostrar também os que já têm medidas", "Inclui na lista os SKUs que já têm medidas.", "prod:h")
 PMS = r"/products/measures"
 R(PMS, "missing", "Situação das medidas", "Mostra só os SKUs sem alguma medida ou peso, sem nenhuma medida, ou com todas preenchidas.", "prod:h")

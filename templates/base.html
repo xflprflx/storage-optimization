@@ -196,7 +196,7 @@
   </div>
 </header>
 {% set is_sim = p.startswith('/simulator') or p in ('/optimization/slotting/routes', '/optimization/slotting/skus') or (p.startswith('/optimization/site/') and (p.endswith('/routes') or p.endswith('/skus'))) %}
-{% set cad_paths = ('/branches', '/warehouses', '/locations', '/bin-types', '/levels', '/structure', '/products', '/lock-reasons', '/packaging-models', '/packagings') %}
+{% set cad_paths = ('/branches', '/warehouses', '/locations', '/bin-types', '/levels', '/structure', '/products', '/lock-reasons', '/standard-measures', '/packaging-models', '/packagings') %}
 {% set is_cad = p.startswith(cad_paths) %}
 {% set is_opt = p.startswith('/optimization') and not is_sim %}
 {% set is_imp = p.startswith('/imports') and not p.startswith('/imports/history') %}
@@ -247,6 +247,7 @@
         {{ nk_item("/products", "bi-tag", _("Produtos"), p.startswith('/products') and not p.startswith('/products/measures'), sub=True) }}
         {{ nk_item("/products/measures", "bi-rulers", _("Medidas e peso em lote"), p == '/products/measures', sub=True) }}
         {{ nk_item("/products/measures/walk", "bi-signpost-split", _("Coleta de medidas"), p.startswith('/products/measures/walk'), sub=True) }}
+        {{ nk_item("/standard-measures", "bi-bounding-box", _("Medidas padrão"), p.startswith('/standard-measures'), sub=True) }}
       </div>
       {{ nk_group("nkGrpImp", "bi-upload", _("Importações"), is_imp, "nav-imports") }}
       <div class="collapse{% if is_imp %} show{% endif %}" id="nkGrpImp">

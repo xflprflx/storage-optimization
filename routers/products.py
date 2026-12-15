@@ -305,7 +305,9 @@ def measures_page(request: Request, q: str = "", material: str = "", field: str 
     missing = missing if missing in MISSING_FILTERS else ""
     per_page = per_page if per_page in PER_PAGE else 50
     pg = paginate(db, _measures_stmt(q, material, field, mode, missing), page, per_page)
-    return render(request, "products/measures.html", page=pg, q=q, material=material, field=field, mode=mode,
+    from services.standard_measures import ordered
+
+    return render(request, "products/measures.html", page=pg, measures=ordered(db), q=q, material=material, field=field, mode=mode,
                   missing=missing, per_page=per_page, per_pages=PER_PAGE, missing_filters=MISSING_FILTERS,
                   search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES, dim_fields=DIM_FIELDS)
 
@@ -408,10 +410,25 @@ def measures_walk(request: Request, q: str = "", material: str = "", field: str 
     branches = list(db.scalars(select(Branch).order_by(Branch.code)))
     if bid not in {b.id for b in branches}:
         bid = None
+    from services.standard_measures import as_dict, ordered
+
     items, total = _walk_items(db, bid, q, material, field, mode, bool(all))
     return render(request, "products/measures_walk.html", items=items, total=total, limit=WALK_LIMIT, q=q,
+                  measures=[as_dict(m) for m in ordered(db)],
                   material=material, field=field, mode=mode, branch_id=bid, branches=branches, show_all=bool(all),
                   search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES)
+
+
+def _count_use(db: Session, measure_id, delta: int) -> None:
+    """Conta o uso da medida padrão aplicada (o desfazer desconta)."""
+    from models import StandardMeasure
+
+    try:
+        m = db.get(StandardMeasure, int(measure_id)) if measure_id else None
+    except (TypeError, ValueError):
+        m = None
+    if m is not None:
+        m.uses = max(0, (m.uses or 0) + delta)
 
 
 @router.post("/measures/walk/set")
@@ -448,6 +465,7 @@ async def measures_walk_set(request: Request, db: Session = Depends(get_db)):
     if not restore and not all(vals.get(k) for k in ("height", "width", "length")):
         return JSONResponse({"error": _("Informe altura, largura e comprimento.")}, status_code=422)
     prev = {k: float(getattr(prod, k)) if getattr(prod, k) is not None else None for k in WALK_KEYS}
+    _count_use(db, body.get("measure_id"), -1 if restore else 1)
     _apply_dims(db, [prod.id], vals)
     db.refresh(prod)
     return {"prev": prev, "now": {k: float(getattr(prod, k)) if getattr(prod, k) is not None else None for k in WALK_KEYS}}

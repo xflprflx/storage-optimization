@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import dup_button, field_error, invalid, form_alert %}
+{% block title %}{{ _("Editar medida padrão") if item else _("Nova medida padrão") }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-bounding-box"></i> {{ _('Editar medida padrão') if item else _('Nova medida padrão') }}</h1>
+  <div class="d-flex gap-2">{% if item %}{{ dup_button('/standard-measures/new?copy=' ~ item.id, _("Duplicar")) }}{% endif %}
+  <a href="/standard-measures" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar") }}</a></div>
+</div>
+<div class="card" style="max-width: 720px"><div class="card-body">
+  {{ form_alert(errors) }}
+  <form method="post" autocomplete="off">
+    {% if request.query_params.get('back') %}<input type="hidden" name="back" value="{{ request.query_params.get('back') }}">{% endif %}
+    <div class="row g-3">
+      {% for key, label, u in [('height', _('Altura *'), 'cm'), ('width', _('Largura *'), 'cm'), ('length', _('Comprimento *'), 'cm'), ('weight', _('Peso (opcional)'), 'kg')] %}
+      <div class="col-6 col-md-3">
+        <label class="form-label" for="sm_{{ key }}">{{ label }} <small class="text-muted">({{ u }})</small></label>
+        <input class="form-control text-end {{ invalid(errors, key) }}" name="{{ key }}" id="sm_{{ key }}" data-u="{{ u }}" inputmode="decimal" value="{{ data.get(key)|dec_input }}" {% if key != 'weight' %}required{% endif %}{% if loop.first %} autofocus{% endif %}>
+        {{ field_error(errors, key) }}
+      </div>
+      {% endfor %}
+      <div class="col-12">
+        <label class="form-label" for="sm_name">{{ _("Nome (opcional)") }}</label>
+        <input class="form-control" name="name" id="sm_name" maxlength="100" value="{{ data.get('name') or '' }}" placeholder="{{ _("Ex.: Caixa pequena de parafusos") }}">
+      </div>
+    </div>
+    <div class="mt-4">
+      <button class="btn btn-accent" data-tour="form-save"><i class="bi bi-check-lg"></i> {{ _("Salvar") }}</button>
+      <a href="/standard-measures" class="btn btn-link">{{ _("Cancelar") }}</a>
+    </div>
+  </form>
+</div></div>
+{% endblock %}

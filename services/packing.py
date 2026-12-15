@@ -3,9 +3,10 @@ Arranjo das unidades dentro de uma bin: orientação de cada unidade, grade (por
 de cada unidade, para o desenho na tela (vista de cima + vista de frente) e para a visualização 3D.
 
 Convenção de eixos da bin: x = largura, y = altura (vertical), z = comprimento (profundidade).
-A orientação é a mesma usada no cálculo de capacidade da otimização: todas as unidades de um SKU numa bin ficam na
-mesma orientação, em grade. Com vários SKUs na mesma bin, o comprimento da bin é dividido entre eles na proporção
-do espaço que cada um precisa (aproximação).
+Um SKU sozinho na bin usa o mesmo arranjo do cálculo de capacidade da otimização (services/unit_layout.py):
+orientações combinadas — as sobras da grade com peças giradas, o catavento na base e, com rotação "qualquer", camadas
+deitadas onde a altura sobra. Com vários SKUs na mesma bin, o comprimento da bin é dividido entre eles na proporção do
+espaço que cada um precisa, cada um em grade numa orientação (aproximação).
 """
 from __future__ import annotations
 
@@ -40,6 +41,7 @@ class ItemArrangement:
     reserved: int = 0  # espaço reservado (plano por min/max level acima do saldo): desenhado vazio, tracejado
     real: int = 0  # quantas das `boxes` são unidades físicas (as demais são reserva)
     unit: str = ""  # unitização: "caixas de 12 un." quando o desenho é das caixas do produto (vazio = unidades)
+    mixed: bool = False  # orientações combinadas (peças giradas nas sobras, catavento ou camadas deitadas)
 
     def layers(self) -> list[tuple[int, float, float, int, int]]:
         """[(nº da camada a partir de baixo, y, altura, unidades físicas, posições de reserva)]"""
@@ -57,6 +59,8 @@ class ItemArrangement:
 
     @property
     def layers_used(self) -> int:
+        if self.mixed:
+            return len({b[1] for b in self.boxes[:self.placed]})
         return math.ceil(self.placed / self.per_layer) if self.per_layer else 0
 
     @property
@@ -66,6 +70,13 @@ class ItemArrangement:
         oh, ow, ol = self.oriented
         if not self.per_bin:
             return _("não cabe nesta bin com a rotação permitida")
+        if self.mixed:
+            t = (self.unit + " · " if self.unit else "") + _("orientações combinadas (peças giradas nas sobras) · {per_bin} por bin · {layers_used} de {ny} camada(s)", per_bin=self.per_bin, layers_used=self.layers_used, ny=self.ny)
+            if self.reserved:
+                t += _(" · + espaço reservado para mais {reserved} un. do plano", reserved=self.reserved)
+            if self.overflow:
+                t += _(" · {overflow} un. não cabem", overflow=self.overflow)
+            return t
         t = (self.unit + " · " if self.unit else "") + (_("{vertical} na vertical · base {n}×{n2} cm · {nx}×{nz} por camada · {layers_used} de {ny} camada(s)", vertical=self.vertical, n=_n(ow), n2=_n(ol), nx=self.nx, nz=self.nz, layers_used=self.layers_used, ny=self.ny))
         if self.reserved:
             t += _(" · + espaço reservado para mais {reserved} un. do plano", reserved=self.reserved)
@@ -93,7 +104,7 @@ class BinArrangement:
         return {"code": self.code, "h": h, "w": w, "l": l_, "approx": self.approx, "parent": self.parent, "load_h": self.load_h,
                 "items": [{"sku": i.sku, "qty": i.qty, "unit": i.unit, "color": i.color, "text": i.text, "boxes": i.boxes,
                            "layers": [list(x) for x in i.layers()], "real": i.real, "reserved": i.reserved,
-                           "dims": i.dims, "oriented": i.oriented, "overflow": i.overflow} for i in self.items]}
+                           "dims": i.dims, "oriented": i.oriented, "overflow": i.overflow, "mixed": i.mixed} for i in self.items]}
 
 
 def _n(v) -> str:
@@ -149,6 +160,13 @@ def arrange(bin_code: str, bin_dims: Optional[tuple], items: list[tuple], rotati
     HU = max(H, top) if (open_top and top) else H  # altura útil para as unidades
     free_top = open_top and not top  # aberta sem limite conhecido: sobe o quanto precisar
     # Um SKU após o outro ao longo do comprimento: cada um ocupa só as fileiras de que precisa
+    if len(out) == 1 and not free_top and out[0].dims and all(out[0].dims):
+        _single(out[0], HU, W, L, rotation)  # o mesmo arranjo da capacidade (orientações combinadas)
+        if open_top:
+            tops = [y + dy for (_x, y, _z, _dx, dy, _dz) in out[0].boxes]
+            if tops and max(tops) > H + EPS:
+                arr.load_h = round(max(tops), 3)
+        return arr
     z0 = 0.0
     for it in out:
         if None in it.dims or not all(it.dims):
@@ -188,6 +206,38 @@ def arrange(bin_code: str, bin_dims: Optional[tuple], items: list[tuple], rotati
         if tops and max(tops) > H + EPS:
             arr.load_h = round(max(tops), 3)
     return arr
+
+
+def _fl(v: float) -> int:
+    return int(math.floor(v + 1e-6))
+
+
+def _single(it: ItemArrangement, H: float, W: float, L: float, rotation: str) -> None:
+    """Um SKU sozinho na bin: o arranjo com orientações combinadas de services/unit_layout.py."""
+    from services.unit_layout import layout
+
+    want = it.qty + it.reserved
+    lay = layout(H, W, L, it.dims, rotation, limit=want)  # só as peças a desenhar (peças miúdas: milhares)
+    if not lay["total"]:  # não cabe: a orientação "em pé" só para o texto
+        it.oriented, it.vertical = tuple(it.dims), DIM_NAMES[0]
+        it.overflow = want
+        return
+    x, y, z, dx, dy, dz = lay["boxes"][0]
+    it.oriented, it.vertical = (dy, dx, dz), DIM_NAMES[lay["layers"][0][1]]
+    it.mixed = lay["mixed"]
+    it.ny = sum(m for _v, _i, m, _n in lay["layers"])
+    first = lay["layers"][0][3]  # peças por camada (a de baixo)
+    if it.mixed:
+        it.nx, it.nz = first, 1
+    else:  # grade: colunas ao longo da largura × fileiras ao longo do comprimento
+        it.nx = _fl(W / dx)
+        it.nz = first // max(it.nx, 1)
+    it.per_bin = lay["total"]
+    it.placed = min(want, it.per_bin)
+    it.real = min(it.qty, it.placed)
+    it.overflow = max(0, want - it.per_bin)
+    it.region = (0.0, L)
+    it.boxes = list(lay["boxes"][:it.placed])  # já limitadas a `want`
 
 
 def svg_mini(arr: BinArrangement, size: int = 70) -> str:

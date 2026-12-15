@@ -458,11 +458,12 @@ def at_vao(types: dict[int, BinSpec], vao: Optional[float]) -> dict[int, BinSpec
 
 
 def _grid(p: ProductUnit, b: BinSpec, rotation: str) -> int:
-    best = 0
-    for oh, ow, ol in _orientations(p, rotation):
-        n = math.floor(b.uh / oh + EPS) * math.floor(b.w / ow + EPS) * math.floor(b.l / ol + EPS)
-        best = max(best, n)
-    return best
+    """Unidades que cabem pela geometria, com orientações combinadas (sobras preenchidas com peças giradas, catavento
+    na base e, com rotação "qualquer", camadas deitadas onde a altura sobra) — o mesmo cálculo do arranjo das
+    unidades (services/unit_layout.py)."""
+    from services.unit_layout import capacity as fit
+
+    return fit(b.uh, b.w, b.l, (p.h, p.w, p.l), rotation)
 
 
 def unit_fits(p: ProductUnit, b: BinSpec, prm: Params) -> bool:

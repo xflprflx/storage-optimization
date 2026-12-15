@@ -1,0 +1,240 @@
+"""
+Arranjo de unidades iguais numa bin, com orientações combinadas.
+
+Usado pela capacidade da otimização (`bin_optimizer._grid`) e pelo arranjo das unidades (`packing.arrange`), para os
+dois darem sempre o mesmo número.
+
+Base (2D, largura W × comprimento L, peça a × b, que pode girar no plano):
+  1. grade simples nas duas orientações;
+  2. blocos por faixas (guilhotina): uma faixa de peças numa orientação e o resto preenchido de novo, recursivamente
+     (as sobras de uma grade ganham peças giradas);
+  3. "catavento" (cinco blocos, não guilhotina): quatro blocos nos cantos, alternando a orientação, e um bloco no meio
+     — o arranjo clássico de paletização, que a guilhotina não alcança.
+Altura (3D): camadas; com rotação "qualquer", cada camada escolhe que medida fica na vertical, e a combinação de
+camadas que mais guarda na altura da bin vence (ex.: camadas em pé e, no espaço que sobra em cima, uma deitada).
+
+Eixos das caixas devolvidas (os de services/packing.py): x = largura, y = altura, z = comprimento.
+"""
+from __future__ import annotations
+
+import math
+from functools import lru_cache
+
+EPS = 1e-6
+GUILLOTINE_DEPTH = 3  # faixas encadeadas (faixa, faixa, grade)
+SMALL = 400  # peças por camada a partir das quais as peças são miúdas: só grade + uma faixa (o ganho é pequeno)
+FIVE_MAX = 14  # catavento: até quantas peças por lado (o custo cresce com a 4ª potência)
+STACK_TRIES = 40  # camadas: quantas quantidades da opção de camada testar, a partir do máximo
+
+
+def _f(v: float) -> int:
+    return int(math.floor(v + EPS)) if v > 0 else 0
+
+
+def _k(v: float) -> float:
+    return round(float(v), 4)
+
+
+# --------------------------------------------------------------------------- base (2D)
+# plano: ("g", a, b) grade | ("v", k, a, b, resto) faixa de k colunas de largura a | ("h", k, a, b, resto) faixa de
+# k fileiras de comprimento b | ("5", blocos) catavento: [(x, y, a, b, nx, ny), ...]
+
+def _grid(W: float, L: float, a: float, b: float) -> int:
+    return _f(W / a) * _f(L / b)
+
+
+@lru_cache(maxsize=100_000)
+def _guillotine(W: float, L: float, a: float, b: float, depth: int) -> tuple:
+    """(quantidade, plano) da melhor composição em faixas."""
+    best = max(((_grid(W, L, a, b), ("g", a, b)), (_grid(W, L, b, a), ("g", b, a))), key=lambda t: t[0])
+    if depth <= 0 or W < min(a, b) - EPS or L < min(a, b) - EPS:
+        return best
+    for p, q in ((a, b), (b, a)):
+        per_col = _f(L / q)
+        if per_col:
+            for k in range(1, _f(W / p)):  # k colunas (orientação p × q) encostadas à esquerda; o resto, de novo
+                rest = _guillotine(_k(W - k * p), L, a, b, depth - 1)
+                n = k * per_col + rest[0]
+                if n > best[0]:
+                    best = (n, ("v", k, p, q, rest[1]))
+        per_row = _f(W / p)
+        if per_row:
+            for k in range(1, _f(L / q)):  # k fileiras na frente; o resto, de novo
+                rest = _guillotine(W, _k(L - k * q), a, b, depth - 1)
+                n = k * per_row + rest[0]
+                if n > best[0]:
+                    best = (n, ("h", k, p, q, rest[1]))
+    return best
+
+
+@lru_cache(maxsize=20_000)
+def _five_block(W: float, L: float, a: float, b: float) -> tuple:
+    """Catavento: B1 (embaixo à esquerda, a × b), B2 (embaixo à direita, girado), B3 (em cima à direita, a × b), B4 (em
+    cima à esquerda, girado) e, no meio, a sobra em grade. (quantidade, plano)."""
+    best = (0, None)
+    for A, B in ((a, b), (b, a)):
+        nW, nL = _f(W / A), _f(L / B)
+        for i1 in range(1, nW + 1):
+            w1 = i1 * A
+            c2 = _f((W - w1) / B)  # colunas do B2 (girado)
+            for j1 in range(1, nL + 1):
+                h1 = j1 * B
+                r4 = _f((L - h1) / A)  # fileiras do B4 (girado)
+                for j2 in range(1 if c2 else 0, _f(L / A) + 1):
+                    h2 = j2 * A
+                    if h2 > h1 + EPS:  # catavento neste sentido: B1 mais alto que B2
+                        continue
+                    r3 = _f((L - h2) / B)
+                    for i3 in range(1, nW + 1):
+                        w3 = W - i3 * A
+                        if w3 < w1 - EPS:  # B3 não pode invadir a coluna do B1
+                            continue
+                        c4 = _f(w3 / B)
+                        if c4 * B > w1 + EPS and h1 < h2 - EPS:
+                            continue
+                        mid = max(_grid(w3 - w1, h1 - h2, A, B), _grid(w3 - w1, h1 - h2, B, A)) if w3 > w1 + EPS and h1 > h2 + EPS else 0
+                        n = i1 * j1 + c2 * j2 + i3 * r3 + c4 * r4 + mid
+                        if n > best[0]:
+                            blocks = [(0.0, 0.0, A, B, i1, j1), (w1, 0.0, B, A, c2, j2), (w3, h2, A, B, i3, r3),
+                                      (0.0, h1, B, A, c4, r4)]
+                            if mid:
+                                ma, mb = (A, B) if _grid(w3 - w1, h1 - h2, A, B) >= _grid(w3 - w1, h1 - h2, B, A) else (B, A)
+                                blocks.append((w1, h2, ma, mb, _f((w3 - w1) / ma), _f((h1 - h2) / mb)))
+                            best = (n, ("5", tuple(blocks)))
+    return best
+
+
+@lru_cache(maxsize=100_000)
+def base_layout(W: float, L: float, a: float, b: float) -> tuple:
+    """(quantidade, plano) da melhor base: grade, faixas ou catavento."""
+    W, L, a, b = _k(W), _k(L), _k(a), _k(b)
+    if a <= 0 or b <= 0 or W < min(a, b) - EPS or L < min(a, b) - EPS:
+        return (0, ("g", a, b))
+    simple = max(_grid(W, L, a, b), _grid(W, L, b, a))
+    small = simple > SMALL
+    best = _guillotine(W, L, a, b, 1 if small else GUILLOTINE_DEPTH)
+    bound = _f(W * L / (a * b))
+    if best[0] < bound and not small and max(_f(W / min(a, b)), _f(L / min(a, b))) <= FIVE_MAX:
+        five = _five_block(W, L, a, b)
+        if five[0] > best[0]:
+            best = five
+    return best
+
+
+def base_rects(plan: tuple, x0: float = 0.0, y0: float = 0.0, W: float = 0.0, L: float = 0.0):
+    """Retângulos (x, y, largura, comprimento) do plano, a partir de (x0, y0); W × L = a área do plano. Gerador: quem
+    precisa de só uma parte (peças miúdas, milhares por camada) para de ler antes."""
+    kind = plan[0]
+    if kind == "g":
+        _k_, a, b = plan
+        for j in range(_f(L / b)):
+            for i in range(_f(W / a)):
+                yield (x0 + i * a, y0 + j * b, a, b)
+    elif kind == "v":
+        _k_, k, p, q, rest = plan
+        for i in range(k):
+            for j in range(_f(L / q)):
+                yield (x0 + i * p, y0 + j * q, p, q)
+        yield from base_rects(rest, x0 + k * p, y0, W - k * p, L)
+    elif kind == "h":
+        _k_, k, p, q, rest = plan
+        for j in range(k):
+            for i in range(_f(W / p)):
+                yield (x0 + i * p, y0 + j * q, p, q)
+        yield from base_rects(rest, x0, y0 + k * q, W, L - k * q)
+    elif kind == "5":
+        for bx, by, a, b, nx, ny in plan[1]:
+            for j in range(ny):
+                for i in range(nx):
+                    yield (x0 + bx + i * a, y0 + by + j * b, a, b)
+
+
+# --------------------------------------------------------------------------- altura (3D)
+def _verticals(dims: tuple, rotation: str) -> list[tuple[float, float, float, int]]:
+    """(medida na vertical, base a, base b, índice da medida vertical em (altura, largura, comprimento))."""
+    h, w, ln = (_k(v) for v in dims)
+    if rotation != "any":
+        return [(h, w, ln, 0)]
+    out, seen = [], set()
+    for v, a, b, i in ((h, w, ln, 0), (w, h, ln, 1), (ln, h, w, 2)):
+        key = (v, tuple(sorted((a, b))))
+        if key not in seen:
+            seen.add(key)
+            out.append((v, a, b, i))
+    return out
+
+
+@lru_cache(maxsize=100_000)
+def _stack(H: float, W: float, L: float, dims: tuple, rotation: str) -> tuple:
+    """(quantidade, [(vertical, índice, quantas camadas)]) — a combinação de camadas que mais guarda na altura H."""
+    opts = []
+    for v, a, b, i in _verticals(dims, rotation):
+        n = base_layout(W, L, a, b)[0]
+        if n and v <= H + EPS:
+            opts.append((v, i, n))
+    if not opts:
+        return (0, ())
+    opts.sort(key=lambda o: (-o[2] / o[0], -o[2]))  # mais peças por cm de altura primeiro
+    best = (0, ())
+
+    def rec(k: int, room: float, total: int, used: tuple):
+        nonlocal best
+        if k == len(opts) - 1:
+            v, i, n = opts[k]
+            m = _f(room / v)
+            cand = (total + m * n, used + (((v, i, m),) if m else ()))
+            if cand[0] > best[0]:
+                best = cand
+            return
+        v, i, n = opts[k]
+        top = _f(room / v)
+        # muitas camadas possíveis (peças miúdas): só as combinações perto do máximo da melhor opção, e nenhuma
+        for m in sorted(set(range(top, max(top - STACK_TRIES, -1), -1)) | {0}, reverse=True):
+            rec(k + 1, room - m * v, total + m * n, used + (((v, i, m),) if m else ()))
+
+    rec(0, H, 0, ())
+    return best
+
+
+def _orients(plan: tuple, v: float) -> set:
+    """Orientações (vertical, medida ao longo da largura) usadas no plano, sem gerar as peças."""
+    if plan[0] == "g":
+        return {(v, plan[1])}
+    if plan[0] in ("v", "h"):
+        return {(v, plan[2])} | _orients(plan[4], v)
+    return {(v, blk[2]) for blk in plan[1] if blk[4] and blk[5]}
+
+
+def capacity(H: float, W: float, L: float, dims: tuple, rotation: str = "upright") -> int:
+    """Unidades iguais (altura, largura, comprimento) que cabem num espaço H × W × L (cm)."""
+    if not all(dims) or not (H and W and L):
+        return 0
+    return _stack(_k(H), _k(W), _k(L), tuple(_k(v) for v in dims), rotation)[0]
+
+
+def layout(H: float, W: float, L: float, dims: tuple, rotation: str = "upright", limit: int | None = None) -> dict:
+    """Arranjo completo: {"total", "boxes": [(x, y, z, dx, dy, dz)] de baixo para cima (só as `limit` primeiras, se
+    informado), "layers": [(vertical, índice, camadas, por camada)], "mixed": orientações diferentes?}. As camadas que
+    mais guardam por cm ficam embaixo."""
+    if not all(dims) or not (H and W and L):
+        return {"total": 0, "boxes": [], "layers": [], "mixed": False}
+    H, W, L = _k(H), _k(W), _k(L)
+    dims = tuple(_k(v) for v in dims)
+    total, used = _stack(H, W, L, dims, rotation)
+    cap = total if limit is None else max(0, min(total, int(limit)))
+    boxes, layers, kinds = [], [], set()
+    y = 0.0
+    for v, i, m in used:
+        a, b = next((a, b) for vv, a, b, ii in _verticals(dims, rotation) if ii == i)
+        n, plan = base_layout(W, L, a, b)
+        kinds |= _orients(plan, v)
+        layers.append((v, i, m, n))
+        for _m in range(m):
+            if len(boxes) >= cap:
+                break
+            for x, z, dx, dz in base_rects(plan, 0.0, 0.0, W, L):
+                if len(boxes) >= cap:
+                    break
+                boxes.append((round(x, 3), round(y, 3), round(z, 3), dx, v, dz))
+            y += v
+    return {"total": total, "boxes": boxes, "layers": layers, "mixed": len(kinds) > 1}

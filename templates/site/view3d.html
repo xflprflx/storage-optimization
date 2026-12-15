@@ -342,7 +342,7 @@ scene.add(aisleLabels);
 // ------------------------------------------------------------------ estruturas (montantes e níveis) e bins
 const structById = Object.fromEntries(data.structs.map(s => [s.id, s]));
 const mods = data.modules;
-const aisleOf = m => m.code.split('-')[0];
+const aisleOf = m => nkAddrSplit(m.code)[0] || m.code;
 [...new Set(mods.map(aisleOf))].sort((a, b) => a.localeCompare(b, NK_I18N.locale, { numeric: true }))
   .forEach(a => $('nkAisleList').insertAdjacentHTML('beforeend', `<div class="form-check"><input class="form-check-input" type="checkbox" value="${esc(a)}" id="nkA-${esc(a)}">` +
     `<label class="form-check-label" for="nkA-${esc(a)}">${esc(a)}</label></div>`));

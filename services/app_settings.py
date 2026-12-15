@@ -9,7 +9,9 @@ Endereços:
   - addr_zero_eq: True = zeros à esquerda não diferenciam os códigos, em qualquer parte do endereço (corredor,
     estante, nível, posição, compartimento): "F.07.01.01" e "F.7.01.02" são a mesma estante "F.7" / "F.07".
     Vale para conflitos de endereço, para agrupar estantes e níveis (mapa, planta, 3D, capacidade dos níveis,
-    estruturas e posição pela saída) e para a ordenação.
+    estruturas e posição pela saída) e para a ordenação;
+  - addr_seps: o caractere entre cada parte do código (4 letras: depois do corredor, da estante, do nível e da
+    posição). Trocar regrava o código de todos os endereços da empresa.
 """
 from __future__ import annotations
 
@@ -17,6 +19,9 @@ import re
 from typing import Any
 
 DEFAULTS: dict[str, Any] = {"addr_sort": "natural", "addr_zero_eq": False,
+                            # separador depois de cada parte do endereço: corredor|estante|nível|posição (antes do
+                            # compartimento). Ex.: "...-" = A.01.01.01-B
+                            "addr_seps": "----",
                             # simulação de separação (valores iniciais das telas; cada tela ainda pode mudar)
                             "sim_v": 1.0, "sim_stop": 10.0, "sim_piece": 2.0, "sim_gold": 5.0, "sim_gold_piece": 0.0,
                             "sim_batch": 4,  # separação em lote: pedidos por trajeto
@@ -34,6 +39,7 @@ SIM_CAMERAS = ("follow", "fp", "top", "free")
 # limites de cada valor da simulação (mínimo, máximo)
 SIM_LIMITS = {"sim_v": (0.2, 3.0), "sim_stop": (0.0, 600.0), "sim_piece": (0.0, 600.0), "sim_gold": (0.0, 600.0),
               "sim_gold_piece": (0.0, 600.0), "sim_batch": (2, 20), "sim_bwait": (0, 240)}
+ADDR_SEPS = ("-", ".", "/")  # separadores aceitos (os mesmos que a leitura de endereços reconhece)
 _caches: dict[Any, dict[str, Any]] = {}  # por empresa (cada empresa tem as próprias configurações)
 _DIGITS = re.compile(r"\d+")
 
@@ -96,6 +102,12 @@ def save(db, values: dict) -> None:
         db.add(row)
     db.commit()
     load(db)
+
+
+def addr_seps() -> tuple[str, str, str, str]:
+    """Separadores do endereço da empresa ativa: depois do corredor, da estante, do nível e da posição."""
+    v = str(get("addr_seps") or "")
+    return tuple(v[i] if i < len(v) and v[i] in ADDR_SEPS else "-" for i in range(4))  # type: ignore[return-value]
 
 
 def sim_times() -> dict[str, float]:

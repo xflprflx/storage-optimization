@@ -7,6 +7,7 @@
   .nk-walk-sku { font-size: 1.35rem; }
   .nk-preset-btn { min-height: 4.2rem; font-size: 1.15rem; font-weight: 600; line-height: 1.15; }
   .nk-preset-btn small { font-weight: 400; font-size: .8rem; }
+  .nk-preset-btn small.mono { font-size: .85rem; }
   .nk-walk-bar { position: sticky; bottom: 0; z-index: 1020; }
   #wkStatus:empty { display: none; }
 </style>
@@ -53,10 +54,14 @@
   <div class="card mb-3">
     <div class="card-header bg-white"><strong><i class="bi bi-box"></i> {{ _("2. Medidas que você vai encontrar") }}</strong></div>
     <div class="card-body">
-      <div class="form-text mt-0 mb-2">{{ _("Cadastre antes as medidas que se repetem (A × L × C e, se quiser, o peso). Na coleta, cada uma vira um botão: um toque grava no SKU. São as medidas padrão da empresa: valem para todos os usuários e aparelhos.") }}</div>
+      <div class="form-text mt-0 mb-2">{{ _("Cadastre antes as medidas que se repetem (apelido, A × L × C e, se quiser, o peso). Na coleta, cada uma vira um botão com o apelido: um toque grava no SKU. São as medidas padrão da empresa: valem para todos os usuários e aparelhos.") }}</div>
       <div id="wkPresetList" class="d-flex flex-wrap gap-2 mb-2"></div>
       <div class="small mb-3"><a href="/standard-measures"><i class="bi bi-bounding-box"></i> {{ _("Gerenciar as medidas padrão") }}</a></div>
       <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-3">
+          <label class="form-label small mb-1" for="wkp_name">{{ _("Apelido") }}</label>
+          <input class="form-control" id="wkp_name" maxlength="40" autocomplete="off" placeholder="{{ _("Ex.: Caixa P") }}" title="{{ _("Vazio = automático (M1, M2…)") }}">
+        </div>
         {% for k, lbl, u in [('h', _('Altura'), 'cm'), ('w', _('Largura'), 'cm'), ('l', _('Comprimento'), 'cm'), ('kg', _('Peso (opcional)'), 'kg')] %}
         <div class="col-6 col-md">
           <label class="form-label small mb-1" for="wkp_{{ k }}">{{ lbl }} <small class="text-muted">({{ u }})</small></label>
@@ -104,6 +109,7 @@
       </div>
       <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="wknKeep" checked>
         <label class="form-check-label small" for="wknKeep">{{ _("Guardar também como medida padrão da empresa") }}</label></div>
+      <input class="form-control mt-2" id="wkn_name" maxlength="40" autocomplete="off" placeholder="{{ _("Apelido da medida padrão (vazio = automático)") }}">
       <button type="button" class="btn btn-accent w-100 mt-2" id="wknSave"><i class="bi bi-check-lg"></i> {{ _("Gravar esta medida") }}</button>
     </div>
   </div>
@@ -181,20 +187,21 @@
   function drawPresetList() {
     $('wkPresetList').innerHTML = presets.length ? presets.map((p, i) =>
       `<span class="badge rounded-pill text-bg-light border fs-6 fw-normal d-inline-flex align-items-center gap-2 py-2">
-         <span class="mono">${esc(dims(p))}</span>${p.weight ? `<span class="text-muted">· ${esc(wt(p))}</span>` : ''}
+         <b>${esc(p.name)}</b> <span class="mono small">${esc(dims(p))}</span>${p.weight ? `<span class="text-muted small">· ${esc(wt(p))}</span>` : ''}
          <button type="button" class="btn-close btn-sm" data-del="${i}" aria-label="${esc(_t('Remover'))}"></button></span>`).join('')
       : `<span class="text-muted small">${esc(_t('Nenhuma medida padrão ainda. Dá para coletar só com "Nova medida".'))}</span>`;
   }
   $('wkPresetList').addEventListener('click', async e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
     const p = presets[+b.dataset.del];
-    if (!confirm(_t('Excluir a medida padrão {v} da empresa? Os SKUs que a receberam continuam com as medidas.', { v: dims(p) }))) return;
+    if (!confirm(_t('Excluir a medida padrão {v} da empresa? Os SKUs que a receberam continuam com as medidas.', { v: p.name || dims(p) }))) return;
     try { await api(`/standard-measures/api/${p.id}/delete`); presets = presets.filter(x => x.id !== p.id); drawPresetList(); }
     catch (err) { alert(err.message); }
   });
   $('wkAdd').addEventListener('click', async () => {
     const p = readDims('wkp_'); if (!p) return;
-    try { await addPreset(p); clear('wkp_'); drawPresetList(); $('wkp_h').focus(); } catch (err) { alert(err.message); }
+    p.name = $('wkp_name').value.trim();
+    try { await addPreset(p); clear('wkp_'); $('wkp_name').value = ''; drawPresetList(); $('wkp_name').focus(); } catch (err) { alert(err.message); }
   });
   drawPresetList();
 
@@ -219,7 +226,7 @@
       : `<span class="badge text-bg-warning">${esc(_t('sem medidas'))}</span>${it.weight ? ' · ' + esc(wt(it)) : ''}`;
     $('wkPresets').innerHTML = presets.map((p, i) =>
       `<div class="col-6 col-md-4 col-xl-3"><button type="button" class="btn btn-outline-success w-100 nk-preset-btn" data-preset="${i}">
-         <span class="mono">${esc(nums(p))}</span> <small>${esc(nkU.unit('cm'))}</small>${p.weight ? `<br><small>${esc(wt(p))}</small>` : ''}</button></div>`).join('');
+         ${p.name ? `<span class="d-block text-truncate">${esc(p.name)}</span>` : ''}<small class="mono">${esc(nums(p))} ${esc(nkU.unit('cm'))}${p.weight ? ' · ' + esc(wt(p)) : ''}</small></button></div>`).join('');
     $('wkNew').hidden = presets.length > 0;
     $('wkPrev').disabled = idx === 0;
     $('wkUndo').disabled = !undo.length;
@@ -277,8 +284,8 @@
   $('wknSave').addEventListener('click', async () => {
     const p = readDims('wkn_'); if (!p) return;
     let mid = null;
-    if ($('wknKeep').checked) { try { mid = (await addPreset(p)).id; } catch (err) { status(esc(err.message), false); return; } }
-    clear('wkn_');
+    if ($('wknKeep').checked) { try { mid = (await addPreset({ ...p, name: $('wkn_name').value.trim() })).id; } catch (err) { status(esc(err.message), false); return; } }
+    clear('wkn_'); $('wkn_name').value = '';
     await apply(p, mid);
   });
   $('wkSkip').addEventListener('click', () => { if (saving) return; skipped++; idx++; drawItem(); });

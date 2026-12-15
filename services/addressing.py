@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from models import StorageLocation
 from services.i18n import _
 
-SEPARATOR = "-"
+SEPARATOR = "-"  # padrão; cada empresa escolhe o de cada parte (Configurações → addr_seps)
 _SPLIT_RE = re.compile(r"[-./|\\\s]+")
 
 AddressParts = tuple[str, str, str, str, str]  # aisle, bay, level, position, compartment
@@ -26,18 +26,50 @@ def normalize_code(value: object) -> str:
     return str(value).strip().upper()
 
 
+def separators() -> tuple[str, str, str, str]:
+    """Separador depois do corredor, da estante, do nível e da posição (configuração da empresa)."""
+    from services.app_settings import addr_seps
+
+    return addr_seps()
+
+
 def build_address(aisle: str, bay: str, level: str, position: str, compartment: str = "") -> str:
-    """Monta o código textual do endereço. Ex.: A-01-02-03 ou A-01-02-03-B.
+    """Monta o código textual do endereço. Ex.: A-01-02-03 ou A-01-02-03-B (ou A.01.02.03-B, conforme os
+    separadores da empresa).
 
     Segmentos vazios ao final da hierarquia são omitidos (ex.: 'DOCA' apenas corredor).
     """
+    seps = separators()
     parts = [aisle or "", bay or "", level or "", position or ""]
     while parts and parts[-1] == "":
         parts.pop()
-    code = SEPARATOR.join(parts)
+    code = "".join(p + (seps[i] if i < len(parts) - 1 else "") for i, p in enumerate(parts))
     if compartment:
-        code = f"{code}{SEPARATOR}{compartment}" if code else compartment
+        code = f"{code}{seps[3]}{compartment}" if code else compartment
     return code
+
+
+def join_parts(parts) -> str:
+    """Código de um trecho do endereço a partir do corredor (estante 'A-01', nível 'A-01-1'), com os separadores da
+    empresa."""
+    p = [str(x or "") for x in parts][:4]
+    return build_address(*(p + [""] * (4 - len(p))))
+
+
+def split_address(text: object) -> list[str]:
+    """Partes de um código de endereço com qualquer separador aceito ('A.01-02' -> ['A', '01', '02'])."""
+    return [p for p in _SPLIT_RE.split(str(text or "")) if p != ""]
+
+
+def rebuild_addresses(db: Session) -> int:
+    """Regrava o código de todos os endereços da empresa com os separadores atuais. Devolve quantos mudaram."""
+    n = 0
+    for loc in db.scalars(select(StorageLocation)):
+        code = build_address(loc.aisle, loc.bay, loc.level, loc.position, loc.compartment)
+        if loc.address != code:
+            loc.address = code
+            n += 1
+    return n
 
 
 def parse_address(text: object) -> AddressParts:
@@ -53,7 +85,7 @@ def parse_address(text: object) -> AddressParts:
     if not pieces:
         raise ValueError(_("Endereço inválido: {text}", text=f"{text!r}"))
     if len(pieces) > 5:
-        pieces = pieces[:4] + [SEPARATOR.join(pieces[4:])]
+        pieces = pieces[:4] + [separators()[3].join(pieces[4:])]
     while len(pieces) < 5:
         pieces.append("")
     aisle, bay, level, position, compartment = pieces

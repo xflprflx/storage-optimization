@@ -11,7 +11,7 @@ from database import get_db
 from models import StandardMeasure
 from routers.common import FormErrors, f_dec, f_str, form_data, redirect, render
 from services.i18n import N_, _
-from services.standard_measures import FIELDS, as_dict, ordered, to_dec, validate
+from services.standard_measures import FIELDS, as_dict, clean_alias, next_alias, ordered, to_dec, validate
 
 router = APIRouter(prefix="/standard-measures", tags=[N_("Medidas padrão")])
 BACK = "/standard-measures"
@@ -29,7 +29,7 @@ def _label(m: StandardMeasure) -> str:
 def _read(form: FormData):
     errors = FormErrors()
     vals = {k: f_dec(form, k, errors, _(label)) for k, label in FIELDS}
-    return errors, vals, f_str(form, "name", 100)
+    return errors, vals, clean_alias(f_str(form, "name", 100))
 
 
 def _back(form: FormData) -> str:
@@ -45,7 +45,7 @@ def list_measures(request: Request, db: Session = Depends(get_db)):
 @router.get("/new")
 def new_measure(request: Request, copy: int = 0, db: Session = Depends(get_db)):
     src = db.get(StandardMeasure, copy) if copy else None  # Duplicar
-    data = {k: getattr(src, k) for k in ("name", "height", "width", "length", "weight")} if src else {}
+    data = {k: getattr(src, k) for k in ("height", "width", "length", "weight")} if src else {}  # o apelido é único
     return render(request, "standard_measures/form.html", item=None, data=data, errors={},
                   copy_of=_label(src) if src else None)
 
@@ -54,7 +54,7 @@ def new_measure(request: Request, copy: int = 0, db: Session = Depends(get_db)):
 def create_measure(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     errors, vals, name = _read(form)
     if not errors:
-        for k, msg in validate(db, vals).items():
+        for k, msg in validate(db, vals, alias=name).items():
             errors.add(k, msg)
     if errors:
         return render(request, "standard_measures/form.html", status_code=422, item=None,
@@ -81,7 +81,7 @@ def update_measure(mid: int, request: Request, form: FormData = Depends(form_dat
         return redirect(BACK, _("Medida padrão não encontrada."), "danger")
     errors, vals, name = _read(form)
     if not errors:
-        for k, msg in validate(db, vals, mid).items():
+        for k, msg in validate(db, vals, mid, alias=name).items():
             errors.add(k, msg)
     if errors:
         return render(request, "standard_measures/form.html", status_code=422, item=m,
@@ -114,10 +114,12 @@ def api_list(db: Session = Depends(get_db)):
 
 @router.post("/api")
 async def api_create(request: Request, db: Session = Depends(get_db)):
-    """Cria (ou devolve a que já existe com a mesma medida, para importar as que estavam só no aparelho)."""
+    """Cria (ou devolve a que já existe com a mesma medida, para importar as que estavam só no aparelho). Sem
+    apelido, ganha um automático (M1, M2…)."""
     try:
         body = await request.json()
         vals = {k: to_dec(body.get(k)) for k, _l in FIELDS}
+        alias = clean_alias(body.get("name"))
     except (ValueError, AttributeError):
         return JSONResponse({"error": _("Medida inválida.")}, status_code=422)
     errors = validate(db, vals)
@@ -125,9 +127,11 @@ async def api_create(request: Request, db: Session = Depends(get_db)):
         stmt = select(StandardMeasure).where(*[getattr(StandardMeasure, k) == vals[k] for k in ("height", "width", "length")])
         stmt = stmt.where(StandardMeasure.weight.is_(None) if vals["weight"] is None else StandardMeasure.weight == vals["weight"])
         return {"item": as_dict(db.scalar(stmt.limit(1))), "existed": True}
+    if not errors and alias:
+        errors = validate(db, vals, alias=alias)
     if errors:
         return JSONResponse({"error": " ".join(errors.values())}, status_code=422)
-    m = StandardMeasure(name=str(body.get("name") or "")[:100], **vals)
+    m = StandardMeasure(name=alias or next_alias(db), **vals)
     db.add(m)
     db.commit()
     return {"item": as_dict(m), "existed": False}

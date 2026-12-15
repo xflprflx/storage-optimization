@@ -12,17 +12,20 @@
   <form method="post" autocomplete="off">
     {% if request.query_params.get('back') %}<input type="hidden" name="back" value="{{ request.query_params.get('back') }}">{% endif %}
     <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <label class="form-label" for="sm_name">{{ _("Apelido *") }}</label>
+        <input class="form-control fw-semibold {{ invalid(errors, 'name') }}" name="name" id="sm_name" maxlength="40" required autofocus value="{{ data.get('name') or '' }}" placeholder="{{ _("Ex.: Caixa P, Fardo 12, Galão 5 L") }}">
+        <div class="form-text">{{ _("Nome curto e único que aparece nos botões da coleta e nos atalhos das medidas em lote.") }}</div>
+        {{ field_error(errors, 'name') }}
+      </div>
+      <div class="w-100 m-0"></div>
       {% for key, label, u in [('height', _('Altura *'), 'cm'), ('width', _('Largura *'), 'cm'), ('length', _('Comprimento *'), 'cm'), ('weight', _('Peso (opcional)'), 'kg')] %}
       <div class="col-6 col-md-3">
         <label class="form-label" for="sm_{{ key }}">{{ label }} <small class="text-muted">({{ u }})</small></label>
-        <input class="form-control text-end {{ invalid(errors, key) }}" name="{{ key }}" id="sm_{{ key }}" data-u="{{ u }}" inputmode="decimal" value="{{ data.get(key)|dec_input }}" {% if key != 'weight' %}required{% endif %}{% if loop.first %} autofocus{% endif %}>
+        <input class="form-control text-end {{ invalid(errors, key) }}" name="{{ key }}" id="sm_{{ key }}" data-u="{{ u }}" inputmode="decimal" value="{{ data.get(key)|dec_input }}" {% if key != 'weight' %}required{% endif %}>
         {{ field_error(errors, key) }}
       </div>
       {% endfor %}
-      <div class="col-12">
-        <label class="form-label" for="sm_name">{{ _("Nome (opcional)") }}</label>
-        <input class="form-control" name="name" id="sm_name" maxlength="100" value="{{ data.get('name') or '' }}" placeholder="{{ _("Ex.: Caixa pequena de parafusos") }}">
-      </div>
     </div>
     <div class="mt-4">
       <button class="btn btn-accent" data-tour="form-save"><i class="bi bi-check-lg"></i> {{ _("Salvar") }}</button>

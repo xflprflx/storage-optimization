@@ -404,7 +404,7 @@
         if (b.lock) {  // posição fixa: cadeado
           const lk = el('text', { x: a.x + a.width / 2, y: a.y + a.height / 2 - fs * 0.25, 'font-size': fs * 0.7, 'text-anchor': 'middle', 'pointer-events': 'none' }, g);
           lk.textContent = '🔒';
-          el('title', {}, g.lastChild.previousSibling).textContent = _t('{bay}: posição fixa', { bay: r.aisle + '-' + b.bay }) + (typeof b.lock === 'string' ? ' — ' + b.lock : '');
+          el('title', {}, g.lastChild.previousSibling).textContent = _t('{bay}: posição fixa', { bay: nkAddrJoin([r.aisle, b.bay]) }) + (typeof b.lock === 'string' ? ' — ' + b.lock : '');
         }
         const big = b.w / vb.w * svg.clientWidth > 16;
         if (big || k === 0 || k === G.bays.length - 1) {
@@ -850,7 +850,7 @@
     const out = [];
     D.rows.forEach(r => rowGeom(r).bays.forEach(b => {
       const [x, y, w, d] = r.orient === 'h' ? [r.x + b.off, r.y, b.w, r.depth] : [r.x, r.y + b.off, r.depth, b.w];
-      out.push({ code: r.aisle + '-' + b.bay, x: x + w / 2, y: y + d / 2 });
+      out.push({ code: nkAddrJoin([r.aisle, b.bay]), x: x + w / 2, y: y + d / 2 });
     }));
     return out;
   }

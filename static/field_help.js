@@ -384,6 +384,12 @@
   };
   // ------------------------------------------------------------------ configurações de endereço
   D.cfg = h => {
+    if (h === 'sep') {
+      let s = '';
+      ['A', '01', '01', '01', 'B'].forEach((v, i) => { s += R(22 + i * 54, 40, 40, 30, i === 0 || i === 4) + T(42 + i * 54, 59, v, true, { 'font-size': 13 }); });
+      ['.', '.', '.', '-'].forEach((c, i) => { s += T(69 + i * 54, 59, c, true, { 'font-size': 18, 'font-weight': 700 }); });
+      return s + T(150, 100, _t('um separador entre cada parte'), true);
+    }
     if (h === 'zero') return R(50, 40, 70, 34, true) + T(85, 62, 'F.07', true, { 'font-size': 14 }) + T(150, 62, '=', true, { 'font-size': 18 }) + R(180, 40, 70, 34, true) + T(215, 62, 'F.7', true, { 'font-size': 14 }) + T(150, 100, _t('o mesmo local'), true);
     let s = T(80, 20, _t('numérica'), h === 'sort') + T(220, 20, _t('alfabética'), h === 'sort');
     ['2', '3', '10'].forEach((v, i) => { s += R(50, 30 + i * 26, 60, 22) + T(80, 45 + i * 26, 'A-' + v); });

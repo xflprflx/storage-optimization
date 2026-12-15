@@ -633,12 +633,13 @@ PPR = r"/products"
 PSTD = r"/standard-measures"
 R(PSTD, "height|width|length", "Medida da unidade (cm)", "Altura, largura e comprimento da unidade do produto. Obrigatórios.", "prod:h")
 R(PSTD, "weight", "Peso da unidade (kg), opcional", "Vazio: ao aplicar esta medida num SKU, o peso dele não muda.", "prod:weight")
-R(PSTD, "name", "Nome (opcional)", "Um apelido para reconhecer a medida (ex.: caixa pequena de parafusos). Aparece junto da medida.", "prod:name")
+R(PSTD, "name", "Apelido", "Nome curto e único da medida (ex.: Caixa P, Fardo 12). É o que aparece nos botões da coleta de medidas e nos atalhos das medidas em lote. Obrigatório.", "prod:name")
 PMW = r"/products/measures/walk"
 R(PMW, "branch_id", "Filial", "A filial onde você vai percorrer os endereços. A lista traz só os SKUs com saldo ou endereço padrão nela, na ordem dos endereços.", "scope:branch")
 R(PMW, "all", "Mostrar também os que já têm medidas", "Desmarcado (padrão): só os SKUs sem altura, largura ou comprimento. Marcado: todos os do filtro, para conferir ou corrigir.", "prod:h")
 R(PMW, r"#wkp_(h|w|l)|#wkn_(h|w|l)", "Medida (cm)", "Altura, largura e comprimento da unidade do produto. Na coleta, cada medida padrão vira um botão.", "prod:h")
 R(PMW, r"#wkp_kg|#wkn_kg", "Peso (kg), opcional", "Peso da unidade. Vazio = o peso atual do SKU não muda.", "prod:weight")
+R(PMW, r"#wkp_name|#wkn_name", "Apelido", "Nome curto da medida padrão (ex.: Caixa P), que aparece no botão da coleta. Vazio = automático (M1, M2…). Não pode repetir o de outra medida.", "prod:name")
 R(PMW, "#wknKeep", "Guardar como medida padrão", "A nova medida também vira uma medida padrão da empresa: um botão para os próximos SKUs, em todos os aparelhos.", "prod:h")
 R(PMW, "#wkAll", "Mostrar também os que já têm medidas", "Inclui na lista os SKUs que já têm medidas.", "prod:h")
 PMS = r"/products/measures"
@@ -708,6 +709,10 @@ R(r"/warehouses", "q", "Busca", "Procura pelo código ou nome do armazém.", "fi
 # =========================================================================== configurações e exclusão em massa
 R(r"/settings", "addr_sort", "Ordenação dos números", "Numérica: 2, 3, 10. Alfabética: 10, 2, 3. A ordem física dos níveis é sempre numérica.", "cfg:sort")
 R(r"/settings", "addr_zero_eq", "Zeros à esquerda não diferenciam", "07 e 7 passam a ser o mesmo local em qualquer parte do endereço. Os códigos gravados não mudam.", "cfg:zero")
+R(r"/settings", "addr_sep1", "Separador corredor → estante", "Caractere entre o corredor e a estante no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.", "cfg:sep")
+R(r"/settings", "addr_sep2", "Separador estante → nível", "Caractere entre a estante e o nível no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.", "cfg:sep")
+R(r"/settings", "addr_sep3", "Separador nível → posição", "Caractere entre o nível e a posição no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.", "cfg:sep")
+R(r"/settings", "addr_sep4", "Separador posição → compartimento", "Caractere entre a posição e o compartimento no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.", "cfg:sep")
 R(r"/bulk-delete", "cascade", "Excluir também os relacionados", "Os registros ligados aos itens (endereços, saldos, níveis…) saem junto. Sem isso, itens com relacionados ficam de fora.", "del:cascade")
 
 # =========================================================================== controles das plantas (criados pelo JavaScript)

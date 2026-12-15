@@ -349,7 +349,7 @@
       if (!rule.values.length) { total++; example = example || path; if (total > MAX) over = true; return; }
       for (const v of rule.values) rec(depth + 1, path.concat([v]));
     })(0, []);
-    const fmt = p => { if (!p) return '—'; const base = p.slice(0, 4), comp = p[4]; return base.join('-') + (comp ? '-' + comp : ''); };
+    const fmt = p => p ? nkAddrJoin(p.slice(0, 4), p[4]) : '—';
     document.getElementById('exampleAddr').textContent = invalid ? '—' : fmt(example);
     document.getElementById('totalCount').textContent = invalid ? _t('regra inválida') : (over ? _t('mais de {MAX}', {MAX: MAX.toLocaleString(NK_I18N.locale)}) : total.toLocaleString(NK_I18N.locale));
   }

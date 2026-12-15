@@ -22,6 +22,20 @@
         <li>{{ _h("os códigos gravados <b>não mudam</b> — só a comparação. As importações já reconhecem <span class=\"mono\">07</span> = <span class=\"mono\">7</span> ao procurar um endereço.") }}</li>
       </ul></div>
   </div>
+  <div class="mb-3" id="addrSeps">
+    <label class="form-label fw-semibold">{{ _("Separadores do endereço") }}</label>
+    {% set seps = (s.addr_seps or '----') ~ '----' %}
+    <div class="d-flex flex-wrap align-items-end gap-2">
+      {% for i, lbl in [(1, _('Corredor → Estante')), (2, _('Estante → Nível')), (3, _('Nível → Posição')), (4, _('Posição → Compartimento'))] %}
+      <div><label class="form-label small mb-1" for="addr_sep{{ i }}">{{ lbl }}</label>
+        <select class="form-select form-select-sm mono" name="addr_sep{{ i }}" id="addr_sep{{ i }}" style="width:9rem">
+          {% for c, name in [('-', _('hífen')), ('.', _('ponto')), ('/', _('barra'))] %}<option value="{{ c }}" {% if seps[i - 1] == c %}selected{% endif %}>{{ c }} ({{ name }})</option>{% endfor %}
+        </select></div>
+      {% endfor %}
+      <div class="pb-1">{{ _("Exemplo:") }} <span class="mono fw-semibold fs-5" id="addrSepEx"></span></div>
+    </div>
+    <div class="form-text">{{ _("O caractere entre cada parte do código do endereço (ex.: A.01.01.01-B). Ao salvar uma troca, o código de todos os endereços da empresa é regravado; as importações e as buscas aceitam o código com qualquer um desses separadores.") }}</div>
+  </div>
   <hr class="my-4">
   <h5 id="simulacao">{{ _("Simulação de separação") }}</h5>
   <div class="form-text mb-2">{{ _("Valores iniciais do tempo de separação no simulador de trajeto, na caminhada em 3D (também a velocidade do vídeo e a câmera), no resultado das otimizações (hoje × proposta e objetivo \"Menor tempo\") e nos projetos novos. Em cada tela dá para mudar na hora, sem alterar o padrão.") }}</div>
@@ -74,4 +88,13 @@
   </div>
   <button class="btn btn-accent"><i class="bi bi-save"></i> {{ _("Salvar") }}</button>
 </div></form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const sel = [1, 2, 3, 4].map(i => document.getElementById('addr_sep' + i)), ex = document.getElementById('addrSepEx');
+  const draw = () => { const s = sel.map(x => x.value); ex.textContent = `A${s[0]}01${s[1]}01${s[2]}01${s[3]}B`; };
+  sel.forEach(x => x.addEventListener('change', draw)); draw();
+})();
+</script>
 {% endblock %}

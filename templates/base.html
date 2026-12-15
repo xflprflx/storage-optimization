@@ -127,6 +127,12 @@
     .nk-onb-step.next { border-left-color: var(--nk-accent); background: #f0f9f8; }
   </style>
   <script>window.NK_I18N = {{ js_i18n()|tojson }};</script>
+  <script>/* separadores do endereço (Configurações): depois do corredor, da estante, do nível e da posição */
+    window.NK_ADDR_SEPS = {{ addr_seps()|tojson }};
+    window.nkAddrSplit = t => String(t ?? '').split(/[-./|\\\s]+/).filter(Boolean);
+    window.nkAddrJoin = (parts, comp) => { const p = parts.map(x => x ?? ''); while (p.length && !p[p.length - 1]) p.pop();
+      let c = p.map((x, i) => x + (i < p.length - 1 ? NK_ADDR_SEPS[Math.min(i, 3)] : '')).join('');
+      return comp ? (c ? c + NK_ADDR_SEPS[3] + comp : comp) : c; };</script>
   {% if current_user() %}<script>window.NK_TOURS_SEEN = {{ tours_seen()|tojson }};</script>{% endif %}
   {% if get_lang() != 'pt-BR' %}<script src="/i18n/{{ get_lang() }}.js?v={{ i18n_version() }}"></script>{% endif %}
   <script src="/static/i18n.js?v={{ static_v() }}{{ i18n_version() }}"></script>

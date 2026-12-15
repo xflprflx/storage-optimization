@@ -28,6 +28,11 @@ def settings_save(form: FormData = Depends(form_data), db: Session = Depends(get
 
     values = {"addr_sort": "alpha" if form.get("addr_sort") == "alpha" else "natural",
               "addr_zero_eq": form.get("addr_zero_eq") == "1"}
+    # separador de cada parte do endereço (corredor, estante, nível, posição)
+    old_seps = "".join(app_settings.addr_seps())
+    seps = "".join(str(form.get(f"addr_sep{i}") or "") for i in range(1, 5))
+    if len(seps) == 4 and all(c in app_settings.ADDR_SEPS for c in seps):
+        values["addr_seps"] = seps
     bad = []
     for k, (lo, hi) in app_settings.SIM_LIMITS.items():  # tempos padrão da simulação
         try:
@@ -56,6 +61,14 @@ def settings_save(form: FormData = Depends(form_data), db: Session = Depends(get
         values[f"aisle_{e}"] = float(v)
     values["aisle_equip"] = form.get("aisle_equip") if form.get("aisle_equip") in app_settings.EQUIPS else "cart"
     app_settings.save(db, values)
+    renamed = 0
+    if values.get("addr_seps", old_seps) != old_seps:  # regrava o código de todos os endereços
+        from services.addressing import rebuild_addresses
+
+        renamed = rebuild_addresses(db)
+        db.commit()
+    if renamed:
+        return redirect("/settings", _("Configurações salvas. O código de {n} endereço(s) foi regravado com os novos separadores.", n=renamed))
     if bad:
         return redirect("/settings", _("Configurações salvas, exceto valores fora dos limites (tempos de simulação ou largura mínima dos corredores)."), "warning")
     return redirect("/settings", _("Configurações salvas."))

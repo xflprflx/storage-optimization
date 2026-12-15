@@ -509,6 +509,8 @@ def init_db() -> None:
         _add_missing_columns(conn)
         _migrate_location_bins(conn)
         _migrate_product_cases(conn)
+        # medida padrão sem apelido (versões anteriores: o apelido era um nome opcional) ganha um: M + id
+        conn.execute(text("UPDATE standard_measures SET name = 'M' || CAST(id AS VARCHAR(20)) WHERE name = '' OR name IS NULL"))
     # O conceito de Vínculo Operacional foi removido: descarta a tabela de versões anteriores.
     with engine.begin() as conn:
         conn.execute(text("DROP TABLE IF EXISTS product_warehouse_locations"))

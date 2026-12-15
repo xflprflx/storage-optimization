@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from models import BinType, LevelCapacity, LocationBin, ShelfLevel, StorageLocation
 from services.addressing import normalize_code
 from services.i18n import N_, _, seps
+from services.addressing import join_parts
 
 EPS = 1e-9
 LevelKey = tuple  # (branch_id, warehouse_id|None, aisle, bay, level)
@@ -361,7 +362,7 @@ def fit_structure(db: Session, keys: Optional[Iterable[LevelKey]] = None) -> lis
         sl = get_level(db, k)
         if sl is None or sl.height_cm is None or float(sl.height_cm) >= h - 1e-9:
             continue  # sem vão cadastrado: o nível já usa a altura das bins
-        changes.append(("-".join(k[2:]), float(sl.height_cm), h))
+        changes.append((join_parts(k[2:]), float(sl.height_cm), h))
         sl.height_cm = Decimal(str(h))
         bays.add(k[:4])
     if changes:
@@ -383,7 +384,7 @@ def structure_message(changes: list[tuple[str, float, float]]) -> str:
 def capacity_warnings(db: Session, keys: Iterable[LevelKey], type_codes: dict[int, str]) -> list[str]:
     msgs = []
     for k, u in sorted(usage_for(db, keys).items()):
-        code = "-".join(k[2:])
+        code = join_parts(k[2:])
         if u.over:
             parts = " + ".join(f"{n}× {type_codes.get(t, t)}" for t, n in u.used.items() if n)
             caps = " ou ".join(f"{m}× {type_codes.get(t, t)}" for t, m in u.capacity.items())
@@ -642,7 +643,7 @@ def spill_overflow(db: Session, bays: Optional[Iterable[tuple]] = None) -> list[
                         db.add(LocationBin(location_id=lid, bin_type_id=t, quantity=m, shelf_level_id=sl.id))
                     else:
                         tgt.quantity += m
-                    moves.append((address, m, t, "-".join(src[2:]), "-".join(dst[2:])))
+                    moves.append((address, m, t, join_parts(src[2:]), join_parts(dst[2:])))
                 placed = dict(chunk)
                 rest = [[t, n - placed.get(t, 0)] for t, n in rest if n - placed.get(t, 0) > 0]
                 last_idx = keys.index(dst)

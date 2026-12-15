@@ -77,3 +77,66 @@ def test_rearrange_counts(client, two):
 def test_rearrange_button_on_list(client, two):
     html = client.get(f"/locations?branch_id={two['b']}").text
     assert 'action="/locations/rearrange"' in html and 'name="scope_rearr"' in html
+
+
+@pytest.fixture()
+def one(client):
+    """Filial RB, 1 endereço com 1 bin 19,5 × 29,5 × 47,5 e 200 peças 5 × 10,3 × 3,2: grade = 108, combinado = 120."""
+    from database import SessionLocal
+    from models import BinType, Branch, LocationBin, Product, StockItem, StorageLocation
+
+    with SessionLocal() as db:
+        br = Branch(code="RB", name="Rearranjo B")
+        bt = BinType(code="RB-B", name="Bin RB", height=Decimal("19.5"), width=Decimal("29.5"), length=Decimal("47.5"))
+        db.add_all([br, bt])
+        db.flush()
+        p = Product(sku="RB-P", name="Peça", height=Decimal(5), width=Decimal("10.3"), length=Decimal("3.2"))
+        db.add(p)
+        db.flush()
+        loc = StorageLocation(branch_id=br.id, aisle="R", bay="02", level="1", position="1", compartment="",
+                              address="R-02-1-1")
+        db.add(loc)
+        db.flush()
+        db.add(LocationBin(location_id=loc.id, bin_type_id=bt.id, quantity=1))
+        db.add(StockItem(location_id=loc.id, product_id=p.id, quantity=Decimal(200)))
+        db.commit()
+        out = {"b": br.id, "bt": bt.id, "p": p.id, "l": loc.id}
+    yield out
+    from models import BinContent
+    from services import app_settings
+
+    with SessionLocal() as db:
+        db.query(BinContent).filter_by(location_id=out["l"]).delete(synchronize_session=False)
+        db.query(LocationBin).filter_by(location_id=out["l"]).delete(synchronize_session=False)
+        db.query(StockItem).filter_by(location_id=out["l"]).delete(synchronize_session=False)
+        db.query(StorageLocation).filter_by(id=out["l"]).delete()
+        db.query(Product).filter_by(id=out["p"]).delete()
+        db.query(BinType).filter_by(id=out["bt"]).delete()
+        db.query(Branch).filter_by(id=out["b"]).delete()
+        db.commit()
+        app_settings.save(db, {"arr_rotation": "upright", "arr_combine": True, "arr_overflow": "in"})
+
+
+def _run(client, one, **opts):
+    data = {"scope_rearr": "filtered", "f_branch_id": str(one["b"])}
+    data.update(opts)
+    client.post("/locations/rearrange", data=data)
+    return _contents(one["l"])
+
+
+def test_rearrange_overflow_and_fit_options(client, one):
+    assert _run(client, one, arr_overflow="in") == [(1, 200.0, True)]  # tudo na bin (acima de 100%)
+    assert _run(client, one, arr_overflow="out") == [(1, 120.0, True)]  # até o topo, combinado
+    assert _run(client, one, arr_overflow="out", arr_combine="0") == [(1, 108.0, True)]  # grade 9 × 4 × 3
+    from services import app_settings
+
+    assert app_settings.arr_options() == ("upright", False, "out")  # as escolhas ficam salvas
+    html = client.get(f"/locations/{one['l']}/edit").text
+    assert "mix=0" in html  # o arranjo das unidades do endereço usa o mesmo encaixe
+
+
+def test_open_top_bin_follows_the_options(client):
+    from services.packing import arrange
+
+    a = arrange("G", (19.5, 29.5, 47.5), [("P", 200, (5, 10.3, 3.2))], "upright", combine=False)
+    assert a.items[0].per_bin == 108 and not a.items[0].mixed

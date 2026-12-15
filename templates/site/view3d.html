@@ -432,16 +432,25 @@ scene.add(posts, plates, bins, gold);
 const LOADS = data.loads || [];
 const loads = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, LOADS.length));
 scene.add(loads);
-// saldos nas bins: em cada bin do endereço, um bloco por SKU empilhado do fundo, altura = volume ÷ capacidade das bins
-// do endereço (o saldo espalhado igual pelas bins); a soma passa de 100% = bloco no topo, avisado no painel
-const STOCK = data.stock || {}, SEG = [];
+// saldos nas bins: em cada bin, um bloco por SKU empilhado do fundo, altura = volume ÷ capacidade. Com o conteúdo
+// das bins (e.per), cada bin desenha o que guarda; sem ele, o saldo do endereço é espalhado igual pelas bins.
+// A soma passa de 100% = bloco no topo; o que ficou fora das bins (e.out) não é desenhado, só avisado.
+const STOCK = data.stock || {}, SEG = [], BSEQ = data.bin_seq || [];
+const ARR = data.arr || ['upright', true];  // rotação e encaixe do conteúdo das bins (arranjo das unidades)
+const binContent = i => {  // {v: litros, items} da bin i, ou null (sem conteúdo por bin: espalha igual)
+  const e = STOCK[data.bins[i][9]];
+  if (!e || !e.per) return null;
+  return e.per[data.bins[i][6] + ':' + BSEQ[i]] || { v: null, items: [] };
+};
 data.bins.forEach((b, i) => {
   const e = STOCK[b[9]];
-  if (!e || !e.cap || data.types[b[6]]?.direct) return;
+  if (!e || data.types[b[6]]?.direct) return;
+  const c = binContent(i), cap = c ? c.v : e.cap, its = c ? c.items : e.items;
+  if (!cap) return;
   let f = 0;
-  e.items.forEach(([sku, _q, v]) => {
+  its.forEach(([sku, _q, v]) => {
     if (!v || f >= 1) return;
-    const f1 = Math.min(1, f + v / e.cap);
+    const f1 = Math.min(1, f + v / cap);
     SEG.push([i, f, f1, sku]); f = f1;
   });
 });
@@ -449,11 +458,21 @@ const stockMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), 
 scene.add(stockMesh);
 if (!SEG.length) document.getElementById('nkStockWrap').style.display = 'none';
 // saldo acima da capacidade: a bin em vermelho e, se ligado, o excesso num bloco vermelho acima dela
-const OVR = data.bins.map(b => {
+// excedente fora das bins: a bin que guarda o SKU (ou todas do endereço, se ele não está em nenhuma) fica em
+// vermelho, sem bloco no topo
+const outSkus = (e, i) => {
+  if (!e || !e.out || !e.out.length) return [];
+  const c = binContent(i), here = new Set((c?.items || []).map(it => it[0]));
+  const inAny = new Set(Object.values(e.per || {}).flatMap(x => x.items.map(it => it[0])));
+  return e.out.filter(([sku]) => here.has(sku) || !inAny.has(sku));
+};
+const OUTX = data.bins.map((b, i) => !data.types[b[6]]?.direct && outSkus(STOCK[b[9]], i).length > 0);
+const OVR = data.bins.map((b, i) => {
   const e = STOCK[b[9]];
-  if (!e || !e.cap || data.types[b[6]]?.direct) return 0;
-  const r = e.items.reduce((a, it) => a + (it[2] || 0), 0) / e.cap;
-  return r > 1.001 ? r : 0;
+  if (!e || data.types[b[6]]?.direct) return 0;
+  const c = binContent(i), cap = c ? c.v : e.cap, its = c ? c.items : e.items;
+  const r = cap ? its.reduce((a, it) => a + (it[2] || 0), 0) / cap : 0;
+  return r > 1.001 ? r : OUTX[i] ? 1 : 0;
 });
 const OVI = OVR.map((r, i) => r ? i : -1).filter(i => i >= 0);
 const overBins = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#e03131', transparent: true, opacity: 0.3, depthWrite: false }), Math.max(1, OVI.length));
@@ -729,7 +748,7 @@ function rebuild() {
     setBox(overBins, k, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis);
     if (vis) edgesOf(ev, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5]);  // contorno vermelho da bin estourada
     const h = Math.max(Math.min(Math.max(b[5] - 2, 0.5) * (OVR[bi] - 1), roomAbove(b)), 4);  // mínimo visível: 4 cm
-    setBox(overTop, k, b[0] + 2, b[1] + 2, b[2] + b[5], b[3] - 4, b[4] - 4, h, vis && overOn);
+    setBox(overTop, k, b[0] + 2, b[1] + 2, b[2] + b[5], b[3] - 4, b[4] - 4, h, vis && overOn && OVR[bi] > 1.001);
   });
   if (OVI.length) [overBins, overTop].forEach(x => { x.instanceMatrix.needsUpdate = true; x.computeBoundingSphere(); });
   overEdges.geometry.setAttribute('position', new THREE.Float32BufferAttribute(ev, 3)); overEdges.geometry.computeBoundingSphere();
@@ -831,19 +850,33 @@ function select(i) {
 function stockHtml(b, t, same) {
   const e = STOCK[b[9]];
   if (!e || !e.items.length) return '';
+  const bi = data.bins.indexOf(b), c = binContent(bi);
+  let inBin = '';
+  if (c) {
+    const ctot = c.items.reduce((a, it) => a + (it[2] || 0), 0);
+    inBin = '<hr class="my-1"><div class="fw-semibold">' + _t('Nesta bin') + '<\/div>' + (c.items.length ? c.items.slice(0, 12).map(([sku, q, v]) => '<div class="d-flex gap-2"><span class="nk3d-sw" style="background:#' + stockColor(sku).getHexString() + '"><\/span>'
+      + '<span class="mono">' + esc(sku) + '<\/span><span class="ms-auto text-nowrap">' + fmt(q) + (v != null && c.v ? ' · ' + fmt(v / c.v * 100) + '%' : '') + '<\/span><\/div>').join('') : '<div class="text-muted">' + _t('Vazia.') + '<\/div>')
+      + (c.v && ctot > c.v * 1.001 ? '<div class="text-danger">' + _t('O volume do conteúdo passa da capacidade da bin ({fmt}%).', { fmt: fmt(ctot / c.v * 100) }) + '<\/div>' : '');
+    const ox = outSkus(e, bi);
+    if (ox.length) inBin += '<div class="alert alert-danger py-1 px-2 my-1"><i class="bi bi-exclamation-triangle"><\/i> ' + _t('Excedente fora das bins (não desenhado):') + ' '
+      + ox.map(([sku, q]) => '<span class="mono">' + esc(sku) + '<\/span> ' + fmt(q)).join(', ') + '<\/div>';
+  }
   const tot = e.items.reduce((a, it) => a + (it[2] || 0), 0);
   const rows = e.items.slice(0, 12).map(([sku, q, v]) => '<div class="d-flex gap-2"><span class="nk3d-sw" style="background:#' + stockColor(sku).getHexString() + '"><\/span>'
     + '<span class="mono">' + esc(sku) + '<\/span><span class="ms-auto text-nowrap">' + fmt(q) + (v == null ? ' · <span class="text-warning-emphasis">' + _t('sem medidas') + '<\/span>' : e.cap ? ' · ' + fmt(v / e.cap * 100) + '%' : '') + '<\/span><\/div>').join('');
   const more = e.items.length > 12 ? '<div class="text-muted">' + _t('+{n} SKU(s)', { n: e.items.length - 12 }) + '<\/div>' : '';
-  const over = e.cap && tot > e.cap * 1.001 ? '<div class="text-danger">' + _t('O volume do saldo passa da capacidade das bins ({fmt}%).', { fmt: fmt(tot / e.cap * 100) }) + '<\/div>' : '';
+  const over = !c && e.cap && tot > e.cap * 1.001 ? '<div class="text-danger">' + _t('O volume do saldo passa da capacidade das bins ({fmt}%).', { fmt: fmt(tot / e.cap * 100) }) + '<\/div>' : '';
   const noCap = !e.cap && !t?.direct ? '<div class="text-muted">' + _t('As bins do endereço não têm volume cadastrado: os saldos não são desenhados.') + '<\/div>' : '';
   let link = '';
   if (t && !t.direct && t.id != null && t.id >= 0) {
-    const n = Math.max(1, same), qs = new URLSearchParams({ bt: t.id, title: b[9] });
-    e.items.forEach(([sku, q]) => qs.append('i', `${sku}:${Math.ceil(q / n)}`));
-    link = '<a class="btn btn-sm btn-outline-primary mt-1" target="_blank" href="/packing/3d?' + qs + '" title="' + esc(_t('O saldo do endereço dividido igualmente entre as {n} bin(s); abre em outra aba.', { n })) + '"><i class="bi bi-box-seam"><\/i> ' + _t('Arranjo das unidades') + '<\/a>';
+    const n = Math.max(1, same), qs = new URLSearchParams({ bt: t.id, title: b[9] + (c && BSEQ[bi] ? ' #' + BSEQ[bi] : ''), rot: ARR[0] });
+    if (!ARR[1]) qs.append('mix', '0');
+    if (c) c.items.forEach(([sku, q]) => qs.append('i', `${sku}:${q}`));
+    else e.items.forEach(([sku, q]) => qs.append('i', `${sku}:${Math.ceil(q / n)}`));
+    const tip = c ? _t('O conteúdo desta bin; abre em outra aba.') : _t('O saldo do endereço dividido igualmente entre as {n} bin(s); abre em outra aba.', { n });
+    link = c && !c.items.length ? '' : '<a class="btn btn-sm btn-outline-primary mt-1" target="_blank" href="/packing/3d?' + qs + '" title="' + esc(tip) + '"><i class="bi bi-box-seam"><\/i> ' + _t('Arranjo das unidades') + '<\/a>';
   }
-  return '<hr class="my-1"><div class="fw-semibold">' + _t('Saldos no endereço') + '<\/div>' + rows + more + over + noCap + link;
+  return inBin + '<hr class="my-1"><div class="fw-semibold">' + _t('Saldos no endereço') + '<\/div>' + rows + more + over + noCap + link;
 }
 
 // medidas do tipo de bin no painel: externa (a bin por fora) e interna (o espaço do conteúdo), L × C × A

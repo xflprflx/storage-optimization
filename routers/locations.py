@@ -602,6 +602,7 @@ def recalc_occupancy(db: Session = Depends(get_db)):
 def rearrange_bins(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     """Refaz em lote o conteúdo das bins (distribuição dos saldos) com a capacidade atual: nos endereços do filtro
     ou em todos. O conteúdo informado (manual ou de plano aplicado) só é refeito com `informed`."""
+    from services import app_settings
     from services.bin_content_service import rearrange_contents
 
     back = f_str(form, "back") or "/locations"
@@ -612,6 +613,10 @@ def rearrange_bins(form: FormData = Depends(form_data), db: Session = Depends(ge
         ids = list(db.scalars(_apply_filters(select(StorageLocation.id), filters)))
     else:
         ids = list(db.scalars(select(StorageLocation.id)))
+    # rotação, encaixe e excedente: ficam salvos e valem também para os próximos cálculos automáticos do conteúdo
+    app_settings.save(db, {"arr_rotation": "any" if f_str(form, "arr_rotation") == "any" else "upright",
+                           "arr_combine": f_str(form, "arr_combine") != "0",
+                           "arr_overflow": "out" if f_str(form, "arr_overflow") == "out" else "in"})
     res = rearrange_contents(db, ids, include_informed=bool(f_str(form, "informed")))
     db.commit()
     msg = _("Arranjo refeito: {changed} de {total} endereço(s) com bins mudaram.", changed=res["changed"], total=res["total"])
@@ -697,11 +702,14 @@ def _bin_context(db: Session, loc, error: str | None = None) -> dict:
     from routers.packing import case_url
 
     view = contents_view(db, loc.id)
-    arranger = Arranger(db)
+    from services.app_settings import arr_options
+
+    rot, comb, _o = arr_options()
+    arranger = Arranger(db, rot, comb)
     tags = [f"{v['type'].code if v['type'] else '?'} #{v['bin'].seq}" + (f" ↳{v['bin'].level}" if v['bin'].level else "") for v in view]
-    case = case_url(_("endereço {address}", address=loc.address), "upright",
+    case = case_url(_("endereço {address}", address=loc.address), rot,
                     [("before", v["bin"].type_id, tags[i], [(c.product.sku, c.quantity) for c in v["contents"]])
-                     for i, v in enumerate(view)])
+                     for i, v in enumerate(view)], comb)
     for i, v in enumerate(view):
         items = [(c.product.sku, c.quantity) for c in v["contents"]]
         v["pack"] = arranger.view(v["bin"].type_id, items, f"{loc.address} · {tags[i]}", 60, seq=v["bin"].seq) if items else None

@@ -494,6 +494,8 @@ R(PLOC, "ids|#row-check", "Selecionar endereço", "Marque os endereços para atr
 R(PLOC, "#check-all", "Marcar todos", "Marca todos os endereços da página.", "find:all")
 R(PLOC, "#delLevels", "Excluir também a posição física", "O nível da estante que ficar sem nenhum endereço também é excluído.", "del:levels")
 R(PLOC, "#delCascade", "Excluir também os ocupados", "Os endereços com saldo saem junto, e os saldos deles também.", "del:cascade")
+R(PLOC, "scope_rearr", "Endereços do arranjo", "Os endereços do filtro atual ou todos os endereços da empresa.", "find:check")
+R(PLOC, "informed", "Refazer também o informado", "Marcado: o conteúdo digitado no endereço ou gravado por um plano aplicado também é refeito. Desmarcado: esses endereços ficam como estão.", "find:check")
 R(PLOC, r"bin_content.*|content_.*|c_.*", "Conteúdo da bin", "Qual produto e quanto fica em cada bin do endereço.", "fit:mix")
 
 # =========================================================================== capacidade dos níveis

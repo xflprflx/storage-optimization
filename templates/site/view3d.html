@@ -84,6 +84,7 @@
   <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkStructs" checked><label class="form-check-label" for="nkStructs">{{ _("Estruturas") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkGoldWrap"><input class="form-check-input" type="checkbox" id="nkGold" checked><label class="form-check-label" for="nkGold" title="{{ _("Faixa de altura da zona de ouro de cada estrutura") }}">{{ _("Zona de ouro") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkStockWrap" title="{{ _("Desenha os saldos dentro das bins: um bloco por SKU, com a altura proporcional ao volume do saldo ÷ a capacidade das bins do endereço. As bins ficam transparentes.") }}"><input class="form-check-input" type="checkbox" id="nkStock" checked><label class="form-check-label" for="nkStock">{{ _("Saldos nas bins") }}</label></div>
+  <div class="form-check form-switch mb-0" id="nkOverWrap" title="{{ _("Com os saldos ligados: o volume que passa da capacidade das bins vira um bloco vermelho acima da bin, com a altura proporcional ao excesso (limitada ao espaço livre até o nível de cima).") }}"><input class="form-check-input" type="checkbox" id="nkOver" checked><label class="form-check-label" for="nkOver">{{ _("Excesso acima da bin") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkLoadsWrap" title="{{ _("Desenha as caixas empilhadas nos paletes fechados (lastro × camadas).") }}"><input class="form-check-input" type="checkbox" id="nkLoads" checked><label class="form-check-label" for="nkLoads">{{ _("Caixas nos paletes") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkLookWrap" title="{{ _("Desenha bins e estruturas com a aparência do cadastro (modelo da biblioteca ou código gerado por IA). Desligado: caixas e montantes simples, mais leve em plantas muito grandes.") }}"><input class="form-check-input" type="checkbox" id="nkLook" checked><label class="form-check-label" for="nkLook">{{ _("Aparência detalhada") }}</label></div>
   <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkWalls"><label class="form-check-label" for="nkWalls">{{ _("Paredes") }}</label></div>
@@ -447,6 +448,30 @@ data.bins.forEach((b, i) => {
 const stockMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, SEG.length));
 scene.add(stockMesh);
 if (!SEG.length) document.getElementById('nkStockWrap').style.display = 'none';
+// saldo acima da capacidade: a bin em vermelho e, se ligado, o excesso num bloco vermelho acima dela
+const OVR = data.bins.map(b => {
+  const e = STOCK[b[9]];
+  if (!e || !e.cap || data.types[b[6]]?.direct) return 0;
+  const r = e.items.reduce((a, it) => a + (it[2] || 0), 0) / e.cap;
+  return r > 1.001 ? r : 0;
+});
+const OVI = OVR.map((r, i) => r ? i : -1).filter(i => i >= 0);
+const overBins = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#e03131', transparent: true, opacity: 0.3, depthWrite: false }), Math.max(1, OVI.length));
+const overTop = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#e03131' }), Math.max(1, OVI.length));
+const overEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#c92a2a' }));
+scene.add(overBins, overTop, overEdges);
+function edgesOf(out, x, y, z, w, d, h) {  // as 12 arestas da caixa (planta x,y; altura z), na escala da cena
+  const X = [M(x), M(x + w)], Y = [M(z), M(z + h)], Z = [M(y), M(y + d)];
+  const P = (i, j, k) => [X[i], Y[j], Z[k]];
+  for (const [a, b] of [[[0,0,0],[1,0,0]],[[0,0,1],[1,0,1]],[[0,1,0],[1,1,0]],[[0,1,1],[1,1,1]],[[0,0,0],[0,1,0]],[[1,0,0],[1,1,0]],
+    [[0,0,1],[0,1,1]],[[1,0,1],[1,1,1]],[[0,0,0],[0,0,1]],[[1,0,0],[1,0,1]],[[0,1,0],[0,1,1]],[[1,1,0],[1,1,1]]]) out.push(...P(...a), ...P(...b));
+}
+if (!OVI.length) document.getElementById('nkOverWrap').style.display = 'none';
+try { const v = localStorage.getItem('nk-3d-over'); if (v != null) $('nkOver').checked = v === '1'; } catch (e) { /* sem armazenamento */ }
+const roomAbove = b => {  // espaço livre acima da bin até a bandeja do nível de cima (ou o alto da estante)
+  const m = mods[b[8]], top = b[2] + b[5], up = m.levels.map(l => l.z).filter(z => z > top - 0.1).sort((x, y) => x - y)[0];
+  return Math.max((up != null ? up - PLATE : m.h) - top, 0);
+};
 try { const v = localStorage.getItem('nk-3d-stock'); if (v != null) $('nkStock').checked = v === '1'; } catch (e) { /* sem armazenamento */ }
 // compartimentos (services/site_3d.pbin_entry): a bin pai desenhada uma vez, com a aparência do tipo pai e as
 // divisórias do cadastro; os compartimentos (data.bins) ficam nas células
@@ -611,13 +636,17 @@ let selected = null, findSet = null, findQ = '';
 const selBox = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: '#e11d48', depthTest: false }));
 selBox.visible = false; selBox.renderOrder = 20; scene.add(selBox);
 
+const OVER_FILL = '#862e9c';  // ocupação acima de 100%: fora da escala
 const fillColor = f => {
   if (f == null) return col.set('#b8c0c6');
+  if (f > 100.05) return col.set(OVER_FILL);
   const t = Math.max(0, Math.min(1, f / 100));
   const a = new THREE.Color('#d73027'), b = new THREE.Color('#fee08b'), c = new THREE.Color('#1a9850');
   return t < 0.5 ? col.copy(a).lerp(b, t / 0.5) : col.copy(b).lerp(c, (t - 0.5) / 0.5);
 };
 const skuColor = sku => { let h = 0; for (const ch of sku) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return col.setHSL((h % 360) / 360, 0.55, 0.55); };
+// blocos dos saldos: a mesma ideia, sem os tons de vermelho (reservados ao saldo acima da capacidade)
+const stockColor = sku => { let h = 0; for (const ch of sku) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return col.setHSL((40 + h % 280) / 360, 0.55, 0.55); };
 function binColor(b, mode) {
   if (findSet) return findSet.has(b) ? col.set('#e11d48') : col.set('#d5dade');
   if (mode === 'fill') return fillColor(b[7]);
@@ -682,7 +711,7 @@ function rebuild() {
     const pb = PB[CELL[i]];
     if (pb && shellLook(pb, lookB)) {  // compartimento dentro da bin pai desenhada: o fundo da célula, na cor
       setBox(bins, i, b[0] + 1, b[1] + 1, b[2] + 0.5, b[3] - 2, b[4] - 2, Math.min(b[5], 1.2), vis);
-    } else setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && (pb || !(lookB && data.types[b[6]]?.look)));
+    } else setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && !(stockOn && OVR[i]) && (pb || !(lookB && data.types[b[6]]?.look)));
     setBox(binsPick, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis);  // clique: vale também com a aparência
     bins.setColorAt(i, binColor(b, mode));
   });
@@ -690,8 +719,20 @@ function rebuild() {
     const b = data.bins[bi], m = mods[b[8]], H = Math.max(b[5] - 2, 0.5);
     const vis = stockOn && showMod(m) && b[2] + b[5] <= cut + 0.1;
     setBox(stockMesh, k, b[0] + 2, b[1] + 2, b[2] + 1 + H * f0, b[3] - 4, b[4] - 4, Math.max(H * (f1 - f0), 0.3), vis);
-    stockMesh.setColorAt(k, findSet ? (findSet.has(b) && (b[9].toUpperCase().includes(findQ) || sku.toUpperCase().includes(findQ)) ? col.set('#e11d48') : col.set('#d5dade')) : skuColor(sku));
+    stockMesh.setColorAt(k, findSet ? (findSet.has(b) && (b[9].toUpperCase().includes(findQ) || sku.toUpperCase().includes(findQ)) ? col.set('#e11d48') : col.set('#d5dade')) : stockColor(sku));
   });
+  const overOn = stockOn && $('nkOver').checked;
+  $('nkOver').disabled = !stockOn;
+  const ev = [];
+  OVI.forEach((bi, k) => {
+    const b = data.bins[bi], vis = stockOn && showMod(mods[b[8]]) && b[2] + b[5] <= cut + 0.1;
+    setBox(overBins, k, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis);
+    if (vis) edgesOf(ev, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5]);  // contorno vermelho da bin estourada
+    const h = Math.max(Math.min(Math.max(b[5] - 2, 0.5) * (OVR[bi] - 1), roomAbove(b)), 4);  // mínimo visível: 4 cm
+    setBox(overTop, k, b[0] + 2, b[1] + 2, b[2] + b[5], b[3] - 4, b[4] - 4, h, vis && overOn);
+  });
+  if (OVI.length) [overBins, overTop].forEach(x => { x.instanceMatrix.needsUpdate = true; x.computeBoundingSphere(); });
+  overEdges.geometry.setAttribute('position', new THREE.Float32BufferAttribute(ev, 3)); overEdges.geometry.computeBoundingSphere();
   if (SEG.length) { stockMesh.instanceMatrix.needsUpdate = true; if (stockMesh.instanceColor) stockMesh.instanceColor.needsUpdate = true; stockMesh.computeBoundingSphere(); }
   const showLoads = $('nkLoads').checked;
   LOADS.forEach((c, i) => {
@@ -714,7 +755,8 @@ function legend(mode) {
   const el = $('nkLegend');
   if (findSet) { el.innerHTML = _t('<b>Busca:<\/b> {findSet} bin(s) encontradas <span class="nk3d-sw" style="background:#e11d48"><\/span>', {findSet: findSet.size}); return; }
   if (mode === 'fill') {
-    el.innerHTML = '<b>' + _t('Ocupação das bins') + '<\/b> <span class="text-muted">' + _t('(volume dos produtos ÷ volume da bin)') + '<\/span>\n      <div class="nk3d-grad my-1"><\/div><div class="d-flex justify-content-between"><span>0%<\/span><span>50%<\/span><span>100%<\/span><\/div>\n      <div class="mt-1">' + _t('<span class="nk3d-sw" style="background:#b8c0c6"><\/span>sem dimensões · média {fmt}%', {fmt: fmt(data.kpis.bin_fill)}) + '<\/div>';
+    el.innerHTML = '<b>' + _t('Ocupação das bins') + '<\/b> <span class="text-muted">' + _t('(volume dos produtos ÷ volume da bin)') + '<\/span>\n      <div class="nk3d-grad my-1"><\/div><div class="d-flex justify-content-between"><span>0%<\/span><span>50%<\/span><span>100%<\/span><\/div>\n      <div class="mt-1">' + _t('<span class="nk3d-sw" style="background:#b8c0c6"><\/span>sem dimensões · média {fmt}%', {fmt: fmt(data.kpis.bin_fill)}) + '<\/div>'
+      + '<div><span class="nk3d-sw" style="background:' + OVER_FILL + '"><\/span>' + _t('acima de 100% · {n} bin(s)', {n: data.bins.filter(b => b[7] > 100.05).length}) + '<\/div>';
   } else if (mode === 'struct') {
     el.innerHTML = _t('<b>Estruturas<\/b>{structs}', {structs: data.structs.map(s => `<div><span class="nk3d-sw" style="background:${s.color}"></span>${esc(s.code)} (${s.qty})</div>`).join('')});
   } else if (mode === 'abc') {
@@ -790,7 +832,7 @@ function stockHtml(b, t, same) {
   const e = STOCK[b[9]];
   if (!e || !e.items.length) return '';
   const tot = e.items.reduce((a, it) => a + (it[2] || 0), 0);
-  const rows = e.items.slice(0, 12).map(([sku, q, v]) => '<div class="d-flex gap-2"><span class="nk3d-sw" style="background:#' + skuColor(sku).getHexString() + '"><\/span>'
+  const rows = e.items.slice(0, 12).map(([sku, q, v]) => '<div class="d-flex gap-2"><span class="nk3d-sw" style="background:#' + stockColor(sku).getHexString() + '"><\/span>'
     + '<span class="mono">' + esc(sku) + '<\/span><span class="ms-auto text-nowrap">' + fmt(q) + (v == null ? ' · <span class="text-warning-emphasis">' + _t('sem medidas') + '<\/span>' : e.cap ? ' · ' + fmt(v / e.cap * 100) + '%' : '') + '<\/span><\/div>').join('');
   const more = e.items.length > 12 ? '<div class="text-muted">' + _t('+{n} SKU(s)', { n: e.items.length - 12 }) + '<\/div>' : '';
   const over = e.cap && tot > e.cap * 1.001 ? '<div class="text-danger">' + _t('O volume do saldo passa da capacidade das bins ({fmt}%).', { fmt: fmt(tot / e.cap * 100) }) + '<\/div>' : '';
@@ -955,6 +997,7 @@ $('nkBins').addEventListener('change', e => { bins.visible = lookBins.visible = 
 $('nkStructs').addEventListener('change', e => { posts.visible = plates.visible = lookStructs.visible = e.target.checked; applyLayers3(); });
 $('nkLook').addEventListener('change', rebuild);
 $('nkLoads').addEventListener('change', rebuild);
+$('nkOver').addEventListener('change', () => { try { localStorage.setItem('nk-3d-over', $('nkOver').checked ? '1' : '0'); } catch (e) { /* idem */ } rebuild(); });
 $('nkStock').addEventListener('change', () => { try { localStorage.setItem('nk-3d-stock', $('nkStock').checked ? '1' : '0'); } catch (e) { /* idem */ } rebuild(); });
 $('nkWalls').addEventListener('change', e => { walls.visible = e.target.checked; });
 $('nkGold').addEventListener('change', e => { gold.visible = e.target.checked; });

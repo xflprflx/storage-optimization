@@ -90,7 +90,12 @@ def _caps(product: Product, bt: BinType, prm=None, mode=("off", None)) -> Option
     from services.bin_optimizer import at_vao
 
     b = at_vao({b.id: b}, None)[b.id]  # aberta em cima: a carga sobe até o máximo do tipo (o nível não é conhecido aqui)
-    return capacity(p, b, prm if prm is not None else Params(fill_limit=1.0))
+    if prm is None:  # conteúdo de hoje: rotação e encaixe escolhidos em "Refazer arranjo das bins"
+        from services.app_settings import arr_options
+
+        rot, comb, _o = arr_options()
+        prm = Params(fill_limit=1.0, rotation=rot, combine=comb)
+    return capacity(p, b, prm)
 
 
 def split_units(total: Decimal, weights: list[float]) -> list[Decimal]:
@@ -122,10 +127,13 @@ def split_units(total: Decimal, weights: list[float]) -> list[Decimal]:
 
 
 def presume_distribution(bins: list[PhysBin], stock: dict[int, Decimal], products: dict[int, Product],
-                         types: dict[int, BinType], prm=None, mode=("off", None)) -> list[tuple[PhysBin, int, Decimal]]:
+                         types: dict[int, BinType], prm=None, mode=("off", None),
+                         overflow: str = "in") -> list[tuple[PhysBin, int, Decimal]]:
     """Distribuição automática do saldo pelas bins: um SKU por bin, maior volume primeiro. Bins que sobrariam vazias
     vão para os SKUs mais apertados, e cada SKU é dividido entre as suas bins na proporção da capacidade —
-    assim nenhuma bin do endereço fica vazia enquanto houver unidades para dividir."""
+    assim nenhuma bin do endereço fica vazia enquanto houver unidades para dividir.
+    `overflow`: "in" = o que não cabe fica na última bin do SKU (acima de 100%); "out" = cada bin só até a
+    capacidade, e o resto fica fora das bins (excedente do endereço)."""
     if not bins:
         return []
     vol = lambda pid: float(products[pid].height or 0) * float(products[pid].width or 0) * float(products[pid].length or 0)  # noqa: E731
@@ -167,10 +175,15 @@ def presume_distribution(bins: list[PhysBin], stock: dict[int, Decimal], product
     for pid in order:
         got = mine.get(pid, [])
         if not got:
+            if overflow == "out":
+                continue  # nenhuma bin comporta: todo o saldo fica fora das bins
             got = [bins[-1]]  # nenhuma bin comporta: fica na última (aparece como excedente)
         caps_ = [cap(pid, b) for b in got]
         weights = [float(c) if c else 1.0 for c in caps_]
-        for b, q in zip(got, split_units(stock[pid], weights)):
+        total = stock[pid]
+        if overflow == "out" and all(c is not None for c in caps_):
+            total = min(total, Decimal(sum(max(c, 0) for c in caps_)))  # até o topo; o resto fica fora
+        for b, q in zip(got, split_units(total, weights)):
             if q > 0:
                 out.append((b, pid, q))
     return out
@@ -198,6 +211,9 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
     for ch in _chunks(pids):
         products.update({p.id: p for p in db.scalars(select(Product).where(Product.id.in_(ch)))})
     types = {t.id: t for t in db.scalars(select(BinType))}
+    from services.app_settings import arr_options
+
+    over = arr_options()[2] if prm is None else "in"
     dropped: list[int] = []
     to_insert = []
     to_delete = []
@@ -208,7 +224,7 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
         manual = [c for c in cur if not c.presumed]
         if cur and not manual and not force:
             # presumido igual à distribuição presumida atual: mantém (sem regravar)
-            fresh = sorted((b.type_id, b.seq, pid, round(float(q), 4)) for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm)))
+            fresh = sorted((b.type_id, b.seq, pid, round(float(q), 4)) for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm), over))
             if fresh == sorted((c.bin_type_id, c.seq, c.product_id, round(float(c.quantity), 4)) for c in cur):
                 continue
         if manual and not force:
@@ -225,7 +241,7 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
             dropped.append(lid)
         # recalcula a distribuição presumida
         to_delete.append(lid)
-        for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm)):
+        for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm), over):
             to_insert.append({"location_id": lid, "bin_type_id": b.type_id, "seq": b.seq, "product_id": pid,
                               "quantity": q, "presumed": prm is None})  # com prm: distribuição do plano aplicado (fica)
     for ch in _chunks(to_delete):

@@ -965,17 +965,34 @@ def _f3(v) -> Optional[float]:
     return round(float(v), 1) if v is not None else None
 
 
-def _stock_3d(locs, stock_of: dict, bins_of: dict, types: dict) -> dict:
+def _stock_3d(locs, stock_of: dict, bins_of: dict, types: dict, per_of: Optional[dict] = None,
+              tidx: Optional[dict] = None, all_out: bool = False) -> dict:
     """Saldos por endereço para o 3D: {endereço: {"cap": litros das bins do endereço (None = sem bin com volume),
-    "items": [[SKU, quantidade, litros (None = SKU sem medidas)], ...]}}. O visualizador empilha, em cada bin do
-    endereço, um bloco por SKU com a altura proporcional ao volume ÷ capacidade (o saldo espalhado igual pelas bins)."""
+    "items": [[SKU, quantidade, litros (None = SKU sem medidas)], ...]}}.
+    Com o conteúdo das bins (`per_of` = {endereço id: {(tipo, nº): [[SKU, qtd, litros]]}}), cada bin desenha o que
+    guarda: "per" = {"índice do tipo:nº": {"v": litros da bin, "items": [...]}} e "out" = [[SKU, qtd, litros]] o que
+    ficou fora das bins (excedente: não é desenhado, só avisado). Sem conteúdo, o saldo é espalhado igual pelas bins."""
     out = {}
+    per_of = per_of or {}
     for r in locs:
         its = stock_of.get(r.id)
         if not its:
             continue
         cap = sum(float(types[t].volume or 0) * q for t, q, _s in bins_of.get(r.id, []) if t in types)
-        out[r.address] = {"cap": round(cap, 3) if cap > 0 else None, "items": its}
+        e = {"cap": round(cap, 3) if cap > 0 else None, "items": its}
+        per = per_of.get(r.id)
+        if (per or all_out) and bins_of.get(r.id) and tidx is not None:
+            per = per or {}
+            e["per"] = {f"{tidx[t]}:{seq}": {"v": float(types[t].volume or 0) or None, "items": rows}
+                        for (t, seq), rows in per.items() if t in tidx}
+            inside: dict[str, float] = {}
+            for rows in per.values():
+                for sku, q, _l in rows:
+                    inside[sku] = inside.get(sku, 0.0) + q
+            e["out"] = [[sku, round(q - inside.get(sku, 0.0), 4),
+                         round(lt * (q - inside.get(sku, 0.0)) / q, 3) if lt is not None and q else None]
+                        for sku, q, lt in its if q - inside.get(sku, 0.0) > 1e-6]
+        out[r.address] = e
     return out
 
 
@@ -1014,6 +1031,33 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 vol_of[lid] = vol_of.get(lid, 0.0) + uv * float(q)
             if q and float(q) > 0:  # saldos do endereço (blocos de volume dentro das bins no 3D)
                 stock_of.setdefault(lid, []).append([sku, float(q), round(uv * float(q), 3) if uv is not None else None])
+    # conteúdo de cada bin física (endereço, tipo, nº) e os nºs de cada linha de bins (mesma ordem de physical_bins)
+    from models import BinContent, ShelfLevel
+    from services.bin_content_service import physical_bins
+
+    per_of: dict[int, dict] = {}
+    for i in range(0, len(ids), 900):
+        chunk = ids[i:i + 900]
+        for lid, tid, seq, sku, q, h, w, ln in db.execute(
+                select(BinContent.location_id, BinContent.bin_type_id, BinContent.seq, Product.sku, BinContent.quantity,
+                       Product.height, Product.width, Product.length).join(Product, Product.id == BinContent.product_id)
+                .where(BinContent.location_id.in_(chunk), BinContent.quantity > 0).order_by(Product.sku)):
+            uv = unit_volume_l(h, w, ln)
+            per_of.setdefault(lid, {}).setdefault((tid, seq), []).append(
+                [sku, float(q), round(uv * float(q), 3) if uv is not None else None])
+    seqs_of: dict[tuple, list] = {}
+    for lid, pbs in physical_bins(db, [i for i in ids if i in bins_of]).items():
+        for pb in pbs:
+            seqs_of.setdefault((lid, pb.type_id, pb.level), []).append(pb.seq)
+    sl_ids = {sl for bs in bins_of.values() for _t, _q, sl in bs if sl}
+    sl_code: dict = {}
+    for i in range(0, len(sl_ids), 900):
+        sl_code.update(dict(db.execute(select(ShelfLevel.id, ShelfLevel.level)
+                                       .where(ShelfLevel.id.in_(list(sl_ids)[i:i + 900]))).all()))
+    from services.app_settings import arr_options
+
+    all_out = arr_options()[2] == "out"
+    bin_seq: list = []  # nº da bin física de cada bin desenhada (None = bloco direto na estrutura)
     types = {t.id: t for t in db.scalars(select(BinType))}
     used_types = sorted({tid for bs in bins_of.values() for tid, _q, _s in bs if tid in types}, key=lambda t: types[t].code)
     # compartimentos: a bin pai é desenhada (com a aparência dela e as divisórias); o tipo dela entra na lista
@@ -1087,7 +1131,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 # endereço genérico: não usa o próprio nível (sem nível escolhido, preenche a estante)
                 n = lv["index"].get(level_id(tgt)) if tgt is not None else (lv["index"].get(level_id(r.level))
                                                                              if r.level and not r.is_generic else None)
-                (per_level[n] if n in per_level else loose).append((r, tid, q))
+                (per_level[n] if n in per_level else loose).append((r, tid, q, sl_id))
         front = p.w if front_x else p.d
         depth = p.d if front_x else p.w
         state = {x["n"]: [0.0, 0.0] for x in lv["levels"]}  # (ao longo da frente, profundidade) ocupados
@@ -1118,7 +1162,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             acr = (depth - across - bd) if row["face"] == "+" else across  # frente da bin no lado do corredor
             return (p.x + cur, p.y + acr, bw, bd) if front_x else (p.x + acr, p.y + cur, bd, bw)
 
-        def put(n, r, tid, q, spill):
+        def put(n, r, tid, q, spill, sl_id=None):
             t = types.get(tid)
             if t is None or t.width is None or t.height is None or t.length is None:
                 return
@@ -1136,6 +1180,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             cap = sum((float(types[tt].volume or 0) * qq) for tt, qq, _s in bl_ if tt in types)
             fill = round(vol_of[r.id] / cap * 100, 1) if r.id in vol_of and cap else None
             sku = sku_of.get(r.id, ("", ""))[0]
+            seqs = seqs_of.get((r.id, tid, sl_code.get(sl_id, "") if sl_id else ""), [])
             for _x in range(q):
                 o = None
                 if pt is not None:
@@ -1161,6 +1206,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                                  round(bwx, 1), round(bdy, 1),
                                  round(min(bh, x_["h"]), 1), tidx[tid], fill, mi, r.address, sku, x_["gold"],
                                  abc.get(sku, ""), wgold])
+                bin_seq.append(seqs[_x] if _x < len(seqs) else None)
                 if o is not None:
                     if o["pb"] is None:
                         o["pb"] = len(out_pbins)
@@ -1171,12 +1217,12 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 fills_by_type.setdefault(tid, []).append(fill)
 
         for n, items in per_level.items():
-            for r, tid, q in items:
-                put(n, r, tid, q, False)
+            for r, tid, q, sl in items:
+                put(n, r, tid, q, False, sl)
         first = min(state) if state else None
-        for r, tid, q in loose:
+        for r, tid, q, sl in loose:
             if first is not None:
-                put(first, r, tid, q, True)
+                put(first, r, tid, q, True, sl)
         # níveis direto na estrutura: o produto solto, um bloco por endereço na faixa da frente que ocupa
         # (volume ÷ profundidade × vão), lado a lado depois das bins do nível
         for r in sorted(rows_here, key=lambda r: (natural_key(r.level or ""), natural_key(r.position or ""))):
@@ -1194,6 +1240,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             sku = sku_of.get(r.id, ("", ""))[0]
             out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + 2.0, 1), round(bwx, 1), round(bdy, 1),
                              round(lh, 1), tidx[DIRECT], None, mi, r.address, sku, x_["gold"], abc.get(sku, ""), wgold])
+            bin_seq.append(None)
             n_direct += 1
     g.back_addrs = back
     out_types = []
@@ -1231,7 +1278,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             "obstacles": [{**o, "h": min(300.0, hmax)} for o in d["obstacles"]], "sectors": [], "zones": [],
             "structs": list(structs.values()), "types": out_types, "modules": out_mods, "bins": out_bins,
             "pbins": out_pbins,
-            "aisles": aisles, "skus": names, "ref": d["ref"], "stock": _stock_3d(locs, stock_of, bins_of, types),
+            "aisles": aisles, "skus": names, "ref": d["ref"], "stock": _stock_3d(locs, stock_of, bins_of, types, per_of, tidx, all_out), "bin_seq": bin_seq, "arr": list(arr_options()[:2]),
             "kpis": {"modules": len(out_mods), "bins": len(out_bins) - n_direct, "bin_fill": sum(allf) / len(allf) if allf else None,
                      "level_fill": None}}
 

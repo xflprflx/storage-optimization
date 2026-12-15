@@ -59,6 +59,13 @@ def _addr_seps():
     return list(addr_seps())
 
 
+def _arr_options():
+    from services.app_settings import arr_options
+
+    return arr_options()
+
+
+templates.env.globals["arr_options"] = _arr_options  # rotação, encaixe e excedente do conteúdo das bins
 templates.env.globals["addr_seps"] = _addr_seps  # separadores do endereço (Configurações)
 
 

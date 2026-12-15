@@ -293,6 +293,7 @@ class Params:
     growth: float = 0.0  # margem sobre o saldo (0.2 = +20%)
     use_geometry: bool = True
     rotation: str = "upright"  # "upright" (altura fixa) | "any" (6 orientações)
+    combine: bool = True  # orientações combinadas no encaixe; False = padrão (grade simples, uma orientação)
     enforce_weight: bool = True
     mix_skus: bool = False  # vários SKUs na mesma bin
     single_type: bool = False  # um único tipo de bin por endereço
@@ -457,13 +458,13 @@ def at_vao(types: dict[int, BinSpec], vao: Optional[float]) -> dict[int, BinSpec
     return out
 
 
-def _grid(p: ProductUnit, b: BinSpec, rotation: str) -> int:
+def _grid(p: ProductUnit, b: BinSpec, rotation: str, combine: bool = True) -> int:
     """Unidades que cabem pela geometria, com orientações combinadas (sobras preenchidas com peças giradas, catavento
     na base e, com rotação "qualquer", camadas deitadas onde a altura sobra) — o mesmo cálculo do arranjo das
     unidades (services/unit_layout.py)."""
     from services.unit_layout import capacity as fit
 
-    return fit(b.uh, b.w, b.l, (p.h, p.w, p.l), rotation)
+    return fit(b.uh, b.w, b.l, (p.h, p.w, p.l), rotation, combine)
 
 
 def unit_fits(p: ProductUnit, b: BinSpec, prm: Params) -> bool:
@@ -576,7 +577,7 @@ def _cap_units(p: ProductUnit, b: BinSpec, prm: Params) -> int:
         return 0
     limits = []
     if prm.use_geometry and b.has_dims:
-        limits.append(_grid(p, b, prm.rotation))
+        limits.append(_grid(p, b, prm.rotation, getattr(prm, "combine", True)))
     bv = b.unit_volume_cm3
     if bv is not None:
         limits.append(math.floor(bv * prm.fill_limit / uv + EPS))

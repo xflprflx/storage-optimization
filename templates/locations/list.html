@@ -152,6 +152,33 @@
           <option value="filtered">{{ _h("os {total_filtered} endereço(s) filtrados", total_filtered=(total_filtered)) }}</option>
           <option value="all">{{ _("todos os endereços") }}</option>
         </select>
+        {% set ao = arr_options() %}
+        <div class="row g-2 mb-2">
+          <div class="col-sm-6">
+            <label class="form-label mb-1" for="arr_rotation">{{ _("Rotação das unidades") }}</label>
+            <select class="form-select form-select-sm" name="arr_rotation" id="arr_rotation">
+              <option value="upright" {% if ao[0] == 'upright' %}selected{% endif %}>{{ _("Só no plano (altura para cima)") }}</option>
+              <option value="any" {% if ao[0] == 'any' %}selected{% endif %}>{{ _("Qualquer orientação (pode deitar)") }}</option>
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label mb-1" for="arr_combine">{{ _("Encaixe") }}</label>
+            <select class="form-select form-select-sm" name="arr_combine" id="arr_combine">
+              <option value="1" {% if ao[1] %}selected{% endif %}>{{ _("Combinado (peças giradas nas sobras)") }}</option>
+              <option value="0" {% if not ao[1] %}selected{% endif %}>{{ _("Padrão (grade, uma orientação)") }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-1">{{ _("O que passa da capacidade") }}</div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="arr_overflow" value="in" id="arrOverIn" {% if ao[2] != 'out' %}checked{% endif %}>
+          <label class="form-check-label" for="arrOverIn">{{ _h("<b>Tudo nas bins</b>: o que não cabe fica na última bin do SKU (acima de 100%)") }}</label>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input" type="radio" name="arr_overflow" value="out" id="arrOverOut" {% if ao[2] == 'out' %}checked{% endif %}>
+          <label class="form-check-label" for="arrOverOut">{{ _h("<b>Até o topo</b>: cada bin até a capacidade e o resto fica fora, como excedente (no 3D aparece só o aviso nas bins)") }}</label>
+        </div>
+        <div class="form-text mb-2">{{ _("Essas escolhas ficam salvas e valem também quando o sistema recalcula o conteúdo sozinho (novo saldo, bins alteradas).") }}</div>
         <div class="form-check">
           <input class="form-check-input" type="checkbox" name="informed" value="1" id="rearrInformed">
           <label class="form-check-label" for="rearrInformed">{{ _h("<b>Refazer também o conteúdo informado</b> (digitado no endereço ou gravado por um plano aplicado)") }}</label>

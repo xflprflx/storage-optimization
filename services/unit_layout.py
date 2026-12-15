@@ -121,6 +121,17 @@ def base_layout(W: float, L: float, a: float, b: float) -> tuple:
     return best
 
 
+def _base(W: float, L: float, a: float, b: float, combine: bool = True) -> tuple:
+    """Base da camada: a combinada (base_layout) ou, no modo padrão, a grade simples na melhor das duas orientações."""
+    if combine:
+        return base_layout(W, L, a, b)
+    W, L, a, b = _k(W), _k(L), _k(a), _k(b)
+    if a <= 0 or b <= 0:
+        return (0, ("g", a, b))
+    g1, g2 = _grid(W, L, a, b), _grid(W, L, b, a)
+    return (g1, ("g", a, b)) if g1 >= g2 else (g2, ("g", b, a))
+
+
 def base_rects(plan: tuple, x0: float = 0.0, y0: float = 0.0, W: float = 0.0, L: float = 0.0):
     """Retângulos (x, y, largura, comprimento) do plano, a partir de (x0, y0); W × L = a área do plano. Gerador: quem
     precisa de só uma parte (peças miúdas, milhares por camada) para de ler antes."""
@@ -165,15 +176,20 @@ def _verticals(dims: tuple, rotation: str) -> list[tuple[float, float, float, in
 
 
 @lru_cache(maxsize=100_000)
-def _stack(H: float, W: float, L: float, dims: tuple, rotation: str) -> tuple:
-    """(quantidade, [(vertical, índice, quantas camadas)]) — a combinação de camadas que mais guarda na altura H."""
+def _stack(H: float, W: float, L: float, dims: tuple, rotation: str, combine: bool = True) -> tuple:
+    """(quantidade, [(vertical, índice, quantas camadas)]) — a combinação de camadas que mais guarda na altura H.
+    Modo padrão (`combine` falso): uma orientação só, em grade, na bin inteira."""
     opts = []
     for v, a, b, i in _verticals(dims, rotation):
-        n = base_layout(W, L, a, b)[0]
+        n = _base(W, L, a, b, combine)[0]
         if n and v <= H + EPS:
             opts.append((v, i, n))
     if not opts:
         return (0, ())
+    if not combine:
+        v, i, n = max(opts, key=lambda o: (_f(H / o[0]) * o[2], -o[1]))
+        m = _f(H / v)
+        return (m * n, ((v, i, m),))
     opts.sort(key=lambda o: (-o[2] / o[0], -o[2]))  # mais peças por cm de altura primeiro
     best = (0, ())
 
@@ -205,12 +221,12 @@ def _orients(plan: tuple, v: float) -> set:
     return {(v, blk[2]) for blk in plan[1] if blk[4] and blk[5]}
 
 
-def height_for(want: int, W: float, L: float, dims: tuple, rotation: str = "upright") -> float | None:
+def height_for(want: int, W: float, L: float, dims: tuple, rotation: str = "upright", combine: bool = True) -> float | None:
     """Bin aberta em cima, sem limite: a menor altura de carga que guarda `want` peças (camadas da melhor base,
     com as orientações combinadas). None quando a peça não cabe na base em nenhuma orientação."""
     best = None
     for v, a, b, _i in _verticals(tuple(_k(x) for x in dims), rotation):
-        n = base_layout(W, L, a, b)[0]
+        n = _base(W, L, a, b, combine)[0]
         if n:
             h = math.ceil(max(want, 1) / n) * v
             if best is None or h < best - EPS:
@@ -218,14 +234,16 @@ def height_for(want: int, W: float, L: float, dims: tuple, rotation: str = "upri
     return best
 
 
-def capacity(H: float, W: float, L: float, dims: tuple, rotation: str = "upright") -> int:
-    """Unidades iguais (altura, largura, comprimento) que cabem num espaço H × W × L (cm)."""
+def capacity(H: float, W: float, L: float, dims: tuple, rotation: str = "upright", combine: bool = True) -> int:
+    """Unidades iguais (altura, largura, comprimento) que cabem num espaço H × W × L (cm). `combine` falso = modo
+    padrão (grade simples, uma orientação)."""
     if not all(dims) or not (H and W and L):
         return 0
-    return _stack(_k(H), _k(W), _k(L), tuple(_k(v) for v in dims), rotation)[0]
+    return _stack(_k(H), _k(W), _k(L), tuple(_k(v) for v in dims), rotation, bool(combine))[0]
 
 
-def layout(H: float, W: float, L: float, dims: tuple, rotation: str = "upright", limit: int | None = None) -> dict:
+def layout(H: float, W: float, L: float, dims: tuple, rotation: str = "upright", limit: int | None = None,
+           combine: bool = True) -> dict:
     """Arranjo completo: {"total", "boxes": [(x, y, z, dx, dy, dz)] de baixo para cima (só as `limit` primeiras, se
     informado), "layers": [(vertical, índice, camadas, por camada)], "mixed": orientações diferentes?}. As camadas que
     mais guardam por cm ficam embaixo."""
@@ -233,13 +251,13 @@ def layout(H: float, W: float, L: float, dims: tuple, rotation: str = "upright",
         return {"total": 0, "boxes": [], "layers": [], "mixed": False}
     H, W, L = _k(H), _k(W), _k(L)
     dims = tuple(_k(v) for v in dims)
-    total, used = _stack(H, W, L, dims, rotation)
+    total, used = _stack(H, W, L, dims, rotation, bool(combine))
     cap = total if limit is None else max(0, min(total, int(limit)))
     boxes, layers, kinds = [], [], set()
     y = 0.0
     for v, i, m in used:
         a, b = next((a, b) for vv, a, b, ii in _verticals(dims, rotation) if ii == i)
-        n, plan = base_layout(W, L, a, b)
+        n, plan = _base(W, L, a, b, combine)
         kinds |= _orients(plan, v)
         layers.append((v, i, m, n))
         for _m in range(m):

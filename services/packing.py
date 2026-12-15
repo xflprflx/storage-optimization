@@ -141,7 +141,7 @@ def best_orientation(dims: tuple, box: tuple, rotation: str = "upright"):
 
 
 def arrange(bin_code: str, bin_dims: Optional[tuple], items: list[tuple], rotation: str = "upright",
-            open_top: bool = False, top: Optional[float] = None) -> BinArrangement:
+            open_top: bool = False, top: Optional[float] = None, combine: bool = True) -> BinArrangement:
     """items = [(sku, qty, (altura, largura, comprimento) | None[, reserva])]. Calcula orientação e posições.
     `reserva` = posições planejadas além das unidades físicas (desenhadas vazias).
     Bin aberta em cima (`open_top`): a carga pode passar da borda — até `top` (altura útil, cm) ou, sem ela, com as
@@ -164,9 +164,9 @@ def arrange(bin_code: str, bin_dims: Optional[tuple], items: list[tuple], rotati
         if free_top:  # sobe só o necessário para as unidades, com a melhor base (orientações combinadas)
             from services.unit_layout import height_for
 
-            need = height_for(out[0].qty + out[0].reserved, W, L, out[0].dims, rotation)
+            need = height_for(out[0].qty + out[0].reserved, W, L, out[0].dims, rotation, combine)
             HU = max(H, need or 0.0)
-        _single(out[0], HU, W, L, rotation)  # o mesmo arranjo da capacidade (orientações combinadas)
+        _single(out[0], HU, W, L, rotation, combine)  # o mesmo arranjo da capacidade (orientações combinadas)
         if open_top:
             tops = [y + dy for (_x, y, _z, _dx, dy, _dz) in out[0].boxes]
             if tops and max(tops) > H + EPS:
@@ -217,12 +217,12 @@ def _fl(v: float) -> int:
     return int(math.floor(v + 1e-6))
 
 
-def _single(it: ItemArrangement, H: float, W: float, L: float, rotation: str) -> None:
+def _single(it: ItemArrangement, H: float, W: float, L: float, rotation: str, combine: bool = True) -> None:
     """Um SKU sozinho na bin: o arranjo com orientações combinadas de services/unit_layout.py."""
     from services.unit_layout import layout
 
     want = it.qty + it.reserved
-    lay = layout(H, W, L, it.dims, rotation, limit=want)  # só as peças a desenhar (peças miúdas: milhares)
+    lay = layout(H, W, L, it.dims, rotation, limit=want, combine=combine)  # só as peças a desenhar (peças miúdas: milhares)
     if not lay["total"]:  # não cabe: a orientação "em pé" só para o texto
         it.oriented, it.vertical = tuple(it.dims), DIM_NAMES[0]
         it.overflow = want

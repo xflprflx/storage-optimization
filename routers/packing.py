@@ -69,11 +69,12 @@ def _unit_mode(db: Session) -> str:
     return scope_mode(db, None)
 
 
-def _arrange_bt(bt, data, rotation, seq=None):
+def _arrange_bt(bt, data, rotation, seq=None, combine: bool = True):
     bdims = (_f(bt.height), _f(bt.width), _f(bt.length)) if bt and None not in (bt.height, bt.width, bt.length) else None
     # bin aberta em cima: a carga pode passar da borda (até o máximo do tipo; sem ele, o quanto precisar)
     top = (_f(bt.height) + _f(bt.over_cm)) if bt is not None and bt.open_top and bt.over_cm and bdims else None
-    arr = arrange(bt.code if bt else "?", bdims, data, rotation, open_top=bool(bt is not None and bt.open_top), top=top)
+    arr = arrange(bt.code if bt else "?", bdims, data, rotation, open_top=bool(bt is not None and bt.open_top), top=top,
+                  combine=combine)
     arr.parent = parent_info(bt, seq)
     return arr
 
@@ -97,7 +98,7 @@ def _parse_tok(tok: str):
 
 
 def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]], rotation: str = "upright",
-                    seq: Optional[int] = None):
+                    seq: Optional[int] = None, combine: bool = True):
     """items = [(SKU, qtd)] -> BinArrangement (dimensões vindas do cadastro)."""
     bt = db.get(BinType, bin_type_id)
     if bt is None:
@@ -108,33 +109,36 @@ def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]
     mode = _unit_mode(db)
     for sku, q, *res in items:
         data.append(_item(bt, prods.get(sku), sku, q, res[0] if res else 0, mode))
-    return _arrange_bt(bt, data, rotation, seq)
+    return _arrange_bt(bt, data, rotation, seq, combine)
 
 
 @router.get("/3d")
-def view_3d(request: Request, bt: int = 0, rot: str = "upright", title: str = "", db: Session = Depends(get_db)):
+def view_3d(request: Request, bt: int = 0, rot: str = "upright", title: str = "", mix: str = "1",
+            db: Session = Depends(get_db)):
     items = []
     for raw in request.query_params.getlist("i"):
         t = _parse_tok(raw)
         if t:
             items.append(t)
     m = re.search(r"#(\d+)", title or "")
-    arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None)
+    arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None,
+                          mix != "0")
     if arr is None:
         return render(request, "packing/view3d.html", status_code=404, arr=None, data="null", title=title, svg="")
     return render(request, "packing/view3d.html", arr=arr, data=json.dumps(arr.as_json()).replace("<", "\\u003c"), title=title,
-                  svg=svg_mini(arr, 160), rot=rot)
+                  svg=svg_mini(arr, 160), rot=rot, mix=mix)
 
 
 class Arranger:
     """Calcula arranjos em lote para uma tela (carrega tipos e produtos uma vez)."""
 
-    def __init__(self, db: Session, rotation: str = "upright"):
+    def __init__(self, db: Session, rotation: str = "upright", combine: bool = True):
         from urllib.parse import urlencode
 
         self._urlencode = urlencode
         self.db = db
         self.rotation = "any" if rotation == "any" else "upright"
+        self.combine = bool(combine)  # orientações combinadas; False = padrão (grade simples)
         self.types = {t.id: t for t in db.scalars(select(BinType))}
         self.products: dict[str, Product] = {}
         self.unit_mode = _unit_mode(db)  # quem souber a filial do escopo pode trocar (restringir)
@@ -153,17 +157,18 @@ class Arranger:
         data = []
         for sku, q, *res in items:
             data.append(_item(bt, self.products.get(sku), sku, q, res[0] if res else 0, self.unit_mode))
-        arr = _arrange_bt(bt, data, self.rotation, seq)
-        q = [("bt", type_id), ("rot", self.rotation), ("title", title)] + [("i", _tok(i)) for i in items]
+        arr = _arrange_bt(bt, data, self.rotation, seq, self.combine)
+        q = [("bt", type_id), ("rot", self.rotation), ("title", title)] + ([] if self.combine else [("mix", "0")]) \
+            + [("i", _tok(i)) for i in items]
         return {"svg": svg_mini(arr, size) if arr.ok else "", "url": "/packing/3d?" + self._urlencode(q),
                 "texts": {i.sku: i.text for i in arr.items}, "overflow": any(i.overflow for i in arr.items), "ok": arr.ok}
 
 
-def case_url(title: str, rotation: str, bins: list[tuple]) -> str:
+def case_url(title: str, rotation: str, bins: list[tuple], combine: bool = True) -> str:
     """bins = [(lado 'before'|'after', tipo, rótulo, [(SKU, qtd)])] -> URL da tela de detalhe do caso."""
     from urllib.parse import urlencode
 
-    q = [("title", title), ("rot", "any" if rotation == "any" else "upright")]
+    q = [("title", title), ("rot", "any" if rotation == "any" else "upright")] + ([] if combine else [("mix", "0")])
     for side, t, label, items in bins:
         q.append(("b", f"{side}|{t}|{label}|" + ";".join(_tok(i) for i in items)))
     return "/packing/case?" + urlencode(q)
@@ -177,7 +182,7 @@ def bin_card(arranger: "Arranger", type_id: int, label: str, items: list, seq: O
     data = []
     for sku, q, *res in items:
         data.append(_item(bt, arranger.products.get(sku), sku, q, res[0] if res else 0, arranger.unit_mode))
-    arr = _arrange_bt(bt, data, arranger.rotation, seq)
+    arr = _arrange_bt(bt, data, arranger.rotation, seq, arranger.combine)
     return {"label": label, "arr": arr, "svg": svg_mini(arr, 150) if arr.ok and (items or arr.parent) else "",
             "json": json.dumps(arr.as_json()) if arr.dims else "null", "empty": not items}
 
@@ -189,9 +194,9 @@ def section(sid: str, label: str, icon: str, bins: Optional[list], note: str = "
 
 
 @router.get("/case")
-def view_case(request: Request, title: str = "", rot: str = "upright", db: Session = Depends(get_db)):
+def view_case(request: Request, title: str = "", rot: str = "upright", mix: str = "1", db: Session = Depends(get_db)):
     """Detalhe de um caso a partir das bins na URL (antes e depois), cada uma em 2D e 3D."""
-    arranger = Arranger(db, rot)
+    arranger = Arranger(db, rot, mix != "0")
     sides = {"before": [], "after": []}
     for raw in request.query_params.getlist("b"):
         parts = raw.split("|", 3)

@@ -205,6 +205,19 @@ def _orients(plan: tuple, v: float) -> set:
     return {(v, blk[2]) for blk in plan[1] if blk[4] and blk[5]}
 
 
+def height_for(want: int, W: float, L: float, dims: tuple, rotation: str = "upright") -> float | None:
+    """Bin aberta em cima, sem limite: a menor altura de carga que guarda `want` peças (camadas da melhor base,
+    com as orientações combinadas). None quando a peça não cabe na base em nenhuma orientação."""
+    best = None
+    for v, a, b, _i in _verticals(tuple(_k(x) for x in dims), rotation):
+        n = base_layout(W, L, a, b)[0]
+        if n:
+            h = math.ceil(max(want, 1) / n) * v
+            if best is None or h < best - EPS:
+                best = h
+    return best
+
+
 def capacity(H: float, W: float, L: float, dims: tuple, rotation: str = "upright") -> int:
     """Unidades iguais (altura, largura, comprimento) que cabem num espaço H × W × L (cm)."""
     if not all(dims) or not (H and W and L):

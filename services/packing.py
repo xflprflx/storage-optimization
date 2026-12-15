@@ -160,7 +160,12 @@ def arrange(bin_code: str, bin_dims: Optional[tuple], items: list[tuple], rotati
     HU = max(H, top) if (open_top and top) else H  # altura útil para as unidades
     free_top = open_top and not top  # aberta sem limite conhecido: sobe o quanto precisar
     # Um SKU após o outro ao longo do comprimento: cada um ocupa só as fileiras de que precisa
-    if len(out) == 1 and not free_top and out[0].dims and all(out[0].dims):
+    if len(out) == 1 and out[0].dims and all(out[0].dims):
+        if free_top:  # sobe só o necessário para as unidades, com a melhor base (orientações combinadas)
+            from services.unit_layout import height_for
+
+            need = height_for(out[0].qty + out[0].reserved, W, L, out[0].dims, rotation)
+            HU = max(H, need or 0.0)
         _single(out[0], HU, W, L, rotation)  # o mesmo arranjo da capacidade (orientações combinadas)
         if open_top:
             tops = [y + dy for (_x, y, _z, _dx, dy, _dz) in out[0].boxes]

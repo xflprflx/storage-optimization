@@ -69,3 +69,15 @@ def test_tiny_pieces_stay_fast_and_draw_only_what_is_asked():
     it = arrange("B", (25, 30, 40), [("S", 40, (0.05, 0.06, 0.07))], rotation="any").items[0]
     assert it.per_bin > 1_000_000 and it.placed == len(it.boxes) == 40
     assert time.time() - t < 5
+
+
+def test_open_top_overflow_uses_combined_layout():
+    """Bin aberta em cima com mais unidades do que cabem na borda: a carga sobe usando a mesma base combinada
+    (40 por camada em vez da grade 9 × 4 = 36), então precisa de menos camadas."""
+    from services.packing import arrange
+
+    a = arrange("G", (19.5, 29.5, 47.5), [("P", 303, (5, 10.3, 3.2))], "upright", open_top=True)
+    it = a.items[0]
+    assert it.mixed and it.overflow == 0 and len(it.boxes) == 303
+    assert it.ny == 8 and a.load_h == 40.0
+    _valid(it.boxes, 40.0, 29.5, 47.5)

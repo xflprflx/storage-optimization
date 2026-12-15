@@ -598,6 +598,43 @@ def recalc_occupancy(db: Session = Depends(get_db)):
     return redirect("/locations", _("Ocupação de todos os endereços recalculada a partir dos saldos."))
 
 
+@router.get("/arrange-walk")
+def arrange_walk(request: Request, branch_id: str = "", warehouse_id: str = "", q: str = "", sku: str = "",
+                 status: str = "pending", db: Session = Depends(get_db)):
+    """Ajuste do arranjo nas bins: percorrer os endereços e arrumar as bins como o sistema definiu."""
+    from services.arrange_walk import STATUSES, WALK_LIMIT, walk_items
+
+    status = status if status in STATUSES else "pending"
+    filters = {"branch_id": branch_id, "warehouse_id": warehouse_id, "q": q, "sku": sku}
+    ids = list(db.scalars(_apply_filters(select(StorageLocation.id), filters)))
+    items, total = walk_items(db, ids, status)
+    return render(request, "locations/arrange_walk.html", items=items, total=total, limit=WALK_LIMIT, status=status,
+                  branch_id=to_int(branch_id), warehouse_id=warehouse_id, q=q, sku=sku, **_lookups(db))
+
+
+@router.post("/arrange-walk/set")
+async def arrange_walk_set(request: Request, db: Session = Depends(get_db)):
+    """{location_id, sig} marca o endereço como arranjado (conteúdo conferido); {location_id, restore: [...]} desfaz."""
+    from fastapi.responses import JSONResponse
+
+    from services.arrange_walk import confirm, restore
+
+    try:
+        body = await request.json()
+        loc = db.get(StorageLocation, int(body.get("location_id")))
+    except (ValueError, TypeError):
+        loc = None
+    if loc is None:
+        return JSONResponse({"error": _("Endereço não encontrado.")}, status_code=404)
+    if "restore" in body:
+        restore(db, loc.id, body.get("restore") or [])
+        return {"ok": True}
+    prev, err = confirm(db, loc.id, str(body.get("sig") or ""))
+    if err:
+        return JSONResponse({"error": err}, status_code=409)
+    return {"ok": True, "prev": prev}
+
+
 @router.post("/rearrange")
 def rearrange_bins(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     """Refaz em lote o conteúdo das bins (distribuição dos saldos) com a capacidade atual: nos endereços do filtro

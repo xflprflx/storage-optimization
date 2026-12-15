@@ -1,0 +1,144 @@
+"""
+Ajuste do arranjo nas bins (como a coleta de medidas): a pessoa percorre os endereços na ordem, vê o que o sistema
+definiu para cada bin (SKUs, quantidades e o desenho do arranjo das unidades) e arruma fisicamente. Ao marcar
+"arranjado", o conteúdo do endereço passa a ser informado (conferido): fica como está quando o sistema recalcular
+sozinho, enquanto continuar coerente com o saldo.
+"""
+from __future__ import annotations
+
+import hashlib
+from decimal import Decimal
+from typing import Optional
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from models import BinContent, BinType, Branch, LocationBin, Product, StockItem, StorageLocation
+from services.i18n import _
+
+WALK_LIMIT = 300  # endereços por lista (cada um calcula o arranjo das bins)
+STATUSES = ("pending", "issues", "all")
+
+
+def signature(rows) -> str:
+    """Assinatura do conteúdo de um endereço: (tipo, nº, produto, quantidade) de cada linha."""
+    key = ";".join(f"{t}:{s}:{p}:{float(q):g}" for t, s, p, q in sorted(rows))
+    return hashlib.sha1(key.encode()).hexdigest()[:16]
+
+
+def _chunks(ids, n=900):
+    ids = list(ids)
+    for i in range(0, len(ids), n):
+        yield ids[i:i + n]
+
+
+def walk_items(db: Session, location_ids: list[int], status: str = "pending") -> tuple[list[dict], int]:
+    """Endereços com bins e conteúdo (ou saldo fora das bins), na ordem de visita, com o arranjo de cada bin.
+    status: "pending" = ainda não conferidos (conteúdo calculado pelo sistema); "issues" = com bin acima de 100% ou
+    saldo fora das bins; "all" = todos."""
+    from routers.packing import Arranger
+    from services.app_settings import arr_options
+    from services.bin_content_service import _caps, _loc_mode, physical_bins
+    from services.layout_service import natural_key
+
+    status = status if status in STATUSES else "pending"
+    ids = set(location_ids)
+    with_bins: set[int] = set()
+    for ch in _chunks(ids):
+        with_bins |= set(db.scalars(select(LocationBin.location_id).where(LocationBin.location_id.in_(ch)).distinct()))
+    contents: dict[int, list[BinContent]] = {}
+    stock: dict[int, dict[int, Decimal]] = {}
+    for ch in _chunks(with_bins):
+        for c in db.scalars(select(BinContent).where(BinContent.location_id.in_(ch), BinContent.quantity > 0)):
+            contents.setdefault(c.location_id, []).append(c)
+        for lid, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
+                                      .where(StockItem.location_id.in_(ch), StockItem.quantity > 0)):
+            stock.setdefault(lid, {})[pid] = q
+    cand = [lid for lid in with_bins if lid in contents or lid in stock]
+    if status == "pending":
+        cand = [lid for lid in cand if any(c.presumed for c in contents.get(lid, []))
+                or (lid not in contents and lid in stock)]
+    locs = {l.id: l for ch in _chunks(cand) for l in db.scalars(select(StorageLocation).where(StorageLocation.id.in_(ch)))}
+    branches = dict(db.execute(select(Branch.id, Branch.code)).all())
+    order = sorted(locs.values(), key=lambda l: (branches.get(l.branch_id, ""), natural_key(l.aisle or ""),
+                                                 natural_key(l.bay or ""), natural_key(l.level or ""),
+                                                 natural_key(l.position or ""), natural_key(l.compartment or ""),
+                                                 l.address))
+    pids = {c.product_id for cs in contents.values() for c in cs} | {p for s in stock.values() for p in s}
+    products = {p.id: p for ch in _chunks(pids) for p in db.scalars(select(Product).where(Product.id.in_(ch)))}
+    types = {t.id: t for t in db.scalars(select(BinType))}
+    rot, comb, _o = arr_options()
+    arranger = Arranger(db, rot, comb)
+    phys = physical_bins(db, [l.id for l in order])
+    caps: dict[tuple, Optional[int]] = {}
+    out = []
+    total = 0
+    for loc in order:
+        cs = contents.get(loc.id, [])
+        by_bin: dict[tuple, list[BinContent]] = {}
+        inside: dict[int, Decimal] = {}
+        for c in cs:
+            by_bin.setdefault((c.bin_type_id, c.seq), []).append(c)
+            inside[c.product_id] = inside.get(c.product_id, Decimal(0)) + c.quantity
+        excess = [{"sku": products[p].sku, "name": products[p].name or "", "qty": float(q - inside.get(p, 0))}
+                  for p, q in sorted(stock.get(loc.id, {}).items(), key=lambda kv: products[kv[0]].sku)
+                  if q - inside.get(p, 0) > Decimal("0.0001")]
+        mode = _loc_mode(db, loc.id)
+        bins = []
+        for b in phys.get(loc.id, []):
+            t = types.get(b.type_id)
+            items = sorted(by_bin.get((b.type_id, b.seq), []), key=lambda c: products[c.product_id].sku)
+            fill, known = 0.0, True
+            for c in items:
+                k = (c.product_id, b.type_id, mode)
+                if k not in caps:
+                    caps[k] = _caps(products[c.product_id], t, None, mode) if t is not None else None
+                if caps[k]:
+                    fill += float(c.quantity) / caps[k]
+                else:
+                    known = False
+            bins.append({"tag": f"{t.code if t else '?'} #{b.seq}", "level": b.level, "type_id": b.type_id, "seq": b.seq,
+                         "fill": round(fill * 100, 1) if known and items else None, "over": bool(known and fill > 1.0005),
+                         "items": [{"sku": products[c.product_id].sku, "name": products[c.product_id].name or "",
+                                    "qty": float(c.quantity), "text": ""} for c in items], "svg": "", "url": ""})
+        issues = bool(excess) or any(b["over"] for b in bins)
+        if status == "issues" and not issues:
+            continue
+        total += 1
+        if len(out) >= WALK_LIMIT:
+            continue
+        for b in bins:  # o desenho do arranjo das unidades (só dos endereços que entram na lista)
+            if not b["items"]:
+                continue
+            pack = arranger.view(b["type_id"], [(i["sku"], i["qty"]) for i in b["items"]],
+                                 f"{loc.address} · {b['tag']}", 130, seq=b["seq"])
+            b["svg"], b["url"] = pack["svg"], pack["url"]
+            b["over"] = b["over"] or bool(pack["overflow"])
+            for i in b["items"]:
+                i["text"] = pack["texts"].get(i["sku"], "")
+        out.append({"id": loc.id, "address": loc.address, "branch": branches.get(loc.branch_id, ""),
+                    "bins": bins, "excess": excess, "issues": issues or any(b["over"] for b in bins),
+                    "checked": bool(cs) and not any(c.presumed for c in cs),
+                    "sig": signature((c.bin_type_id, c.seq, c.product_id, c.quantity) for c in cs)})
+    return out, total
+
+
+def confirm(db: Session, location_id: int, sig: str) -> tuple[Optional[list], Optional[str]]:
+    """Marca o conteúdo do endereço como conferido (informado). Retorna (estado anterior para desfazer, erro)."""
+    cs = list(db.scalars(select(BinContent).where(BinContent.location_id == location_id, BinContent.quantity > 0)))
+    if signature((c.bin_type_id, c.seq, c.product_id, c.quantity) for c in cs) != sig:
+        return None, _("O conteúdo deste endereço mudou desde que a lista foi aberta. Atualize a lista.")
+    prev = [[c.id, bool(c.presumed)] for c in cs]
+    for c in cs:
+        c.presumed = False
+    db.commit()
+    return prev, None
+
+
+def restore(db: Session, location_id: int, prev: list) -> None:
+    """Desfaz o "arranjado": volta cada linha de conteúdo ao estado anterior (calculado ou informado)."""
+    flags = {int(i): bool(p) for i, p in prev or []}
+    for c in db.scalars(select(BinContent).where(BinContent.location_id == location_id)):
+        if c.id in flags:
+            c.presumed = flags[c.id]
+    db.commit()

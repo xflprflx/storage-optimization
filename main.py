@@ -40,6 +40,7 @@ from routers import (
     levels,
     lock_reasons,
     standard_measures,
+    export,
     packaging_models,
     product_packagings,
     packagings_bulk,
@@ -235,9 +236,13 @@ class AuthMiddleware:
 
         t = auth.set_current(user)
         tc = tenancy.set_company(user["company_id"])  # filtro automático: só os dados da empresa da sessão
+        from services import table_export
+
+        xt = table_export.begin(scope.get("query_string", b"").decode("latin-1") if scope.get("method") == "GET" else "")
         try:
             return await self.inner(scope, receive, send)
         finally:
+            table_export.end(xt)
             tenancy.reset(tc)
             auth.reset_current(t)
 
@@ -301,7 +306,7 @@ def field_help_catalog():
     rules = [{**r, "t": i18n.lookup(r["t"]), "d": i18n.units_in_text(i18n.lookup(r["d"]))} for r in RULES]
     return JSONResponse(rules, headers={"Cache-Control": "public, max-age=3600"})
 
-for r in (auth_routes, appearance, users, companies, dashboard, onboarding, insights, conformity, occupancy, map_edit, layout, runs, site, optimization, packing, branches, warehouses, locations, levels, bin_types, structure_kinds, structures, lock_reasons, standard_measures, packaging_models, packagings_bulk, product_packagings, products, stock, imports, bulk, settings, simulator, api):
+for r in (auth_routes, appearance, users, companies, dashboard, onboarding, insights, conformity, occupancy, map_edit, layout, runs, site, optimization, packing, branches, warehouses, locations, levels, bin_types, structure_kinds, structures, lock_reasons, standard_measures, packaging_models, packagings_bulk, product_packagings, products, stock, imports, bulk, export, settings, simulator, api):
     app.include_router(r.router)
 
 

@@ -414,7 +414,7 @@
  },
  "(cópia)": {
   "src": [
-   "routers/common.py:212"
+   "routers/common.py:236"
   ]
  },
  "(deixe em branco para manter)": {
@@ -2285,6 +2285,11 @@
   ],
   "lazy": true
  },
+ "A tabela está vazia.": {
+  "src": [
+   "routers/export.py:29"
+  ]
+ },
  "A umidade relativa máxima garantida dentro da cerca. Vazio = não garante umidade.": {
   "src": [
    "services/field_help.py:188"
@@ -3154,7 +3159,7 @@
  },
  "Anterior": {
   "src": [
-   "templates/base.html:513",
+   "templates/base.html:593",
    "templates/products/measures_walk.html:111",
    "static/onboarding.js:73"
   ],
@@ -3913,7 +3918,7 @@
  },
  "Arraste para ajustar a largura · duplo clique: automático": {
   "src": [
-   "templates/base.html:453"
+   "templates/base.html:533"
   ],
   "js": true
  },
@@ -6805,7 +6810,7 @@
  },
  "Completas": {
   "src": [
-   "templates/base.html:548"
+   "templates/base.html:628"
   ],
   "js": true
  },
@@ -7635,7 +7640,7 @@
  },
  "Cotas ao longo de toda a planta: zonas, obstáculos, faixas e corredores": {
   "src": [
-   "templates/base.html:559"
+   "templates/base.html:639"
   ],
   "js": true
  },
@@ -7647,13 +7652,13 @@
  },
  "Cotas dentro da planta: tamanho de cada zona e obstáculo e distância até as paredes (ideal para criar e posicionar zonas e obstáculos)": {
   "src": [
-   "templates/base.html:560"
+   "templates/base.html:640"
   ],
   "js": true
  },
  "Cotas encadeadas em volta da planta (bordas de cima e da esquerda)": {
   "src": [
-   "templates/base.html:559"
+   "templates/base.html:639"
   ],
   "js": true
  },
@@ -11631,7 +11636,7 @@
  },
  "Etapa {i}": {
   "src": [
-   "templates/base.html:500"
+   "templates/base.html:580"
   ],
   "js": true
  },
@@ -12210,9 +12215,19 @@
  },
  "Exportar": {
   "src": [
+   "routers/export.py:10",
+   "templates/base.html:496",
    "templates/layout/workplan.html:28",
    "templates/occupancy/plan.html:73"
-  ]
+  ],
+  "lazy": true,
+  "js": true
+ },
+ "Exportar esta tabela": {
+  "src": [
+   "templates/base.html:496"
+  ],
+  "js": true
  },
  "Exportar para Excel": {
   "src": [
@@ -16514,7 +16529,7 @@
  },
  "Medidas:": {
   "src": [
-   "templates/base.html:558"
+   "templates/base.html:638"
   ],
   "js": true
  },
@@ -19053,6 +19068,13 @@
    "services/jobs.py:40"
   ]
  },
+ "Não foi possível exportar.": {
+  "src": [
+   "templates/base.html:478",
+   "templates/base.html:483"
+  ],
+  "js": true
+ },
  "Não foi possível gerar o plano.": {
   "src": [
    "routers/site.py:565"
@@ -20415,7 +20437,7 @@
  },
  "Ocultar": {
   "src": [
-   "templates/base.html:548"
+   "templates/base.html:628"
   ],
   "js": true
  },
@@ -22563,7 +22585,7 @@
  },
  "Por dentro": {
   "src": [
-   "templates/base.html:560"
+   "templates/base.html:640"
   ],
   "js": true
  },
@@ -22619,7 +22641,7 @@
  },
  "Por fora": {
   "src": [
-   "templates/base.html:559"
+   "templates/base.html:639"
   ],
   "js": true
  },
@@ -23576,7 +23598,7 @@
  },
  "Próximo: {steps}": {
   "src": [
-   "templates/base.html:520"
+   "templates/base.html:600"
   ],
   "js": true
  },
@@ -24764,7 +24786,7 @@
    "services/plan_export.py:49",
    "services/site_report.py:294",
    "services/slotting.py:576",
-   "templates/base.html:548"
+   "templates/base.html:628"
   ],
   "js": true
  },
@@ -25848,7 +25870,7 @@
  },
  "Sem medidas": {
   "src": [
-   "templates/base.html:559"
+   "templates/base.html:639"
   ],
   "js": true
  },
@@ -26865,7 +26887,7 @@
  },
  "Só o tamanho do imóvel (ex.: 40 × 25 m)": {
   "src": [
-   "templates/base.html:559"
+   "templates/base.html:639"
   ],
   "js": true
  },
@@ -26934,6 +26956,11 @@
  "Só é possível colocar nas bins produtos que têm saldo neste endereço.": {
   "src": [
    "services/bin_content_service.py:254"
+  ]
+ },
+ "Tabela inválida para exportar.": {
+  "src": [
+   "routers/export.py:26"
   ]
  },
  "Tamanho da área no eixo X.": {
@@ -30566,7 +30593,7 @@
  },
  "começa com": {
   "src": [
-   "routers/common.py:281"
+   "routers/common.py:309"
   ],
   "lazy": true
  },
@@ -30627,7 +30654,7 @@
  },
  "contém": {
   "src": [
-   "routers/common.py:281",
+   "routers/common.py:309",
    "templates/packaging_models/list.html:30",
    "templates/packagings/apply.html:24",
    "templates/product_packagings/form.html:18"
@@ -31436,7 +31463,7 @@
  },
  "igual a": {
   "src": [
-   "routers/common.py:281"
+   "routers/common.py:309"
   ],
   "lazy": true
  },
@@ -33503,7 +33530,7 @@
  },
  "termina com": {
   "src": [
-   "routers/common.py:281"
+   "routers/common.py:309"
   ],
   "lazy": true
  },

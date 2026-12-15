@@ -204,7 +204,31 @@ def render(request: Request, name: str, status_code: int = 200, **context):
     # o nível do aviso vai em `msg_level` (não em `level`: telas com filtro de nível, como Capacidade dos níveis)
     context.setdefault("flash_level", request.query_params.get("msg_level", "success"))
     context.setdefault("help_version", HELP_VERSION)
-    return templates.TemplateResponse(request, name, context, status_code=status_code)
+    resp = templates.TemplateResponse(request, name, context, status_code=status_code)
+    return _with_tables(request, resp)
+
+
+def _with_tables(request: Request, resp):
+    """Numera as tabelas da tela (botão Exportar) ou, no modo exportação (`?_export=xlsx|csv&_t=n`), devolve a planilha
+    da tabela n com todas as linhas (a paginação não limita nesse modo)."""
+    from fastapi.responses import HTMLResponse
+
+    from services import table_export as tx
+
+    if not (resp.media_type or "").startswith("text/html"):
+        return resp
+    html = resp.body.decode("utf-8")
+    fmt = request.query_params.get("_export")
+    if fmt in tx.FORMATS and tx.exporting() and resp.status_code == 200:
+        found = tx.tables(html)
+        want = to_int(request.query_params.get("_t"))
+        pick = next((t for t in found if t["idx"] == want), None) if want is not None else None
+        if pick is None:
+            pick = max(found, key=lambda t: len(t["rows"]), default={"rows": [], "head": 0})
+        rows = tx.clean(pick["rows"], pick["head"])
+        head = min(pick["head"], len(rows))
+        return tx.response(rows, head, fmt, tx.page_title(html))
+    return HTMLResponse(tx.mark_tables(html), status_code=resp.status_code)
 
 
 def copy_name(value, maxlen: int) -> str:
@@ -256,6 +280,10 @@ class Page:
 
 
 def paginate(db: Session, stmt, page: int = 1, per_page: int = 50) -> Page:
+    from services import table_export
+
+    if table_export.exporting():  # Exportar: todas as linhas (até o limite), não só a página
+        page, per_page = 1, table_export.per_page(per_page)
     page = max(1, page)
     total = db.scalar(select(func.count()).select_from(stmt.order_by(None).subquery())) or 0
     pages = max(1, math.ceil(total / per_page))

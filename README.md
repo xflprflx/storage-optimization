@@ -348,6 +348,7 @@ flowchart TD
 - **Visualização**: Cada item otimizado pode ser visto em uma tela `/optimization/case`, demonstrando o encaixe com o cenário atual, min-level e max-level, gerando os arranjos no espaço.
 - **Planos Seguros**: Movimentações (De-Para) levam em consideração evitar conflito; em caso de troca circular, os itens aguardam na "Área de Espera".
 - **Orientações combinadas** (`services/unit_layout.py`, o mesmo cálculo na capacidade da otimização e no arranjo das unidades de um SKU na bin): além da grade simples nas duas orientações do plano, o arranjo
+- **Refazer arranjo das bins** (Endereços → "Refazer arranjo das bins", `bin_content_service.rearrange_contents`): redistribui em lote os saldos pelas bins com a capacidade atual, nos endereços do filtro ou em todos. O conteúdo informado (digitado ou de plano aplicado) só é refeito se marcado.
   1. preenche as **sobras com peças giradas** (faixas encadeadas: uma faixa numa orientação e o resto de novo);
   2. usa o **catavento** na base (quatro blocos nos cantos, alternando a orientação, e um no meio — o arranjo clássico de paletização), quando as peças por lado são poucas o bastante;
   3. com a rotação **"qualquer"**, escolhe camada a camada que medida fica na vertical (ex.: camadas em pé e, na altura que sobra, uma deitada).

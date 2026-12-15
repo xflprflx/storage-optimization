@@ -598,6 +598,28 @@ def recalc_occupancy(db: Session = Depends(get_db)):
     return redirect("/locations", _("Ocupação de todos os endereços recalculada a partir dos saldos."))
 
 
+@router.post("/rearrange")
+def rearrange_bins(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Refaz em lote o conteúdo das bins (distribuição dos saldos) com a capacidade atual: nos endereços do filtro
+    ou em todos. O conteúdo informado (manual ou de plano aplicado) só é refeito com `informed`."""
+    from services.bin_content_service import rearrange_contents
+
+    back = f_str(form, "back") or "/locations"
+    if not back.startswith("/locations"):
+        back = "/locations"
+    if f_str(form, "scope_rearr") == "filtered":
+        filters = {k: f_str(form, f"f_{k}") for k in FILTER_KEYS}
+        ids = list(db.scalars(_apply_filters(select(StorageLocation.id), filters)))
+    else:
+        ids = list(db.scalars(select(StorageLocation.id)))
+    res = rearrange_contents(db, ids, include_informed=bool(f_str(form, "informed")))
+    db.commit()
+    msg = _("Arranjo refeito: {changed} de {total} endereço(s) com bins mudaram.", changed=res["changed"], total=res["total"])
+    if res["kept"]:
+        msg += " " + _("{kept} endereço(s) com conteúdo informado ficaram como estavam.", kept=res["kept"])
+    return redirect(back, msg)
+
+
 @router.post("/bulk-delete")
 def bulk_delete(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     """Exclui os endereços marcados (ou, com scope_del=filtered, todos os do filtro). Com `cascade`, os ocupados também

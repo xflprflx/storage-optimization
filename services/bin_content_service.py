@@ -236,6 +236,31 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
     return dropped
 
 
+def rearrange_contents(db: Session, location_ids: Iterable[int], include_informed: bool = False) -> dict:
+    """Refaz em lote a distribuição dos saldos pelas bins com a capacidade atual (ex.: depois de uma melhora no
+    encaixe das unidades). Endereços com conteúdo informado (manual ou de um plano aplicado) ficam como estão,
+    a menos que `include_informed`. Retorna {total, changed, kept}: endereços com bins considerados, os que
+    mudaram e os informados mantidos."""
+    ids = set(i for i in location_ids if i)
+    with_bins: set[int] = set()
+    before: dict[int, list] = {}
+    informed: set[int] = set()
+    for ch in _chunks(ids):
+        with_bins |= set(db.scalars(select(LocationBin.location_id).where(LocationBin.location_id.in_(ch)).distinct()))
+        for c in db.scalars(select(BinContent).where(BinContent.location_id.in_(ch))):
+            before.setdefault(c.location_id, []).append((c.bin_type_id, c.seq, c.product_id, round(float(c.quantity), 4)))
+            if not c.presumed:
+                informed.add(c.location_id)
+    scope = (with_bins | set(before)) - (set() if include_informed else informed)
+    refresh_contents(db, scope, force=True)
+    after: dict[int, list] = {}
+    for ch in _chunks(scope):
+        for c in db.scalars(select(BinContent).where(BinContent.location_id.in_(ch))):
+            after.setdefault(c.location_id, []).append((c.bin_type_id, c.seq, c.product_id, round(float(c.quantity), 4)))
+    changed = sum(1 for lid in scope if sorted(before.get(lid, [])) != sorted(after.get(lid, [])))
+    return {"total": len(scope), "changed": changed, "kept": len(informed & (with_bins | set(before))) if not include_informed else 0}
+
+
 def set_contents(db: Session, location_id: int, rows: list[tuple[int, int, int, Decimal]],
                  allow_loose: bool = False) -> Optional[str]:
     """Grava o conteúdo informado de um endereço: [(tipo, nº da bin, produto, qtd)].

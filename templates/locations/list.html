@@ -8,6 +8,7 @@
     <form method="post" action="/locations/recalculate-occupancy" onsubmit="return confirm(_t('Recalcular a ocupação de todos os endereços a partir dos saldos?'));">
       <button class="btn btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> {{ _("Recalcular ocupação") }}</button>
     </form>
+    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#rearrModal" id="rearrBtn"><i class="bi bi-boxes"></i> {{ _("Refazer arranjo das bins") }}</button>
     <a href="/imports/locations" class="btn btn-outline-secondary"><i class="bi bi-upload"></i> {{ _("Importar") }}</a>
   <a href="/locations/batch" class="btn btn-outline-primary"><i class="bi bi-magic"></i> {{ _("Gerar em lote") }}</a>
     <a href="/locations/new" class="btn btn-accent"><i class="bi bi-plus-lg"></i> {{ _("Novo endereço") }}</a>
@@ -138,6 +139,31 @@
   <form id="del{{ l.id }}" method="post" action="/locations/{{ l.id }}/delete" class="d-none nk-del" data-address="{{ l.address }}">
     <input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}"></form>
   {% endfor %}
+  <div class="modal fade" id="rearrModal" tabindex="-1">
+    <div class="modal-dialog"><form class="modal-content" method="post" action="/locations/rearrange" id="rearrForm">
+      <input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}">
+      {% for k, v in filters.items() %}<input type="hidden" name="f_{{ k }}" value="{{ v or '' }}">{% endfor %}
+      <div class="modal-header py-2"><h6 class="modal-title"><i class="bi bi-boxes"></i> {{ _("Refazer arranjo das bins") }}</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body small">
+        <p class="mb-2">{{ _h("Redistribui os saldos de cada endereço pelas bins dele com a capacidade <b>atual</b> (encaixe das unidades, inclusive orientações combinadas). Saldos, bins e endereços não mudam; só o conteúdo de cada bin.") }}</p>
+        <label class="form-label mb-1" for="scope_rearr">{{ _("Endereços") }}</label>
+        <select class="form-select form-select-sm mb-2" name="scope_rearr" id="scope_rearr">
+          <option value="filtered">{{ _h("os {total_filtered} endereço(s) filtrados", total_filtered=(total_filtered)) }}</option>
+          <option value="all">{{ _("todos os endereços") }}</option>
+        </select>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="informed" value="1" id="rearrInformed">
+          <label class="form-check-label" for="rearrInformed">{{ _h("<b>Refazer também o conteúdo informado</b> (digitado no endereço ou gravado por um plano aplicado)") }}</label>
+        </div>
+        <div class="form-text">{{ _("Sem esta opção, esses endereços ficam como estão.") }}</div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">{{ _("Cancelar") }}</button>
+        <button class="btn btn-sm btn-accent" id="rearrOk"><i class="bi bi-arrow-repeat"></i> {{ _("Refazer") }}</button>
+      </div>
+    </form></div>
+  </div>
   <div class="modal fade" id="delModal" tabindex="-1">
     <div class="modal-dialog"><div class="modal-content">
       <div class="modal-header py-2"><h6 class="modal-title"><i class="bi bi-trash text-danger"></i> <span id="delTitle">{{ _("Excluir endereço") }}</span></h6>

@@ -426,6 +426,86 @@ function nkBinEditors() {
    Toda <table class="table"> fica dentro de um contêiner com rolagem (.nk-scroll). Arraste a borda
    direita do cabeçalho para mudar a largura (fica salvo neste navegador, por página); duplo clique
    na borda volta ao automático. Tabelas com data-no-resize não ganham alças. */
+/* ---------- Exportar tabelas (Excel / CSV) ----------
+   Lista paginada (GET): o servidor monta a tela de novo com TODAS as linhas (?_export=xlsx&_t=n).
+   Demais tabelas: lê o que está na tela (inclusive tabelas montadas no JavaScript) e envia para /export/table.
+   <table class="nk-noexport"> (ou dentro de .nk-noexport) fica sem o botão. */
+const NK_GET = {{ 'true' if request.method == 'GET' else 'false' }};
+function nkCellText(c) {
+  const parts = [];
+  const walk = n => {
+    if (n.nodeType === 3) { parts.push(n.nodeValue); return; }
+    if (n.nodeType !== 1) return;
+    if (n.matches('.nk-noexport, script, style, template, .nk-resizer, .visually-hidden')) return;
+    if (n.tagName === 'INPUT') { if (!['checkbox', 'radio', 'hidden', 'button', 'submit'].includes(n.type)) parts.push(' ' + n.value + ' '); return; }
+    if (n.tagName === 'SELECT') { const o = n.options[n.selectedIndex]; parts.push(' ' + (o ? o.text : '') + ' '); return; }
+    if (n.tagName === 'BUTTON') return;
+    if (/\bd-(sm|md|lg|xl|xxl)-none\b/.test(n.className || '')) return;  // versão de celular (repete o que as colunas mostram)
+    const st = getComputedStyle(n);
+    if (st.display === 'none' || st.visibility === 'hidden') {
+      // oculto agora: só entra se for a versão de tela grande (ex.: coluna d-none d-md-table-cell no celular)
+      if (!/\bd-(sm|md|lg|xl)-(table-cell|block|inline|inline-block|flex)\b/.test(n.className || '')) return;
+    }
+    if (n.tagName === 'BR' || /^(DIV|P|LI)$/.test(n.tagName)) parts.push(' ');
+    n.childNodes.forEach(walk);
+  };
+  walk(c);
+  return parts.join('').replace(/\s+/g, ' ').trim();
+}
+function nkTableRows(t) {
+  const rows = []; let head = 0;
+  for (const tr of t.rows) {
+    if (tr.closest('table') !== t || tr.matches('.nk-noexport')) continue;
+    const st = getComputedStyle(tr);
+    if (st.display === 'none' && !tr.closest('thead')) continue;  // linha escondida pelo filtro da tela
+    const row = [];
+    for (const c of tr.cells) { row.push(nkCellText(c)); for (let k = 1; k < Math.min(c.colSpan || 1, 50); k++) row.push(''); }
+    if (tr.parentElement.tagName === 'THEAD' && rows.length === head) head++;
+    rows.push(row);
+  }
+  return { rows, head };
+}
+async function nkExportTable(t, fmt) {
+  const title = (document.title || 'tabela').replace(/\s*[-–|·]\s*Slotta\s*$/, '');
+  if (NK_GET && t.dataset.nkTi != null && document.querySelector('.pagination')) {
+    const u = new URL(location.href); u.searchParams.set('_export', fmt); u.searchParams.set('_t', t.dataset.nkTi);
+    location.href = u.toString();  // o arquivo baixa e a tela fica
+    return;
+  }
+  const { rows, head } = nkTableRows(t);
+  try {
+    const r = await fetch('/export/table', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fmt, rows, head, title }) });
+    if (!r.ok) { const j = await r.json().catch(() => ({})); alert(j.error || _t('Não foi possível exportar.')); return; }
+    const blob = await r.blob();
+    const name = ((r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/) || [])[1] || ('tabela.' + fmt);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  } catch (e) { alert(_t('Não foi possível exportar.')); }
+}
+function nkExport(root) {
+  (root || document).querySelectorAll('table').forEach(t => {
+    if (t.dataset.nkExp || t.matches('.nk-noexport') || t.closest('.nk-noexport, .nk-export-bar, .dropdown-menu, .popover, .tooltip')) return;
+    if (t.parentElement && t.parentElement.closest('table')) return;  // tabela dentro de outra
+    const cols = Math.max(0, ...[...t.rows].map(r => r.cells.length));
+    if (t.rows.length < 2 || cols < 2) return;  // tabela vazia ou de uma coluna: sem botão (verificada de novo depois)
+    t.dataset.nkExp = '1';
+    let box = t;
+    while (box.parentElement && /(^|\s)(nk-scroll|table-responsive)(\s|$)/.test(box.parentElement.className)) box = box.parentElement;
+    const bar = document.createElement('div');
+    bar.className = 'nk-export-bar dropdown d-flex justify-content-end';
+    bar.innerHTML = `<button type="button" class="btn btn-sm btn-link text-decoration-none py-0 dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false" title="${_t('Exportar esta tabela')}"><i class="bi bi-download"></i> ${_t('Exportar')}</button>
+      <ul class="dropdown-menu dropdown-menu-end"><li><button type="button" class="dropdown-item" data-fmt="xlsx"><i class="bi bi-file-earmark-excel"></i> Excel (.xlsx)</button></li>
+      <li><button type="button" class="dropdown-item" data-fmt="csv"><i class="bi bi-filetype-csv"></i> CSV</button></li></ul>`;
+    bar.addEventListener('click', e => { const b = e.target.closest('[data-fmt]'); if (b) nkExportTable(t, b.dataset.fmt); });
+    box.parentNode.insertBefore(bar, box);
+  });
+}
+// tabelas montadas depois (JavaScript): ganham o botão quando aparecem
+(() => {
+  let timer = null;
+  const mo = new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(() => nkExport(), 400); });
+  document.addEventListener('DOMContentLoaded', () => mo.observe(document.body, { childList: true, subtree: true }));
+})();
 function nkTables() {
   const storeKey = (t, i) => 'nkcols:' + location.pathname + ':' + i + ':' + t.tHead.rows[0].cells.length;
   const load = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
@@ -473,7 +553,7 @@ function nkTables() {
     });
   });
 }
-document.addEventListener('DOMContentLoaded', () => { try { document.querySelectorAll('[data-bs-toggle=popover]').forEach(el => bootstrap.Popover.getOrCreateInstance(el)); } catch (_) {} nkFilterWarehouses(); nkAutocomplete(); nkCheckAll(); nkAutoFilter(); nkBinEditors(); nkTables(); });
+document.addEventListener('DOMContentLoaded', () => { try { document.querySelectorAll('[data-bs-toggle=popover]').forEach(el => bootstrap.Popover.getOrCreateInstance(el)); } catch (_) {} nkFilterWarehouses(); nkAutocomplete(); nkCheckAll(); nkAutoFilter(); nkBinEditors(); nkTables(); nkExport(); });
 </script>
 <script>
 /* Passo a passo (stepper). Uso: um contêiner com data-stepper (id opcional, para lembrar a etapa na sessão) e,

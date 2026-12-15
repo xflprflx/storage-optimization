@@ -794,6 +794,15 @@ O botão **Duplicar** (ícone de cópia, na lista e no formulário de edição) 
 - Vale para: Motivos de estante travada, Peças de estrutura, Tipos de estrutura (com a composição de peças e a aparência), Modelos de estrutura, Tipos de bin, Modelos de embalagem (com o conteúdo), Armazéns (com as filiais), Endereços (com as bins, no nível do endereço novo, sem saldo), Embalagens do produto (com os paletes) e Produtos (o cadastro e a política de cada filial, sem o endereço padrão; as embalagens do produto não são copiadas).
 - Ficam de fora: Usuários, Saldos e Filiais.
 
+## 6.0.4.2 Exportar tabelas (Excel/CSV)
+
+Toda tabela com dados ganha o botão **Exportar** (acima dela), com **Excel (.xlsx)** e **CSV**.
+
+- **Listas paginadas** (Produtos, Saldos, Endereços…): o servidor gera o arquivo com **todas as linhas do filtro**, não só a página (até 50.000), refazendo a consulta com `?_export=xlsx|csv`.
+- **Demais tabelas** (relatórios, prévias, tabelas montadas pela tela): exporta o que está na tela.
+- As colunas de checkbox e de ações e os textos só de celular saem; "—" vira célula vazia. No Excel os números viram número (no formato do idioma), códigos com zero à esquerda continuam texto, e o cabeçalho fica fixo. O CSV sai em UTF-8 com BOM, com `;` quando o idioma usa vírgula decimal.
+- Para tirar o botão de uma tabela, use a classe `nk-noexport`.
+
 ## 6.0.5 Configurações de endereço e níveis extras
 
 **Cadastros → Configurações** (`/settings`; também guarda os padrões da **Simulação de separação**: tempos, pedidos por trajeto do lote, espera para agrupar e vídeo/câmera da caminhada 3D):

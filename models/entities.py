@@ -908,6 +908,21 @@ class LockReason(TenantMixin, TimestampMixin, Base):
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
 
 
+class StandardMeasure(TenantMixin, TimestampMixin, Base):
+    """Medida padrão da empresa (A x L x C da unidade e, se quiser, o peso): as medidas que se repetem nos SKUs. Viram
+    botões na coleta de medidas e atalhos nas medidas em lote; `uses` conta quantas vezes foi aplicada num SKU."""
+
+    __tablename__ = "standard_measures"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, default="", server_default="")
+    height: Mapped[Decimal] = mapped_column(DecimalType(4), nullable=False)
+    width: Mapped[Decimal] = mapped_column(DecimalType(4), nullable=False)
+    length: Mapped[Decimal] = mapped_column(DecimalType(4), nullable=False)
+    weight: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    uses: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+
+
 class BayLock(TenantMixin, TimestampMixin, Base):
     """Estante (Corredor + Estante) travada: `fixed_position` = não sai do lugar (rearranjo, editor da planta, planta
     gerada); `no_recompose` = a recomposição das estruturas não mexe nela (níveis e estrutura)."""

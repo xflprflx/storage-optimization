@@ -53,8 +53,9 @@
   <div class="card mb-3">
     <div class="card-header bg-white"><strong><i class="bi bi-box"></i> {{ _("2. Medidas que você vai encontrar") }}</strong></div>
     <div class="card-body">
-      <div class="form-text mt-0 mb-2">{{ _("Cadastre antes as medidas que se repetem (A × L × C e, se quiser, o peso). Na coleta, cada uma vira um botão: um toque grava no SKU. Ficam guardadas neste aparelho.") }}</div>
-      <div id="wkPresetList" class="d-flex flex-wrap gap-2 mb-3"></div>
+      <div class="form-text mt-0 mb-2">{{ _("Cadastre antes as medidas que se repetem (A × L × C e, se quiser, o peso). Na coleta, cada uma vira um botão: um toque grava no SKU. São as medidas padrão da empresa: valem para todos os usuários e aparelhos.") }}</div>
+      <div id="wkPresetList" class="d-flex flex-wrap gap-2 mb-2"></div>
+      <div class="small mb-3"><a href="/standard-measures"><i class="bi bi-bounding-box"></i> {{ _("Gerenciar as medidas padrão") }}</a></div>
       <div class="row g-2 align-items-end">
         {% for k, lbl, u in [('h', _('Altura'), 'cm'), ('w', _('Largura'), 'cm'), ('l', _('Comprimento'), 'cm'), ('kg', _('Peso (opcional)'), 'kg')] %}
         <div class="col-6 col-md">
@@ -102,7 +103,7 @@
         {% endfor %}
       </div>
       <div class="form-check mt-2"><input class="form-check-input" type="checkbox" id="wknKeep" checked>
-        <label class="form-check-label small" for="wknKeep">{{ _("Guardar também como medida pré-cadastrada") }}</label></div>
+        <label class="form-check-label small" for="wknKeep">{{ _("Guardar também como medida padrão da empresa") }}</label></div>
       <button type="button" class="btn btn-accent w-100 mt-2" id="wknSave"><i class="bi bi-check-lg"></i> {{ _("Gravar esta medida") }}</button>
     </div>
   </div>
@@ -139,11 +140,28 @@
   const nums = o => `${num(o.height, 'cm')} × ${num(o.width, 'cm')} × ${num(o.length, 'cm')}`;
   const dims = o => `${nums(o)} ${nkU.unit('cm')}`;
   const wt = o => o.weight ? `${num(o.weight, 'kg')} ${nkU.unit('kg')}` : '';
-  let presets = [];
-  try { presets = JSON.parse(localStorage.getItem(KEY) || '[]').filter(p => p && p.height && p.width && p.length); } catch (e) { presets = []; }
-  const savePresets = () => { try { localStorage.setItem(KEY, JSON.stringify(presets)); } catch (e) {} };
-  const same = (a, b) => ['height', 'width', 'length', 'weight'].every(k => (a[k] || null) === (b[k] || null));
-  function addPreset(p) { if (!presets.some(x => same(x, p))) { presets.push(p); savePresets(); } }
+  // medidas padrão da empresa (tabela standard_measures)
+  let presets = {{ measures|tojson }};
+  async function api(url, body) {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || _t('Não foi possível gravar.'));
+    return j;
+  }
+  async function addPreset(p) {
+    const j = await api('/standard-measures/api', p);
+    if (!presets.some(x => x.id === j.item.id)) presets.push(j.item);
+    return j.item;
+  }
+  // as que versões anteriores guardavam só neste aparelho viram medidas padrão da empresa
+  (async () => {
+    let local = [];
+    try { local = JSON.parse(localStorage.getItem(KEY) || '[]').filter(p => p && p.height && p.width && p.length); } catch (e) { return; }
+    if (!local.length) return;
+    for (const p of local) { try { await addPreset(p); } catch (e) {} }
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    drawPresetList();
+  })();
 
   // ---------- leitura de 4 campos (A, L, C, peso) no sistema métrico ----------
   function readDims(prefix) {
@@ -165,15 +183,18 @@
       `<span class="badge rounded-pill text-bg-light border fs-6 fw-normal d-inline-flex align-items-center gap-2 py-2">
          <span class="mono">${esc(dims(p))}</span>${p.weight ? `<span class="text-muted">· ${esc(wt(p))}</span>` : ''}
          <button type="button" class="btn-close btn-sm" data-del="${i}" aria-label="${esc(_t('Remover'))}"></button></span>`).join('')
-      : `<span class="text-muted small">${esc(_t('Nenhuma medida pré-cadastrada ainda. Dá para coletar só com "Nova medida".'))}</span>`;
+      : `<span class="text-muted small">${esc(_t('Nenhuma medida padrão ainda. Dá para coletar só com "Nova medida".'))}</span>`;
   }
-  $('wkPresetList').addEventListener('click', e => {
+  $('wkPresetList').addEventListener('click', async e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
-    presets.splice(+b.dataset.del, 1); savePresets(); drawPresetList();
+    const p = presets[+b.dataset.del];
+    if (!confirm(_t('Excluir a medida padrão {v} da empresa? Os SKUs que a receberam continuam com as medidas.', { v: dims(p) }))) return;
+    try { await api(`/standard-measures/api/${p.id}/delete`); presets = presets.filter(x => x.id !== p.id); drawPresetList(); }
+    catch (err) { alert(err.message); }
   });
-  $('wkAdd').addEventListener('click', () => {
+  $('wkAdd').addEventListener('click', async () => {
     const p = readDims('wkp_'); if (!p) return;
-    addPreset(p); clear('wkp_'); drawPresetList(); $('wkp_h').focus();
+    try { await addPreset(p); clear('wkp_'); drawPresetList(); $('wkp_h').focus(); } catch (err) { alert(err.message); }
   });
   drawPresetList();
 
@@ -219,13 +240,13 @@
     el.className = `alert ${ok ? 'alert-success' : 'alert-danger'} py-2 small d-flex align-items-center gap-2`;
     el.innerHTML = html;
   }
-  async function apply(vals) {
+  async function apply(vals, mid) {
     if (saving || idx >= ITEMS.length) return;
     saving = true;
     const it = ITEMS[idx];
     try {
-      const j = await post({ product_id: it.id, vals });
-      undo.push({ idx, id: it.id, sku: it.sku, prev: j.prev });
+      const j = await post({ product_id: it.id, vals, measure_id: mid || null });
+      undo.push({ idx, id: it.id, sku: it.sku, prev: j.prev, mid: mid || null });
       Object.assign(it, j.now);
       saved++;
       status(`<i class="bi bi-check-circle"></i> <span><b class="mono">${esc(it.sku)}</b> ← ${esc(dims(j.now))}${j.now.weight ? ' · ' + esc(wt(j.now)) : ''}</span>`);
@@ -237,7 +258,7 @@
     saving = true;
     const u = undo.pop();
     try {
-      const j = await post({ product_id: u.id, restore: true, vals: u.prev });
+      const j = await post({ product_id: u.id, restore: true, vals: u.prev, measure_id: u.mid });
       Object.assign(ITEMS[u.idx], j.now);
       saved--;
       idx = u.idx;
@@ -249,14 +270,16 @@
   $('wkPresets').addEventListener('click', e => {
     const b = e.target.closest('[data-preset]'); if (!b) return;
     const p = presets[+b.dataset.preset];
-    apply({ height: p.height, width: p.width, length: p.length, ...(p.weight ? { weight: p.weight } : {}) });
+    p.uses = (p.uses || 0) + 1;
+    apply({ height: p.height, width: p.width, length: p.length, ...(p.weight ? { weight: p.weight } : {}) }, p.id);
   });
   $('wkNewBtn').addEventListener('click', () => { $('wkNew').hidden = !$('wkNew').hidden; if (!$('wkNew').hidden) $('wkn_h').focus(); });
   $('wknSave').addEventListener('click', async () => {
     const p = readDims('wkn_'); if (!p) return;
-    if ($('wknKeep').checked) addPreset(p);
+    let mid = null;
+    if ($('wknKeep').checked) { try { mid = (await addPreset(p)).id; } catch (err) { status(esc(err.message), false); return; } }
     clear('wkn_');
-    await apply(p);
+    await apply(p, mid);
   });
   $('wkSkip').addEventListener('click', () => { if (saving) return; skipped++; idx++; drawItem(); });
   $('wkPrev').addEventListener('click', () => { if (saving || !idx) return; idx--; drawItem(); });

@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Ajuste do arranjo") }}{% endblock %}
+{% block head %}
+<style>
+  .nk-walk-addr { font-size: clamp(2rem, 9vw, 3.2rem); font-weight: 700; letter-spacing: .02em; line-height: 1.1; word-break: break-all; }
+  .nk-walk-bar { position: sticky; bottom: 0; z-index: 1020; }
+  #awStatus:empty { display: none !important; }
+  .nk-aw-bin { border-width: 2px; }
+  .nk-aw-bin svg { max-width: 100%; height: auto; }
+  .nk-aw-over { border-color: #e03131 !important; box-shadow: 0 0 0 .2rem rgba(224, 49, 49, .25); animation: nkAwPulse 1.4s ease-in-out infinite; }
+  .nk-aw-over .card-header { background: #e03131 !important; color: #fff; }
+  .nk-aw-excess { border: 2px solid #e03131; animation: nkAwPulse 1.4s ease-in-out infinite; }
+  @keyframes nkAwPulse { 50% { box-shadow: 0 0 0 .45rem rgba(224, 49, 49, .12); } }
+  @media (prefers-reduced-motion: reduce) { .nk-aw-over, .nk-aw-excess { animation: none; } }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-ui-checks-grid"></i> {{ _("Ajuste do arranjo") }}</h1>
+  <a href="/locations" class="btn btn-outline-secondary"><i class="bi bi-grid-3x3-gap"></i> {{ _("Endereços") }}</a>
+</div>
+
+{# ============================ 1. Preparação ============================ #}
+<div id="awPrep">
+  <div class="card mb-3">
+    <div class="card-header bg-white d-flex align-items-center">
+      <strong><i class="bi bi-funnel"></i> {{ _("Quais endereços visitar") }}</strong>
+      <button class="btn btn-sm btn-outline-secondary ms-auto d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#awFilter">{{ _("Filtros") }}</button>
+    </div>
+    <div class="collapse d-md-block{% if branch_id or q or sku or status != 'pending' %} show{% endif %}" id="awFilter">
+      <form class="card-body row g-2" method="get">
+        <div class="col-12 col-md-4"><select class="form-select" name="branch_id" title="{{ _("Filial onde você vai percorrer os endereços") }}">
+          <option value="">{{ _("Todas as filiais") }}</option>
+          {% for b in branches %}<option value="{{ b.id }}" {% if branch_id == b.id %}selected{% endif %}>{{ b.code }} · {{ b.name }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-4"><select class="form-select" name="warehouse_id">
+          <option value="">{{ _("Todos os armazéns") }}</option>
+          <option value="none" {% if warehouse_id == 'none' %}selected{% endif %}>{{ _("— Sem armazém —") }}</option>
+          {% for w in warehouses %}<option value="{{ w.id }}" {% if warehouse_id == w.id|string %}selected{% endif %}>{{ w.code }} - {{ w.name }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-4"><select class="form-select" name="status">
+          <option value="pending" {% if status == 'pending' %}selected{% endif %}>{{ _("Ainda não arranjados") }}</option>
+          <option value="issues" {% if status == 'issues' %}selected{% endif %}>{{ _("Só com bin acima de 100% ou saldo fora") }}</option>
+          <option value="all" {% if status == 'all' %}selected{% endif %}>{{ _("Todos com conteúdo") }}</option></select></div>
+        <div class="col-6 col-md-4"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _("Endereço (ex.: A-01*)") }}"></div>
+        <div class="col-6 col-md-4"><input class="form-control" type="search" name="sku" value="{{ sku }}" placeholder="{{ _("SKU ou produto") }}"></div>
+        <div class="col-12 col-md-4"><button class="btn btn-outline-secondary w-100"><i class="bi bi-search"></i> {{ _("Filtrar") }}</button></div>
+      </form>
+    </div>
+    <div class="card-footer bg-white small">
+      {{ _h("<b>{total}</b> endereço(s) na lista, na ordem de visita.", total=total) }}
+      {% set n_over = items|selectattr("issues")|list|length %}
+      {% if n_over %}<span class="badge text-bg-danger"><i class="bi bi-exclamation-triangle-fill"></i> {{ _("{n} com bin acima de 100% ou saldo fora", n=n_over) }}</span>{% endif %}
+      {% if total > limit %}<span class="text-warning-emphasis">{{ _h("Mostrando os {limit} primeiros: filtre mais para ver o resto.", limit=limit) }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="card mb-3"><div class="card-body small">
+    <p class="mb-1">{{ _h("Em cada endereço, arrume as bins como o sistema definiu: <b>quais SKUs</b> vão em cada bin, <b>quantas unidades</b> e <b>como empilhar</b> (o desenho; toque nele para ver em 3D).") }}</p>
+    <p class="mb-0">{{ _h("Ao tocar em <b>Arranjado</b>, o conteúdo do endereço fica <b>conferido</b>: o sistema não redistribui mais sozinho enquanto ele continuar coerente com o saldo. Se o físico não couber como o sistema definiu, use <b>Ajustar conteúdo</b> e informe o que ficou em cada bin.") }}</p>
+  </div></div>
+  <div class="nk-walk-bar bg-body py-2">
+    <button type="button" class="btn btn-accent btn-lg w-100" id="awStart" {% if not items %}disabled{% endif %}><i class="bi bi-play-fill"></i> {{ _("Iniciar") }} ({{ items|length }})</button>
+  </div>
+</div>
+
+{# ============================ 2. Visita ============================ #}
+<div id="awWalk" hidden>
+  <div class="d-flex align-items-center gap-2 mb-2">
+    <span class="fw-semibold" id="awPos"></span>
+    <div class="progress flex-grow-1" style="height:.5rem"><div class="progress-bar" id="awBar"></div></div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="awStop"><i class="bi bi-pause"></i> {{ _("Parar") }}</button>
+  </div>
+  <div class="alert alert-success py-2 small d-flex align-items-center gap-2" id="awStatus"></div>
+  <div class="card mb-2"><div class="card-body py-2">
+    <div class="small text-muted" id="awBranch"></div>
+    <div class="nk-walk-addr mono" id="awAddr"></div>
+    <div id="awFlags" class="mt-1"></div>
+  </div></div>
+  <div id="awExcess"></div>
+  <div class="row g-2 mb-3" id="awBins"></div>
+  <div class="nk-walk-bar bg-body py-2 d-flex gap-2">
+    <button type="button" class="btn btn-outline-secondary" id="awPrev" title="{{ _("Anterior") }}"><i class="bi bi-chevron-left"></i></button>
+    <a class="btn btn-outline-secondary" id="awEdit" target="_blank" title="{{ _("Ajustar conteúdo (abre o endereço em outra aba)") }}"><i class="bi bi-pencil-square"></i><span class="d-none d-sm-inline"> {{ _("Ajustar conteúdo") }}</span></a>
+    <button type="button" class="btn btn-outline-secondary" id="awSkip">{{ _("Pular") }} <i class="bi bi-chevron-right"></i></button>
+    <button type="button" class="btn btn-accent flex-fill" id="awDoneBtn"><i class="bi bi-check2-square"></i> {{ _("Arranjado") }}</button>
+    <button type="button" class="btn btn-outline-danger" id="awUndo" title="{{ _("Desfazer último") }}" disabled><i class="bi bi-arrow-counterclockwise"></i></button>
+  </div>
+</div>
+
+{# ============================ 3. Fim ============================ #}
+<div id="awDone" hidden>
+  <div class="card mb-3"><div class="card-body text-center py-4">
+    <div class="display-6 mb-2"><i class="bi bi-flag-fill text-success"></i></div>
+    <h2 class="h4">{{ _("Fim da lista") }}</h2>
+    <p class="mb-3" id="awSummary"></p>
+    <div class="d-flex flex-wrap gap-2 justify-content-center">
+      <button type="button" class="btn btn-outline-danger" id="awUndo2"><i class="bi bi-arrow-counterclockwise"></i> {{ _("Desfazer último") }}</button>
+      <button type="button" class="btn btn-outline-secondary" id="awRestart"><i class="bi bi-arrow-repeat"></i> {{ _("Voltar ao início da lista") }}</button>
+      <a class="btn btn-accent" href="{{ request.url }}"><i class="bi bi-list-check"></i> {{ _("Atualizar a lista") }}</a>
+    </div>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const ITEMS = {{ items|tojson }};
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const q = v => nkNum(v, 0, 3);
+  let idx = 0, saving = false, done = 0, skipped = 0;
+  const undo = [];  // {idx, id, address, prev}
+  const show = v => { for (const id of ['awPrep', 'awWalk', 'awDone']) $(id).hidden = id !== v; window.scrollTo(0, 0); };
+
+  function binCard(b) {
+    const items = b.items.length ? b.items.map(i => `<div class="d-flex gap-2 align-items-baseline">
+        <span class="mono fw-semibold">${esc(i.sku)}</span><span class="text-muted small text-truncate">${esc(i.name)}</span>
+        <span class="ms-auto fs-5 fw-bold text-nowrap">${esc(q(i.qty))} <small class="fw-normal">${esc(_t('un.'))}</small></span></div>
+        ${i.text ? `<div class="small text-muted">${esc(i.text)}</div>` : ''}`).join('')
+      : `<div class="text-muted">${esc(_t('Vazia.'))}</div>`;
+    const fill = b.fill == null ? '' : `<span class="badge ${b.over ? 'text-bg-light text-danger' : 'text-bg-secondary'} ms-auto">${esc(nkNum(b.fill, 0, 0))}%</span>`;
+    const warn = b.over ? `<div class="alert alert-danger py-1 px-2 my-2 small fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> ${esc(_t('Acima de 100%: o que não cabe fica acima da borda (ou fora da bin).'))}</div>` : '';
+    const draw = b.svg ? `<a href="${esc(b.url)}" target="_blank" class="d-block text-center mt-2" title="${esc(_t('Ver o arranjo em 3D (outra aba)'))}">${b.svg}</a>` : '';
+    return `<div class="col-12 col-md-6 col-xl-4"><div class="card h-100 nk-aw-bin ${b.over ? 'nk-aw-over' : ''}">
+      <div class="card-header bg-white d-flex align-items-center gap-2 py-1">${b.over ? '<i class="bi bi-exclamation-triangle-fill"></i>' : '<i class="bi bi-inbox"></i>'}
+        <b class="mono">${esc(b.tag)}</b>${b.level ? `<span class="small">↳ ${esc(b.level)}</span>` : ''}${fill}</div>
+      <div class="card-body py-2">${items}${warn}${draw}</div></div></div>`;
+  }
+  function drawItem() {
+    if (idx >= ITEMS.length) return finish();
+    const it = ITEMS[idx];
+    $('awPos').textContent = `${idx + 1} / ${ITEMS.length}`;
+    $('awBar').style.width = `${100 * idx / ITEMS.length}%`;
+    $('awBranch').textContent = it.branch ? _t('Filial {v}', { v: it.branch }) : '';
+    $('awAddr').textContent = it.address;
+    $('awFlags').innerHTML = (it.checked ? `<span class="badge text-bg-success"><i class="bi bi-check2"></i> ${esc(_t('arranjado'))}</span> ` : '')
+      + (it.issues ? `<span class="badge text-bg-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${esc(_t('acima de 100% ou saldo fora'))}</span>` : '');
+    $('awExcess').innerHTML = it.excess.length ? `<div class="card mb-2 nk-aw-excess"><div class="card-body py-2">
+        <div class="fw-semibold text-danger"><i class="bi bi-box-arrow-right"></i> ${esc(_t('Fora das bins (excedente)'))}</div>
+        ${it.excess.map(e => `<div class="d-flex gap-2"><span class="mono">${esc(e.sku)}</span><span class="text-muted small text-truncate">${esc(e.name)}</span><span class="ms-auto fw-bold">${esc(q(e.qty))} ${esc(_t('un.'))}</span></div>`).join('')}
+        <div class="small text-muted">${esc(_t('Não cabe nas bins do endereço: deixe separado, como excedente.'))}</div></div></div>` : '';
+    $('awBins').innerHTML = it.bins.map(binCard).join('');
+    $('awEdit').href = `/locations/${it.id}/edit#conteudo`;
+    $('awPrev').disabled = idx === 0;
+    $('awUndo').disabled = !undo.length;
+  }
+  function finish() {
+    $('awSummary').textContent = _t('{done} endereço(s) arranjado(s) · {skipped} pulado(s)', { done, skipped });
+    $('awUndo2').disabled = !undo.length;
+    show('awDone');
+  }
+  async function post(body) {
+    const r = await fetch('/locations/arrange-walk/set', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || _t('Não foi possível gravar.'));
+    return j;
+  }
+  function status(html, ok = true) {
+    const el = $('awStatus');
+    el.className = `alert ${ok ? 'alert-success' : 'alert-danger'} py-2 small d-flex align-items-center gap-2`;
+    el.innerHTML = html;
+  }
+  $('awDoneBtn').addEventListener('click', async () => {
+    if (saving || idx >= ITEMS.length) return;
+    saving = true;
+    const it = ITEMS[idx];
+    try {
+      const j = await post({ location_id: it.id, sig: it.sig });
+      undo.push({ idx, id: it.id, address: it.address, prev: j.prev, was: it.checked });
+      it.checked = true; done++;
+      status(`<i class="bi bi-check-circle"></i> <span>${esc(_t('{address} arranjado.', { address: it.address }))}</span>`);
+      idx++; drawItem();
+    } catch (e) { status(esc(e.message), false); } finally { saving = false; }
+  });
+  async function undoLast() {
+    if (saving || !undo.length) return;
+    saving = true;
+    const u = undo.pop();
+    try {
+      await post({ location_id: u.id, restore: u.prev });
+      ITEMS[u.idx].checked = u.was; done--; idx = u.idx;
+      status(`<i class="bi bi-arrow-counterclockwise"></i> <span>${esc(_t('Desfeito: {address} voltou a não arranjado.', { address: u.address }))}</span>`);
+      show('awWalk'); drawItem();
+    } catch (e) { undo.push(u); status(esc(e.message), false); } finally { saving = false; }
+  }
+  $('awSkip').addEventListener('click', () => { if (saving) return; skipped++; idx++; drawItem(); });
+  $('awPrev').addEventListener('click', () => { if (saving || !idx) return; idx--; drawItem(); });
+  $('awUndo').addEventListener('click', undoLast);
+  $('awUndo2').addEventListener('click', undoLast);
+  $('awStart').addEventListener('click', () => { $('awStatus').innerHTML = ''; show('awWalk'); drawItem(); });
+  $('awStop').addEventListener('click', () => show('awPrep'));
+  $('awRestart').addEventListener('click', () => { idx = 0; skipped = 0; show('awWalk'); drawItem(); });
+  window.addEventListener('beforeunload', e => { if (!$('awWalk').hidden && idx < ITEMS.length && done) { e.preventDefault(); e.returnValue = ''; } });
+})();
+</script>
+{% endblock %}

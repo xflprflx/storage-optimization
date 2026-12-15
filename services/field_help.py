@@ -495,6 +495,7 @@ R(PLOC, "#check-all", "Marcar todos", "Marca todos os endereços da página.", "
 R(PLOC, "#delLevels", "Excluir também a posição física", "O nível da estante que ficar sem nenhum endereço também é excluído.", "del:levels")
 R(PLOC, "#delCascade", "Excluir também os ocupados", "Os endereços com saldo saem junto, e os saldos deles também.", "del:cascade")
 R(PLOC, "scope_rearr", "Endereços do arranjo", "Os endereços do filtro atual ou todos os endereços da empresa.", "find:check")
+R(PLOC + r"/arrange-walk", "status", "Quais endereços", "Ainda não arranjados: o conteúdo foi calculado pelo sistema e ninguém conferiu. Só com problema: alguma bin acima de 100% ou saldo fora das bins. Todos: qualquer endereço com conteúdo.", "find:status")
 R(PLOC, "arr_rotation", "Rotação das unidades", "Só no plano: a altura do produto fica para cima. Qualquer: as unidades também podem deitar.", "fit:rotation")
 R(PLOC, "arr_combine", "Encaixe", "Combinado: as sobras da grade recebem peças giradas (mais unidades por bin). Padrão: uma orientação só, em grade.", "fit:mix")
 R(PLOC, "arr_overflow", "O que passa da capacidade", "Tudo nas bins: o excesso vai para a última bin do SKU, que fica acima de 100%. Até o topo: cada bin só até a capacidade; o resto fica fora das bins, como excedente do endereço.", "fit:mix")

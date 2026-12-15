@@ -8,6 +8,7 @@
     <form method="post" action="/locations/recalculate-occupancy" onsubmit="return confirm(_t('Recalcular a ocupação de todos os endereços a partir dos saldos?'));">
       <button class="btn btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> {{ _("Recalcular ocupação") }}</button>
     </form>
+    <a href="/locations/arrange-walk{% if branch_id %}?branch_id={{ branch_id }}{% endif %}" class="btn btn-outline-secondary" title="{{ _("Visitar os endereços e arrumar as bins como o sistema definiu") }}"><i class="bi bi-ui-checks-grid"></i> {{ _("Ajuste do arranjo") }}</a>
     <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#rearrModal" id="rearrBtn"><i class="bi bi-boxes"></i> {{ _("Refazer arranjo das bins") }}</button>
     <a href="/imports/locations" class="btn btn-outline-secondary"><i class="bi bi-upload"></i> {{ _("Importar") }}</a>
   <a href="/locations/batch" class="btn btn-outline-primary"><i class="bi bi-magic"></i> {{ _("Gerar em lote") }}</a>

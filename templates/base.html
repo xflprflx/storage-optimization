@@ -219,6 +219,7 @@
       {{ nk_item("/layout/plan", "bi-map", _("Planta da filial"), p.startswith('/layout/plan')) }}
       {{ nk_item("/insights", "bi-clipboard-data", _("Raio-X da filial"), p.startswith('/insights')) }}
       {{ nk_item("/stock", "bi-boxes", _("Saldos"), p.startswith('/stock'), tour="nav-stock") }}
+      {{ nk_item("/locations/arrange-walk", "bi-ui-checks-grid", _("Ajuste do arranjo"), p.startswith('/locations/arrange-walk')) }}
       {{ nk_item("/conformity", "bi-thermometer-half", _("Conformidade"), p.startswith('/conformity')) }}
       <div class="nk-sec">{{ _("Planejamento") }}</div>
       {{ nk_group("nkGrpOpt", "bi-sliders", _("Otimização de bins"), is_opt, "nav-opt") }}
@@ -240,7 +241,7 @@
       <div class="collapse{% if is_cad %} show{% endif %}" id="nkGrpCad">
         {{ nk_item("/branches", "bi-building", _("Filiais"), p.startswith('/branches'), sub=True) }}
         {{ nk_item("/warehouses", "bi-house-gear", _("Armazéns"), p.startswith('/warehouses'), sub=True) }}
-        {{ nk_item("/locations", "bi-grid-3x3-gap", _("Endereços"), p.startswith('/locations') and p != '/locations/batch', sub=True) }}
+        {{ nk_item("/locations", "bi-grid-3x3-gap", _("Endereços"), p.startswith('/locations') and p != '/locations/batch' and not p.startswith('/locations/arrange-walk'), sub=True) }}
         {{ nk_item("/locations/batch", "bi-magic", _("Gerar endereços em lote"), p == '/locations/batch', sub=True) }}
         {{ nk_item("/bin-types", "bi-inboxes", _("Tipos de Bin"), p.startswith('/bin-types'), sub=True) }}
         {{ nk_item("/levels", "bi-layers", _("Capacidade dos níveis"), p.startswith('/levels'), sub=True) }}

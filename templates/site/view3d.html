@@ -475,7 +475,35 @@ const OVR = data.bins.map((b, i) => {
   return r > 1.001 ? r : OUTX[i] ? 1 : 0;
 });
 const OVI = OVR.map((r, i) => r ? i : -1).filter(i => i >= 0);
-const overBins = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#e03131', transparent: true, opacity: 0.3, depthWrite: false }), Math.max(1, OVI.length));
+const overBins = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#ff1f1f', emissive: '#8a0000', transparent: true, opacity: 0.45, depthWrite: false }), Math.max(1, OVI.length));
+// faixa vermelha na frente (lado do corredor) de cada bin acima de 100%: visível mesmo com os saldos dentro
+const overFront = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ color: '#ff2020' }), Math.max(1, OVI.length));
+scene.add(overFront);
+// de longe: um aviso em cima de cada estante com bin acima de 100% (ou saldo fora), com quantas bins; tamanho fixo na
+// tela e por cima de tudo. Clicar nele seleciona a 1ª bin da estante com o problema.
+const BEACONS = [];
+function beacon(n) {
+  const c = document.createElement('canvas'), ctx = c.getContext('2d');
+  c.width = 128; c.height = 150;
+  ctx.fillStyle = '#e03131'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(64, 146); ctx.lineTo(30, 100); ctx.lineTo(98, 100); ctx.closePath(); ctx.fill();  // ponta
+  ctx.beginPath(); ctx.arc(64, 62, 54, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `bold ${n > 99 ? 40 : n > 9 ? 52 : 64}px system-ui, sans-serif`; ctx.fillText(String(n), 64, 66);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, sizeAttenuation: false }));
+  sp.scale.set(0.045 * c.width / c.height, 0.045, 1); sp.center.set(0.5, 0); sp.renderOrder = 40;
+  return sp;
+}
+{
+  const per = {};
+  OVI.forEach(bi => { const mi = data.bins[bi][8]; (per[mi] = per[mi] || []).push(bi); });
+  Object.entries(per).forEach(([mi, list]) => {
+    const m = mods[mi], sp = beacon(list.length);
+    sp.position.set(M(m.x + m.w / 2), M(m.h) + 0.15, M(m.y + m.d / 2)); sp.userData = { mi: +mi, first: list[0], y: M(m.h) + 0.15 };
+    scene.add(sp); BEACONS.push(sp);
+  });
+}
+const CALM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const overTop = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#e03131' }), Math.max(1, OVI.length));
 const overEdges = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: '#c92a2a' }));
 scene.add(overBins, overTop, overEdges);
@@ -749,8 +777,13 @@ function rebuild() {
     if (vis) edgesOf(ev, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5]);  // contorno vermelho da bin estourada
     const h = Math.max(Math.min(Math.max(b[5] - 2, 0.5) * (OVR[bi] - 1), roomAbove(b)), 4);  // mínimo visível: 4 cm
     setBox(overTop, k, b[0] + 2, b[1] + 2, b[2] + b[5], b[3] - 4, b[4] - 4, h, vis && overOn && OVR[bi] > 1.001);
+    // faixa na frente: 1/4 de cima da face do lado do corredor
+    const m = mods[b[8]], fh = Math.max(b[5] * 0.25, 3), fz = b[2] + b[5] - fh, t = 1.2;
+    if (m.fx) setBox(overFront, k, b[0], m.ff ? b[1] + b[4] - 0.2 : b[1] - t + 0.2, fz, b[3], t, fh, vis);
+    else setBox(overFront, k, m.ff ? b[0] + b[3] - 0.2 : b[0] - t + 0.2, b[1], fz, t, b[4], fh, vis);
   });
-  if (OVI.length) [overBins, overTop].forEach(x => { x.instanceMatrix.needsUpdate = true; x.computeBoundingSphere(); });
+  if (OVI.length) [overBins, overTop, overFront].forEach(x => { x.instanceMatrix.needsUpdate = true; x.computeBoundingSphere(); });
+  BEACONS.forEach(sp => { sp.visible = stockOn && showMod(mods[sp.userData.mi]); });
   overEdges.geometry.setAttribute('position', new THREE.Float32BufferAttribute(ev, 3)); overEdges.geometry.computeBoundingSphere();
   if (SEG.length) { stockMesh.instanceMatrix.needsUpdate = true; if (stockMesh.instanceColor) stockMesh.instanceColor.needsUpdate = true; stockMesh.computeBoundingSphere(); }
   const showLoads = $('nkLoads').checked;
@@ -830,6 +863,8 @@ renderer.domElement.addEventListener('pointerup', e => {
   mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(mouse, camera);
   if (TOOL.mode) { toolClick(); return; }  // régua: medidas ou medir
+  const bh = ray.intersectObjects(BEACONS.filter(x => x.visible))[0];
+  if (bh) { select(bh.object.userData.first); return; }  // aviso da estante: a 1ª bin com problema
   const hit = bins.visible ? ray.intersectObject(binsPick)[0] : null;
   select(hit ? hit.instanceId : null);
 });
@@ -1726,6 +1761,11 @@ const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
   walkTick(dt);
+  if (OVI.length && !CALM) {  // as bins acima de 100% e os avisos pulsam
+    const t = clock.elapsedTime, w = (Math.sin(t * 4) + 1) / 2;
+    overBins.material.opacity = 0.3 + 0.35 * w;
+    BEACONS.forEach(sp => { sp.position.y = sp.userData.y + 0.08 * w; });
+  }
   if (FW.on) freeTick(dt); else controls.update();
   if (camera.position.y < 0.15) camera.position.y = 0.15;  // a câmera não atravessa o piso
   renderer.render(scene, camera);

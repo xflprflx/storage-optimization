@@ -1601,7 +1601,7 @@
  },
  "<b>{total}</b> endereço(s) na lista, na ordem de visita.": {
   "src": [
-   "templates/locations/arrange_walk.html:49"
+   "templates/locations/arrange_walk.html:52"
   ],
   "html": true
  },
@@ -2539,7 +2539,7 @@
  },
  "Acima de 100%: o que não cabe fica acima da borda (ou fora da bin).": {
   "src": [
-   "templates/locations/arrange_walk.html:120"
+   "templates/locations/arrange_walk.html:126"
   ],
   "js": true
  },
@@ -2683,7 +2683,7 @@
  },
  "Ainda não arranjados": {
   "src": [
-   "templates/locations/arrange_walk.html:40"
+   "templates/locations/arrange_walk.html:43"
   ]
  },
  "Ainda não arranjados: o conteúdo foi calculado pelo sistema e ninguém conferiu. Só com problema: alguma bin acima de 100% ou saldo fora das bins. Todos: qualquer endereço com conteúdo.": {
@@ -2735,12 +2735,12 @@
  },
  "Ajustar conteúdo": {
   "src": [
-   "templates/locations/arrange_walk.html:81"
+   "templates/locations/arrange_walk.html:84"
   ]
  },
  "Ajustar conteúdo (abre o endereço em outra aba)": {
   "src": [
-   "templates/locations/arrange_walk.html:81"
+   "templates/locations/arrange_walk.html:84"
   ]
  },
  "Ajustar saldo": {
@@ -2757,7 +2757,7 @@
   "src": [
    "templates/base.html:222",
    "templates/locations/arrange_walk.html:2",
-   "templates/locations/arrange_walk.html:19",
+   "templates/locations/arrange_walk.html:22",
    "templates/locations/list.html:11"
   ]
  },
@@ -3227,7 +3227,7 @@
  "Anterior": {
   "src": [
    "templates/base.html:600",
-   "templates/locations/arrange_walk.html:80",
+   "templates/locations/arrange_walk.html:83",
    "templates/products/measures_walk.html:117",
    "static/onboarding.js:73"
   ],
@@ -3247,7 +3247,7 @@
   "src": [
    "routers/optimization.py:750",
    "routers/optimization.py:798",
-   "routers/packing.py:209"
+   "routers/packing.py:224"
   ]
  },
  "Antes × depois": {
@@ -3315,7 +3315,7 @@
  },
  "Ao tocar em <b>Arranjado</b>, o conteúdo do endereço fica <b>conferido</b>: o sistema não redistribui mais sozinho enquanto ele continuar coerente com o saldo. Se o físico não couber como o sistema definiu, use <b>Ajustar conteúdo</b> e informe o que ficou em cada bin.": {
   "src": [
-   "templates/locations/arrange_walk.html:57"
+   "templates/locations/arrange_walk.html:60"
   ],
   "html": true
  },
@@ -3961,7 +3961,7 @@
  },
  "Arranjado": {
   "src": [
-   "templates/locations/arrange_walk.html:83"
+   "templates/locations/arrange_walk.html:86"
   ]
  },
  "Arranjo": {
@@ -4353,7 +4353,7 @@
  },
  "Atualizar a lista": {
   "src": [
-   "templates/locations/arrange_walk.html:97",
+   "templates/locations/arrange_walk.html:100",
    "templates/products/measures_walk.html:133"
   ]
  },
@@ -6071,6 +6071,12 @@
    "templates/structures/list.html:29"
   ]
  },
+ "Carregando o 3D…": {
+  "src": [
+   "templates/locations/arrange_walk.html:131"
+  ],
+  "js": true
+ },
  "Carregando o plano…": {
   "src": [
    "templates/site/view3d.html:53"
@@ -6251,9 +6257,11 @@
  },
  "Cima": {
   "src": [
+   "templates/locations/arrange_walk.html:129",
    "templates/packing/case.html:62",
    "templates/packing/view3d.html:22"
-  ]
+  ],
+  "js": true
  },
  "Classe de risco": {
   "src": [
@@ -8735,7 +8743,7 @@
  },
  "Depois (sugestão)": {
   "src": [
-   "routers/packing.py:211"
+   "routers/packing.py:226"
   ]
  },
  "Depois / valor": {
@@ -8995,8 +9003,8 @@
  },
  "Desfazer último": {
   "src": [
-   "templates/locations/arrange_walk.html:84",
-   "templates/locations/arrange_walk.html:95",
+   "templates/locations/arrange_walk.html:87",
+   "templates/locations/arrange_walk.html:98",
    "templates/products/measures_walk.html:120",
    "templates/products/measures_walk.html:131"
   ]
@@ -9009,7 +9017,7 @@
  },
  "Desfeito: {address} voltou a não arranjado.": {
   "src": [
-   "templates/locations/arrange_walk.html:180"
+   "templates/locations/arrange_walk.html:210"
   ],
   "js": true
  },
@@ -9836,7 +9844,7 @@
  },
  "Em cada endereço, arrume as bins como o sistema definiu: <b>quais SKUs</b> vão em cada bin, <b>quantas unidades</b> e <b>como empilhar</b> (o desenho; toque nele para ver em 3D).": {
   "src": [
-   "templates/locations/arrange_walk.html:56"
+   "templates/locations/arrange_walk.html:59"
   ],
   "html": true
  },
@@ -10362,7 +10370,7 @@
  },
  "Endereço (ex.: A-01*)": {
   "src": [
-   "templates/locations/arrange_walk.html:43"
+   "templates/locations/arrange_walk.html:46"
   ]
  },
  "Endereço *": {
@@ -13138,7 +13146,7 @@
  },
  "Filial onde você vai percorrer os endereços": {
   "src": [
-   "templates/locations/arrange_walk.html:32",
+   "templates/locations/arrange_walk.html:35",
    "templates/products/measures_walk.html:30"
   ]
  },
@@ -13216,7 +13224,7 @@
  },
  "Filial {v}": {
   "src": [
-   "templates/locations/arrange_walk.html:132",
+   "templates/locations/arrange_walk.html:144",
    "templates/products/measures_walk.html:219"
   ],
   "js": true
@@ -13279,7 +13287,7 @@
  "Filtrar": {
   "src": [
    "templates/_macros.html:23",
-   "templates/locations/arrange_walk.html:45",
+   "templates/locations/arrange_walk.html:48",
    "templates/products/measures_walk.html:44",
    "templates/runs/detail.html:50",
    "templates/runs/list.html:26",
@@ -13349,7 +13357,7 @@
  "Filtros": {
   "src": [
    "services/onboarding.py:269",
-   "templates/locations/arrange_walk.html:28",
+   "templates/locations/arrange_walk.html:31",
    "templates/products/measures.html:29",
    "templates/products/measures_walk.html:26"
   ],
@@ -13368,7 +13376,7 @@
  },
  "Fim da lista": {
   "src": [
-   "templates/locations/arrange_walk.html:92",
+   "templates/locations/arrange_walk.html:95",
    "templates/products/measures_walk.html:128"
   ]
  },
@@ -13535,7 +13543,7 @@
  },
  "Fora das bins (excedente)": {
   "src": [
-   "templates/locations/arrange_walk.html:137"
+   "templates/locations/arrange_walk.html:149"
   ],
   "js": true
  },
@@ -13648,6 +13656,7 @@
  },
  "Frente": {
   "src": [
+   "templates/locations/arrange_walk.html:130",
    "templates/packing/case.html:62",
    "templates/packing/view3d.html:23",
    "templates/site/view3d.html:110",
@@ -14877,7 +14886,7 @@
  },
  "Iniciar": {
   "src": [
-   "templates/locations/arrange_walk.html:60"
+   "templates/locations/arrange_walk.html:63"
   ]
  },
  "Iniciar / pausar (barra de espaço)": {
@@ -17648,7 +17657,7 @@
  },
  "Mostrando os {limit} primeiros: filtre mais para ver o resto.": {
   "src": [
-   "templates/locations/arrange_walk.html:52",
+   "templates/locations/arrange_walk.html:55",
    "templates/products/measures_walk.html:50"
   ],
   "html": true
@@ -18607,7 +18616,7 @@
  },
  "Nenhuma bin.": {
   "src": [
-   "routers/packing.py:190",
+   "routers/packing.py:205",
    "templates/_macros.html:91",
    "templates/optimization/page.html:666",
    "templates/optimization/pool.html:173",
@@ -19309,7 +19318,7 @@
  },
  "Não cabe nas bins do endereço: deixe separado, como excedente.": {
   "src": [
-   "templates/locations/arrange_walk.html:139"
+   "templates/locations/arrange_walk.html:151"
   ],
   "js": true
  },
@@ -19366,6 +19375,12 @@
   ],
   "html": true
  },
+ "Não foi possível carregar o 3D.": {
+  "src": [
+   "templates/locations/arrange_walk.html:171"
+  ],
+  "js": true
+ },
  "Não foi possível concluir a busca: {exc}": {
   "src": [
    "routers/site.py:340",
@@ -19386,7 +19401,7 @@
  },
  "Não foi possível gravar.": {
   "src": [
-   "templates/locations/arrange_walk.html:153",
+   "templates/locations/arrange_walk.html:183",
    "templates/products/measures_walk.html:154",
    "templates/products/measures_walk.html:242"
   ],
@@ -21783,7 +21798,7 @@
  },
  "Parar": {
   "src": [
-   "templates/locations/arrange_walk.html:69",
+   "templates/locations/arrange_walk.html:72",
    "templates/products/measures_walk.html:85"
   ]
  },
@@ -23977,7 +23992,7 @@
  },
  "Pular": {
   "src": [
-   "templates/locations/arrange_walk.html:82",
+   "templates/locations/arrange_walk.html:85",
    "templates/products/measures_walk.html:119"
   ]
  },
@@ -24110,7 +24125,7 @@
  },
  "Quais endereços visitar": {
   "src": [
-   "templates/locations/arrange_walk.html:27"
+   "templates/locations/arrange_walk.html:30"
   ]
  },
  "Quais estantes do corredor ficam nesta fileira: as ímpares, as pares (do outro lado) ou todas.": {
@@ -27280,7 +27295,7 @@
  },
  "Só com bin acima de 100% ou saldo fora": {
   "src": [
-   "templates/locations/arrange_walk.html:41"
+   "templates/locations/arrange_walk.html:44"
   ]
  },
  "Só com o horário de liberação ligado (coluna Liberação no histórico).": {
@@ -28089,6 +28104,11 @@
    "templates/packing/case.html:57"
   ]
  },
+ "Tipo de bin sem dimensões.": {
+  "src": [
+   "routers/packing.py:143"
+  ]
+ },
  "Tipo de bin {code} atualizado. {adj}": {
   "src": [
    "routers/bin_types.py:230"
@@ -28419,7 +28439,7 @@
  },
  "Todas as filiais": {
   "src": [
-   "templates/locations/arrange_walk.html:33",
+   "templates/locations/arrange_walk.html:36",
    "templates/locations/list.html:24",
    "templates/packagings/list.html:20",
    "templates/products/measures_walk.html:31",
@@ -28446,7 +28466,7 @@
  },
  "Todos com conteúdo": {
   "src": [
-   "templates/locations/arrange_walk.html:42"
+   "templates/locations/arrange_walk.html:45"
   ]
  },
  "Todos do filtro": {
@@ -28464,7 +28484,7 @@
  "Todos os armazéns": {
   "src": [
    "templates/insights/branch.html:21",
-   "templates/locations/arrange_walk.html:36",
+   "templates/locations/arrange_walk.html:39",
    "templates/locations/list.html:30",
    "templates/occupancy/plan.html:24",
    "templates/stock/list.html:27"
@@ -29495,7 +29515,7 @@
  },
  "Vazia.": {
   "src": [
-   "templates/locations/arrange_walk.html:118",
+   "templates/locations/arrange_walk.html:124",
    "templates/site/view3d.html:893"
   ],
   "js": true
@@ -29647,7 +29667,7 @@
  },
  "Ver o arranjo em 3D (outra aba)": {
   "src": [
-   "templates/locations/arrange_walk.html:121"
+   "templates/locations/arrange_walk.html:133"
   ],
   "js": true
  },
@@ -29792,7 +29812,7 @@
  },
  "Voltar ao início da lista": {
   "src": [
-   "templates/locations/arrange_walk.html:96",
+   "templates/locations/arrange_walk.html:99",
    "templates/products/measures_walk.html:132"
   ]
  },
@@ -30580,7 +30600,7 @@
  },
  "acima de 100% ou saldo fora": {
   "src": [
-   "templates/locations/arrange_walk.html:135"
+   "templates/locations/arrange_walk.html:147"
   ],
   "js": true
  },
@@ -30726,7 +30746,7 @@
  },
  "arranjado": {
   "src": [
-   "templates/locations/arrange_walk.html:134"
+   "templates/locations/arrange_walk.html:146"
   ],
   "js": true
  },
@@ -34288,8 +34308,8 @@
  },
  "un.": {
   "src": [
-   "templates/locations/arrange_walk.html:116",
-   "templates/locations/arrange_walk.html:138",
+   "templates/locations/arrange_walk.html:122",
+   "templates/locations/arrange_walk.html:150",
    "templates/optimization/index.html:238"
   ],
   "js": true
@@ -34543,7 +34563,7 @@
  },
  "{address} arranjado.": {
   "src": [
-   "templates/locations/arrange_walk.html:169"
+   "templates/locations/arrange_walk.html:199"
   ],
   "js": true
  },
@@ -34781,7 +34801,7 @@
  },
  "{done} endereço(s) arranjado(s) · {skipped} pulado(s)": {
   "src": [
-   "templates/locations/arrange_walk.html:146"
+   "templates/locations/arrange_walk.html:176"
   ],
   "js": true
  },
@@ -35540,7 +35560,7 @@
  },
  "{n} com bin acima de 100% ou saldo fora": {
   "src": [
-   "templates/locations/arrange_walk.html:51"
+   "templates/locations/arrange_walk.html:54"
   ]
  },
  "{n} compartimento(s) vazio(s) nas bins pai divididas depois do plano.": {
@@ -36906,7 +36926,7 @@
    "templates/layout/index.html:68",
    "templates/layout/plan.html:41",
    "templates/levels/index.html:52",
-   "templates/locations/arrange_walk.html:37"
+   "templates/locations/arrange_walk.html:40"
   ]
  },
  "— Sem tipo de material — ({n})": {

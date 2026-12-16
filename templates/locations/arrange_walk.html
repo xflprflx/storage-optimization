@@ -12,6 +12,9 @@
   .nk-aw-excess { border: 2px solid #e03131; animation: nkAwPulse 1.4s ease-in-out infinite; }
   @keyframes nkAwPulse { 50% { box-shadow: 0 0 0 .45rem rgba(224, 49, 49, .12); } }
   @media (prefers-reduced-motion: reduce) { .nk-aw-over, .nk-aw-excess { animation: none; } }
+  .nk-3d { height: 300px; background: #f4f6f8; border-radius: .375rem; position: relative; touch-action: none; }
+  .nk-3d .nk-views { position: absolute; top: 6px; right: 6px; z-index: 2; }
+  .nk-3d .nk-3d-msg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 </style>
 {% endblock %}
 {% block content %}
@@ -100,8 +103,11 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script>
-(function () {
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
+{
   const ITEMS = {{ items|tojson }};
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -118,7 +124,13 @@
       : `<div class="text-muted">${esc(_t('Vazia.'))}</div>`;
     const fill = b.fill == null ? '' : `<span class="badge ${b.over ? 'text-bg-light text-danger' : 'text-bg-secondary'} ms-auto">${esc(nkNum(b.fill, 0, 0))}%</span>`;
     const warn = b.over ? `<div class="alert alert-danger py-1 px-2 my-2 small fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> ${esc(_t('Acima de 100%: o que não cabe fica acima da borda (ou fora da bin).'))}</div>` : '';
-    const draw = b.svg ? `<a href="${esc(b.url)}" target="_blank" class="d-block text-center mt-2" title="${esc(_t('Ver o arranjo em 3D (outra aba)'))}">${b.svg}</a>` : '';
+    const draw = b.url ? `<div class="nk-3d mt-2" data-src="${esc(b.url.replace('/packing/3d?', '/packing/data?'))}">
+        <div class="nk-views btn-group btn-group-sm"><button type="button" class="btn btn-light border" data-view="iso">3D</button>
+          <button type="button" class="btn btn-light border" data-view="top">${esc(_t('Cima'))}</button>
+          <button type="button" class="btn btn-light border" data-view="front">${esc(_t('Frente'))}</button></div>
+        <div class="nk-3d-msg small text-muted">${esc(_t('Carregando o 3D…'))}</div></div>
+      <div class="d-flex align-items-center gap-2 mt-1"><div class="flex-grow-1 text-center">${b.svg}</div>
+        <a href="${esc(b.url)}" target="_blank" class="btn btn-sm btn-outline-secondary" title="${esc(_t('Ver o arranjo em 3D (outra aba)'))}"><i class="bi bi-arrows-fullscreen"></i></a></div>` : '';
     return `<div class="col-12 col-md-6 col-xl-4"><div class="card h-100 nk-aw-bin ${b.over ? 'nk-aw-over' : ''}">
       <div class="card-header bg-white d-flex align-items-center gap-2 py-1">${b.over ? '<i class="bi bi-exclamation-triangle-fill"></i>' : '<i class="bi bi-inbox"></i>'}
         <b class="mono">${esc(b.tag)}</b>${b.level ? `<span class="small">↳ ${esc(b.level)}</span>` : ''}${fill}</div>
@@ -138,11 +150,29 @@
         ${it.excess.map(e => `<div class="d-flex gap-2"><span class="mono">${esc(e.sku)}</span><span class="text-muted small text-truncate">${esc(e.name)}</span><span class="ms-auto fw-bold">${esc(q(e.qty))} ${esc(_t('un.'))}</span></div>`).join('')}
         <div class="small text-muted">${esc(_t('Não cabe nas bins do endereço: deixe separado, como excedente.'))}</div></div></div>` : '';
     $('awBins').innerHTML = it.bins.map(binCard).join('');
+    mount3d();
     $('awEdit').href = `/locations/${it.id}/edit#conteudo`;
     $('awPrev').disabled = idx === 0;
     $('awUndo').disabled = !undo.length;
   }
+  // 3D do arranjo de cada bin do endereço: os da tela anterior são liberados (o navegador tem poucos contextos WebGL)
+  let views = [], gen = 0;
+  async function mount3d() {
+    views.forEach(v => v.dispose()); views = [];
+    const g = ++gen;
+    for (const el of document.querySelectorAll('#awBins .nk-3d')) {
+      try {
+        const r = await fetch(el.dataset.src);
+        if (!r.ok) throw new Error();
+        const data = await r.json();
+        if (g !== gen) return;  // a pessoa já passou para outro endereço
+        el.querySelector('.nk-3d-msg').remove();
+        views.push(binViewer(el, data));
+      } catch (e) { if (g === gen) el.querySelector('.nk-3d-msg').textContent = _t('Não foi possível carregar o 3D.'); }
+    }
+  }
   function finish() {
+    views.forEach(v => v.dispose()); views = [];
     $('awSummary').textContent = _t('{done} endereço(s) arranjado(s) · {skipped} pulado(s)', { done, skipped });
     $('awUndo2').disabled = !undo.length;
     show('awDone');
@@ -189,6 +219,6 @@
   $('awStop').addEventListener('click', () => show('awPrep'));
   $('awRestart').addEventListener('click', () => { idx = 0; skipped = 0; show('awWalk'); drawItem(); });
   window.addEventListener('beforeunload', e => { if (!$('awWalk').hidden && idx < ITEMS.length && done) { e.preventDefault(); e.returnValue = ''; } });
-})();
+}
 </script>
 {% endblock %}

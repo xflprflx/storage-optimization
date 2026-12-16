@@ -129,6 +129,21 @@ def view_3d(request: Request, bt: int = 0, rot: str = "upright", title: str = ""
                   svg=svg_mini(arr, 160), rot=rot, mix=mix)
 
 
+@router.get("/data")
+def arrangement_data(request: Request, bt: int = 0, rot: str = "upright", title: str = "", mix: str = "1",
+                     db: Session = Depends(get_db)):
+    """O arranjo de /packing/3d em JSON (para desenhar o 3D dentro de outra tela)."""
+    from fastapi.responses import JSONResponse
+
+    items = [t for t in map(_parse_tok, request.query_params.getlist("i")) if t]
+    m = re.search(r"#(\d+)", title or "")
+    arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None,
+                          mix != "0")
+    if arr is None or not arr.dims:
+        return JSONResponse({"error": _("Tipo de bin sem dimensões.")}, status_code=404)
+    return arr.as_json()
+
+
 class Arranger:
     """Calcula arranjos em lote para uma tela (carrega tipos e produtos uma vez)."""
 

@@ -78,19 +78,23 @@ def _top(bt, vao) -> Optional[float]:
     from services.bin_optimizer import BinSpec, open_height
     from services.bin_type_service import outer_kw
 
-    b = BinSpec(bt.id, bt.code, _f(bt.height), _f(bt.width), _f(bt.length), open_top=True, over_cm=_f(bt.over_cm), **outer_kw(bt))
+    b = BinSpec(bt.id, bt.code, _f(bt.height), _f(bt.width), _f(bt.length), open_top=True, over_cm=_f(bt.over_cm),
+                store_as=bt.store_as or "units", **outer_kw(bt))
     return open_height(b, vao) or _f(bt.height)
 
 
 def _arrange_bt(bt, data, rotation, seq=None, combine: bool = True, vao=NO_VAO):
     bdims = (_f(bt.height), _f(bt.width), _f(bt.length)) if bt and None not in (bt.height, bt.width, bt.length) else None
-    # bin aberta em cima: a carga pode passar da borda — com o nível conhecido (`vao`), até onde o conteúdo pode
-    # subir (a mesma altura da capacidade); sem ele, até o máximo do tipo ou, sem máximo, o quanto precisar
-    if bt is not None and bt.open_top and bdims and vao is not NO_VAO:
-        top = _top(bt, vao)
-    else:
-        top = (_f(bt.height) + _f(bt.over_cm)) if bt is not None and bt.open_top and bt.over_cm and bdims else None
-    arr = arrange(bt.code if bt else "?", bdims, data, rotation, open_top=bool(bt is not None and bt.open_top), top=top,
+    # bin aberta em cima: a carga só passa da borda com o máximo acima da borda do tipo — até ele e, com o nível
+    # conhecido (`vao`), até o vão (a mesma altura da capacidade do conteúdo). Sem o máximo, para na borda; o palete
+    # fechado sobe até o vão (nível desconhecido: o quanto precisar)
+    top, free = None, False
+    if bt is not None and bt.open_top and bdims:
+        if bt.over_cm or vao is not NO_VAO:
+            top = _top(bt, None if vao is NO_VAO else vao)
+        elif (bt.store_as or "units") == "pallet":
+            free = True
+    arr = arrange(bt.code if bt else "?", bdims, data, rotation, open_top=free or (top is not None and top > _f(bt.height)), top=top,
                   combine=combine)
     arr.parent = parent_info(bt, seq)
     return arr
@@ -193,7 +197,8 @@ class Arranger:
 
     def view(self, type_id: int, items: list[tuple[str, float]], title: str = "", size: int = 46,
              seq: Optional[int] = None, vao=NO_VAO) -> dict:
-        """{'svg', 'url', 'texts': {sku: texto}, 'overflow': bool}"""
+        """{'svg', 'url', 'texts': {sku: texto}, 'overflow': bool, 'above': cm acima da borda (bin aberta) | None,
+        'over_max': máximo acima da borda do tipo}"""
         self._load([i[0] for i in items])
         bt = self.types.get(type_id)
         data = []
@@ -203,7 +208,9 @@ class Arranger:
         q = [("bt", type_id), ("rot", self.rotation), ("title", title)] + ([] if self.combine else [("mix", "0")]) \
             + ([] if vao is NO_VAO else [("vao", "" if vao is None else f"{vao:g}")]) + [("i", _tok(i)) for i in items]
         return {"svg": svg_mini(arr, size) if arr.ok else "", "url": "/packing/3d?" + self._urlencode(q),
-                "texts": {i.sku: i.text for i in arr.items}, "overflow": any(i.overflow for i in arr.items), "ok": arr.ok}
+                "texts": {i.sku: i.text for i in arr.items}, "overflow": any(i.overflow for i in arr.items), "ok": arr.ok,
+                "above": round(arr.load_h - float(bt.height), 1) if arr.load_h and bt is not None and bt.height else None,
+                "over_max": _f(bt.over_cm) if bt is not None else None}
 
 
 def case_url(title: str, rotation: str, bins: list[tuple], combine: bool = True) -> str:

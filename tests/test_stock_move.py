@@ -131,11 +131,11 @@ def test_plan_contents_fill_the_bin_physically():
     assert sorted(float(q) for _b, _p, q in out) == [15.0, 15.0]  # cabem 24 em cada: nada fora, dividido igual
 
 
-def test_open_top_bin_fills_up_to_the_level_like_the_drawing(db):
-    """Bin aberta em cima sem máximo acima da borda: o conteúdo e o desenho sobem até o vão do nível (a mesma
-    altura), então o desenho não mostra espaço para peças que o conteúdo deixou como excedente."""
+def test_open_top_bin_stops_at_the_rim_unless_the_type_allows_more(db):
+    """Bin aberta em cima: sem "máximo acima da borda" a carga para na borda; com ele, sobe até o máximo e até o vão
+    do nível. O conteúdo e o desenho usam a mesma altura, e o desenho diz quanto a carga passa da borda."""
     from models import BinType, Branch, Product, ShelfLevel, StorageLocation
-    from routers.packing import bin_arrangement
+    from routers.packing import Arranger, bin_arrangement
     from services.bin_content_service import _caps, _loc_mode
     from services.bin_optimizer import OPEN_TOP_GAP
 
@@ -145,13 +145,20 @@ def test_open_top_bin_fills_up_to_the_level_like_the_drawing(db):
     bt = BinType(code="OTV-B", name="B", height=Decimal(20), width=Decimal(10), length=Decimal(90), open_top=True)
     p = Product(sku="OTV-1", name="um", height=Decimal(10), width=Decimal(10), length=Decimal(10))
     loc = StorageLocation(branch_id=br.id, aisle="V", bay="01", level="1", position="1", address="V-01-1-1")
-    lv = ShelfLevel(branch_id=br.id, aisle="V", bay="01", level="1", height_cm=Decimal(20 + 15 + OPEN_TOP_GAP))
+    lv = ShelfLevel(branch_id=br.id, aisle="V", bay="01", level="1", height_cm=Decimal(20 + 25 + OPEN_TOP_GAP))
     db.add_all([bt, p, loc, lv])
     db.flush()
     mode = _loc_mode(db, loc.id)
-    assert mode[2] == 35 + OPEN_TOP_GAP
-    assert _caps(p, bt, None, mode) == 27  # 3 camadas de 9: até o vão (35 cm de carga)
-    assert bin_arrangement(db, bt.id, [("OTV-1", 1000)], "upright", None, True, mode[2]).items[0].per_bin == 27
-    assert _caps(p, bt) == 18  # nível sem vão: a carga para na borda
-    assert bin_arrangement(db, bt.id, [("OTV-1", 1000)], "upright", None, True, None).items[0].per_bin == 18
+    per_bin = lambda vao: bin_arrangement(db, bt.id, [("OTV-1", 1000)], "upright", None, True, vao).items[0].per_bin  # noqa: E731
+    # sem máximo acima da borda: para na borda (2 camadas de 9), com ou sem o vão
+    assert _caps(p, bt, None, mode) == 18 and per_bin(mode[2]) == 18 and _caps(p, bt) == 18 and per_bin(None) == 18
+    bt.over_cm = Decimal(10)  # sobe até 10 cm: 3 camadas (o vão deixaria 25)
+    assert _caps(p, bt, None, mode) == 27 and per_bin(mode[2]) == 27
+    bt.over_cm = Decimal(40)  # o máximo passa do vão: vale o vão (25 cm acima da borda -> 4 camadas)
+    assert _caps(p, bt, None, mode) == 36 and per_bin(mode[2]) == 36
+    v = Arranger(db).view(bt.id, [("OTV-1", 30)], "x", vao=mode[2])
+    assert v["above"] == 20.0 and v["over_max"] == 40.0  # 30 peças: 4 camadas, 40 cm de carga numa bin de 20
+    bt.over_cm, bt.store_as = None, "pallet"  # palete fechado sem máximo: sobe até o vão (25 cm -> 4 camadas)
+    assert _caps(p, bt, None, mode) == 36 and per_bin(mode[2]) == 36
+    assert _caps(p, bt) == 18 and per_bin(None) == 18  # nível sem vão: para na borda
     db.rollback()

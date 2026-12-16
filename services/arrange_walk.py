@@ -117,6 +117,8 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
             pack = arranger.view(b["type_id"], [(i["sku"], i["qty"]) for i in b["items"]],
                                  f"{loc.address} · {b['tag']}", 130, seq=b["seq"], vao=mode[2])
             b["svg"], b["url"] = pack["svg"], pack["url"]
+            b["above"] = pack["above"]  # bin aberta em cima: a carga passa da borda (pelo máximo acima da borda do tipo)
+            b["over_max"] = pack["over_max"]
             b["over"] = b["over"] or bool(pack["overflow"])
             for i in b["items"]:
                 i["text"] = pack["texts"].get(i["sku"], "")

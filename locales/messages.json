@@ -116,7 +116,7 @@
  },
  " e é rearranjado com o que sobra.": {
   "src": [
-   "services/bin_optimizer.py:1429"
+   "services/bin_optimizer.py:1432"
   ]
  },
  " em serpentina": {
@@ -141,7 +141,7 @@
  },
  " no nível estimada pela largura (não cadastrada).": {
   "src": [
-   "services/bin_optimizer.py:1052"
+   "services/bin_optimizer.py:1055"
   ]
  },
  " níveis em uso": {
@@ -151,7 +151,7 @@
  },
  " para os itens filtrados.": {
   "src": [
-   "services/bin_optimizer.py:1358"
+   "services/bin_optimizer.py:1361"
   ]
  },
  " s por item fora da zona de ouro": {
@@ -1108,7 +1108,7 @@
  },
  "; ficam fora de bin: ": {
   "src": [
-   "services/bin_optimizer.py:1388"
+   "services/bin_optimizer.py:1391"
   ]
  },
  "; fileira ao longo da largura": {
@@ -1130,7 +1130,7 @@
  },
  "; os itens cabem nas bins que ficam.": {
   "src": [
-   "services/bin_optimizer.py:1430"
+   "services/bin_optimizer.py:1433"
   ]
  },
  "; {neg} quantidade(s) negativa(s) ignorada(s) — marque a conversão para valor absoluto.": {
@@ -2814,7 +2814,7 @@
  },
  "Algum SKU não cabe (geometria/peso) em nenhum tipo de bin permitido.": {
   "src": [
-   "services/bin_optimizer.py:954"
+   "services/bin_optimizer.py:957"
   ]
  },
  "Alguns SKUs não cabem em nenhum tipo de bin permitido (situação \"Sem bin\").": {
@@ -3282,7 +3282,7 @@
   "src": [
    "routers/optimization.py:750",
    "routers/optimization.py:798",
-   "routers/packing.py:251"
+   "routers/packing.py:258"
   ]
  },
  "Antes × depois": {
@@ -5950,7 +5950,7 @@
  },
  "Capacidade de ": {
   "src": [
-   "services/bin_optimizer.py:1052"
+   "services/bin_optimizer.py:1055"
   ]
  },
  "Capacidade de outro tipo de bin no nível (limite manual), vão do nível (cm) e observação.": {
@@ -6082,6 +6082,12 @@
    "services/site_report.py:338"
   ]
  },
+ "Carga acima da borda: sobe {cm} cm acima da borda da bin, porque o tipo {code} permite até {max} cm (Máximo acima da borda, no cadastro do tipo de bin).": {
+  "src": [
+   "templates/locations/arrange_walk.html:129"
+  ],
+  "js": true
+ },
  "Carga máx. (kg)": {
   "src": [
    "services/site_report.py:338"
@@ -6119,7 +6125,7 @@
  },
  "Carregando o 3D…": {
   "src": [
-   "templates/locations/arrange_walk.html:132"
+   "templates/locations/arrange_walk.html:134"
   ],
   "js": true
  },
@@ -6165,8 +6171,8 @@
  },
  "Cede {k}× {code} para os itens filtrados": {
   "src": [
-   "services/bin_optimizer.py:1428",
-   "services/bin_optimizer.py:1387"
+   "services/bin_optimizer.py:1431",
+   "services/bin_optimizer.py:1390"
   ]
  },
  "Cega aos endereços (pool de bins)": {
@@ -6303,7 +6309,7 @@
  },
  "Cima": {
   "src": [
-   "templates/locations/arrange_walk.html:130",
+   "templates/locations/arrange_walk.html:132",
    "templates/packing/case.html:62",
    "templates/packing/view3d.html:22"
   ],
@@ -7288,7 +7294,7 @@
  },
  "Configuração atual viola as restrições escolhidas.": {
   "src": [
-   "services/bin_optimizer.py:1087"
+   "services/bin_optimizer.py:1090"
   ]
  },
  "Configuração dos níveis e etiquetagem": {
@@ -8801,7 +8807,7 @@
  },
  "Depois (sugestão)": {
   "src": [
-   "routers/packing.py:253"
+   "routers/packing.py:260"
   ]
  },
  "Depois / valor": {
@@ -9075,7 +9081,7 @@
  },
  "Desfeito: {address} voltou a não arranjado.": {
   "src": [
-   "templates/locations/arrange_walk.html:211"
+   "templates/locations/arrange_walk.html:213"
   ],
   "js": true
  },
@@ -10619,7 +10625,7 @@
  },
  "Endereço sem saldo e sem produto atrelado.": {
   "src": [
-   "services/bin_optimizer.py:912"
+   "services/bin_optimizer.py:915"
   ]
  },
  "Endereço vazio": {
@@ -11252,7 +11258,7 @@
  },
  "Espaço atual desconhecido (sem bins dimensionadas): restrição de espaço ignorada.": {
   "src": [
-   "services/bin_optimizer.py:670"
+   "services/bin_optimizer.py:673"
   ]
  },
  "Espaço entre o topo da bin e o nível de cima, para conseguir tirá-la.": {
@@ -11818,7 +11824,7 @@
  },
  "Estrutura sobe para acomodar a bin (vão): ": {
   "src": [
-   "services/bin_optimizer.py:1066"
+   "services/bin_optimizer.py:1069"
   ]
  },
  "Estrutura {code}": {
@@ -12802,7 +12808,7 @@
  },
  "Faltam bins no escopo para corrigir (bins existentes) — simule com recurso infinito.": {
   "src": [
-   "services/bin_optimizer.py:1204"
+   "services/bin_optimizer.py:1207"
   ]
  },
  "Faltam bins no escopo para este SKU.": {
@@ -13366,7 +13372,7 @@
  },
  "Filial {v}": {
   "src": [
-   "templates/locations/arrange_walk.html:145",
+   "templates/locations/arrange_walk.html:147",
    "templates/products/measures_walk.html:219"
   ],
   "js": true
@@ -13685,7 +13691,7 @@
  },
  "Fora das bins (excedente)": {
   "src": [
-   "templates/locations/arrange_walk.html:150"
+   "templates/locations/arrange_walk.html:152"
   ],
   "js": true
  },
@@ -13798,7 +13804,7 @@
  },
  "Frente": {
   "src": [
-   "templates/locations/arrange_walk.html:131",
+   "templates/locations/arrange_walk.html:133",
    "templates/packing/case.html:62",
    "templates/packing/view3d.html:23",
    "templates/site/view3d.html:117",
@@ -14325,9 +14331,9 @@
  },
  "Haveria melhoria, mas faltam bins desse tipo no escopo (bins existentes).": {
   "src": [
-   "services/bin_optimizer.py:1202",
-   "services/bin_optimizer.py:1206",
-   "services/bin_optimizer.py:1170"
+   "services/bin_optimizer.py:1205",
+   "services/bin_optimizer.py:1209",
+   "services/bin_optimizer.py:1173"
   ]
  },
  "Heurística": {
@@ -17054,7 +17060,7 @@
  },
  "Menor custo de bins": {
   "src": [
-   "services/bin_optimizer.py:620",
+   "services/bin_optimizer.py:623",
    "services/site_planner.py:44"
   ],
   "lazy": true
@@ -17086,7 +17092,7 @@
  },
  "Menor largura de frente": {
   "src": [
-   "services/bin_optimizer.py:619"
+   "services/bin_optimizer.py:622"
   ],
   "lazy": true
  },
@@ -17124,7 +17130,7 @@
  "Menos bins": {
   "src": [
    "services/bin_optimizer.py:35",
-   "services/bin_optimizer.py:619",
+   "services/bin_optimizer.py:622",
    "services/pool_optimizer.py:27",
    "services/site_planner.py:45"
   ],
@@ -17156,7 +17162,7 @@
  },
  "Menos volume de bins": {
   "src": [
-   "services/bin_optimizer.py:619"
+   "services/bin_optimizer.py:622"
   ],
   "lazy": true
  },
@@ -17197,7 +17203,7 @@
  },
  "Mesmas bins, redistribuídas entre os níveis.": {
   "src": [
-   "services/bin_optimizer.py:1074"
+   "services/bin_optimizer.py:1077"
   ]
  },
  "Mesmo SKU e endereço em mais de uma linha: somar as linhas ou valer a última.": {
@@ -18146,7 +18152,7 @@
   "help": true,
   "lazy": true
  },
- "Máximo acima da borda: deve ser maior que zero (ou deixe vazio = até o vão do nível).": {
+ "Máximo acima da borda: deve ser maior que zero (ou deixe vazio = a carga para na borda; palete fechado: até o vão).": {
   "src": [
    "routers/bin_types.py:103"
   ]
@@ -18247,7 +18253,7 @@
  },
  "Mínimo de mudanças / movimentações": {
   "src": [
-   "services/bin_optimizer.py:620"
+   "services/bin_optimizer.py:623"
   ],
   "lazy": true
  },
@@ -18790,7 +18796,7 @@
  },
  "Nenhum tipo de bin permitido.": {
   "src": [
-   "services/bin_optimizer.py:924"
+   "services/bin_optimizer.py:927"
   ]
  },
  "Nenhum usuário ainda.": {
@@ -18843,7 +18849,7 @@
  },
  "Nenhuma bin.": {
   "src": [
-   "routers/packing.py:232",
+   "routers/packing.py:239",
    "templates/_macros.html:91",
    "templates/optimization/page.html:666",
    "templates/optimization/pool.html:173",
@@ -18865,7 +18871,7 @@
  },
  "Nenhuma combinação respeita as restrições": {
   "src": [
-   "services/bin_optimizer.py:1031"
+   "services/bin_optimizer.py:1034"
   ]
  },
  "Nenhuma embalagem cadastrada: o produto fica em unidades soltas.": {
@@ -19545,7 +19551,7 @@
  },
  "Não cabe nas bins do endereço: deixe separado, como excedente.": {
   "src": [
-   "templates/locations/arrange_walk.html:152"
+   "templates/locations/arrange_walk.html:154"
   ],
   "js": true
  },
@@ -19604,7 +19610,7 @@
  },
  "Não foi possível carregar o 3D.": {
   "src": [
-   "templates/locations/arrange_walk.html:172"
+   "templates/locations/arrange_walk.html:174"
   ],
   "js": true
  },
@@ -19628,7 +19634,7 @@
  },
  "Não foi possível gravar.": {
   "src": [
-   "templates/locations/arrange_walk.html:184",
+   "templates/locations/arrange_walk.html:186",
    "templates/products/measures_walk.html:154",
    "templates/products/measures_walk.html:242"
   ],
@@ -19926,7 +19932,7 @@
  },
  "Nível atual acima da capacidade.": {
   "src": [
-   "services/bin_optimizer.py:1026"
+   "services/bin_optimizer.py:1029"
   ]
  },
  "Nível das bins": {
@@ -20044,7 +20050,7 @@
  },
  "Nível sem capacidade cadastrada: não dá para garantir que as bins cabem (cadastre em Capacidade dos níveis).": {
   "src": [
-   "services/bin_optimizer.py:938"
+   "services/bin_optimizer.py:941"
   ]
  },
  "Nível sem endereço próprio: só recebe bins de outros níveis da estante.": {
@@ -20236,7 +20242,7 @@
  },
  "O conteúdo deste endereço mudou desde que a lista foi aberta. Atualize a lista.": {
   "src": [
-   "services/arrange_walk.py:134"
+   "services/arrange_walk.py:136"
   ]
  },
  "O conteúdo passa da capacidade da bin ({fmt}%).": {
@@ -21881,13 +21887,13 @@
    "services/product_importer.py:313"
   ]
  },
- "Palete, bandeja ou caixa sem tampa: a carga pode passar da altura da bin. Nas filiais, a altura útil vai até o vão do nível (menos 5 cm para pegar) ou até o máximo acima da borda, o que for menor; no Pool, a menor entre os níveis onde as bins do tipo estão; no projeto de filial nova, até o máximo informado (o nível precisa comportar a bin + esse máximo).": {
+ "Palete, bandeja ou caixa sem tampa: a carga pode passar da altura da bin até o máximo acima da borda (vazio = para na borda; o palete fechado sobe até o vão). Nas filiais, limitado também ao vão do nível (menos 5 cm para pegar); no Pool, a menor entre os níveis onde as bins do tipo estão; no projeto de filial nova, até o máximo informado (o nível precisa comportar a bin + esse máximo).": {
   "src": [
    "services/field_help.py:638"
   ],
   "help": true
  },
- "Palete, bandeja, caixa sem tampa. A altura útil para os produtos vai até o vão do nível (menos 5 cm para pegar) ou até o máximo acima da borda, o que for menor. Gaveta, caixa com tampa ou bin empilhada: deixe desligado.": {
+ "Palete, bandeja, caixa sem tampa. Com o máximo acima da borda, a carga sobe até ele ou até o vão do nível (menos 5 cm para pegar), o que for menor; sem ele, a carga para na borda (o palete fechado sobe até o vão). Gaveta, caixa com tampa ou bin empilhada: deixe desligado.": {
   "src": [
    "services/onboarding.py:72",
    "templates/bin_types/form.html:126"
@@ -24800,7 +24806,7 @@
   ],
   "lazy": true
  },
- "Quanto a carga pode subir acima da borda da bin (estabilidade, segurança). Vazio = até o vão do nível. No projeto de filial nova, só vale com o máximo informado.": {
+ "Quanto a carga pode subir acima da borda da bin (estabilidade, segurança), limitado ao vão do nível menos 5 cm. Vazio = a carga para na borda (no palete fechado, sobe até o vão do nível). O Ajuste do arranjo avisa as bins com carga acima da borda.": {
   "src": [
    "services/field_help.py:639"
   ],
@@ -25780,7 +25786,7 @@
  },
  "SKU sem dimensões: ": {
   "src": [
-   "services/bin_optimizer.py:920"
+   "services/bin_optimizer.py:923"
   ]
  },
  "SKU sem medidas: fica de fora.": {
@@ -25801,7 +25807,7 @@
  },
  "SKU {sku} não cabe em nenhum tipo de bin permitido.": {
   "src": [
-   "services/bin_optimizer.py:962"
+   "services/bin_optimizer.py:965"
   ]
  },
  "SKU {sku} não cadastrado": {
@@ -26798,7 +26804,7 @@
  },
  "Sem saldo: cede ": {
   "src": [
-   "services/bin_optimizer.py:1357"
+   "services/bin_optimizer.py:1360"
   ]
  },
  "Sem saldo: liberar bins": {
@@ -27500,7 +27506,7 @@
  },
  "Sugestão ajustada às bins existentes no escopo.": {
   "src": [
-   "services/bin_optimizer.py:1208"
+   "services/bin_optimizer.py:1211"
   ]
  },
  "Sugestão de redução da demanda": {
@@ -28436,7 +28442,7 @@
  },
  "Tipo de bin sem dimensões.": {
   "src": [
-   "routers/packing.py:170"
+   "routers/packing.py:174"
   ]
  },
  "Tipo de bin {code} atualizado. {adj}": {
@@ -29530,7 +29536,7 @@
  },
  "Usa nível(is) extra(s) da estante: ": {
   "src": [
-   "services/bin_optimizer.py:1057"
+   "services/bin_optimizer.py:1060"
   ]
  },
  "Usada no objetivo \"Menor tempo\" e no indicador \"Tempo estimado por saída\" do resultado.": {
@@ -29861,14 +29867,14 @@
   ],
   "js": true
  },
+ "Vazio = a carga para na borda (palete fechado: até o vão do nível). Informado: sobe até esse máximo, limitado ao vão do nível.": {
+  "src": [
+   "templates/bin_types/form.html:132"
+  ]
+ },
  "Vazio = as posições mais perto da referência que somam 20% das bins.": {
   "src": [
    "templates/site/project.html:437"
-  ]
- },
- "Vazio = até o vão do nível. No projeto de filial nova, vale só com o máximo informado.": {
-  "src": [
-   "templates/bin_types/form.html:132"
   ]
  },
  "Vazio = automático (M1, M2…)": {
@@ -30008,7 +30014,7 @@
  },
  "Ver o arranjo em 3D (outra aba)": {
   "src": [
-   "templates/locations/arrange_walk.html:134"
+   "templates/locations/arrange_walk.html:136"
   ],
   "js": true
  },
@@ -30942,7 +30948,7 @@
  },
  "acima de 100% ou saldo fora": {
   "src": [
-   "templates/locations/arrange_walk.html:148"
+   "templates/locations/arrange_walk.html:150"
   ],
   "js": true
  },
@@ -31019,7 +31025,7 @@
  },
  "altura {a} cm > {b} cm": {
   "src": [
-   "services/bin_optimizer.py:693"
+   "services/bin_optimizer.py:696"
   ]
  },
  "altura {a}–{b} m": {
@@ -31088,7 +31094,7 @@
  },
  "arranjado": {
   "src": [
-   "templates/locations/arrange_walk.html:147"
+   "templates/locations/arrange_walk.html:149"
   ],
   "js": true
  },
@@ -31170,11 +31176,6 @@
   "src": [
    "templates/site/project.html:155",
    "templates/site/project.html:238"
-  ]
- },
- "até o vão": {
-  "src": [
-   "templates/bin_types/form.html:130"
   ]
  },
  "até provar o ótimo": {
@@ -32501,7 +32502,7 @@
  },
  "largura {a} cm > {b} cm": {
   "src": [
-   "services/bin_optimizer.py:691"
+   "services/bin_optimizer.py:694"
   ]
  },
  "letra por corredor ou por rua": {
@@ -32664,7 +32665,7 @@
  },
  "mais de um tipo de bin": {
   "src": [
-   "services/bin_optimizer.py:683"
+   "services/bin_optimizer.py:686"
   ]
  },
  "mais de {MAX}": {
@@ -32972,7 +32973,7 @@
  },
  "não cabe na capacidade do(s) nível(is)": {
   "src": [
-   "services/bin_optimizer.py:1007"
+   "services/bin_optimizer.py:1010"
   ]
  },
  "não cabe nesta bin com a rotação permitida": {
@@ -33503,6 +33504,11 @@
  "paletização calculada pelas medidas": {
   "src": [
    "services/site_3d.py:56"
+  ]
+ },
+ "para na borda": {
+  "src": [
+   "templates/bin_types/form.html:130"
   ]
  },
  "paradas do pedido": {
@@ -34476,7 +34482,7 @@
  },
  "tipo de bin sem dimensões (não dá para checar o espaço)": {
   "src": [
-   "services/bin_optimizer.py:688"
+   "services/bin_optimizer.py:691"
   ]
  },
  "tipo sem capacidade": {
@@ -34497,7 +34503,7 @@
  },
  "tipos de bin diferentes no mesmo nível": {
   "src": [
-   "services/bin_optimizer.py:1012"
+   "services/bin_optimizer.py:1015"
   ]
  },
  "tipos de bin permitidos": {
@@ -34670,7 +34676,7 @@
  "un.": {
   "src": [
    "templates/locations/arrange_walk.html:122",
-   "templates/locations/arrange_walk.html:151",
+   "templates/locations/arrange_walk.html:153",
    "templates/locations/delete.html:19",
    "templates/optimization/index.html:238",
    "templates/stock/move.html:24"
@@ -34713,7 +34719,7 @@
  },
  "usa tipo de bin não permitido": {
   "src": [
-   "services/bin_optimizer.py:681"
+   "services/bin_optimizer.py:684"
   ]
  },
  "usa {n}": {
@@ -34926,7 +34932,7 @@
  },
  "{address} arranjado.": {
   "src": [
-   "templates/locations/arrange_walk.html:200"
+   "templates/locations/arrange_walk.html:202"
   ],
   "js": true
  },
@@ -35164,7 +35170,7 @@
  },
  "{done} endereço(s) arranjado(s) · {skipped} pulado(s)": {
   "src": [
-   "templates/locations/arrange_walk.html:177"
+   "templates/locations/arrange_walk.html:179"
   ],
   "js": true
  },

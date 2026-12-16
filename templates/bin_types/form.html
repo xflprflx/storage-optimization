@@ -123,13 +123,13 @@
             <input class="form-check-input" type="checkbox" name="open_top" value="1" id="open_top" {% if data.get('open_top') %}checked{% endif %}>
             <label class="form-check-label" for="open_top">{{ _("Aberta em cima: a carga pode passar da altura da bin") }}</label>
           </div>
-          <div class="form-text">{{ _("Palete, bandeja, caixa sem tampa. A altura útil para os produtos vai até o vão do nível (menos 5 cm para pegar) ou até o máximo acima da borda, o que for menor. Gaveta, caixa com tampa ou bin empilhada: deixe desligado.") }}</div>
+          <div class="form-text">{{ _("Palete, bandeja, caixa sem tampa. Com o máximo acima da borda, a carga sobe até ele ou até o vão do nível (menos 5 cm para pegar), o que for menor; sem ele, a carga para na borda (o palete fechado sobe até o vão). Gaveta, caixa com tampa ou bin empilhada: deixe desligado.") }}</div>
         </div>
         <div class="col-md-4" id="overBox">
           <label class="form-label">{{ _("Máximo acima da borda (cm)") }}</label>
-          <input class="form-control text-end {{ invalid(errors, 'over_cm') }}" name="over_cm" id="over_cm" data-u="cm" inputmode="decimal" value="{{ data.get('over_cm')|dec_input }}" placeholder="{{ _("até o vão") }}">
+          <input class="form-control text-end {{ invalid(errors, 'over_cm') }}" name="over_cm" id="over_cm" data-u="cm" inputmode="decimal" value="{{ data.get('over_cm')|dec_input }}" placeholder="{{ _("para na borda") }}">
           {{ field_error(errors, 'over_cm') }}
-          <div class="form-text">{{ _("Vazio = até o vão do nível. No projeto de filial nova, vale só com o máximo informado.") }}</div>
+          <div class="form-text">{{ _("Vazio = a carga para na borda (palete fechado: até o vão do nível). Informado: sobe até esse máximo, limitado ao vão do nível.") }}</div>
         </div>
       </div>
       <script>

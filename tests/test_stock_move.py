@@ -137,7 +137,6 @@ def test_open_top_bin_stops_at_the_rim_unless_the_type_allows_more(db):
     from models import BinType, Branch, Product, ShelfLevel, StorageLocation
     from routers.packing import Arranger, bin_arrangement
     from services.bin_content_service import _caps, _loc_mode
-    from services.bin_optimizer import OPEN_TOP_GAP
 
     br = Branch(code="OTV", name="OTV")
     db.add(br)
@@ -145,7 +144,7 @@ def test_open_top_bin_stops_at_the_rim_unless_the_type_allows_more(db):
     bt = BinType(code="OTV-B", name="B", height=Decimal(20), width=Decimal(10), length=Decimal(90), open_top=True)
     p = Product(sku="OTV-1", name="um", height=Decimal(10), width=Decimal(10), length=Decimal(10))
     loc = StorageLocation(branch_id=br.id, aisle="V", bay="01", level="1", position="1", address="V-01-1-1")
-    lv = ShelfLevel(branch_id=br.id, aisle="V", bay="01", level="1", height_cm=Decimal(20 + 25 + OPEN_TOP_GAP))
+    lv = ShelfLevel(branch_id=br.id, aisle="V", bay="01", level="1", height_cm=Decimal(20 + 25))
     db.add_all([bt, p, loc, lv])
     db.flush()
     mode = _loc_mode(db, loc.id)

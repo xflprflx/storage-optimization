@@ -29,7 +29,7 @@ def test_capacity_by_store_mode():
 def test_closed_pallet_uses_layers_that_fit_the_level():
     pal = BinSpec(9, "PAL", 15, 100, 120, max_weight=1000, open_top=True, store_as="pallet")
     unit = ProductUnit("P", 0, 10, 10, 10, 0.5, Pack(12, 20, 30, 20, 7.0, layer=10, layers=8))
-    assert capacity(unit, at_vao({9: pal}, 160)[9], PRM) == 10 * 7 * 12  # 155 cm úteis: 7 camadas de 20 cm
+    assert capacity(unit, at_vao({9: pal}, 150)[9], PRM) == 10 * 7 * 12  # 150 cm úteis: 7 camadas de 20 cm
     assert capacity(unit, at_vao({9: pal}, 300)[9], PRM) == 10 * 8 * 12  # todas as 8 camadas
     heavy = ProductUnit("P", 0, 10, 10, 10, 0.5, Pack(12, 20, 30, 20, 20.0, layer=10, layers=8))
     assert capacity(heavy, at_vao({9: pal}, 300)[9], PRM) == 50 * 12  # 1000 kg ÷ 20 kg = 50 caixas
@@ -52,7 +52,7 @@ def test_choice_default_first_then_alternatives_and_pallet_configs():
     ch = choose(mixed, at_vao({9: pal}, 300)[9])
     assert (ch.pack is big, ch.layer, ch.layers) == (True, 4, 5)  # a paletização mais alta que cabe
     ch = choose(mixed, at_vao({9: pal}, 120)[9])
-    assert capacity(mixed, at_vao({9: pal}, 120)[9], PRM) == 4 * 2 * 48  # 105 cm úteis: 2 camadas de 45 cm
+    assert capacity(mixed, at_vao({9: pal}, 120)[9], PRM) == 4 * 2 * 48  # 120 cm úteis: 2 camadas de 45 cm
     assert choose(mixed, other_pal).layer is None  # sem paletização para este palete: calculada
     from dataclasses import replace
 

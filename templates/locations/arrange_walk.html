@@ -120,7 +120,8 @@ import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
     const items = b.items.length ? b.items.map(i => `<div class="d-flex gap-2 align-items-baseline">
         <span class="mono fw-semibold">${esc(i.sku)}</span><span class="text-muted small text-truncate">${esc(i.name)}</span>
         <span class="ms-auto fs-5 fw-bold text-nowrap">${esc(q(i.qty))} <small class="fw-normal">${esc(_t('un.'))}</small></span></div>
-        ${i.text ? `<div class="small text-muted">${esc(i.text)}</div>` : ''}`).join('')
+        ${i.text ? `<div class="small text-muted">${esc(i.text)}</div>` : ''}
+        ${i.limit ? `<div class="small fw-semibold text-warning-emphasis"><i class="bi bi-speedometer"></i> ${esc(_t('O peso limita: {cap} un. nesta bin (máx. {kg} kg); pelo encaixe caberiam {geo}.', { cap: i.limit.cap, kg: i.limit.kg == null ? '—' : nkNum(i.limit.kg, 0, 2), geo: i.limit.geo }))}</div>` : ''}`).join('')
       : `<div class="text-muted">${esc(_t('Vazia.'))}</div>`;
     const fill = b.fill == null ? '' : `<span class="badge ${b.over ? 'text-bg-light text-danger' : 'text-bg-secondary'} ms-auto">${esc(nkNum(b.fill, 0, 0))}%</span>`;
     const warn = b.over ? `<div class="alert alert-danger py-1 px-2 my-2 small fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> ${esc(_t('Acima de 100%: o que não cabe fica acima da borda (ou fora da bin).'))}</div>` : '';

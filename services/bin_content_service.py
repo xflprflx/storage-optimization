@@ -94,8 +94,22 @@ def _caps(product: Product, bt: BinType, prm=None, mode=("off", None)) -> Option
         from services.app_settings import arr_options
 
         rot, comb, _o = arr_options()
-        prm = Params(fill_limit=1.0, rotation=rot, combine=comb)
+        prm = Params(fill_limit=1.0, rotation=rot, combine=comb, volume_cap=False)
     return capacity(p, b, prm)
+
+
+def cap_limit(product: Product, bt: BinType, mode=("off", None)) -> Optional[dict]:
+    """Por que a bin guarda menos unidades do que o encaixe permite: {"cap", "geo", "kg"} quando o peso máximo da bin
+    limita o conteúdo (None quando vale o encaixe)."""
+    from services.app_settings import arr_options
+    from services.bin_optimizer import Params
+
+    rot, comb, _o = arr_options()
+    cap = _caps(product, bt, None, mode)
+    geo = _caps(product, bt, Params(fill_limit=1.0, rotation=rot, combine=comb, volume_cap=False, enforce_weight=False), mode)
+    if cap is None or geo is None or cap >= geo:
+        return None
+    return {"cap": cap, "geo": geo, "kg": float(bt.max_weight) if bt.max_weight is not None else None}
 
 
 def split_units(total: Decimal, weights: list[float]) -> list[Decimal]:

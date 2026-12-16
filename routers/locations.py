@@ -818,16 +818,65 @@ def update_location(location_id: int, request: Request, form: FormData = Depends
     return redirect("/locations", msg, lvl)
 
 
-@router.post("/{location_id}/delete")
-def delete_location(location_id: int, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+@router.get("/{location_id}/delete")
+def delete_location_form(location_id: int, request: Request, back: str = "", db: Session = Depends(get_db)):
+    """Excluir um endereço com itens: o que fazer com o saldo e com o endereço padrão de quem está nele."""
+    from services.stock_move import location_items
+
     loc = db.get(StorageLocation, location_id)
     if not loc:
         return redirect("/locations", _("Endereço não encontrado."), "danger")
-    if loc.is_occupied or location_has_items(db, location_id):
-        return redirect("/locations", _("Endereço {address} está ocupado (tem item atrelado) e não pode ser excluído.", address=loc.address), "danger")
-    address, key = loc.address, level_key_of(loc)
-    db.execute(delete(StorageLocation).where(StorageLocation.id == location_id))
-    lv_msg = _levels_msg(*drop_unused_levels(db, [key])) if f_str(form, "drop_levels") else ""
-    db.commit()
+    back = back if back.startswith("/locations") else "/locations"
+    return render(request, "locations/delete.html", location=loc, items=location_items(db, loc.id), back=back)
+
+
+@router.post("/{location_id}/delete")
+def delete_location(location_id: int, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Exclui o endereço. Com itens: `items` = "move" (tudo para `to_id`, inclusive o endereço padrão), "pending"
+    (o saldo vai para Saldos sem endereço e os produtos ficam sem endereço padrão) ou "drop" (o saldo é apagado)."""
+    from models import UnaddressedStock
+    from services.bin_content_service import refresh_contents
+    from services.stock_move import location_items, move_location_items
+    from services.stock_service import sync_default_locations
+
+    loc = db.get(StorageLocation, location_id)
     back = f_str(form, "back") or "/locations"
-    return redirect(back if back.startswith("/locations") else "/locations", _("Endereço {address} excluído.", address=address) + lv_msg)
+    back = back if back.startswith("/locations") and not back.startswith(f"/locations/{location_id}/") else "/locations"
+    if not loc:
+        return redirect(back, _("Endereço não encontrado."), "danger")
+    items = location_items(db, loc.id) if (loc.is_occupied or location_has_items(db, location_id)) else []
+    how = f_str(form, "items")
+    if items and how not in ("move", "pending", "drop"):
+        return redirect(f"/locations/{location_id}/delete?back={back}",
+                        _("O endereço {address} tem itens: escolha o que fazer com eles.", address=loc.address), "warning")
+    address, key = loc.address, level_key_of(loc)
+    pids = [it["product_id"] for it in items]
+    extra, dst = "", None
+    if items and how == "move":
+        dst = db.get(StorageLocation, f_int(form, "to_id") or 0)
+        if dst is None or dst.id == loc.id or dst.branch_id != loc.branch_id:
+            return redirect(f"/locations/{location_id}/delete?back={back}",
+                            _("Escolha um endereço de destino da mesma filial."), "danger")
+        n = move_location_items(db, loc, dst)
+        extra = " " + _("{n} SKU(s) levado(s) para {address}.", n=n, address=dst.address)
+    elif items and how == "pending":
+        n = 0
+        for si in db.scalars(select(StockItem).where(StockItem.location_id == loc.id, StockItem.quantity > 0)):
+            db.add(UnaddressedStock(branch_id=loc.branch_id, warehouse_id=loc.warehouse_id, product_id=si.product_id,
+                                    quantity=si.quantity, former_address=loc.address, note=_("endereço excluído")))
+            n += 1
+        if n:
+            extra = " " + _("{n} SKU(s) com saldo ficaram em Saldos sem endereço.", n=n)
+    elif items:
+        extra = " " + _("Os saldos do endereço foram apagados.")
+    db.flush()
+    db.execute(delete(StorageLocation).where(StorageLocation.id == location_id))  # saldos: ON DELETE CASCADE
+    db.flush()
+    lv_msg = _levels_msg(*drop_unused_levels(db, [key])) if f_str(form, "drop_levels") else ""
+    if dst is not None:
+        refresh_occupancy(db, [dst.id])
+        refresh_contents(db, [dst.id])
+    if pids:
+        sync_default_locations(db, pids)
+    db.commit()
+    return redirect(back, _("Endereço {address} excluído.", address=address) + extra + lv_msg, "warning" if how == "drop" else "success")

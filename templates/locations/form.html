@@ -70,14 +70,16 @@
 {% if location %}
 <div class="col-lg-5">
   <div class="card">
-    <div class="card-header bg-white d-flex justify-content-between">{{ _h("<strong>Itens atrelados a este endereço</strong> {occupied_badge}", occupied_badge=(occupied_badge(location.is_occupied))) }}</div>
+    <div class="card-header bg-white d-flex justify-content-between align-items-center">{{ _h("<strong>Itens atrelados a este endereço</strong> {occupied_badge}", occupied_badge=(occupied_badge(location.is_occupied))) }}
+      <a class="btn btn-sm btn-outline-danger" href="/locations/{{ location.id }}/delete" title="{{ _("Excluir este endereço (escolha o que fazer com os itens)") }}"><i class="bi bi-trash"></i> {{ _("Excluir endereço") }}</a></div>
     <ul class="list-group list-group-flush">
       {% for it in items %}
       <li class="list-group-item d-flex justify-content-between align-items-center">
         <span><a class="mono" href="/products/{{ it.id }}">{{ it.sku }}</a>
           {% for tg in it.tags|sort %}<span class="badge rounded-pill bg-info-subtle border border-info-subtle text-info-emphasis ms-1" style="font-size:.65rem">{{ tg }}</span>{% endfor %}
           <small class="text-muted">{{ it.name }}</small></span>
-        <span class="fw-semibold">{% if it.quantity is none %}<span class="text-muted" title="{{ _("Sem saldo lançado") }}">—</span>{% else %}{{ it.quantity|dec }}{% endif %}</span>
+        <span class="d-flex align-items-center gap-2"><span class="fw-semibold">{% if it.quantity is none %}<span class="text-muted" title="{{ _("Sem saldo lançado") }}">—</span>{% else %}{{ it.quantity|dec }}{% endif %}</span>
+          <a class="btn btn-sm btn-outline-secondary" href="/stock/move?product_id={{ it.id }}&from={{ location.id }}&back={{ ('/locations/' ~ location.id ~ '/edit')|urlencode }}" title="{{ _("Mudar de endereço (saldo e/ou endereço padrão)") }}"><i class="bi bi-arrow-left-right"></i></a></span>
       </li>
       {% else %}
       <li class="list-group-item text-muted">{{ _("Nenhum item atrelado — endereço livre.") }}</li>

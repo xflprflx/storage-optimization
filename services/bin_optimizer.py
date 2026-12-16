@@ -294,6 +294,9 @@ class Params:
     use_geometry: bool = True
     rotation: str = "upright"  # "upright" (altura fixa) | "any" (6 orientações)
     combine: bool = True  # orientações combinadas no encaixe; False = padrão (grade simples, uma orientação)
+    # o volume cadastrado da bin também limita, mesmo com o encaixe calculado pelas medidas. False (conteúdo físico das
+    # bins): com medidas, vale o encaixe (o que cabe de fato); o volume só limita bins sem medidas
+    volume_cap: bool = True
     enforce_weight: bool = True
     mix_skus: bool = False  # vários SKUs na mesma bin
     single_type: bool = False  # um único tipo de bin por endereço
@@ -576,10 +579,11 @@ def _cap_units(p: ProductUnit, b: BinSpec, prm: Params) -> int:
     if uv is None:
         return 0
     limits = []
-    if prm.use_geometry and b.has_dims:
+    geo = prm.use_geometry and b.has_dims
+    if geo:
         limits.append(_grid(p, b, prm.rotation, getattr(prm, "combine", True)))
     bv = b.unit_volume_cm3
-    if bv is not None:
+    if bv is not None and (getattr(prm, "volume_cap", True) or not geo):
         limits.append(math.floor(bv * prm.fill_limit / uv + EPS))
     if not limits:
         return 0  # tipo sem dimensões nem volume: não dá para calcular

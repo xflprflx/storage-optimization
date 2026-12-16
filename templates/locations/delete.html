@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}{{ _h("Excluir {address}", address=(location.address)) }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-trash text-danger"></i> {{ _("Excluir o endereço") }} <span class="mono">{{ location.address }}</span></h1>
+  <a href="{{ back }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar sem excluir") }}</a>
+</div>
+<form method="post" action="/locations/{{ location.id }}/delete" class="row g-3" id="delForm">
+  <input type="hidden" name="back" value="{{ back }}">
+  <input type="hidden" id="branch_id" value="{{ location.branch_id }}">
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>{{ _("Itens atrelados") }}</strong> <span class="badge text-bg-secondary">{{ items|length }}</span></div>
+      <ul class="list-group list-group-flush">
+        {% for it in items %}
+        <li class="list-group-item d-flex gap-2 align-items-center">
+          <span class="mono fw-semibold">{{ it.sku }}</span><small class="text-muted text-truncate">{{ it.name }}</small>
+          {% if it.default %}<span class="badge text-bg-info">{{ _("padrão") }}</span>{% endif %}
+          <span class="ms-auto text-nowrap">{% if it.qty is none %}<span class="text-muted">{{ _("sem saldo") }}</span>{% else %}{{ it.qty|dec }} {{ _("un.") }}{% endif %}</span>
+        </li>
+        {% else %}
+        <li class="list-group-item text-muted">{{ _("Nenhum item atrelado — endereço livre.") }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="card h-100"><div class="card-body">
+      {% if items %}
+      <h6>{{ _("O que fazer com os itens") }}</h6>
+      <div class="form-check mb-1">
+        <input class="form-check-input" type="radio" name="items" value="move" id="delMove" checked>
+        <label class="form-check-label" for="delMove">{{ _h("<b>Mover para outro endereço</b>: todo o saldo e o endereço padrão de quem está aqui") }}</label>
+      </div>
+      <div class="ms-4 mb-2" id="delToBox">
+        <div><input class="form-control mono" name="to_label" id="to_label" data-autocomplete="/api/locations/search" data-hidden="to_id" data-deps="branch_id" placeholder="{{ _("Digite o endereço de destino (ex.: A-01-01-01)") }}" autocomplete="off"></div>
+        <input type="hidden" name="to_id" id="to_id">
+      </div>
+      <div class="form-check mb-1">
+        <input class="form-check-input" type="radio" name="items" value="pending" id="delPending">
+        <label class="form-check-label" for="delPending">{{ _h("<b>Deixar sem endereço</b>: o saldo vai para Saldos sem endereço (para endereçar depois) e os produtos ficam sem endereço padrão") }}</label>
+      </div>
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="radio" name="items" value="drop" id="delDrop">
+        <label class="form-check-label" for="delDrop">{{ _h("<b>Apagar o saldo</b> junto com o endereço") }}</label>
+      </div>
+      {% endif %}
+      <div class="form-check mb-3">
+        <input class="form-check-input" type="checkbox" name="drop_levels" value="1" id="delLevels">
+        <label class="form-check-label" for="delLevels">{{ _h("<b>Excluir também a posição física</b> (o nível da estante: vão e capacidades)") }}</label>
+      </div>
+      <div class="alert alert-danger small py-2"><i class="bi bi-exclamation-triangle"></i> {{ _("A exclusão não pode ser desfeita.") }}</div>
+      <button class="btn btn-danger w-100" id="delGo"><i class="bi bi-trash"></i> {{ _("Excluir o endereço") }}</button>
+    </div></div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const $ = id => document.getElementById(id), f = $('delForm');
+  const how = () => (f.querySelector('input[name=items]:checked') || {}).value;
+  const sync = () => { if ($('delToBox')) $('delToBox').hidden = how() !== 'move'; };
+  f.querySelectorAll('input[name=items]').forEach(r => r.addEventListener('change', sync));
+  f.addEventListener('submit', e => {
+    if (how() === 'move' && !$('to_id').value) { e.preventDefault(); alert(_t('Escolha o endereço de destino na lista.')); $('to_label').focus(); return; }
+    if (how() === 'drop' && !confirm(_t('Apagar o saldo dos itens junto com o endereço?'))) e.preventDefault();
+  });
+  sync();
+})();
+</script>
+{% endblock %}

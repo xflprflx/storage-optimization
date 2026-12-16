@@ -954,6 +954,7 @@ function stockHtml(b, t, same) {
   if (t && !t.direct && t.id != null && t.id >= 0) {
     const n = Math.max(1, same), qs = new URLSearchParams({ bt: t.id, title: b[9] + (c && BSEQ[bi] ? ' #' + BSEQ[bi] : ''), rot: ARR[0] });
     if (!ARR[1]) qs.append('mix', '0');
+    if ('vao' in e) qs.append('vao', e.vao == null ? '' : e.vao);  // até onde sobe a carga (bin aberta em cima)
     if (c) c.items.forEach(([sku, q]) => qs.append('i', `${sku}:${q}`));
     else e.items.forEach(([sku, q]) => qs.append('i', `${sku}:${Math.ceil(q / n)}`));
     const tip = c ? _t('O conteúdo desta bin; abre em outra aba.') : _t('O saldo do endereço dividido igualmente entre as {n} bin(s); abre em outra aba.', { n });

@@ -270,7 +270,7 @@
  " ímp.": {
   "src": [
    "services/branch_layout.py:762",
-   "services/branch_layout.py:1287",
+   "services/branch_layout.py:1293",
    "services/branch_layout.py:564"
   ]
  },
@@ -454,7 +454,7 @@
  },
  "(início presumido às 08:00)": {
   "src": [
-   "templates/site/view3d.html:1478"
+   "templates/site/view3d.html:1479"
   ],
   "js": true
  },
@@ -503,7 +503,7 @@
  "(o histórico não tem a coluna Liberação)": {
   "src": [
    "templates/optimization/page.html:273",
-   "templates/site/view3d.html:1203"
+   "templates/site/view3d.html:1204"
   ],
   "js": true
  },
@@ -649,7 +649,7 @@
  },
  "+{n}": {
   "src": [
-   "templates/site/view3d.html:1442"
+   "templates/site/view3d.html:1443"
   ],
   "js": true
  },
@@ -1266,7 +1266,7 @@
  },
  "<b>Dia {day}</b> · {n} pedidos em sequência (saída e volta na referência a cada pedido)": {
   "src": [
-   "templates/site/view3d.html:1346"
+   "templates/site/view3d.html:1347"
   ],
   "js": true
  },
@@ -1345,7 +1345,7 @@
  },
  "<b>Hoje × proposta do solver</b> · {orders} pedidos · média por pedido na rota otimizada: <span style=\"color:#d6604d\">hoje {a} m</span> → <span style=\"color:#1a9850\">proposta {b} m</span>. O cenário mostra as bins de hoje; as paradas da proposta acendem os endereços para onde os SKUs iriam.": {
   "src": [
-   "templates/site/view3d.html:1207"
+   "templates/site/view3d.html:1208"
   ],
   "js": true
  },
@@ -1423,7 +1423,7 @@
  },
  "<b>Pedido {esc}</b> · {lines} linha(s) · {stops} parada(s){units}<br>{kinds}{gain}<br><span class=\"text-muted\">Vídeo ≈ {mmss} na velocidade escolhida.</span>": {
   "src": [
-   "templates/site/view3d.html:1348"
+   "templates/site/view3d.html:1349"
   ],
   "js": true
  },
@@ -1806,7 +1806,7 @@
  },
  "A bin nº {seq} do tipo informado não existe neste endereço.": {
   "src": [
-   "services/bin_content_service.py:312"
+   "services/bin_content_service.py:338"
   ]
  },
  "A bin pai não pode ser o próprio tipo.": {
@@ -2224,13 +2224,13 @@
  },
  "A proposta anda <b>{fmt}%</b> mais que hoje.": {
   "src": [
-   "templates/site/view3d.html:1345"
+   "templates/site/view3d.html:1346"
   ],
   "js": true
  },
  "A proposta anda <b>{fmt}%</b> menos que hoje.": {
   "src": [
-   "templates/site/view3d.html:1345"
+   "templates/site/view3d.html:1346"
   ],
   "js": true
  },
@@ -2295,7 +2295,7 @@
  },
  "A rota otimizada anda <b>{fmt}%</b> menos que a lista.": {
   "src": [
-   "templates/site/view3d.html:1345"
+   "templates/site/view3d.html:1346"
   ],
   "js": true
  },
@@ -2695,7 +2695,7 @@
  },
  "Agora": {
   "src": [
-   "templates/site/view3d.html:1507"
+   "templates/site/view3d.html:1508"
   ],
   "js": true
  },
@@ -3234,7 +3234,7 @@
  },
  "Amostra sem quantidades: cada linha conta como 1 peça (reenvie o histórico de pedidos para usar as quantidades).": {
   "src": [
-   "templates/site/view3d.html:1387"
+   "templates/site/view3d.html:1388"
   ],
   "js": true
  },
@@ -3282,7 +3282,7 @@
   "src": [
    "routers/optimization.py:750",
    "routers/optimization.py:798",
-   "routers/packing.py:224"
+   "routers/packing.py:251"
   ]
  },
  "Antes × depois": {
@@ -4023,7 +4023,7 @@
  },
  "Arranjo das unidades": {
   "src": [
-   "templates/site/view3d.html:960"
+   "templates/site/view3d.html:961"
   ],
   "js": true
  },
@@ -4712,7 +4712,7 @@
  },
  "Bin {code} (por fora)": {
   "src": [
-   "templates/site/view3d.html:1048"
+   "templates/site/view3d.html:1049"
   ],
   "js": true
  },
@@ -5622,13 +5622,13 @@
  },
  "Calculando as rotas do dia…": {
   "src": [
-   "templates/site/view3d.html:1233"
+   "templates/site/view3d.html:1234"
   ],
   "js": true
  },
  "Calculando as rotas…": {
   "src": [
-   "templates/site/view3d.html:1222"
+   "templates/site/view3d.html:1223"
   ],
   "js": true
  },
@@ -6130,7 +6130,7 @@
  },
  "Carregando os pedidos…": {
   "src": [
-   "templates/site/view3d.html:1197"
+   "templates/site/view3d.html:1198"
   ],
   "js": true
  },
@@ -6368,13 +6368,13 @@
  },
  "Clique no primeiro ponto.": {
   "src": [
-   "templates/site/view3d.html:1078"
+   "templates/site/view3d.html:1079"
   ],
   "js": true
  },
  "Clique no segundo ponto (Esc cancela).": {
   "src": [
-   "templates/site/view3d.html:1078"
+   "templates/site/view3d.html:1079"
   ],
   "js": true
  },
@@ -6385,7 +6385,7 @@
  },
  "Clique numa bin ou numa estante.": {
   "src": [
-   "templates/site/view3d.html:1077"
+   "templates/site/view3d.html:1078"
   ],
   "js": true
  },
@@ -6688,7 +6688,7 @@
  },
  "Com o horário de liberação: o dia começa às {h} (1º pedido liberado); o separador espera na referência quando não há pedido liberado.": {
   "src": [
-   "templates/site/view3d.html:1351"
+   "templates/site/view3d.html:1352"
   ],
   "js": true
  },
@@ -7490,12 +7490,12 @@
  },
  "Conteúdo das bins recalculado automaticamente.": {
   "src": [
-   "routers/locations.py:775"
+   "routers/locations.py:779"
   ]
  },
  "Conteúdo das bins salvo.": {
   "src": [
-   "routers/locations.py:794"
+   "routers/locations.py:798"
   ]
  },
  "Continue de onde parou": {
@@ -8801,7 +8801,7 @@
  },
  "Depois (sugestão)": {
   "src": [
-   "routers/packing.py:226"
+   "routers/packing.py:253"
   ]
  },
  "Depois / valor": {
@@ -9268,7 +9268,7 @@
  },
  "Dia {day} · {n} pedidos · {lines} linha(s){pcs}": {
   "src": [
-   "templates/site/view3d.html:1475"
+   "templates/site/view3d.html:1476"
   ],
   "js": true
  },
@@ -9402,7 +9402,7 @@
  },
  "Direto na estrutura": {
   "src": [
-   "services/branch_layout.py:1274",
+   "services/branch_layout.py:1280",
    "services/field_help.py:553"
   ],
   "help": true
@@ -10472,7 +10472,7 @@
  },
  "Endereço com saldo não pode ter filial/armazém/coordenadas alterados. Transfira o saldo antes.": {
   "src": [
-   "routers/locations.py:805"
+   "routers/locations.py:809"
   ]
  },
  "Endereço com saldo: ao renomear, o sistema pede confirmação; o saldo continua neste endereço.": {
@@ -10558,10 +10558,10 @@
  "Endereço não encontrado.": {
   "src": [
    "routers/locations.py:723",
-   "routers/locations.py:770",
-   "routers/locations.py:801",
-   "routers/locations.py:828",
-   "routers/locations.py:846",
+   "routers/locations.py:774",
+   "routers/locations.py:805",
+   "routers/locations.py:832",
+   "routers/locations.py:850",
    "routers/locations.py:628"
   ]
  },
@@ -10629,7 +10629,7 @@
  },
  "Endereço {address} atualizado.": {
   "src": [
-   "routers/locations.py:817"
+   "routers/locations.py:821"
   ]
  },
  "Endereço {address} criado.": {
@@ -10639,7 +10639,7 @@
  },
  "Endereço {address} excluído.": {
   "src": [
-   "routers/locations.py:882",
+   "routers/locations.py:886",
    "services/map_edit.py:444"
   ]
  },
@@ -11168,7 +11168,7 @@
  },
  "Escolha um endereço de destino da mesma filial.": {
   "src": [
-   "routers/locations.py:859"
+   "routers/locations.py:863"
   ]
  },
  "Escolha, por estrutura, se o sistema <b>otimiza a quantidade</b> (com mínimo/máximo opcional) ou se a quantidade é <b>fixa</b>.": {
@@ -11547,7 +11547,7 @@
  },
  "Estante sem estrutura cadastrada": {
   "src": [
-   "services/branch_layout.py:1123"
+   "services/branch_layout.py:1129"
   ]
  },
  "Estante {bay}": {
@@ -11564,7 +11564,7 @@
  },
  "Estante {code}": {
   "src": [
-   "templates/site/view3d.html:1055"
+   "templates/site/view3d.html:1056"
   ],
   "js": true
  },
@@ -11726,7 +11726,7 @@
  },
  "Este navegador não grava vídeo (use Chrome, Edge ou Firefox).": {
   "src": [
-   "templates/site/view3d.html:1566"
+   "templates/site/view3d.html:1567"
   ],
   "js": true
  },
@@ -11825,9 +11825,9 @@
   "src": [
    "services/recompose.py:634",
    "services/site_service.py:1053",
-   "services/structure_service.py:271",
-   "services/structure_service.py:352",
-   "services/structure_service.py:361"
+   "services/structure_service.py:301",
+   "services/structure_service.py:385",
+   "services/structure_service.py:394"
   ]
  },
  "Estrutura {code} ({height} cm) é mais alta que o pé-direito útil ({v} cm): descartada.": {
@@ -12756,13 +12756,13 @@
  },
  "Falha ao carregar o dia.": {
   "src": [
-   "templates/site/view3d.html:1236"
+   "templates/site/view3d.html:1237"
   ],
   "js": true
  },
  "Falha ao carregar o pedido.": {
   "src": [
-   "templates/site/view3d.html:1225"
+   "templates/site/view3d.html:1226"
   ],
   "js": true
  },
@@ -12774,7 +12774,7 @@
  },
  "Falha ao carregar os pedidos.": {
   "src": [
-   "templates/site/view3d.html:1198"
+   "templates/site/view3d.html:1199"
   ],
   "js": true
  },
@@ -13802,7 +13802,7 @@
    "templates/packing/case.html:62",
    "templates/packing/view3d.html:23",
    "templates/site/view3d.html:117",
-   "templates/site/view3d.html:1054",
+   "templates/site/view3d.html:1055",
    "templates/structures/list.html:27"
   ],
   "js": true
@@ -14185,7 +14185,7 @@
  "Gravar vídeo": {
   "src": [
    "templates/site/view3d.html:204",
-   "templates/site/view3d.html:1595"
+   "templates/site/view3d.html:1596"
   ],
   "js": true
  },
@@ -14492,7 +14492,7 @@
  },
  "Hora {h} · simulação {t}": {
   "src": [
-   "templates/site/view3d.html:1478"
+   "templates/site/view3d.html:1479"
   ],
   "js": true
  },
@@ -16015,7 +16015,7 @@
  },
  "Linha de conteúdo inválida.": {
   "src": [
-   "routers/locations.py:782"
+   "routers/locations.py:786"
   ]
  },
  "Linha {i} da composição: a quantidade deve ser maior que zero.": {
@@ -16277,7 +16277,7 @@
  },
  "Lote: o separador faz o trajeto inteiro, com os pedidos {orders} (mesmo dia).": {
   "src": [
-   "templates/site/view3d.html:1355"
+   "templates/site/view3d.html:1356"
   ],
   "js": true
  },
@@ -16294,7 +16294,7 @@
  },
  "Lote: {n} trajetos no dia, um depois do outro (saída e volta na referência a cada trajeto).": {
   "src": [
-   "templates/site/view3d.html:1356"
+   "templates/site/view3d.html:1357"
   ],
   "js": true
  },
@@ -16905,7 +16905,7 @@
  },
  "Medidas (L × C × A): externa {out}": {
   "src": [
-   "templates/site/view3d.html:971"
+   "templates/site/view3d.html:972"
   ],
   "js": true
  },
@@ -17488,7 +17488,7 @@
  },
  "Modelo {code} excluído.": {
   "src": [
-   "routers/structures.py:290"
+   "routers/structures.py:295"
   ]
  },
  "Modelos atualizados": {
@@ -18674,7 +18674,7 @@
  },
  "Nenhum pedido da amostra tem SKUs no plano.": {
   "src": [
-   "templates/site/view3d.html:1210"
+   "templates/site/view3d.html:1211"
   ],
   "js": true
  },
@@ -18843,7 +18843,7 @@
  },
  "Nenhuma bin.": {
   "src": [
-   "routers/packing.py:205",
+   "routers/packing.py:232",
    "templates/_macros.html:91",
    "templates/optimization/page.html:666",
    "templates/optimization/pool.html:173",
@@ -19016,7 +19016,7 @@
  },
  "No dia": {
   "src": [
-   "templates/site/view3d.html:1468"
+   "templates/site/view3d.html:1469"
   ],
   "js": true
  },
@@ -19039,7 +19039,7 @@
  },
  "No pedido": {
   "src": [
-   "templates/site/view3d.html:1468"
+   "templates/site/view3d.html:1469"
   ],
   "js": true
  },
@@ -19070,7 +19070,7 @@
  },
  "No trajeto": {
   "src": [
-   "templates/site/view3d.html:1468"
+   "templates/site/view3d.html:1469"
   ],
   "js": true
  },
@@ -19651,7 +19651,7 @@
  },
  "Não foi possível iniciar a gravação.": {
   "src": [
-   "templates/site/view3d.html:1573"
+   "templates/site/view3d.html:1574"
   ],
   "js": true
  },
@@ -20230,13 +20230,13 @@
  },
  "O conteúdo desta bin; abre em outra aba.": {
   "src": [
-   "templates/site/view3d.html:959"
+   "templates/site/view3d.html:960"
   ],
   "js": true
  },
  "O conteúdo deste endereço mudou desde que a lista foi aberta. Atualize a lista.": {
   "src": [
-   "services/arrange_walk.py:133"
+   "services/arrange_walk.py:134"
   ]
  },
  "O conteúdo passa da capacidade da bin ({fmt}%).": {
@@ -20324,7 +20324,7 @@
  },
  "O endereço {address} tem itens: escolha o que fazer com eles.": {
   "src": [
-   "routers/locations.py:851"
+   "routers/locations.py:855"
   ]
  },
  "O endereço {address} tem saldo ou é o endereço padrão de algum produto. Excluir mesmo assim? O saldo vai para Saldos sem endereço (Pendências de cadastro) e os produtos ficam sem endereço padrão.": {
@@ -20745,7 +20745,7 @@
  },
  "O saldo do endereço dividido igualmente entre as {n} bin(s); abre em outra aba.": {
   "src": [
-   "templates/site/view3d.html:959"
+   "templates/site/view3d.html:960"
   ],
   "js": true
  },
@@ -20992,7 +20992,7 @@
  },
  "Obstáculo": {
   "src": [
-   "services/branch_layout.py:1362",
+   "services/branch_layout.py:1368",
    "services/branch_layout.py:281",
    "templates/layout/plan.html:63",
    "templates/layout/plan.html:599",
@@ -21625,7 +21625,7 @@
  },
  "Os saldos do endereço foram apagados.": {
   "src": [
-   "routers/locations.py:871"
+   "routers/locations.py:875"
   ]
  },
  "Os tempos padrão da separação (velocidade, parada, peça, fora do ouro) e as opções da caminhada 3D. Valem para todas as telas de simulação.": {
@@ -22081,7 +22081,7 @@
  },
  "Paradas — {esc}:": {
   "src": [
-   "templates/site/view3d.html:1384"
+   "templates/site/view3d.html:1385"
   ],
   "js": true
  },
@@ -22105,7 +22105,7 @@
  },
  "Parar e salvar": {
   "src": [
-   "templates/site/view3d.html:1588"
+   "templates/site/view3d.html:1589"
   ],
   "js": true
  },
@@ -22241,7 +22241,7 @@
  },
  "Pedido {k} de {n}: {order} ({lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1382"
+   "templates/site/view3d.html:1383"
   ],
   "js": true
  },
@@ -22252,7 +22252,7 @@
  },
  "Pedido {order} · {lines} linha(s) · {stops} parada(s){pcs}": {
   "src": [
-   "templates/site/view3d.html:1476"
+   "templates/site/view3d.html:1477"
   ],
   "js": true
  },
@@ -23896,7 +23896,7 @@
  "Profundidade": {
   "src": [
    "routers/structures.py:30",
-   "templates/site/view3d.html:1054"
+   "templates/site/view3d.html:1055"
   ],
   "lazy": true,
   "js": true
@@ -25607,7 +25607,7 @@
  "Rota indisponível para este pedido.": {
   "src": [
    "services/route_compare.py:173",
-   "templates/site/view3d.html:1261"
+   "templates/site/view3d.html:1262"
   ],
   "js": true
  },
@@ -26085,7 +26085,7 @@
  },
  "Saldos no endereço": {
   "src": [
-   "templates/site/view3d.html:962"
+   "templates/site/view3d.html:963"
   ],
   "js": true
  },
@@ -26559,7 +26559,7 @@
  },
  "Sem estrutura": {
   "src": [
-   "services/branch_layout.py:1123"
+   "services/branch_layout.py:1129"
   ]
  },
  "Sem faixa (fora das cercas)": {
@@ -27251,7 +27251,7 @@
  },
  "Simulação {t}": {
   "src": [
-   "templates/site/view3d.html:1479"
+   "templates/site/view3d.html:1480"
   ],
   "js": true
  },
@@ -27778,7 +27778,7 @@
  },
  "Só é possível colocar nas bins produtos que têm saldo neste endereço.": {
   "src": [
-   "services/bin_content_service.py:314"
+   "services/bin_content_service.py:340"
   ]
  },
  "Tabela inválida para exportar.": {
@@ -28436,7 +28436,7 @@
  },
  "Tipo de bin sem dimensões.": {
   "src": [
-   "routers/packing.py:143"
+   "routers/packing.py:170"
   ]
  },
  "Tipo de bin {code} atualizado. {adj}": {
@@ -28942,7 +28942,7 @@
  },
  "Trajeto {k} de {n}: {orders} ({c} pedido(s), {lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1378"
+   "templates/site/view3d.html:1379"
   ],
   "js": true
  },
@@ -30459,7 +30459,7 @@
  },
  "Vídeo salvo ({fmt} MB).": {
   "src": [
-   "templates/site/view3d.html:1584"
+   "templates/site/view3d.html:1585"
   ],
   "js": true
  },
@@ -30962,19 +30962,19 @@
  },
  "agora": {
   "src": [
-   "templates/site/view3d.html:1487"
+   "templates/site/view3d.html:1488"
   ],
   "js": true
  },
  "aguardando a liberação de {order} ({h})": {
   "src": [
-   "templates/site/view3d.html:1457"
+   "templates/site/view3d.html:1458"
   ],
   "js": true
  },
  "aguardando completar o lote (sai às {h})": {
   "src": [
-   "templates/site/view3d.html:1457"
+   "templates/site/view3d.html:1458"
   ],
   "js": true
  },
@@ -31030,7 +31030,7 @@
  },
  "andando para {key}": {
   "src": [
-   "templates/site/view3d.html:1461"
+   "templates/site/view3d.html:1462"
   ],
   "js": true
  },
@@ -31854,7 +31854,7 @@
  },
  "endereço excluído": {
   "src": [
-   "routers/locations.py:866"
+   "routers/locations.py:870"
   ]
  },
  "endereço excluído no mapa do estoque": {
@@ -32088,7 +32088,7 @@
   "src": [
    "services/branch_layout.py:234",
    "services/branch_layout.py:296",
-   "services/branch_layout.py:1367",
+   "services/branch_layout.py:1373",
    "services/plan_ai.py:333",
    "templates/layout/plan.html:861",
    "static/field_help.js:170"
@@ -32326,13 +32326,13 @@
  },
  "hoje {a} km → proposta {b} km": {
   "src": [
-   "templates/site/view3d.html:1206"
+   "templates/site/view3d.html:1207"
   ],
   "js": true
  },
  "hoje {a} m → proposta {b} m": {
   "src": [
-   "templates/site/view3d.html:1200"
+   "templates/site/view3d.html:1201"
   ],
   "js": true
  },
@@ -32418,7 +32418,7 @@
  },
  "interna {inn}": {
   "src": [
-   "templates/site/view3d.html:972"
+   "templates/site/view3d.html:973"
   ],
   "js": true
  },
@@ -32444,7 +32444,7 @@
  },
  "início presumido às 08:00": {
   "src": [
-   "templates/site/view3d.html:1499"
+   "templates/site/view3d.html:1500"
   ],
   "js": true
  },
@@ -32582,13 +32582,13 @@
  },
  "lista {a} km → otim. {b} km": {
   "src": [
-   "templates/site/view3d.html:1206"
+   "templates/site/view3d.html:1207"
   ],
   "js": true
  },
  "lista {a} m → otim. {b} m": {
   "src": [
-   "templates/site/view3d.html:1200"
+   "templates/site/view3d.html:1201"
   ],
   "js": true
  },
@@ -33524,7 +33524,7 @@
  },
  "pedido {k} de {n} · {order} ({lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1446"
+   "templates/site/view3d.html:1447"
   ],
   "js": true
  },
@@ -33559,7 +33559,7 @@
  },
  "pegando {grpOf} ({fmt} pç)": {
   "src": [
-   "templates/site/view3d.html:1459"
+   "templates/site/view3d.html:1460"
   ],
   "js": true
  },
@@ -34571,7 +34571,7 @@
  },
  "trajeto com {orders}": {
   "src": [
-   "templates/site/view3d.html:1448"
+   "templates/site/view3d.html:1449"
   ],
   "js": true
  },
@@ -34590,7 +34590,7 @@
  },
  "trajeto {k} de {n} · {orders} ({c} pedido(s), {lines} linha(s))": {
   "src": [
-   "templates/site/view3d.html:1443"
+   "templates/site/view3d.html:1444"
   ],
   "js": true
  },
@@ -34825,7 +34825,7 @@
  },
  "voltando à referência": {
   "src": [
-   "templates/site/view3d.html:1463"
+   "templates/site/view3d.html:1464"
   ],
   "js": true
  },
@@ -35180,7 +35180,7 @@
  },
  "{d} · horizontal {h} · vertical {v}": {
   "src": [
-   "templates/site/view3d.html:1068"
+   "templates/site/view3d.html:1069"
   ],
   "js": true
  },
@@ -35215,7 +35215,7 @@
  },
  "{fmt} de {fmt2} m · paradas {picked} de {keys} · peças {fmt3} de {fmt4}": {
   "src": [
-   "templates/site/view3d.html:1469"
+   "templates/site/view3d.html:1470"
   ],
   "js": true
  },
@@ -35569,7 +35569,7 @@
  },
  "{lines} linha(s) · {stops} parada(s){units}<br>{kinds}{gain}<br><span class=\"text-muted\">Vídeo ≈ {mmss} na velocidade escolhida.</span>": {
   "src": [
-   "templates/site/view3d.html:1347"
+   "templates/site/view3d.html:1348"
   ],
   "js": true
  },
@@ -35652,7 +35652,7 @@
  },
  "{name} · caminhada {fmt} m/s · {fmt2} s por parada + {fmt3} s por peça + {fmt4} s/item e {fmt5} s/peça fora do ouro · vídeo {speed}×": {
   "src": [
-   "templates/site/view3d.html:1611"
+   "templates/site/view3d.html:1612"
   ],
   "js": true
  },
@@ -35807,7 +35807,7 @@
  },
  "{n} SKU(s) com saldo ficaram em Saldos sem endereço.": {
   "src": [
-   "routers/locations.py:869",
+   "routers/locations.py:873",
    "services/map_edit.py:446"
   ]
  },
@@ -35838,7 +35838,7 @@
  },
  "{n} SKU(s) levado(s) para {address}.": {
   "src": [
-   "routers/locations.py:861"
+   "routers/locations.py:865"
   ]
  },
  "{n} SKU(s) no endereço": {
@@ -36174,7 +36174,7 @@
  },
  "{n} lin.": {
   "src": [
-   "templates/site/view3d.html:1200"
+   "templates/site/view3d.html:1201"
   ],
   "js": true
  },
@@ -36265,7 +36265,7 @@
  },
  "{n} pedidos": {
   "src": [
-   "templates/site/view3d.html:1206"
+   "templates/site/view3d.html:1207"
   ],
   "js": true
  },
@@ -36388,7 +36388,7 @@
  },
  "{orders} pedidos na amostra · média por pedido: <span style=\"color:#d62728\">lista {fmt} m</span> · <span style=\"color:#2f6db5\">serpentina {fmt2} m</span> · <span style=\"color:#1a9850\">otimizada {fmt3} m</span>": {
   "src": [
-   "templates/site/view3d.html:1208"
+   "templates/site/view3d.html:1209"
   ],
   "js": true
  },
@@ -36556,7 +36556,7 @@
  },
  "{sku}: a soma nas bins ({get}) precisa ser igual ao saldo do endereço ({q}).": {
   "src": [
-   "services/bin_content_service.py:324"
+   "services/bin_content_service.py:350"
   ]
  },
  "{sku}: de {a} para {b}": {
@@ -36846,7 +36846,7 @@
  },
  "{x} × {y} m": {
   "src": [
-   "templates/site/view3d.html:1764"
+   "templates/site/view3d.html:1765"
   ],
   "js": true
  },
@@ -36875,7 +36875,7 @@
  },
  "· <b>{fmt} pç</b>": {
   "src": [
-   "templates/site/view3d.html:1386"
+   "templates/site/view3d.html:1387"
   ],
   "js": true
  },
@@ -36899,7 +36899,7 @@
  },
  "· <span class=\"text-warning-emphasis\">{out} fora do ouro</span>": {
   "src": [
-   "templates/site/view3d.html:1386"
+   "templates/site/view3d.html:1387"
   ],
   "js": true
  },
@@ -37011,8 +37011,8 @@
  },
  "· {fmt} peça(s)": {
   "src": [
-   "templates/site/view3d.html:1345",
-   "templates/site/view3d.html:1474"
+   "templates/site/view3d.html:1346",
+   "templates/site/view3d.html:1475"
   ],
   "js": true
  },
@@ -37514,13 +37514,13 @@
  },
  "✓ terminou em {t}": {
   "src": [
-   "templates/site/view3d.html:1453"
+   "templates/site/view3d.html:1454"
   ],
   "js": true
  },
  "✓ terminou às {h}": {
   "src": [
-   "templates/site/view3d.html:1453"
+   "templates/site/view3d.html:1454"
   ],
   "js": true
  }

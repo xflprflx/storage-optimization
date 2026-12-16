@@ -69,10 +69,27 @@ def _unit_mode(db: Session) -> str:
     return scope_mode(db, None)
 
 
-def _arrange_bt(bt, data, rotation, seq=None, combine: bool = True):
+NO_VAO = object()  # o nível da bin não é conhecido (desenho avulso)
+
+
+def _top(bt, vao) -> Optional[float]:
+    """Altura útil de uma bin aberta em cima no nível de vão `vao`: a mesma conta da capacidade do conteúdo
+    (bin_optimizer.open_height: até o vão menos a folga e até o máximo do tipo; sem os dois, a borda)."""
+    from services.bin_optimizer import BinSpec, open_height
+    from services.bin_type_service import outer_kw
+
+    b = BinSpec(bt.id, bt.code, _f(bt.height), _f(bt.width), _f(bt.length), open_top=True, over_cm=_f(bt.over_cm), **outer_kw(bt))
+    return open_height(b, vao) or _f(bt.height)
+
+
+def _arrange_bt(bt, data, rotation, seq=None, combine: bool = True, vao=NO_VAO):
     bdims = (_f(bt.height), _f(bt.width), _f(bt.length)) if bt and None not in (bt.height, bt.width, bt.length) else None
-    # bin aberta em cima: a carga pode passar da borda (até o máximo do tipo; sem ele, o quanto precisar)
-    top = (_f(bt.height) + _f(bt.over_cm)) if bt is not None and bt.open_top and bt.over_cm and bdims else None
+    # bin aberta em cima: a carga pode passar da borda — com o nível conhecido (`vao`), até onde o conteúdo pode
+    # subir (a mesma altura da capacidade); sem ele, até o máximo do tipo ou, sem máximo, o quanto precisar
+    if bt is not None and bt.open_top and bdims and vao is not NO_VAO:
+        top = _top(bt, vao)
+    else:
+        top = (_f(bt.height) + _f(bt.over_cm)) if bt is not None and bt.open_top and bt.over_cm and bdims else None
     arr = arrange(bt.code if bt else "?", bdims, data, rotation, open_top=bool(bt is not None and bt.open_top), top=top,
                   combine=combine)
     arr.parent = parent_info(bt, seq)
@@ -98,7 +115,7 @@ def _parse_tok(tok: str):
 
 
 def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]], rotation: str = "upright",
-                    seq: Optional[int] = None, combine: bool = True):
+                    seq: Optional[int] = None, combine: bool = True, vao=NO_VAO):
     """items = [(SKU, qtd)] -> BinArrangement (dimensões vindas do cadastro)."""
     bt = db.get(BinType, bin_type_id)
     if bt is None:
@@ -109,7 +126,17 @@ def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]
     mode = _unit_mode(db)
     for sku, q, *res in items:
         data.append(_item(bt, prods.get(sku), sku, q, res[0] if res else 0, mode))
-    return _arrange_bt(bt, data, rotation, seq, combine)
+    return _arrange_bt(bt, data, rotation, seq, combine, vao)
+
+
+def _vao_q(request: Request):
+    """Parâmetro `vao` da URL: ausente = nível desconhecido; vazio = nível sem vão (a carga para na borda)."""
+    if "vao" not in request.query_params:
+        return NO_VAO
+    try:
+        return float(request.query_params["vao"].replace(",", "."))
+    except ValueError:
+        return None
 
 
 @router.get("/3d")
@@ -122,7 +149,7 @@ def view_3d(request: Request, bt: int = 0, rot: str = "upright", title: str = ""
             items.append(t)
     m = re.search(r"#(\d+)", title or "")
     arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None,
-                          mix != "0")
+                          mix != "0", _vao_q(request))
     if arr is None:
         return render(request, "packing/view3d.html", status_code=404, arr=None, data="null", title=title, svg="")
     return render(request, "packing/view3d.html", arr=arr, data=json.dumps(arr.as_json()).replace("<", "\\u003c"), title=title,
@@ -138,7 +165,7 @@ def arrangement_data(request: Request, bt: int = 0, rot: str = "upright", title:
     items = [t for t in map(_parse_tok, request.query_params.getlist("i")) if t]
     m = re.search(r"#(\d+)", title or "")
     arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None,
-                          mix != "0")
+                          mix != "0", _vao_q(request))
     if arr is None or not arr.dims:
         return JSONResponse({"error": _("Tipo de bin sem dimensões.")}, status_code=404)
     return arr.as_json()
@@ -165,16 +192,16 @@ class Arranger:
                 self.products[p.sku] = p
 
     def view(self, type_id: int, items: list[tuple[str, float]], title: str = "", size: int = 46,
-             seq: Optional[int] = None) -> dict:
+             seq: Optional[int] = None, vao=NO_VAO) -> dict:
         """{'svg', 'url', 'texts': {sku: texto}, 'overflow': bool}"""
         self._load([i[0] for i in items])
         bt = self.types.get(type_id)
         data = []
         for sku, q, *res in items:
             data.append(_item(bt, self.products.get(sku), sku, q, res[0] if res else 0, self.unit_mode))
-        arr = _arrange_bt(bt, data, self.rotation, seq, self.combine)
+        arr = _arrange_bt(bt, data, self.rotation, seq, self.combine, vao)
         q = [("bt", type_id), ("rot", self.rotation), ("title", title)] + ([] if self.combine else [("mix", "0")]) \
-            + [("i", _tok(i)) for i in items]
+            + ([] if vao is NO_VAO else [("vao", "" if vao is None else f"{vao:g}")]) + [("i", _tok(i)) for i in items]
         return {"svg": svg_mini(arr, size) if arr.ok else "", "url": "/packing/3d?" + self._urlencode(q),
                 "texts": {i.sku: i.text for i in arr.items}, "overflow": any(i.overflow for i in arr.items), "ok": arr.ok}
 

@@ -966,7 +966,7 @@ def _f3(v) -> Optional[float]:
 
 
 def _stock_3d(locs, stock_of: dict, bins_of: dict, types: dict, per_of: Optional[dict] = None,
-              tidx: Optional[dict] = None, all_out: bool = False) -> dict:
+              tidx: Optional[dict] = None, all_out: bool = False, vaos: Optional[dict] = None) -> dict:
     """Saldos por endereço para o 3D: {endereço: {"cap": litros das bins do endereço (None = sem bin com volume),
     "items": [[SKU, quantidade, litros (None = SKU sem medidas)], ...]}}.
     Com o conteúdo das bins (`per_of` = {endereço id: {(tipo, nº): [[SKU, qtd, litros]]}}), cada bin desenha o que
@@ -980,6 +980,8 @@ def _stock_3d(locs, stock_of: dict, bins_of: dict, types: dict, per_of: Optional
             continue
         cap = sum(float(types[t].volume or 0) * q for t, q, _s in bins_of.get(r.id, []) if t in types)
         e = {"cap": round(cap, 3) if cap > 0 else None, "items": its}
+        if vaos is not None:
+            e["vao"] = vaos.get(r.id)  # vão do nível (o arranjo das unidades das bins abertas em cima sobe até ele)
         per = per_of.get(r.id)
         if (per or all_out) and bins_of.get(r.id) and tidx is not None:
             per = per or {}
@@ -1039,12 +1041,16 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     from services.bin_content_service import cap_limit, _caps
     from services.packaging import branch_mode, run_mode
 
-    cmode = (run_mode(branch_mode(db, branch_id), None), branch_id)
+    umode = run_mode(branch_mode(db, branch_id), None)
+    from services.bin_content_service import location_vaos
+
+    vaos = location_vaos(db, ids)  # vão do nível de cada endereço: até onde sobe a carga das bins abertas em cima
     btypes = {t.id: t for t in db.scalars(select(BinType))}
     cap_of: dict[tuple, tuple] = {}  # (produto, tipo) -> (unidades que cabem numa bin, kg máx. quando o peso limita)
 
-    def cap_row(prod, tid):
-        k = (prod.id, tid)
+    def cap_row(prod, tid, lid):
+        cmode = (umode, branch_id, vaos.get(lid))
+        k = (prod.id, tid, cmode[2])
         if k not in cap_of:
             bt = btypes.get(tid)
             c = _caps(prod, bt, None, cmode) if bt is not None else None
@@ -1061,7 +1067,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             uv = unit_volume_l(prod.height, prod.width, prod.length)
             # [SKU, qtd, litros, unidades que cabem na bin (a ocupação é qtd ÷ isso), kg máx. e encaixe (peso limita)]
             per_of.setdefault(lid, {}).setdefault((tid, seq), []).append(
-                [prod.sku, float(q), round(uv * float(q), 3) if uv is not None else None, *cap_row(prod, tid)])
+                [prod.sku, float(q), round(uv * float(q), 3) if uv is not None else None, *cap_row(prod, tid, lid)])
     seqs_of: dict[tuple, list] = {}
     for lid, pbs in physical_bins(db, [i for i in ids if i in bins_of]).items():
         for pb in pbs:
@@ -1295,7 +1301,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             "obstacles": [{**o, "h": min(300.0, hmax)} for o in d["obstacles"]], "sectors": [], "zones": [],
             "structs": list(structs.values()), "types": out_types, "modules": out_mods, "bins": out_bins,
             "pbins": out_pbins,
-            "aisles": aisles, "skus": names, "ref": d["ref"], "stock": _stock_3d(locs, stock_of, bins_of, types, per_of, tidx, all_out), "bin_seq": bin_seq, "arr": list(arr_options()[:2]),
+            "aisles": aisles, "skus": names, "ref": d["ref"], "stock": _stock_3d(locs, stock_of, bins_of, types, per_of, tidx, all_out, vaos), "bin_seq": bin_seq, "arr": list(arr_options()[:2]),
             "kpis": {"modules": len(out_mods), "bins": len(out_bins) - n_direct, "bin_fill": sum(allf) / len(allf) if allf else None,
                      "level_fill": None}}
 

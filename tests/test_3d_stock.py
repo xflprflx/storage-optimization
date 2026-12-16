@@ -64,7 +64,7 @@ def test_3d_draws_each_bin_content_and_the_excess_outside(db):
     bays = scope_bays(db, br.id, None)
     d = layout_3d(db, build(clean(auto_layout(bays)), bays, with_net=True), br.id, None)
     e = d["stock"]["A-01-1-1"]
-    assert sorted(e["per"].values(), key=str) == [{"v": 10.0, "items": [["STK3E-1", 10.0, 10.0]]}] * 2
+    assert sorted(e["per"].values(), key=str) == [{"v": 10.0, "items": [["STK3E-1", 10.0, 10.0, 10, None, None]]}] * 2
     assert e["out"] == [["STK3E-1", 5.0, 5.0]]
     seqs = [s for b, s in zip(d["bins"], d["bin_seq"]) if b[9] == "A-01-1-1"]
     assert sorted(seqs) == [1, 2]

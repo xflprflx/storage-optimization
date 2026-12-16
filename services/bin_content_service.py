@@ -73,8 +73,9 @@ def _loc_mode(db: Session, location_id: int, prm=None) -> tuple:
 
 
 def _caps(product: Product, bt: BinType, prm=None, mode=("off", None)) -> Optional[int]:
-    """Capacidade de uma bin do tipo para o produto. Sem `prm`: encaixe geométrico, enchimento 100%
-    (conteúdo de hoje). Com `prm`: os mesmos parâmetros da otimização (enchimento máximo, rotação...)."""
+    """Capacidade de uma bin do tipo para o produto. Sem `prm`: encaixe geométrico, enchimento 100% e o peso máximo
+    (conteúdo de hoje), com a rotação e o encaixe de "Refazer arranjo das bins". Com `prm`: os mesmos parâmetros da
+    otimização (enchimento máximo, rotação...)."""
     from services.bin_optimizer import BinSpec, Params, ProductUnit, capacity
 
     f = lambda v: float(v) if v is not None else None  # noqa: E731
@@ -152,6 +153,10 @@ def presume_distribution(bins: list[PhysBin], stock: dict[int, Decimal], product
         return []
     vol = lambda pid: float(products[pid].height or 0) * float(products[pid].width or 0) * float(products[pid].length or 0)  # noqa: E731
     order = sorted((pid for pid, q in stock.items() if q > 0), key=lambda pid: (-vol(pid) * float(stock[pid]), products[pid].sku))
+    if prm is not None:  # plano: a rotação e o encaixe dele, mas cada bin enche até o limite físico antes do excedente
+        import dataclasses
+
+        prm = dataclasses.replace(prm, fill_limit=1.0, volume_cap=False)
     cap = lambda pid, b: _caps(products[pid], types[b.type_id], prm, mode) if b.type_id in types else None  # noqa: E731
     free = list(bins)
     mine: dict[int, list[PhysBin]] = {}

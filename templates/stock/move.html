@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Mudar item de endereço") }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-arrow-left-right"></i> {{ _("Mudar item de endereço") }}</h1>
+    <div class="small text-muted"><span class="mono fw-semibold">{{ product.sku }}</span> — {{ product.name }} · {{ _h("filial {code}", code=(loc.branch.code)) }}</div>
+  </div>
+  <a href="{{ back }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar") }}</a>
+</div>
+<form method="post" action="/stock/move" class="row g-3" id="mvForm">
+  <input type="hidden" name="product_id" value="{{ product.id }}">
+  <input type="hidden" name="back" value="{{ back }}">
+  <input type="hidden" id="branch_id" value="{{ loc.branch_id }}">
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-body">
+      <h6>{{ _("1. De onde") }}</h6>
+      <div class="list-group mb-2">
+        {% for p in places %}
+        <label class="list-group-item d-flex gap-2 align-items-center">
+          <input class="form-check-input mt-0" type="radio" name="from_id" value="{{ p.id }}" data-qty="{{ p.qty if p.qty is not none else '' }}" data-default="{{ 1 if p.default else 0 }}" {% if p.id == loc.id %}checked{% endif %}>
+          <span class="mono fw-semibold">{{ p.address }}</span>
+          {% if p.default %}<span class="badge text-bg-info">{{ _("padrão") }}</span>{% endif %}
+          <span class="ms-auto">{% if p.qty is none %}<span class="text-muted">{{ _("sem saldo") }}</span>{% else %}{{ p.qty|dec }} {{ _("un.") }}{% endif %}</span>
+        </label>
+        {% endfor %}
+      </div>
+      <h6 class="mt-3">{{ _("2. Para onde") }}</h6>
+      <div><input class="form-control form-control-lg mono" name="to_label" id="to_label" data-autocomplete="/api/locations/search" data-hidden="to_id" data-deps="branch_id" placeholder="{{ _("Digite o endereço de destino (ex.: A-01-01-01)") }}" autocomplete="off" required></div>
+      <input type="hidden" name="to_id" id="to_id">
+      <div class="form-text">{{ _("Só endereços da mesma filial. Se o produto já tiver saldo no destino, as quantidades se somam.") }}</div>
+    </div></div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card h-100"><div class="card-body">
+      <h6>{{ _("3. O que mudar") }}</h6>
+      <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" name="move_stock" value="1" id="mvStock" checked>
+        <label class="form-check-label" for="mvStock"><b>{{ _("Mover o saldo") }}</b></label>
+      </div>
+      <div class="ms-4 mb-2" id="mvQtyBox">
+        <div class="form-check"><input class="form-check-input" type="radio" name="how" value="all" id="mvAll" checked>
+          <label class="form-check-label" for="mvAll">{{ _("Todo o saldo") }} (<span id="mvHave"></span>)</label></div>
+        <div class="form-check d-flex align-items-center gap-2"><input class="form-check-input" type="radio" name="how" value="part" id="mvPart">
+          <label class="form-check-label" for="mvPart">{{ _("Só uma parte:") }}</label>
+          <input class="form-control form-control-sm text-end" style="max-width:8rem" name="quantity" id="mvQty" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <div class="form-check form-switch">
+        <input class="form-check-input" type="checkbox" name="set_default" value="1" id="mvDefault">
+        <label class="form-check-label" for="mvDefault"><b>{{ _("O destino passa a ser o endereço padrão") }}</b></label>
+      </div>
+      <div class="form-text" id="mvNote"></div>
+      <button class="btn btn-accent btn-lg w-100 mt-3" id="mvGo"><i class="bi bi-check-lg"></i> {{ _("Mudar") }}</button>
+    </div></div>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const src = () => document.querySelector('input[name=from_id]:checked');
+  function sync(first) {
+    const s = src(), hasQty = s && s.dataset.qty !== '';
+    $('mvStock').disabled = !hasQty;
+    if (!hasQty) $('mvStock').checked = false;
+    else if (first) $('mvStock').checked = true;
+    $('mvHave').textContent = hasQty ? nkNum(+s.dataset.qty, 0, 3) : '—';
+    $('mvQtyBox').hidden = !$('mvStock').checked;
+    if (first || !$('mvDefault').dataset.touched) $('mvDefault').checked = !!s && (s.dataset.default === '1' || !hasQty);
+    const notes = [];
+    if (!hasQty) notes.push(_t('Este endereço só é o padrão do produto (sem saldo): muda só o endereço padrão.'));
+    else if ($('mvDefault').checked && !$('mvStock').checked) notes.push(_t('Só o endereço padrão muda. Enquanto o produto tiver saldo em outro endereço e não no destino, o padrão volta para onde há saldo.'));
+    $('mvNote').textContent = notes.join(' ');
+  }
+  document.querySelectorAll('input[name=from_id]').forEach(r => r.addEventListener('change', () => sync(false)));
+  $('mvStock').addEventListener('change', () => sync(false));
+  $('mvDefault').addEventListener('change', () => { $('mvDefault').dataset.touched = '1'; sync(false); });
+  $('mvQty').addEventListener('focus', () => { $('mvPart').checked = true; });
+  $('mvForm').addEventListener('submit', e => {
+    if (!$('to_id').value) { e.preventDefault(); alert(_t('Escolha o endereço de destino na lista.')); $('to_label').focus(); return; }
+    if ($('mvPart').checked && $('mvStock').checked) {
+      if (!$('mvQty').value.trim()) { e.preventDefault(); alert(_t('Informe a quantidade a mover.')); $('mvQty').focus(); }
+    }
+  });
+  sync(true);
+})();
+</script>
+{% endblock %}

@@ -38,7 +38,7 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     saldo fora das bins; "all" = todos."""
     from routers.packing import Arranger
     from services.app_settings import arr_options
-    from services.bin_content_service import _caps, _loc_mode, physical_bins
+    from services.bin_content_service import _caps, _loc_mode, cap_limit, physical_bins
     from services.layout_service import natural_key
 
     status = status if status in STATUSES else "pending"
@@ -71,6 +71,7 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     arranger = Arranger(db, rot, comb)
     phys = physical_bins(db, [l.id for l in order])
     caps: dict[tuple, Optional[int]] = {}
+    limits: dict[tuple, Optional[dict]] = {}
     out = []
     total = 0
     for loc in order:
@@ -93,6 +94,7 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
                 k = (c.product_id, b.type_id, mode)
                 if k not in caps:
                     caps[k] = _caps(products[c.product_id], t, None, mode) if t is not None else None
+                    limits[k] = cap_limit(products[c.product_id], t, mode) if t is not None else None
                 if caps[k]:
                     fill += float(c.quantity) / caps[k]
                 else:
@@ -100,7 +102,8 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
             bins.append({"tag": f"{t.code if t else '?'} #{b.seq}", "level": b.level, "type_id": b.type_id, "seq": b.seq,
                          "fill": round(fill * 100, 1) if known and items else None, "over": bool(known and fill > 1.0005),
                          "items": [{"sku": products[c.product_id].sku, "name": products[c.product_id].name or "",
-                                    "qty": float(c.quantity), "text": ""} for c in items], "svg": "", "url": ""})
+                                    "qty": float(c.quantity), "text": "", "limit": limits.get((c.product_id, b.type_id, mode))}
+                                   for c in items], "svg": "", "url": ""})
         issues = bool(excess) or any(b["over"] for b in bins)
         if status == "issues" and not issues:
             continue

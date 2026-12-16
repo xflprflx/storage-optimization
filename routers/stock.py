@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Request
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 from starlette.datastructures import FormData
@@ -174,6 +176,44 @@ def pending_discard(pid: int, db: Session = Depends(get_db)):
     db.delete(u)
     db.commit()
     return redirect("/stock/pending", msg, "secondary")
+
+
+def _safe_back(back: str, default: str = "/stock") -> str:
+    return back if back.startswith("/") and not back.startswith("//") else default
+
+
+@router.get("/move")
+def move_form(request: Request, product_id: int = 0, src: int = Query(0, alias="from"), back: str = "",
+              db: Session = Depends(get_db)):
+    """Mudar um item de endereço: o saldo e/ou o endereço padrão, juntos ou separados."""
+    from services.stock_move import places
+
+    prod = db.get(Product, product_id)
+    loc = db.get(StorageLocation, src)
+    if prod is None or loc is None:
+        return redirect(_safe_back(back), _("Item não encontrado."), "danger")
+    pl = places(db, prod.id, loc.branch_id)
+    return render(request, "stock/move.html", product=prod, loc=loc, places=pl, back=_safe_back(back),
+                  here=next((p for p in pl if p["id"] == loc.id), None))
+
+
+@router.post("/move")
+def move_run(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    from services.stock_move import move_item
+
+    back = _safe_back(f_str(form, "back"))
+    pid, src, dst = f_int(form, "product_id"), f_int(form, "from_id"), f_int(form, "to_id")
+    qty = None
+    if f_str(form, "how") == "part":
+        errors = FormErrors()
+        qty = f_dec(form, "quantity", errors, N_("Quantidade"))
+        if errors or qty is None:
+            return redirect(f"/stock/move?product_id={pid}&from={src}", _("Informe a quantidade a mover."), "danger")
+    msg, level = move_item(db, pid or 0, src or 0, dst or 0, qty, bool(f_str(form, "move_stock")),
+                           bool(f_str(form, "set_default")))
+    if level == "danger":
+        return redirect(f"/stock/move?product_id={pid}&from={src}&back={quote(back)}", msg, level)
+    return redirect(back, msg, level)
 
 
 @router.get("/new")

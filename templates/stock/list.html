@@ -61,6 +61,7 @@
           <td class="small text-muted">{{ fmt_datetime(s.updated_at) if s.updated_at else '' }}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="/stock/{{ s.id }}/edit" title="{{ _("Ajustar") }}"><i class="bi bi-pencil"></i></a>
+            <a class="btn btn-sm btn-outline-secondary" href="/stock/move?product_id={{ s.product_id }}&from={{ s.location_id }}&back={{ (request.url.path ~ '?' ~ request.url.query)|urlencode }}" title="{{ _("Mudar de endereço (saldo e/ou endereço padrão)") }}"><i class="bi bi-arrow-left-right"></i></a>
             {{ delete_button('/stock/' ~ s.id ~ '/delete', '', _('Excluir o registro de saldo?')) }}
           </td>
         </tr>

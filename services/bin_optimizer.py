@@ -435,17 +435,14 @@ def _orientations(p: ProductUnit, rotation: str) -> list[tuple[float, float, flo
     return list({(p.h, p.w, p.l), (p.h, p.l, p.w)})  # altura sempre na vertical
 
 
-# Bin aberta em cima: folga entre o topo da carga e o nível de cima, para pegar (cm)
-OPEN_TOP_GAP = 5.0
-
-
 def open_height(b: BinSpec, vao: Optional[float]) -> Optional[float]:
     """Altura útil de uma bin aberta em cima num nível de vão `vao` (cm): a altura da bin + o que sobe acima da borda,
-    até o máximo acima da borda do tipo e até o vão menos a folga; sem o vão, vale só o máximo. Sem o máximo do tipo,
+    até o máximo acima da borda do tipo e até o vão do nível (o topo da carga chega, no máximo, ao nível de cima; sem
+    folga escondida); sem o vão, vale só o máximo. Sem o máximo do tipo,
     a carga para na borda — menos no palete fechado (guarda "palete"), que sobe até o vão. None = não passa da borda."""
     if not b.open_top or not b.has_dims:
         return None
-    room = max(0.0, vao - OPEN_TOP_GAP - b.oh) if vao is not None else None  # do topo da bin até o nível de cima
+    room = max(0.0, vao - b.oh) if vao is not None else None  # do topo da bin (por fora) até o nível de cima
     if b.over_cm:
         extra = b.over_cm if room is None else min(b.over_cm, room)
     elif b.store_as == "pallet" and room is not None:

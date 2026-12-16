@@ -987,7 +987,7 @@ def _stock_3d(locs, stock_of: dict, bins_of: dict, types: dict, per_of: Optional
                         for (t, seq), rows in per.items() if t in tidx}
             inside: dict[str, float] = {}
             for rows in per.values():
-                for sku, q, _l in rows:
+                for sku, q, *_r in rows:
                     inside[sku] = inside.get(sku, 0.0) + q
             e["out"] = [[sku, round(q - inside.get(sku, 0.0), 4),
                          round(lt * (q - inside.get(sku, 0.0)) / q, 3) if lt is not None and q else None]
@@ -1036,15 +1036,32 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     from services.bin_content_service import physical_bins
 
     per_of: dict[int, dict] = {}
+    from services.bin_content_service import cap_limit, _caps
+    from services.packaging import branch_mode, run_mode
+
+    cmode = (run_mode(branch_mode(db, branch_id), None), branch_id)
+    btypes = {t.id: t for t in db.scalars(select(BinType))}
+    cap_of: dict[tuple, tuple] = {}  # (produto, tipo) -> (unidades que cabem numa bin, kg máx. quando o peso limita)
+
+    def cap_row(prod, tid):
+        k = (prod.id, tid)
+        if k not in cap_of:
+            bt = btypes.get(tid)
+            c = _caps(prod, bt, None, cmode) if bt is not None else None
+            lim = cap_limit(prod, bt, cmode) if c else None
+            cap_of[k] = (c or None, lim["kg"] if lim else None, lim["geo"] if lim else None)
+        return cap_of[k]
+
     for i in range(0, len(ids), 900):
         chunk = ids[i:i + 900]
-        for lid, tid, seq, sku, q, h, w, ln in db.execute(
-                select(BinContent.location_id, BinContent.bin_type_id, BinContent.seq, Product.sku, BinContent.quantity,
-                       Product.height, Product.width, Product.length).join(Product, Product.id == BinContent.product_id)
+        for lid, tid, seq, q, prod in db.execute(
+                select(BinContent.location_id, BinContent.bin_type_id, BinContent.seq, BinContent.quantity, Product)
+                .join(Product, Product.id == BinContent.product_id)
                 .where(BinContent.location_id.in_(chunk), BinContent.quantity > 0).order_by(Product.sku)):
-            uv = unit_volume_l(h, w, ln)
+            uv = unit_volume_l(prod.height, prod.width, prod.length)
+            # [SKU, qtd, litros, unidades que cabem na bin (a ocupação é qtd ÷ isso), kg máx. e encaixe (peso limita)]
             per_of.setdefault(lid, {}).setdefault((tid, seq), []).append(
-                [sku, float(q), round(uv * float(q), 3) if uv is not None else None])
+                [prod.sku, float(q), round(uv * float(q), 3) if uv is not None else None, *cap_row(prod, tid)])
     seqs_of: dict[tuple, list] = {}
     for lid, pbs in physical_bins(db, [i for i in ids if i in bins_of]).items():
         for pb in pbs:

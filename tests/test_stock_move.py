@@ -116,3 +116,16 @@ def test_bins_fill_to_the_fit_before_any_excess():
     assert _caps(p, bt) == 24 and cap_limit(p, bt) is None
     bt.max_weight = Decimal(10)
     assert _caps(p, bt) == 10 and cap_limit(p, bt) == {"cap": 10, "geo": 24, "kg": 10.0}
+
+
+def test_plan_contents_fill_the_bin_physically():
+    """Conteúdo de um plano aplicado: o enchimento máximo da otimização não corta o que cabe em cada bin."""
+    from models import BinType, Product
+    from services.bin_content_service import PhysBin, presume_distribution
+    from services.bin_optimizer import Params
+
+    p = Product(id=1, sku="Y", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    bt = BinType(id=1, code="Y", height=Decimal(20), width=Decimal(30), length=Decimal(40), max_volume=Decimal(12))
+    out = presume_distribution([PhysBin(1, 1, 1, ""), PhysBin(1, 1, 2, "")], {1: Decimal(30)}, {1: p}, {1: bt},
+                               Params(fill_limit=0.5), overflow="out")
+    assert sorted(float(q) for _b, _p, q in out) == [15.0, 15.0]  # cabem 24 em cada: nada fora, dividido igual

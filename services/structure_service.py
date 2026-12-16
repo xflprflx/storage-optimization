@@ -60,9 +60,39 @@ def bay_structures(db: Session, branch_id: int, warehouse_id: Optional[int]) -> 
     return {(a, b): st for a, b, st in rows}
 
 
+def live_bay_keys(db: Session) -> set[tuple]:
+    """(filial, armazém, corredor, estante) das estantes que ainda têm endereço — as que a planta e o 3D desenham
+    (códigos equivalentes nas Configurações contam como a mesma estante)."""
+    from models import StorageLocation
+    from services.app_settings import canon
+
+    return {(b, w, canon((a or "").upper()), canon((y or "").upper())) for b, w, a, y in db.execute(
+        select(StorageLocation.branch_id, StorageLocation.warehouse_id, StorageLocation.aisle, StorageLocation.bay).distinct())}
+
+
+def _live(ln: BayStructure, keys: set[tuple]) -> bool:
+    from services.app_settings import canon
+
+    return (ln.branch_id, ln.warehouse_id, canon((ln.aisle or "").upper()), canon((ln.bay or "").upper())) in keys
+
+
+def orphan_bay_structures(db: Session, structure_ids: Optional[Iterable[int]] = None) -> list[BayStructure]:
+    """Vínculos estante → modelo de estantes que já não têm endereço (todos excluídos): não aparecem na planta."""
+    stmt = select(BayStructure)
+    if structure_ids is not None:
+        stmt = stmt.where(BayStructure.structure_type_id.in_(list(structure_ids)))
+    keys = live_bay_keys(db)
+    return [ln for ln in db.scalars(stmt) if not _live(ln, keys)]
+
+
 def usage_counts(db: Session) -> dict[int, int]:
-    """estrutura -> nº de estantes que a usam."""
-    return dict(db.execute(select(BayStructure.structure_type_id, func.count()).group_by(BayStructure.structure_type_id)).all())
+    """estrutura -> nº de estantes (com endereço) que a usam."""
+    keys = live_bay_keys(db)
+    out: dict[int, int] = {}
+    for ln in db.scalars(select(BayStructure)):
+        if _live(ln, keys):
+            out[ln.structure_type_id] = out.get(ln.structure_type_id, 0) + 1
+    return out
 
 
 def matching_bays(db: Session, branch_id: int, warehouse_id: Optional[int], aisle_expr: str, bay_expr: str) -> list[BayKey]:
@@ -307,7 +337,10 @@ def affected_bays(db: Session, structure_ids: Iterable[int]) -> list[dict]:
     if not ids:
         return []
     groups: dict[tuple, list[str]] = defaultdict(list)
+    keys = live_bay_keys(db)
     for ln in db.scalars(select(BayStructure).where(BayStructure.structure_type_id.in_(ids))):
+        if not _live(ln, keys):
+            continue  # estante sem endereço (excluídos): não está na planta
         groups[(ln.branch_id, ln.warehouse_id)].append(f"{ln.aisle}-{ln.bay}")
     out = []
     for (b, w), bays in groups.items():

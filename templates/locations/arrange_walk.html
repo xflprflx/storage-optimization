@@ -125,6 +125,8 @@ import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
       : `<div class="text-muted">${esc(_t('Vazia.'))}</div>`;
     const fill = b.fill == null ? '' : `<span class="badge ${b.over ? 'text-bg-light text-danger' : 'text-bg-secondary'} ms-auto">${esc(nkNum(b.fill, 0, 0))}%</span>`;
     const warn = b.over ? `<div class="alert alert-danger py-1 px-2 my-2 small fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> ${esc(_t('Acima de 100%: o que não cabe fica acima da borda (ou fora da bin).'))}</div>` : '';
+    // bin aberta em cima: a carga passa da borda porque o tipo tem "Máximo acima da borda" (sem ele, para na borda)
+    const above = b.above > 0 ? `<div class="alert alert-warning py-1 px-2 my-2 small fw-semibold"><i class="bi bi-arrow-bar-up"></i> ${esc(_t('Carga acima da borda: sobe {cm} cm acima da borda da bin, porque o tipo {code} permite até {max} cm (Máximo acima da borda, no cadastro do tipo de bin).', { cm: nkNum(b.above, 0, 1), code: b.tag.replace(/ #\d+$/, ''), max: nkNum(b.over_max, 0, 1) }))}</div>` : '';
     const draw = b.url ? `<div class="nk-3d mt-2" data-src="${esc(b.url.replace('/packing/3d?', '/packing/data?'))}">
         <div class="nk-views btn-group btn-group-sm"><button type="button" class="btn btn-light border" data-view="iso">3D</button>
           <button type="button" class="btn btn-light border" data-view="top">${esc(_t('Cima'))}</button>
@@ -135,7 +137,7 @@ import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
     return `<div class="col-12 col-md-6 col-xl-4"><div class="card h-100 nk-aw-bin ${b.over ? 'nk-aw-over' : ''}">
       <div class="card-header bg-white d-flex align-items-center gap-2 py-1">${b.over ? '<i class="bi bi-exclamation-triangle-fill"></i>' : '<i class="bi bi-inbox"></i>'}
         <b class="mono">${esc(b.tag)}</b>${b.level ? `<span class="small">↳ ${esc(b.level)}</span>` : ''}${fill}</div>
-      <div class="card-body py-2">${items}${warn}${draw}</div></div></div>`;
+      <div class="card-body py-2">${items}${warn}${above}${draw}</div></div></div>`;
   }
   function drawItem() {
     if (idx >= ITEMS.length) return finish();

@@ -112,7 +112,7 @@ class BinSpec:
     front_w: Optional[float] = None  # largura de frente (compartimento: fração da largura da bin pai)
     cost: Optional[float] = None  # custo de uma bin (R$); None = não informado (conta como 0)
     open_top: bool = False  # aberta em cima: a carga pode passar da borda
-    over_cm: Optional[float] = None  # máximo acima da borda (cm); None = até o vão do nível
+    over_cm: Optional[float] = None  # máximo acima da borda (cm); None = para na borda (palete fechado: até o vão)
     unit_h: Optional[float] = None  # altura útil para as unidades neste nível (bin aberta); None = a da bin
     store_as: str = "units"  # o que a bin guarda: units | cases | both | pallet (unitização)
     # medidas EXTERNAS (cm): o espaço na prateleira; None = a interna (h, w, l são as internas, para o conteúdo)
@@ -441,14 +441,17 @@ OPEN_TOP_GAP = 5.0
 
 def open_height(b: BinSpec, vao: Optional[float]) -> Optional[float]:
     """Altura útil de uma bin aberta em cima num nível de vão `vao` (cm): a altura da bin + o que sobe acima da borda,
-    até o vão menos a folga e até o máximo do tipo. Sem o vão, só o máximo do tipo. None = não passa da borda."""
+    até o máximo acima da borda do tipo e até o vão menos a folga; sem o vão, vale só o máximo. Sem o máximo do tipo,
+    a carga para na borda — menos no palete fechado (guarda "palete"), que sobe até o vão. None = não passa da borda."""
     if not b.open_top or not b.has_dims:
         return None
-    if vao is None:
-        extra = b.over_cm or 0.0
+    room = max(0.0, vao - OPEN_TOP_GAP - b.oh) if vao is not None else None  # do topo da bin até o nível de cima
+    if b.over_cm:
+        extra = b.over_cm if room is None else min(b.over_cm, room)
+    elif b.store_as == "pallet" and room is not None:
+        extra = room
     else:
-        room = max(0.0, vao - OPEN_TOP_GAP - b.oh)  # do topo da bin (por fora) até o nível de cima
-        extra = room if b.over_cm is None else min(b.over_cm, room)
+        return None
     return b.h + extra if extra > EPS else None
 
 

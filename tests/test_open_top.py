@@ -5,7 +5,8 @@ from decimal import Decimal
 
 from services.bin_optimizer import BinSpec, Params, ProductUnit, at_vao, capacity, open_height
 
-PAL = BinSpec(1, "PAL", 15, 100, 120, open_top=True)  # palete: 15 cm de altura
+PAL = BinSpec(1, "PAL", 15, 100, 120, open_top=True, store_as="pallet")  # palete fechado: 15 cm de altura
+BOX = BinSpec(1, "CX", 15, 100, 120, open_top=True)  # caixa aberta, sem máximo acima da borda
 TALL = ProductUnit("ALTO", 8, 40, 50, 60)  # 40 cm de altura: não cabe nos 15 cm do palete
 
 
@@ -20,6 +21,8 @@ def test_usable_height_goes_up_to_the_level_or_the_maximum():
     closed = BinSpec(1, "CX", 15, 100, 120)
     assert open_height(closed, 100) is None and capacity(TALL, at_vao({1: closed}, 100)[1], prm) == 0
     assert open_height(PAL, 18) is None  # vão sem espaço acima da borda
+    # aberta sem "máximo acima da borda" (e que não é palete fechado): a carga para na borda, com ou sem o vão
+    assert open_height(BOX, 100) is None and capacity(TALL, at_vao({1: BOX}, 100)[1], prm) == 0
     # o volume útil acompanha a altura útil (o limite de volume não corta a carga acima da borda)
     assert at_vao({1: PAL}, 100)[1].unit_volume_cm3 == 95 * 100 * 120
 
@@ -107,7 +110,8 @@ def test_address_optimization_end_to_end_reads_the_level_vao(db):
     from services.optimization_service import run
 
     br = Branch(code="OT2", name="Aberta em cima 2")
-    pal = BinType(code="OT2-PAL", name="Palete", height=Decimal(15), width=Decimal(100), length=Decimal(120), open_top=True)
+    pal = BinType(code="OT2-PAL", name="Palete", height=Decimal(15), width=Decimal(100), length=Decimal(120), open_top=True,
+                  store_as="pallet")
     pr = Product(sku="OT2-ALTO", name="Produto alto", height=Decimal(40), width=Decimal(50), length=Decimal(60))
     db.add_all([br, pal, pr])
     db.flush()

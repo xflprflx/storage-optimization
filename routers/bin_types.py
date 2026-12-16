@@ -95,12 +95,12 @@ def _validate(db: Session, form: FormData, bin_type_id: int | None):
 
     data.update(form_values(form, "bin", errors, (data.get("width"), data.get("height"), data.get("length"))))
     data["look_code"] = f_str(form, "look_code", 20000)
-    # aberta em cima: a carga pode passar da borda (até o vão do nível ou até o máximo informado)
+    # aberta em cima: a carga passa da borda só até o máximo informado (e o vão do nível); vazio = para na borda
     data["store_as"] = form.get("store_as") if form.get("store_as") in ("units", "cases", "both", "pallet") else "units"
     data["open_top"] = str(form.get("open_top") or "").lower() in {"1", "on", "true"}
     data["over_cm"] = f_dec(form, "over_cm", errors, _("Máximo acima da borda")) if data["open_top"] else None
     if data["over_cm"] is not None and data["over_cm"] <= 0:
-        errors.add("over_cm", _("Máximo acima da borda: deve ser maior que zero (ou deixe vazio = até o vão do nível)."))
+        errors.add("over_cm", _("Máximo acima da borda: deve ser maior que zero (ou deixe vazio = a carga para na borda; palete fechado: até o vão)."))
     data["dims_auto"] = False
     if parent is not None and grid and not errors.get("parent_id"):
         dims = derived_dims(parent, *grid, data.get("div_thick"))

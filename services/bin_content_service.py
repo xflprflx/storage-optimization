@@ -115,7 +115,7 @@ def _caps(product: Product, bt: BinType, prm=None, mode=("off", None)) -> Option
         return None
     from services.bin_optimizer import at_vao
 
-    b = at_vao({b.id: b}, vao)[b.id]  # aberta em cima: a carga sobe até o vão do nível (e o máximo do tipo)
+    b = at_vao({b.id: b}, vao)[b.id]  # aberta em cima: até o máximo acima da borda do tipo e o vão do nível
     if prm is None:  # conteúdo de hoje: rotação e encaixe escolhidos em "Refazer arranjo das bins"
         from services.app_settings import arr_options
 

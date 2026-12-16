@@ -38,7 +38,7 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     saldo fora das bins; "all" = todos."""
     from routers.packing import Arranger
     from services.app_settings import arr_options
-    from services.bin_content_service import _caps, _loc_mode, cap_limit, physical_bins
+    from services.bin_content_service import _caps, _loc_mode, cap_limit, location_vaos, physical_bins
     from services.layout_service import natural_key
 
     status = status if status in STATUSES else "pending"
@@ -70,6 +70,7 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     rot, comb, _o = arr_options()
     arranger = Arranger(db, rot, comb)
     phys = physical_bins(db, [l.id for l in order])
+    vaos = location_vaos(db, [l.id for l in order])
     caps: dict[tuple, Optional[int]] = {}
     limits: dict[tuple, Optional[dict]] = {}
     out = []
@@ -84,7 +85,7 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
         excess = [{"sku": products[p].sku, "name": products[p].name or "", "qty": float(q - inside.get(p, 0))}
                   for p, q in sorted(stock.get(loc.id, {}).items(), key=lambda kv: products[kv[0]].sku)
                   if q - inside.get(p, 0) > Decimal("0.0001")]
-        mode = _loc_mode(db, loc.id)
+        mode = _loc_mode(db, loc.id, None, vaos)
         bins = []
         for b in phys.get(loc.id, []):
             t = types.get(b.type_id)
@@ -114,7 +115,7 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
             if not b["items"]:
                 continue
             pack = arranger.view(b["type_id"], [(i["sku"], i["qty"]) for i in b["items"]],
-                                 f"{loc.address} · {b['tag']}", 130, seq=b["seq"])
+                                 f"{loc.address} · {b['tag']}", 130, seq=b["seq"], vao=mode[2])
             b["svg"], b["url"] = pack["svg"], pack["url"]
             b["over"] = b["over"] or bool(pack["overflow"])
             for i in b["items"]:

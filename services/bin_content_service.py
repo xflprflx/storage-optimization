@@ -63,13 +63,37 @@ def physical_bins(db: Session, location_ids: Iterable[int]) -> dict[int, list[Ph
     return out
 
 
-def _loc_mode(db: Session, location_id: int, prm=None) -> tuple:
-    """(modo de unitização, filial) do endereço: o escolhido na rodada (prm.unitization) ou o da filial dele."""
+def location_vaos(db: Session, location_ids: Iterable[int]) -> dict[int, Optional[float]]:
+    """Vão (cm) do nível de cada endereço: até onde a carga de uma bin aberta em cima pode subir (None = sem vão
+    cadastrado). Códigos equivalentes nas Configurações ("07" = "7") são o mesmo nível."""
+    from models import ShelfLevel
+    from services.app_settings import canon
+
+    c = lambda v: canon((v or "").upper())  # noqa: E731
+    keys: dict[int, tuple] = {}
+    for ch in _chunks([i for i in location_ids if i]):
+        for lid, b, w, a, bay, lv in db.execute(select(StorageLocation.id, StorageLocation.branch_id, StorageLocation.warehouse_id,
+                                                       StorageLocation.aisle, StorageLocation.bay, StorageLocation.level)
+                                                .where(StorageLocation.id.in_(ch))):
+            keys[lid] = (b, w, c(a), c(bay), c(lv))
+    if not keys:
+        return {}
+    branches = {k[0] for k in keys.values()}
+    height: dict[tuple, float] = {}
+    for sl in db.scalars(select(ShelfLevel).where(ShelfLevel.branch_id.in_(list(branches)), ShelfLevel.height_cm.is_not(None))):
+        height.setdefault((sl.branch_id, sl.warehouse_id, c(sl.aisle), c(sl.bay), c(sl.level)), float(sl.height_cm))
+    return {lid: height.get(k) for lid, k in keys.items()}
+
+
+def _loc_mode(db: Session, location_id: int, prm=None, vaos: Optional[dict] = None) -> tuple:
+    """(modo de unitização, filial, vão do nível) do endereço: o modo escolhido na rodada (prm.unitization) ou o da
+    filial dele; o vão limita a carga das bins abertas em cima (`vaos`: os já calculados em lote)."""
     from services.packaging import branch_mode, run_mode
 
     loc = db.get(StorageLocation, location_id)
     bid = loc.branch_id if loc is not None else None
-    return run_mode(branch_mode(db, bid), getattr(prm, "unitization", None)), bid
+    vao = vaos.get(location_id) if vaos is not None else location_vaos(db, [location_id]).get(location_id)
+    return run_mode(branch_mode(db, bid), getattr(prm, "unitization", None)), bid, vao
 
 
 def _caps(product: Product, bt: BinType, prm=None, mode=("off", None)) -> Optional[int]:
@@ -83,14 +107,15 @@ def _caps(product: Product, bt: BinType, prm=None, mode=("off", None)) -> Option
 
     from services.bin_type_service import outer_kw
 
-    p = unit_of(product, 0, *mode)  # embalagens habilitadas na filial do endereço
+    p = unit_of(product, 0, *mode[:2])  # embalagens habilitadas na filial do endereço
+    vao = mode[2] if len(mode) > 2 else None  # vão do nível do endereço (bins abertas em cima)
     b = BinSpec(bt.id, bt.code, f(bt.height), f(bt.width), f(bt.length), f(bt.volume), f(bt.max_weight),
                 open_top=bool(bt.open_top), over_cm=f(bt.over_cm), store_as=bt.store_as or "units", **outer_kw(bt))
     if not p.has_dims or b.volume_cm3 is None:
         return None
     from services.bin_optimizer import at_vao
 
-    b = at_vao({b.id: b}, None)[b.id]  # aberta em cima: a carga sobe até o máximo do tipo (o nível não é conhecido aqui)
+    b = at_vao({b.id: b}, vao)[b.id]  # aberta em cima: a carga sobe até o vão do nível (e o máximo do tipo)
     if prm is None:  # conteúdo de hoje: rotação e encaixe escolhidos em "Refazer arranjo das bins"
         from services.app_settings import arr_options
 
@@ -233,6 +258,7 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
     from services.app_settings import arr_options
 
     over = arr_options()[2] if prm is None else "in"
+    vaos = location_vaos(db, ids)
     dropped: list[int] = []
     to_insert = []
     to_delete = []
@@ -243,7 +269,7 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
         manual = [c for c in cur if not c.presumed]
         if cur and not manual and not force:
             # presumido igual à distribuição presumida atual: mantém (sem regravar)
-            fresh = sorted((b.type_id, b.seq, pid, round(float(q), 4)) for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm), over))
+            fresh = sorted((b.type_id, b.seq, pid, round(float(q), 4)) for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm, vaos), over))
             if fresh == sorted((c.bin_type_id, c.seq, c.product_id, round(float(c.quantity), 4)) for c in cur):
                 continue
         if manual and not force:
@@ -260,7 +286,7 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
             dropped.append(lid)
         # recalcula a distribuição presumida
         to_delete.append(lid)
-        for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm), over):
+        for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm, vaos), over):
             to_insert.append({"location_id": lid, "bin_type_id": b.type_id, "seq": b.seq, "product_id": pid,
                               "quantity": q, "presumed": prm is None})  # com prm: distribuição do plano aplicado (fica)
     for ch in _chunks(to_delete):

@@ -129,3 +129,29 @@ def test_plan_contents_fill_the_bin_physically():
     out = presume_distribution([PhysBin(1, 1, 1, ""), PhysBin(1, 1, 2, "")], {1: Decimal(30)}, {1: p}, {1: bt},
                                Params(fill_limit=0.5), overflow="out")
     assert sorted(float(q) for _b, _p, q in out) == [15.0, 15.0]  # cabem 24 em cada: nada fora, dividido igual
+
+
+def test_open_top_bin_fills_up_to_the_level_like_the_drawing(db):
+    """Bin aberta em cima sem máximo acima da borda: o conteúdo e o desenho sobem até o vão do nível (a mesma
+    altura), então o desenho não mostra espaço para peças que o conteúdo deixou como excedente."""
+    from models import BinType, Branch, Product, ShelfLevel, StorageLocation
+    from routers.packing import bin_arrangement
+    from services.bin_content_service import _caps, _loc_mode
+    from services.bin_optimizer import OPEN_TOP_GAP
+
+    br = Branch(code="OTV", name="OTV")
+    db.add(br)
+    db.flush()
+    bt = BinType(code="OTV-B", name="B", height=Decimal(20), width=Decimal(10), length=Decimal(90), open_top=True)
+    p = Product(sku="OTV-1", name="um", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    loc = StorageLocation(branch_id=br.id, aisle="V", bay="01", level="1", position="1", address="V-01-1-1")
+    lv = ShelfLevel(branch_id=br.id, aisle="V", bay="01", level="1", height_cm=Decimal(20 + 15 + OPEN_TOP_GAP))
+    db.add_all([bt, p, loc, lv])
+    db.flush()
+    mode = _loc_mode(db, loc.id)
+    assert mode[2] == 35 + OPEN_TOP_GAP
+    assert _caps(p, bt, None, mode) == 27  # 3 camadas de 9: até o vão (35 cm de carga)
+    assert bin_arrangement(db, bt.id, [("OTV-1", 1000)], "upright", None, True, mode[2]).items[0].per_bin == 27
+    assert _caps(p, bt) == 18  # nível sem vão: a carga para na borda
+    assert bin_arrangement(db, bt.id, [("OTV-1", 1000)], "upright", None, True, None).items[0].per_bin == 18
+    db.rollback()

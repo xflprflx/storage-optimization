@@ -87,3 +87,11 @@ def test_done_marks_checked_and_undo_restores(client, walk):
     client.post("/locations/arrange-walk/set", json={"location_id": a["id"], "restore": prev})
     with SessionLocal() as db:
         assert {c.presumed for c in db.query(BinContent).filter_by(location_id=walk["l1"])} == {True}
+
+
+def test_walk_bins_have_3d_data(client, walk):
+    a = _items(walk)[0][0]
+    url = a["bins"][0]["url"].replace("/packing/3d?", "/packing/data?")
+    d = client.get(url).json()
+    assert d["w"] == 30 and d["l"] == 40 and len(d["items"][0]["boxes"]) == 3
+    assert client.get("/packing/data?bt=999999&i=X:1").status_code == 404

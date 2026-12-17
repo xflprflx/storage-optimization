@@ -115,6 +115,14 @@ armazém...) pode existir em empresas diferentes.
   Empresas** e dá acesso aos usuários. Ele acessa todas as empresas.
 - **Administrador da empresa**: gerencia os usuários *dela* em **Usuários** (o perfil de administrador é por empresa).
   Ele não altera nome, senha ou situação de quem também acessa outras empresas; isso fica com o superadmin.
+- **Permissão por filial**: em **Usuários**, cada usuário (não administrador) acessa *todas as filiais* (padrão,
+  inclusive as criadas depois) ou *só as marcadas*. Com filiais marcadas, ele só vê e altera os dados delas:
+  endereços, saldos, bins e conteúdo, níveis, estruturas das estantes, travas, plantas, políticas de estoque,
+  histórico de pedidos e resultados de otimização; os armazéns ligados a elas. O cadastro de produtos e os demais
+  cadastros da empresa (tipos de bin, estruturas, embalagens, medidas padrão) continuam visíveis, e o total de
+  saldo do produto conta só as filiais dele. Ele não cria filiais. A troca vale a partir da próxima tela.
+  Para desenvolvedores: funciona como o filtro por empresa (`services/branch_scope.py`), em toda consulta ORM
+  (tabelas com `branch_id`, com `location_id` e `warehouses`), e gravar em filial não permitida é recusado (403).
 - **Usuário com várias empresas**: troca a empresa ativa no **menu do usuário** (o nome da empresa aparece ao lado do
   usuário). A escolha vale para a sessão.
 - Banco de versão anterior: na primeira inicialização, os dados viram a empresa **"Minha empresa"**, os usuários
@@ -139,10 +147,16 @@ Detalhes do login:
 
 - **Barra do topo:** a marca (volta ao Painel), o idioma e as unidades, o **Guia**, o usuário e a **ajuda nos campos**.
 - **Menu lateral** (sidenav), por assunto:
-  - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Saldos e Conformidade;
+  - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Saldos, Ajuste do arranjo e Conformidade;
   - *Planejamento*: **Otimização de bins** (Por endereço, Pool, Projeto de filial nova, Resultados salvos) e
     **Simulador** (Simular trajeto e 3D, Histórico de pedidos, Tempos padrão);
-  - *Dados*: Cadastros e Importações;
+  - *Cadastros*, em grupos por assunto:
+    - **Filiais e endereços**: Filiais, Armazéns, Endereços, Gerar endereços em lote, Capacidade dos níveis;
+    - **Estruturas e bins**: Tipos de Bin, Tipos de estrutura, Modelos de estrutura, Peças de estrutura, Motivos de
+      estante travada;
+    - **Produtos e medidas**: Produtos, Medidas padrão, Medidas e peso em lote, Coleta de medidas;
+    - **Embalagens**: Modelos de embalagem, Embalagens dos produtos, Coleta de embalagens;
+    - **Importações**;
   - *Sistema*: Configurações.
 
   O grupo da tela aberta já vem expandido, com o item em destaque. Em tela larga, o botão ☰ ao lado da marca

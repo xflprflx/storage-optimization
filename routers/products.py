@@ -743,7 +743,11 @@ def delete_product(product_id: int, db: Session = Depends(get_db)):
     if not prod:
         return redirect("/products", _("Produto não encontrado."), "danger")
     from models import StockPolicy
+    from services.branch_scope import used_elsewhere
 
+    if used_elsewhere(db, [product_id]):
+        return redirect("/products", _("O produto {sku} tem saldo ou política em filial que você não acessa: só quem "
+                                       "acessa todas as filiais pode excluí-lo.", sku=prod.sku), "warning")
     location_ids = list(db.scalars(select(StockItem.location_id).where(StockItem.product_id == product_id)))
     location_ids += list(db.scalars(select(StockPolicy.default_location_id).where(StockPolicy.product_id == product_id)))
     sku = prod.sku

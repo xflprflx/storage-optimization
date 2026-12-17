@@ -92,10 +92,13 @@ def companies_of(db: Session, user) -> list[dict]:
     if user.is_superadmin:
         return [{"id": c.id, "name": c.name, "is_admin": True}
                 for c in db.scalars(select(Company).where(Company.active.is_(True)).order_by(Company.name, Company.id))]
-    rows = db.execute(select(Company, UserCompany.is_admin).join(UserCompany, UserCompany.company_id == Company.id)
+    rows = db.execute(select(Company, UserCompany.is_admin, UserCompany.branch_ids)
+                      .join(UserCompany, UserCompany.company_id == Company.id)
                       .where(UserCompany.user_id == user.id, Company.active.is_(True))
                       .order_by(Company.name, Company.id)).all()
-    return [{"id": c.id, "name": c.name, "is_admin": bool(adm)} for c, adm in rows]
+    # branches: filiais permitidas (None = todas; o administrador da empresa vê sempre todas)
+    return [{"id": c.id, "name": c.name, "is_admin": bool(adm),
+             "branches": None if adm or br is None else [int(i) for i in br]} for c, adm, br in rows]
 
 
 def locked_for(username: str) -> int:
@@ -181,7 +184,8 @@ def user_for_token(db: Session, token: Optional[str]) -> Optional[dict]:
     return {"id": user.id, "username": user.username, "name": user.name or user.username,
             "is_admin": bool(company and company["is_admin"]), "is_superadmin": user.is_superadmin,
             "must_change": user.must_change_password, "companies": companies,
-            "company_id": company["id"] if company else None, "company_name": company["name"] if company else ""}
+            "company_id": company["id"] if company else None, "company_name": company["name"] if company else "",
+            "branches": company.get("branches") if company else None}
 
 
 def switch_company(db: Session, token: Optional[str], company_id: int) -> bool:

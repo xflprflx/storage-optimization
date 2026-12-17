@@ -236,6 +236,9 @@ class AuthMiddleware:
 
         t = auth.set_current(user)
         tc = tenancy.set_company(user["company_id"])  # filtro automático: só os dados da empresa da sessão
+        from services import branch_scope
+
+        tb = branch_scope.set_allowed(user.get("branches"))  # permissão por filial (None = todas)
         from services import table_export
 
         xt = table_export.begin(scope.get("query_string", b"").decode("latin-1") if scope.get("method") == "GET" else "")
@@ -243,6 +246,7 @@ class AuthMiddleware:
             return await self.inner(scope, receive, send)
         finally:
             table_export.end(xt)
+            branch_scope.reset(tb)
             tenancy.reset(tc)
             auth.reset_current(t)
 
@@ -317,6 +321,19 @@ async def http_error(request: Request, exc: StarletteHTTPException):
 
         return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
     return render(request, "error.html", status_code=exc.status_code, code=exc.status_code, detail=exc.detail)
+
+
+@app.exception_handler(PermissionError)
+async def branch_denied(request: Request, exc: PermissionError):
+    """Gravação em filial que o usuário não acessa (services.branch_scope)."""
+    from services.i18n import _
+
+    detail = _("Você não tem permissão para essa filial.")
+    if request.url.path.startswith("/api") or "application/json" in (request.headers.get("accept") or ""):
+        from fastapi.responses import JSONResponse
+
+        return JSONResponse({"detail": detail, "error": detail}, status_code=403)
+    return render(request, "error.html", status_code=403, code=403, detail=detail)
 
 
 @app.exception_handler(Exception)

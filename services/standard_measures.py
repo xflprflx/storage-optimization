@@ -77,15 +77,32 @@ def validate(db: Session, vals: dict, mid: Optional[int] = None, alias: Optional
     return errors
 
 
+def usage(db: Session) -> dict[int, int]:
+    """{medida: nº de SKUs que estão com ela agora} (mesma A × L × C e, se a medida tem peso, o mesmo peso). O produto
+    não guarda vínculo com a medida padrão: é a contagem real, que acompanha a coleta, o lote, a edição do produto e o
+    "aplicar para os itens que usam"."""
+    from sqlalchemy import and_, or_
+
+    from models import Product
+
+    S = StandardMeasure
+    on = and_(Product.height == S.height, Product.width == S.width, Product.length == S.length,
+              or_(S.weight.is_(None), Product.weight == S.weight))
+    return dict(db.execute(select(S.id, func.count(Product.id)).select_from(S).join(Product, on).group_by(S.id)).all())
+
+
 def ordered(db: Session) -> list[StandardMeasure]:
-    """As mais usadas primeiro; depois das menores para as maiores."""
-    return list(db.scalars(select(StandardMeasure).order_by(StandardMeasure.uses.desc(), StandardMeasure.height,
-                                                            StandardMeasure.width, StandardMeasure.length,
-                                                            StandardMeasure.id)))
+    """As mais usadas (nº de SKUs com a medida) primeiro; depois das menores para as maiores. Cada medida sai com
+    `uses` = essa contagem (só na memória: a coluna não é gravada)."""
+    n = usage(db)
+    items = list(db.scalars(select(StandardMeasure)))
+    for m in items:
+        m.live_uses = n.get(m.id, 0)
+    return sorted(items, key=lambda m: (-m.live_uses, m.height, m.width, m.length, m.id))
 
 
 def as_dict(m: StandardMeasure) -> dict:
-    return {"id": m.id, "name": m.name or "", "uses": m.uses,
+    return {"id": m.id, "name": m.name or "", "uses": m.live_uses if hasattr(m, "live_uses") else usage_of(m),
             **{k: float(getattr(m, k)) if getattr(m, k) is not None else None for k, _l in FIELDS}}
 
 
@@ -104,3 +121,11 @@ def users_of(db: Session, m) -> list[int]:
     if get("weight") is not None:
         stmt = stmt.where(Product.weight == get("weight"))
     return list(db.scalars(stmt.order_by(Product.sku)))
+
+
+def usage_of(m) -> int:
+    """Nº de SKUs com a medida (uma só)."""
+    from sqlalchemy.orm import object_session
+
+    db = object_session(m)
+    return len(users_of(db, m)) if db is not None else 0

@@ -104,3 +104,25 @@ def test_measure_apply_to_users(client, db):
     client.post(f"/standard-measures/{m.id}/edit", data={**form, "weight": "", "height": "14", "apply": "no"})
     r = client.post(f"/standard-measures/{m.id}/edit", data={**form, "weight": "", "height": "16"}, follow_redirects=False)
     assert r.status_code in (302, 303)
+
+
+def test_measure_uses_is_live(client, db):
+    """Usos = SKUs com a medida agora: acompanha o "aplicar aos selecionados" e as mudanças no produto."""
+    from models import Product, StandardMeasure
+    from services.standard_measures import usage
+
+    m = StandardMeasure(name="USO", height=Decimal(7), width=Decimal(8), length=Decimal(9), uses=238)
+    w = StandardMeasure(name="USO-P", height=Decimal(7), width=Decimal(8), length=Decimal(9), weight=Decimal(1))
+    ps = [Product(sku=f"USO-{i}", name="x", height=Decimal(7), width=Decimal(8), length=Decimal(9),
+                  weight=Decimal(1) if i == 0 else None) for i in range(3)]
+    db.add_all([m, w, *ps])
+    db.commit()
+    assert usage(db)[m.id] == 3 and usage(db)[w.id] == 1
+    row = lambda: re.search(r"USO</td>.*?</span></td>\s*<td[^>]*>[^<]*</td>\s*<td class=\"text-end\">(\d*)</td>",  # noqa: E731
+                            client.get("/standard-measures").text, re.S).group(1)
+    assert row() == "3"
+    form = {"name": "USO", "height": "7", "width": "8", "length": "10", "weight": ""}
+    client.post(f"/standard-measures/{m.id}/edit", data={**form, "apply": "yes",
+                                                         "apply_ids": [str(ps[1].id), str(ps[2].id)]})
+    assert row() == "2"
+    assert {i["name"]: i["uses"] for i in client.get("/standard-measures/api").json()["items"]}["USO"] == 2

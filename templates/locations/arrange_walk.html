@@ -76,6 +76,10 @@
     <div class="small text-muted" id="awBranch"></div>
     <div class="nk-walk-addr mono" id="awAddr"></div>
     <div id="awFlags" class="mt-1"></div>
+    <div class="btn-group btn-group-sm mt-2" role="group" title="{{ _("Quantidade atual: o saldo de hoje. Lotação máxima: a bin cheia, com a capacidade da conta (encaixe, vão do nível, peso, caixas e peças soltas); com vários SKUs, todos sobem na mesma proporção.") }}">
+      <button type="button" class="btn btn-outline-primary" id="awQtyNow">{{ _("Quantidade atual") }}</button>
+      <button type="button" class="btn btn-outline-primary" id="awQtyFull">{{ _("Lotação máxima") }}</button>
+    </div>
   </div></div>
   <div id="awExcess"></div>
   <div class="row g-2 mb-3" id="awBins"></div>
@@ -115,25 +119,39 @@ import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
   let idx = 0, saving = false, done = 0, skipped = 0;
   const undo = [];  // {idx, id, address, prev}
   const show = v => { for (const id of ['awPrep', 'awWalk', 'awDone']) $(id).hidden = id !== v; window.scrollTo(0, 0); };
+  // desenho na quantidade atual (saldo) ou na lotação máxima (a bin cheia); a escolha fica no aparelho
+  let full = false;
+  try { full = localStorage.getItem('nk-aw-full') === '1'; } catch (e) {}
+  const withFull = url => full ? `${url}&full=1` : url;
+  function drawQtyMode() {
+    $('awQtyNow').className = `btn ${full ? 'btn-outline-primary' : 'btn-primary'}`;
+    $('awQtyFull').className = `btn ${full ? 'btn-primary' : 'btn-outline-primary'}`;
+  }
+  function setFull(v) {
+    full = v;
+    try { localStorage.setItem('nk-aw-full', v ? '1' : '0'); } catch (e) {}
+    drawItem();
+  }
 
   function binCard(b) {
     const items = b.items.length ? b.items.map(i => `<div class="d-flex gap-2 align-items-baseline">
         <span class="mono fw-semibold">${esc(i.sku)}</span><span class="text-muted small text-truncate">${esc(i.name)}</span>
         <span class="ms-auto fs-5 fw-bold text-nowrap">${esc(q(i.qty))} <small class="fw-normal">${esc(_t('un.'))}</small></span></div>
-        ${i.text ? `<div class="small text-muted">${esc(i.text)}</div>` : ''}
+        <div class="small text-muted nk-aw-txt" data-sku="${esc(i.sku)}">${esc(i.text)}</div>
         ${i.limit ? `<div class="small fw-semibold text-warning-emphasis"><i class="bi bi-speedometer"></i> ${esc(_t('O peso limita: {cap} un. nesta bin (máx. {kg} kg); pelo encaixe caberiam {geo}.', { cap: i.limit.cap, kg: i.limit.kg == null ? '—' : nkNum(i.limit.kg, 0, 2), geo: i.limit.geo }))}</div>` : ''}`).join('')
       : `<div class="text-muted">${esc(_t('Vazia.'))}</div>`;
     const fill = b.fill == null ? '' : `<span class="badge ${b.over ? 'text-bg-light text-danger' : 'text-bg-secondary'} ms-auto">${esc(nkNum(b.fill, 0, 0))}%</span>`;
     const warn = b.over ? `<div class="alert alert-danger py-1 px-2 my-2 small fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> ${esc(_t('Acima de 100%: o que não cabe fica acima da borda (ou fora da bin).'))}</div>` : '';
     // bin aberta em cima: a carga passa da borda porque o tipo tem "Máximo acima da borda" (sem ele, para na borda)
     const above = b.above > 0 ? `<div class="alert alert-warning py-1 px-2 my-2 small fw-semibold"><i class="bi bi-arrow-bar-up"></i> ${esc(_t('Carga acima da borda: sobe {cm} cm acima da borda da bin, porque o tipo {code} permite até {max} cm (Máximo acima da borda, no cadastro do tipo de bin).', { cm: nkNum(b.above, 0, 1), code: b.tag.replace(/ #\d+$/, ''), max: nkNum(b.over_max, 0, 1) }))}</div>` : '';
-    const draw = b.url ? `<div class="nk-3d mt-2" data-src="${esc(b.url.replace('/packing/3d?', '/packing/data?'))}">
+    const draw = b.url ? `${full ? `<div class="small fw-semibold text-primary mt-2"><i class="bi bi-arrows-angle-expand"></i> ${esc(_t('Desenho na lotação máxima (a bin cheia), não no saldo de hoje.'))}</div>` : ''}
+      <div class="nk-3d mt-2" data-src="${esc(withFull(b.url.replace('/packing/3d?', '/packing/data?')))}">
         <div class="nk-views btn-group btn-group-sm"><button type="button" class="btn btn-light border" data-view="iso">3D</button>
           <button type="button" class="btn btn-light border" data-view="top">${esc(_t('Cima'))}</button>
           <button type="button" class="btn btn-light border" data-view="front">${esc(_t('Frente'))}</button></div>
         <div class="nk-3d-msg small text-muted">${esc(_t('Carregando o 3D…'))}</div></div>
-      <div class="d-flex align-items-center gap-2 mt-1"><div class="flex-grow-1 text-center">${b.svg}</div>
-        <a href="${esc(b.url)}" target="_blank" class="btn btn-sm btn-outline-secondary" title="${esc(_t('Ver o arranjo em 3D (outra aba)'))}"><i class="bi bi-arrows-fullscreen"></i></a></div>` : '';
+      <div class="d-flex align-items-center gap-2 mt-1"><div class="flex-grow-1 text-center nk-aw-svg">${b.svg}</div>
+        <a href="${esc(withFull(b.url))}" target="_blank" class="btn btn-sm btn-outline-secondary" title="${esc(_t('Ver o arranjo em 3D (outra aba)'))}"><i class="bi bi-arrows-fullscreen"></i></a></div>` : '';
     return `<div class="col-12 col-md-6 col-xl-4"><div class="card h-100 nk-aw-bin ${b.over ? 'nk-aw-over' : ''}">
       <div class="card-header bg-white d-flex align-items-center gap-2 py-1">${b.over ? '<i class="bi bi-exclamation-triangle-fill"></i>' : '<i class="bi bi-inbox"></i>'}
         <b class="mono">${esc(b.tag)}</b>${b.level ? `<span class="small">↳ ${esc(b.level)}</span>` : ''}${fill}</div>
@@ -153,6 +171,7 @@ import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
         ${it.excess.map(e => `<div class="d-flex gap-2"><span class="mono">${esc(e.sku)}</span><span class="text-muted small text-truncate">${esc(e.name)}</span><span class="ms-auto fw-bold">${esc(q(e.qty))} ${esc(_t('un.'))}</span></div>`).join('')}
         <div class="small text-muted">${esc(_t('Não cabe nas bins do endereço: deixe separado, como excedente.'))}</div></div></div>` : '';
     $('awBins').innerHTML = it.bins.map(binCard).join('');
+    drawQtyMode();
     mount3d();
     $('awEdit').href = `/locations/${it.id}/edit#conteudo`;
     $('awPrev').disabled = idx === 0;
@@ -170,6 +189,12 @@ import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
         const data = await r.json();
         if (g !== gen) return;  // a pessoa já passou para outro endereço
         el.querySelector('.nk-3d-msg').remove();
+        if (full) {  // lotação máxima: o desenho 2D e os textos também
+          const card = el.closest('.card-body');
+          const svg = card.querySelector('.nk-aw-svg');
+          if (svg && data.svg) svg.innerHTML = data.svg;
+          card.querySelectorAll('.nk-aw-txt').forEach(t => { t.textContent = (data.texts || {})[t.dataset.sku] || ''; });
+        }
         views.push(binViewer(el, data));
       } catch (e) { if (g === gen) el.querySelector('.nk-3d-msg').textContent = _t('Não foi possível carregar o 3D.'); }
     }
@@ -220,6 +245,8 @@ import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
   $('awUndo2').addEventListener('click', undoLast);
   $('awStart').addEventListener('click', () => { $('awStatus').innerHTML = ''; show('awWalk'); drawItem(); });
   $('awStop').addEventListener('click', () => show('awPrep'));
+  $('awQtyNow').addEventListener('click', () => { if (full) setFull(false); });
+  $('awQtyFull').addEventListener('click', () => { if (!full) setFull(true); });
   $('awRestart').addEventListener('click', () => { idx = 0; skipped = 0; show('awWalk'); drawItem(); });
   window.addEventListener('beforeunload', e => { if (!$('awWalk').hidden && idx < ITEMS.length && done) { e.preventDefault(); e.returnValue = ''; } });
 }

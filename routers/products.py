@@ -358,15 +358,18 @@ WALK_KEYS = ("height", "width", "length", "weight")
 
 
 def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, field: str, mode: str,
-                include_filled: bool) -> tuple[list[dict], int]:
+                include_filled: bool, need: str = "dims") -> tuple[list[dict], int]:
     """SKUs do filtro com o endereço onde estão (o padrão da filial primeiro, depois o de maior saldo), na ordem dos
-    endereços, para percorrer o estoque. Por padrão, só os que não têm altura, largura ou comprimento."""
+    endereços, para percorrer o estoque. Por padrão, só os que faltam: sem altura, largura ou comprimento
+    (`need` = "dims", coleta de medidas) ou sem embalagem ("pack", coleta de embalagens)."""
     from sqlalchemy import or_
 
     from models import Branch, StockPolicy
 
     stmt = filtered_products(q, material, field, mode)
-    if not include_filled:
+    if not include_filled and need == "pack":
+        stmt = stmt.where(~Product.packagings.any())
+    elif not include_filled:
         stmt = stmt.where(or_(*[or_(c.is_(None), c == 0) for c in (Product.height, Product.width, Product.length)]))
     products = list(db.scalars(stmt.order_by(Product.sku)))
     places: dict[int, list[tuple]] = {}
@@ -435,22 +438,20 @@ def _walk_user(db: Session):
     return db.get(User, u["id"]) if u else None
 
 
-def _walk_hidden(db: Session) -> list[int]:
-    """Medidas padrão que o usuário escolheu não ver como botão na coleta, nesta empresa (guarda as ocultas: uma
-    medida nova aparece por padrão)."""
+def _walk_hidden(db: Session, key: str = "walk_hidden") -> list[int]:
+    """Botões que o usuário escolheu não ver na coleta, nesta empresa (guarda os ocultos: um novo aparece por padrão).
+    `key`: "walk_hidden" (medidas padrão, coleta de medidas) ou "pack_walk_hidden" (modelos, coleta de embalagens)."""
     from services import tenancy
 
     user = _walk_user(db)
-    raw = ((user.prefs or {}).get("walk_hidden") or {}).get(str(tenancy.current())) if user else None
+    raw = ((user.prefs or {}).get(key) or {}).get(str(tenancy.current())) if user else None
     return [int(x) for x in raw or [] if str(x).isdigit()]
 
 
-@router.post("/measures/walk/presets")
-async def measures_walk_presets(request: Request, db: Session = Depends(get_db)):
-    """Grava quais medidas padrão ficam ocultas na coleta (preferência do usuário, por empresa)."""
+async def save_walk_hidden(request: Request, db: Session, key: str, model_cls):
+    """Grava os botões ocultos da coleta (preferência do usuário, por empresa): só ids existentes de `model_cls`."""
     from fastapi.responses import JSONResponse
 
-    from models import StandardMeasure
     from services import tenancy
 
     user = _walk_user(db)
@@ -461,14 +462,22 @@ async def measures_walk_presets(request: Request, db: Session = Depends(get_db))
         wanted = {int(x) for x in body.get("hidden") or []}
     except (ValueError, TypeError, AttributeError):
         return JSONResponse({"error": _("Lista inválida.")}, status_code=422)
-    valid = set(db.scalars(select(StandardMeasure.id).where(StandardMeasure.id.in_(wanted)))) if wanted else set()
+    valid = set(db.scalars(select(model_cls.id).where(model_cls.id.in_(wanted)))) if wanted else set()
     prefs = dict(user.prefs or {})
-    per = dict(prefs.get("walk_hidden") or {})
+    per = dict(prefs.get(key) or {})
     per[str(tenancy.current())] = sorted(valid)
-    prefs["walk_hidden"] = per
+    prefs[key] = per
     user.prefs = prefs
     db.commit()
     return {"hidden": sorted(valid)}
+
+
+@router.post("/measures/walk/presets")
+async def measures_walk_presets(request: Request, db: Session = Depends(get_db)):
+    """Grava quais medidas padrão ficam ocultas na coleta (preferência do usuário, por empresa)."""
+    from models import StandardMeasure
+
+    return await save_walk_hidden(request, db, "walk_hidden", StandardMeasure)
 
 
 def _count_use(db: Session, measure_id, delta: int) -> None:

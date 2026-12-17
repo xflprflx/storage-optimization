@@ -112,6 +112,28 @@ def _arrange_bt(bt, data, rotation, seq=None, combine: bool = True, vao=NO_VAO):
     return arr
 
 
+def full_items(bt, items: list, products: dict, mode: str, branch=None, vao=NO_VAO) -> list:
+    """Lotação máxima: as quantidades que enchem a bin (a mesma capacidade da conta do conteúdo — encaixe, vão do nível,
+    peso máximo, caixas e peças soltas). Um SKU: a capacidade dele; vários: todos sobem na mesma proporção até a bin
+    ficar em 100%. SKU sem capacidade conhecida fica como está; a reserva do plano sai."""
+    import math
+
+    from services.bin_content_service import _caps
+    from services.packaging import ANY
+
+    if bt is None:
+        return items
+    ctx = (mode, ANY if branch is None else branch, None if vao is NO_VAO else vao)
+    caps = []
+    for sku, q, *_r in items:
+        p = products.get(sku)
+        caps.append(_caps(p, bt, None, ctx) if p is not None else None)
+    fill = sum(float(it[1]) / c for it, c in zip(items, caps) if c)
+    if not fill:
+        return items
+    return [(it[0], math.floor(float(it[1]) / fill + 1e-9) if c else it[1]) for it, c in zip(items, caps)]
+
+
 def _tok(item) -> str:
     """(SKU, qtd[, reserva]) -> 'SKU:qtd' ou 'SKU:qtd+reserva' (reserva = espaço planejado além do saldo)."""
     sku, q = item[0], item[1]
@@ -131,7 +153,8 @@ def _parse_tok(tok: str):
 
 
 def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]], rotation: str = "upright",
-                    seq: Optional[int] = None, combine: bool = True, vao=NO_VAO, branch: Optional[int] = None):
+                    seq: Optional[int] = None, combine: bool = True, vao=NO_VAO, branch: Optional[int] = None,
+                    full: bool = False):
     """items = [(SKU, qtd)] -> BinArrangement (dimensões vindas do cadastro)."""
     bt = db.get(BinType, bin_type_id)
     if bt is None:
@@ -140,6 +163,8 @@ def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]
     prods = {p.sku: p for p in db.scalars(select(Product).where(Product.sku.in_(skus)))} if skus else {}
     data = []
     mode = _unit_mode(db, branch)
+    if full:  # lotação máxima
+        items = full_items(bt, items, prods, mode, branch, vao)
     for sku, q, *res in items:
         data.append(_item(bt, prods.get(sku), sku, q, res[0] if res else 0, mode, branch))
     return _arrange_bt(bt, data, rotation, seq, combine, vao)
@@ -165,11 +190,12 @@ def view_3d(request: Request, bt: int = 0, rot: str = "upright", title: str = ""
             items.append(t)
     m = re.search(r"#(\d+)", title or "")
     arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None,
-                          mix != "0", _vao_q(request), to_int(request.query_params.get("br")))
+                          mix != "0", _vao_q(request), to_int(request.query_params.get("br")),
+                          request.query_params.get("full") == "1")
     if arr is None:
         return render(request, "packing/view3d.html", status_code=404, arr=None, data="null", title=title, svg="")
     return render(request, "packing/view3d.html", arr=arr, data=json.dumps(arr.as_json()).replace("<", "\\u003c"), title=title,
-                  svg=svg_mini(arr, 160), rot=rot, mix=mix)
+                  svg=svg_mini(arr, 160), rot=rot, mix=mix, full=request.query_params.get("full") == "1")
 
 
 @router.get("/data")
@@ -181,10 +207,13 @@ def arrangement_data(request: Request, bt: int = 0, rot: str = "upright", title:
     items = [t for t in map(_parse_tok, request.query_params.getlist("i")) if t]
     m = re.search(r"#(\d+)", title or "")
     arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None,
-                          mix != "0", _vao_q(request), to_int(request.query_params.get("br")))
+                          mix != "0", _vao_q(request), to_int(request.query_params.get("br")),
+                          request.query_params.get("full") == "1")
     if arr is None or not arr.dims:
         return JSONResponse({"error": _("Tipo de bin sem dimensões.")}, status_code=404)
-    return arr.as_json()
+    size = to_int(request.query_params.get("size"))
+    # o desenho 2D e os textos vão junto: quem troca para a lotação máxima redesenha sem recarregar a página
+    return {**arr.as_json(), "svg": svg_mini(arr, min(size or 130, 400)), "texts": _texts(arr)}
 
 
 def _texts(arr) -> dict:
@@ -222,18 +251,19 @@ class Arranger:
                 self.products[p.sku] = p
 
     def view(self, type_id: int, items: list[tuple[str, float]], title: str = "", size: int = 46,
-             seq: Optional[int] = None, vao=NO_VAO, branch: Optional[int] = None) -> dict:
+             seq: Optional[int] = None, vao=NO_VAO, branch: Optional[int] = None, full: bool = False) -> dict:
         """{'svg', 'url', 'texts': {sku: texto}, 'overflow': bool, 'above': cm acima da borda (bin aberta) | None,
         'over_max': máximo acima da borda do tipo}"""
         self._load([i[0] for i in items])
         bt = self.types.get(type_id)
         data = []
-        for sku, q, *res in items:
-            data.append(_item(bt, self.products.get(sku), sku, q, res[0] if res else 0,
-                              self._mode(branch) if branch else self.unit_mode, branch))
+        mode = self._mode(branch) if branch else self.unit_mode
+        shown = full_items(bt, items, self.products, mode, branch, vao) if full else items
+        for sku, q, *res in shown:
+            data.append(_item(bt, self.products.get(sku), sku, q, res[0] if res else 0, mode, branch))
         arr = _arrange_bt(bt, data, self.rotation, seq, self.combine, vao)
         q = [("bt", type_id), ("rot", self.rotation), ("title", title)] + ([] if self.combine else [("mix", "0")]) \
-            + ([] if vao is NO_VAO else [("vao", "" if vao is None else f"{vao:g}")]) + ([("br", branch)] if branch else []) \
+            + ([] if vao is NO_VAO else [("vao", "" if vao is None else f"{vao:g}")]) + ([("br", branch)] if branch else []) + ([("full", "1")] if full else []) \
             + [("i", _tok(i)) for i in items]
         return {"svg": svg_mini(arr, size) if arr.ok else "", "url": "/packing/3d?" + self._urlencode(q),
                 "texts": _texts(arr), "overflow": any(i.overflow for i in arr.items), "ok": arr.ok,

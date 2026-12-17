@@ -159,6 +159,13 @@ Detalhes do login:
     - **Importações**;
   - *Sistema*: Configurações.
 
+- **Copiar JSON** (botão ao lado do título, em toda tela com formulário ou tabela): copia para a área de
+  transferência os dados da tela em JSON, para colar numa IA sem digitar nem tirar print. Traz o nome da tela e o
+  endereço; em `cadastro`, os campos do formulário (rótulo → valor, como estão na tela, inclusive o que ainda não foi
+  salvo; as linhas de editores, como as políticas por filial ou as bins do endereço, viram listas de objetos); em
+  `filtros`, os filtros aplicados; e em `tabelas`, as linhas das tabelas (cabeçalho → célula). Senhas, campos ocultos e
+  arquivos ficam de fora. Um bloco com `class="nk-nojson"` não entra (`static/copy_json.js`).
+
   O grupo da tela aberta já vem expandido, com o item em destaque. Em tela larga, o botão ☰ ao lado da marca
   alterna entre **expandido → só os ícones → oculto** (a tela passa a usar a largura toda) e volta ao expandido; o
   texto do botão diz o que o próximo clique faz, e a escolha fica lembrada no navegador. Em telas estreitas, o menu

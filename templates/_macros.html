@@ -106,7 +106,7 @@
 
 {% macro bin_row(bin_types, type_id, qty, level_id=none, level_options=none, own_info=none) -%}
 <div class="d-flex flex-wrap gap-2 align-items-center mb-1 bin-row">
-  <select class="form-select form-select-sm" name="bin_type_id" style="max-width: 320px">
+  <select class="form-select form-select-sm" name="bin_type_id" style="max-width: 320px" title="{{ _("Tipo de bin") }}">
     {% for bt in bin_types %}
     <option value="{{ bt.id }}" {% if bt.id == type_id %}selected{% endif %}>{{ bt.code }} - {{ bt.name }}{% if bt.height is not none and bt.width is not none and bt.length is not none %} ({{ bt.height|dec }}×{{ bt.width|dec }}×{{ bt.length|dec }} cm){% endif %}</option>
     {% endfor %}

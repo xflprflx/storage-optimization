@@ -659,6 +659,8 @@ R(PMW, "all", "Mostrar também os que já têm medidas", "Desmarcado (padrão): 
 R(PMW, r"#wkp_(h|w|l)|#wkn_(h|w|l)", "Medida (cm)", "Altura, largura e comprimento da unidade do produto. Na coleta, cada medida padrão vira um botão.", "prod:h")
 R(PMW, r"#wkp_kg|#wkn_kg", "Peso (kg), opcional", "Peso da unidade. Vazio = o peso atual do SKU não muda.", "prod:weight")
 R(PMW, r"#wkp_name|#wkn_name", "Apelido", "Nome curto da medida padrão (ex.: Caixa P), que aparece no botão da coleta. Vazio = automático (M1, M2…). Não pode repetir o de outra medida.", "prod:name")
+R(PMW, r"#wkPickQ", "Filtrar medidas", "Mostra só as medidas padrão cujo apelido ou A × L × C contém o texto. \"Todas\" e \"Nenhuma\" valem para as que o filtro mostra.", "prod:name")
+R(PMW, r"#wkDelKg", "Remover também o peso", "Marcado, o peso do SKU também fica vazio. Desmarcado, só altura, largura e comprimento são removidos.", "prod:weight")
 R(PMW, "#wknKeep", "Guardar como medida padrão", "A nova medida também vira uma medida padrão da empresa: um botão para os próximos SKUs, em todos os aparelhos.", "prod:h")
 R(PMW, "#wkAll", "Mostrar também os que já têm medidas", "Inclui na lista os SKUs que já têm medidas.", "prod:h")
 PMS = r"/products/measures"

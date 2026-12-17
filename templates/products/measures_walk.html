@@ -55,6 +55,13 @@
     <div class="card-header bg-white"><strong><i class="bi bi-box"></i> {{ _("2. Medidas que você vai encontrar") }}</strong></div>
     <div class="card-body">
       <div class="form-text mt-0 mb-2">{{ _("Cadastre antes as medidas que se repetem (apelido, A × L × C e, se quiser, o peso). Na coleta, cada uma vira um botão com o apelido: um toque grava no SKU. São as medidas padrão da empresa: valem para todos os usuários e aparelhos.") }}</div>
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2" id="wkPickBar">
+        <span class="small" id="wkPickCount"></span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="wkPickAll">{{ _("Todas") }}</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="wkPickNone">{{ _("Nenhuma") }}</button>
+        <input class="form-control form-control-sm ms-md-auto" style="max-width:16rem" type="search" id="wkPickQ" autocomplete="off" placeholder="{{ _("Filtrar medidas") }}">
+      </div>
+      <div class="form-text mt-0 mb-2" id="wkPickHelp">{{ _("Marque as medidas que vão aparecer como botão na coleta. A escolha é sua (vale para você nesta empresa, em qualquer aparelho); medidas novas já vêm marcadas.") }}</div>
       <div id="wkPresetList" class="d-flex flex-wrap gap-2 mb-2"></div>
       <div class="small mb-3"><a href="/standard-measures"><i class="bi bi-bounding-box"></i> {{ _("Gerenciar as medidas padrão") }}</a></div>
       <div class="row g-2 align-items-end">
@@ -93,10 +100,21 @@
       <hr class="my-2">
       <div class="nk-walk-sku mono fw-semibold" id="wkSku"></div>
       <div class="text-muted" id="wkName"></div>
-      <div class="small mt-1" id="wkNow"></div>
+      <div class="small mt-1 d-flex flex-wrap align-items-center gap-2"><span id="wkNow"></span>
+        <button type="button" class="btn btn-sm btn-link text-danger p-0" id="wkDelBtn"><i class="bi bi-eraser"></i> {{ _("Remover medida") }}</button></div>
+      <div id="wkDel" class="border border-danger-subtle rounded p-2 mt-2" hidden>
+        <div class="small mb-2">{{ _("Remover altura, largura e comprimento deste SKU? Ele volta a ficar sem medidas (dá para desfazer).") }}</div>
+        <div class="form-check mb-2" id="wkDelKgWrap"><input class="form-check-input" type="checkbox" id="wkDelKg">
+          <label class="form-check-label small" for="wkDelKg">{{ _("Remover também o peso") }}</label></div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-sm btn-danger" id="wkDelOk"><i class="bi bi-eraser"></i> {{ _("Remover") }}</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="wkDelNo">{{ _("Cancelar") }}</button>
+        </div>
+      </div>
     </div>
   </div>
-  <div class="row g-2 mb-3" id="wkPresets"></div>
+  <div class="row g-2 mb-1" id="wkPresets"></div>
+  <div class="small mb-3"><button type="button" class="btn btn-sm btn-link p-0" id="wkShowHidden" hidden></button></div>
   <div id="wkNew" class="card mb-3" hidden>
     <div class="card-body">
       <div class="row g-2">
@@ -148,6 +166,10 @@
   const wt = o => o.weight ? `${num(o.weight, 'kg')} ${nkU.unit('kg')}` : '';
   // medidas padrão da empresa (tabela standard_measures)
   let presets = {{ measures|tojson }};
+  // medidas que este usuário escolheu não ver na coleta (guarda as ocultas: medida nova aparece por padrão)
+  const hidden = new Set({{ hidden|tojson }});
+  let showHidden = false;  // na coleta, ver também as ocultas (só desta vez)
+  const visible = () => presets.filter(p => showHidden || !hidden.has(p.id));
   async function api(url, body) {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
     const j = await r.json().catch(() => ({}));
@@ -185,17 +207,36 @@
 
   // ---------- preparação ----------
   function drawPresetList() {
-    $('wkPresetList').innerHTML = presets.length ? presets.map((p, i) =>
-      `<span class="badge rounded-pill text-bg-light border fs-6 fw-normal d-inline-flex align-items-center gap-2 py-2">
+    const q = $('wkPickQ').value.trim().toLowerCase();
+    const on = presets.filter(p => !hidden.has(p.id)).length;
+    $('wkPickBar').hidden = $('wkPickHelp').hidden = !presets.length;
+    $('wkPickCount').innerHTML = _t('Na coleta: <b>{on}</b> de {n}', { on, n: presets.length });
+    $('wkPresetList').innerHTML = presets.length ? presets.map((p, i) => (q && !`${p.name} ${nums(p)}`.toLowerCase().includes(q)) ? '' :
+      `<span class="badge rounded-pill ${hidden.has(p.id) ? 'text-bg-light opacity-50' : 'text-bg-light'} border fs-6 fw-normal d-inline-flex align-items-center gap-2 py-2">
+         <input class="form-check-input m-0" type="checkbox" data-vis="${p.id}" ${hidden.has(p.id) ? '' : 'checked'} title="${esc(_t('Mostrar na coleta'))}" aria-label="${esc(_t('Mostrar na coleta'))}">
          <b>${esc(p.name)}</b> <span class="mono small">${esc(dims(p))}</span>${p.weight ? `<span class="text-muted small">· ${esc(wt(p))}</span>` : ''}
          <button type="button" class="btn-close btn-sm" data-del="${i}" aria-label="${esc(_t('Remover'))}"></button></span>`).join('')
       : `<span class="text-muted small">${esc(_t('Nenhuma medida padrão ainda. Dá para coletar só com "Nova medida".'))}</span>`;
   }
+  let visTimer = null;
+  function saveHidden() {
+    clearTimeout(visTimer);
+    visTimer = setTimeout(() => api('/products/measures/walk/presets', { hidden: [...hidden] }).catch(err => alert(err.message)), 400);
+  }
+  function setVis(ids, show) { ids.forEach(id => show ? hidden.delete(id) : hidden.add(id)); drawPresetList(); saveHidden(); }
+  $('wkPresetList').addEventListener('change', e => {
+    const c = e.target.closest('[data-vis]'); if (c) setVis([+c.dataset.vis], c.checked);
+  });
+  // "Todas"/"Nenhuma" valem para as medidas que o filtro mostra
+  const shown = () => [...$('wkPresetList').querySelectorAll('[data-vis]')].map(c => +c.dataset.vis);
+  $('wkPickAll').addEventListener('click', () => setVis(shown(), true));
+  $('wkPickNone').addEventListener('click', () => setVis(shown(), false));
+  $('wkPickQ').addEventListener('input', drawPresetList);
   $('wkPresetList').addEventListener('click', async e => {
     const b = e.target.closest('[data-del]'); if (!b) return;
     const p = presets[+b.dataset.del];
     if (!confirm(_t('Excluir a medida padrão {v} da empresa? Os SKUs que a receberam continuam com as medidas.', { v: p.name || dims(p) }))) return;
-    try { await api(`/standard-measures/api/${p.id}/delete`); presets = presets.filter(x => x.id !== p.id); drawPresetList(); }
+    try { await api(`/standard-measures/api/${p.id}/delete`); presets = presets.filter(x => x.id !== p.id); hidden.delete(p.id); drawPresetList(); }
     catch (err) { alert(err.message); }
   });
   $('wkAdd').addEventListener('click', async () => {
@@ -207,8 +248,8 @@
 
   // ---------- coleta ----------
   let idx = 0, saving = false;
-  const undo = [];  // {idx, id, sku, prev}
-  let saved = 0, skipped = 0;
+  const undo = [];  // {idx, id, sku, prev, mid, clear}
+  let saved = 0, skipped = 0, removed = 0;
   const show = v => { for (const id of ['wkPrep', 'wkWalk', 'wkDone']) $(id).hidden = id !== v; window.scrollTo(0, 0); };
 
   function drawItem() {
@@ -224,15 +265,26 @@
     $('wkNow').innerHTML = (it.height || it.width || it.length)
       ? `${esc(_t('Atual:'))} <span class="mono">${esc(dims(it))}</span>${it.weight ? ' · ' + esc(wt(it)) : ''}`
       : `<span class="badge text-bg-warning">${esc(_t('sem medidas'))}</span>${it.weight ? ' · ' + esc(wt(it)) : ''}`;
-    $('wkPresets').innerHTML = presets.map((p, i) =>
-      `<div class="col-6 col-md-4 col-xl-3"><button type="button" class="btn btn-outline-success w-100 nk-preset-btn" data-preset="${i}">
+    const vis = visible();
+    $('wkPresets').innerHTML = vis.map(p =>
+      `<div class="col-6 col-md-4 col-xl-3"><button type="button" class="btn ${hidden.has(p.id) ? 'btn-outline-secondary' : 'btn-outline-success'} w-100 nk-preset-btn" data-preset="${p.id}">
          ${p.name ? `<span class="d-block text-truncate">${esc(p.name)}</span>` : ''}<small class="mono">${esc(nums(p))} ${esc(nkU.unit('cm'))}${p.weight ? ' · ' + esc(wt(p)) : ''}</small></button></div>`).join('');
-    $('wkNew').hidden = presets.length > 0;
+    $('wkNew').hidden = vis.length > 0;
+    const nHid = presets.filter(p => hidden.has(p.id)).length;
+    $('wkShowHidden').hidden = !nHid;
+    $('wkShowHidden').textContent = showHidden ? _t('Esconder as {n} medida(s) fora da coleta', { n: nHid })
+                                               : _t('Ver também as {n} medida(s) fora da coleta', { n: nHid });
+    const has = !!(it.height || it.width || it.length);
+    $('wkDelBtn').hidden = !has && !it.weight;
+    $('wkDel').hidden = true;
+    $('wkDelKg').checked = !has && !!it.weight;
+    $('wkDelKgWrap').hidden = !it.weight;
     $('wkPrev').disabled = idx === 0;
     $('wkUndo').disabled = !undo.length;
   }
   function finish() {
-    $('wkSummary').textContent = _t('{saved} SKU(s) com medida gravada · {skipped} pulado(s)', { saved, skipped });
+    $('wkSummary').textContent = _t('{saved} SKU(s) com medida gravada · {skipped} pulado(s)', { saved, skipped })
+      + (removed ? ' · ' + _t('{n} com medida removida', { n: removed }) : '');
     $('wkUndo2').disabled = !undo.length;
     show('wkDone');
   }
@@ -267,16 +319,34 @@
     try {
       const j = await post({ product_id: u.id, restore: true, vals: u.prev, measure_id: u.mid });
       Object.assign(ITEMS[u.idx], j.now);
-      saved--;
+      if (u.clear) removed--; else saved--;
       idx = u.idx;
       status(`<i class="bi bi-arrow-counterclockwise"></i> <span>${esc(_t('Desfeito: {sku} voltou às medidas de antes.', { sku: u.sku }))}</span>`);
       show('wkWalk'); drawItem();
     } catch (e) { undo.push(u); status(esc(e.message), false); } finally { saving = false; }
   }
 
+  // remove as medidas do SKU da tela (qualquer um, não só o último gravado); fica no mesmo SKU e dá para desfazer
+  async function clearDims() {
+    if (saving || idx >= ITEMS.length) return;
+    saving = true;
+    const it = ITEMS[idx], kg = $('wkDelKg').checked;
+    try {
+      const j = await post({ product_id: it.id, clear: true, clear_weight: kg });
+      undo.push({ idx, id: it.id, sku: it.sku, prev: j.prev, mid: null, clear: true });
+      Object.assign(it, j.now);
+      removed++;
+      status(`<i class="bi bi-eraser"></i> <span>${esc(kg ? _t('Medidas e peso removidos de {sku}.', { sku: it.sku }) : _t('Medidas removidas de {sku}.', { sku: it.sku }))}</span>`);
+      drawItem();
+    } catch (e) { status(esc(e.message), false); } finally { saving = false; }
+  }
+  $('wkDelBtn').addEventListener('click', () => { $('wkDel').hidden = !$('wkDel').hidden; });
+  $('wkDelNo').addEventListener('click', () => { $('wkDel').hidden = true; });
+  $('wkDelOk').addEventListener('click', clearDims);
+  $('wkShowHidden').addEventListener('click', () => { showHidden = !showHidden; drawItem(); });
   $('wkPresets').addEventListener('click', e => {
     const b = e.target.closest('[data-preset]'); if (!b) return;
-    const p = presets[+b.dataset.preset];
+    const p = presets.find(x => x.id === +b.dataset.preset); if (!p) return;
     p.uses = (p.uses || 0) + 1;
     apply({ height: p.height, width: p.width, length: p.length, ...(p.weight ? { weight: p.weight } : {}) }, p.id);
   });

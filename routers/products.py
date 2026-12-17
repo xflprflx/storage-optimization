@@ -414,9 +414,53 @@ def measures_walk(request: Request, q: str = "", material: str = "", field: str 
 
     items, total = _walk_items(db, bid, q, material, field, mode, bool(all))
     return render(request, "products/measures_walk.html", items=items, total=total, limit=WALK_LIMIT, q=q,
-                  measures=[as_dict(m) for m in ordered(db)],
+                  measures=[as_dict(m) for m in ordered(db)], hidden=_walk_hidden(db),
                   material=material, field=field, mode=mode, branch_id=bid, branches=branches, show_all=bool(all),
                   search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES)
+
+
+def _walk_user(db: Session):
+    from models import User
+    from services.auth import current_user
+
+    u = current_user()
+    return db.get(User, u["id"]) if u else None
+
+
+def _walk_hidden(db: Session) -> list[int]:
+    """Medidas padrão que o usuário escolheu não ver como botão na coleta, nesta empresa (guarda as ocultas: uma
+    medida nova aparece por padrão)."""
+    from services import tenancy
+
+    user = _walk_user(db)
+    raw = ((user.prefs or {}).get("walk_hidden") or {}).get(str(tenancy.current())) if user else None
+    return [int(x) for x in raw or [] if str(x).isdigit()]
+
+
+@router.post("/measures/walk/presets")
+async def measures_walk_presets(request: Request, db: Session = Depends(get_db)):
+    """Grava quais medidas padrão ficam ocultas na coleta (preferência do usuário, por empresa)."""
+    from fastapi.responses import JSONResponse
+
+    from models import StandardMeasure
+    from services import tenancy
+
+    user = _walk_user(db)
+    if user is None:
+        return JSONResponse({"error": _("Usuário não encontrado.")}, status_code=404)
+    try:
+        body = await request.json()
+        wanted = {int(x) for x in body.get("hidden") or []}
+    except (ValueError, TypeError, AttributeError):
+        return JSONResponse({"error": _("Lista inválida.")}, status_code=422)
+    valid = set(db.scalars(select(StandardMeasure.id).where(StandardMeasure.id.in_(wanted)))) if wanted else set()
+    prefs = dict(user.prefs or {})
+    per = dict(prefs.get("walk_hidden") or {})
+    per[str(tenancy.current())] = sorted(valid)
+    prefs["walk_hidden"] = per
+    user.prefs = prefs
+    db.commit()
+    return {"hidden": sorted(valid)}
 
 
 def _count_use(db: Session, measure_id, delta: int) -> None:
@@ -433,7 +477,8 @@ def _count_use(db: Session, measure_id, delta: int) -> None:
 
 @router.post("/measures/walk/set")
 async def measures_walk_set(request: Request, db: Session = Depends(get_db)):
-    """Grava as medidas de um SKU na coleta. Só as chaves enviadas mudam; "restore" (desfazer) aceita vazio."""
+    """Grava as medidas de um SKU na coleta. Só as chaves enviadas mudam; "restore" (desfazer) aceita vazio;
+    "clear" remove as medidas (A, L e C; o peso também com "clear_weight")."""
     from fastapi.responses import JSONResponse
 
     try:
@@ -444,8 +489,13 @@ async def measures_walk_set(request: Request, db: Session = Depends(get_db)):
     if prod is None:
         return JSONResponse({"error": _("Produto não encontrado.")}, status_code=404)
     restore = bool(body.get("restore"))
+    clear = bool(body.get("clear"))
     vals: dict = {}
-    for k, label in DIM_FIELDS:
+    if clear:
+        vals = {k: None for k in ("height", "width", "length")}
+        if body.get("clear_weight"):
+            vals["weight"] = None
+    for k, label in ([] if clear else DIM_FIELDS):
         if k not in (body.get("vals") or {}):
             continue
         raw = body["vals"][k]
@@ -462,10 +512,11 @@ async def measures_walk_set(request: Request, db: Session = Depends(get_db)):
             return JSONResponse({"error": _("{label}: informe um valor maior que zero (vazio = não muda).", label=_(label))},
                                 status_code=422)
         vals[k] = v
-    if not restore and not all(vals.get(k) for k in ("height", "width", "length")):
+    if not restore and not clear and not all(vals.get(k) for k in ("height", "width", "length")):
         return JSONResponse({"error": _("Informe altura, largura e comprimento.")}, status_code=422)
     prev = {k: float(getattr(prod, k)) if getattr(prod, k) is not None else None for k in WALK_KEYS}
-    _count_use(db, body.get("measure_id"), -1 if restore else 1)
+    if not clear:
+        _count_use(db, body.get("measure_id"), -1 if restore else 1)
     _apply_dims(db, [prod.id], vals)
     db.refresh(prod)
     return {"prev": prev, "now": {k: float(getattr(prod, k)) if getattr(prod, k) is not None else None for k in WALK_KEYS}}

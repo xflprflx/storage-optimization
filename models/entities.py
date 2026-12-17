@@ -78,6 +78,8 @@ class UserCompany(TimestampMixin, Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True, index=True)
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # filiais que o usuário acessa nesta empresa (lista de ids); None = todas. O admin da empresa vê sempre todas.
+    branch_ids: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
 
     company: Mapped["Company"] = relationship()
 

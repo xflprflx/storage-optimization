@@ -271,6 +271,8 @@ def _add_missing_columns(conn) -> None:
     for col in ("in_height", "in_width", "in_length"):  # medidas internas do modelo de embalagem
         if pmcols and col not in pmcols:
             conn.execute(text(f"ALTER TABLE packaging_models ADD COLUMN {col} BIGINT"))
+    if "user_companies" in tables and "branch_ids" not in {c["name"] for c in insp.get_columns("user_companies")}:
+        conn.execute(text("ALTER TABLE user_companies ADD COLUMN branch_ids JSON"))  # permissão por filial
     if "products" in tables and "material_type" not in {c["name"] for c in insp.get_columns("products")}:
         conn.execute(text("ALTER TABLE products ADD COLUMN material_type VARCHAR(60) NOT NULL DEFAULT ''"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_products_material_type ON products (material_type)"))

@@ -73,14 +73,27 @@ def list_branches(request: Request, q: str = "", sort: str = "", dir: str = "", 
     return render(request, "branches/list.html", page=pg, q=q, sort=srt, loc_counts=loc_counts)
 
 
+def _no_new():
+    """Usuário com filiais definidas não cria filiais (a filial nova ficaria fora do acesso dele)."""
+    from services import branch_scope
+
+    if branch_scope.restricted():
+        return redirect("/branches", _("Só quem acessa todas as filiais pode criar filiais."), "warning")
+    return None
+
+
 @router.get("/new")
 def new_branch(request: Request, db: Session = Depends(get_db)):
+    if (resp := _no_new()) is not None:
+        return resp
     return render(request, "branches/form.html", branch=None, data={"warehouse_ids": []}, errors={},
                   warehouses=_all_warehouses(db))
 
 
 @router.post("/new")
 def create_branch(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    if (resp := _no_new()) is not None:
+        return resp
     errors, data = _validate(db, form, None)
     if errors:
         return render(request, "branches/form.html", status_code=422, branch=None, data=data, errors=errors,

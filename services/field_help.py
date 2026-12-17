@@ -45,6 +45,8 @@ R(r"/users", "name", "Nome", "Nome da pessoa, mostrado no menu e na lista de usu
 R(r"/users", "password", "Senha", "Senha inicial ou provisória (pelo menos 8 caracteres). Em branco, na edição, mantém a atual.", "user:must")
 R(r"/users", "must_change", "Trocar no primeiro acesso", "Ligado, o usuário define a própria senha assim que entrar.", "user:must")
 R(r"/users", "is_admin", "Administrador", "Administradores desta empresa gerenciam os usuários dela; os demais usam todas as outras telas.", "user:admin")
+R(r"/users", "branch_scope", "Filiais que o usuário acessa", "Todas as filiais (inclusive as criadas depois) ou só as marcadas. Com filiais marcadas, o usuário só vê e altera endereços, saldos, níveis, estruturas, plantas e otimizações delas; o cadastro de produtos e os demais cadastros da empresa continuam visíveis. O administrador acessa sempre todas.", "scope:branch")
+R(r"/users", "branch_ids", "Filial permitida", "Marcada, o usuário vê e altera os dados desta filial. Marcar uma filial já escolhe \"Só as filiais marcadas\".", "scope:branch")
 R(r"/users", "active", "Ativo", "Desligado, o usuário não consegue entrar e as sessões dele são encerradas.", "user:active")
 R(r"/companies", "name", "Nome da empresa", "Como a empresa aparece no seletor do menu do usuário. Cada empresa tem os próprios cadastros.", "user:name")
 R(r"/companies", "active", "Ativa", "Desligada, ninguém entra nela (os dados continuam guardados).", "user:active")

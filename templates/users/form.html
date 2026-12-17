@@ -27,6 +27,36 @@
     {% endif %}
     <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="is_admin" value="1" id="u_admin" {% if data.get('is_admin') %}checked{% endif %}>
       <label class="form-check-label small" for="u_admin">{{ _("Administrador desta empresa (gerencia usuários e configurações)") }}</label></div>
+    {% set some = data.get('branch_ids') is not none %}
+    <fieldset class="border rounded p-2 mb-3" id="u_branches">
+      <legend class="float-none w-auto px-1 small fw-semibold mb-0">{{ _("Filiais que o usuário acessa") }}</legend>
+      <div class="form-text mt-0 mb-1" id="u_brAdminNote" {% if not data.get('is_admin') %}hidden{% endif %}>{{ _("O administrador acessa todas as filiais.") }}</div>
+      <div id="u_brChoice">
+        <div class="form-check"><input class="form-check-input" type="radio" name="branch_scope" value="all" id="u_brAll" {% if not some %}checked{% endif %}>
+          <label class="form-check-label small" for="u_brAll">{{ _("Todas as filiais (inclusive as que forem criadas depois)") }}</label></div>
+        <div class="form-check"><input class="form-check-input" type="radio" name="branch_scope" value="some" id="u_brSome" {% if some %}checked{% endif %}>
+          <label class="form-check-label small" for="u_brSome">{{ _("Só as filiais marcadas:") }}</label></div>
+        <div class="ms-4 mt-1 d-flex flex-wrap gap-3" id="u_brList">
+          {% for b in branches %}
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="branch_ids" value="{{ b.id }}" id="u_br{{ b.id }}" {% if some and b.id in data.get('branch_ids') %}checked{% endif %}>
+            <label class="form-check-label small" for="u_br{{ b.id }}"><span class="mono">{{ b.code }}</span> · {{ b.name }}</label></div>
+          {% else %}<span class="small text-muted">{{ _("Nenhuma filial cadastrada.") }}</span>{% endfor %}
+        </div>
+        <div class="form-text">{{ _("Com filiais marcadas, o usuário só vê e altera endereços, saldos, níveis, estruturas, plantas e otimizações delas; o cadastro de produtos e os demais cadastros da empresa continuam visíveis.") }}</div>
+      </div>
+    </fieldset>
+    <script>
+    (() => {
+      const adm = document.getElementById('u_admin'), box = document.getElementById('u_brChoice'), note = document.getElementById('u_brAdminNote');
+      const some = document.getElementById('u_brSome'), list = document.getElementById('u_brList');
+      const all = document.getElementById('u_brAll'), boxes = [...list.querySelectorAll('input')];
+      const sync = () => { box.hidden = adm.checked; note.hidden = !adm.checked; };
+      adm.addEventListener('change', sync);
+      all.addEventListener('change', () => boxes.forEach(i => i.checked = false));  // todas: as marcas não valem
+      boxes.forEach(i => i.addEventListener('change', () => { if (i.checked) some.checked = true; }));
+      sync();
+    })();
+    </script>
     {% if user and owns %}
     <div class="form-check mb-3"><input class="form-check-input" type="checkbox" name="active" value="1" id="u_active" {% if data.get('active') %}checked{% endif %}>
       <label class="form-check-label small" for="u_active">{{ _("Ativo (pode entrar no sistema)") }}</label></div>

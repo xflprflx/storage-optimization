@@ -218,6 +218,9 @@ def _impact_products(db, ids):
     stock = _count_by(db, StockItem.product_id, ids, StockItem.quantity != 0)
     zero = _count_by(db, StockItem.product_id, ids, StockItem.quantity == 0)
     pol = _count_by(db, StockPolicy.product_id, ids)
+    from services.branch_scope import used_elsewhere
+
+    other = used_elsewhere(db, ids)
     out = {}
     for ch in _chunks(ids):
         for p in db.scalars(select(Product).where(Product.id.in_(ch))):
@@ -225,6 +228,8 @@ def _impact_products(db, ids):
                          "rel": {"saldos": stock.get(p.id, 0), N_("atribuições sem saldo"): zero.get(p.id, 0),
                                  N_("políticas de estoque"): pol.get(p.id, 0)},
                          "block": _("tem saldo em {v} endereço(s)", v=stock[p.id]) if stock.get(p.id) else None}
+            if p.id in other:  # só quem acessa todas as filiais exclui
+                out[p.id].update(block=_("tem saldo ou política em filial que você não acessa"), hard=True)
     return out
 
 

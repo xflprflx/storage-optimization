@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import dup_button, bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons, material_select, search_help %}
+{% from "_macros.html" import dup_button, bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons, material_select, pack_select, search_help %}
 {% block title %}{{ _("Produtos") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -22,6 +22,7 @@
       <div class="col-md-4"><div class="input-group"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _('Buscar por SKU, nome, tipo de material ou endereço') if not field else _('Buscar {campo}', campo=tr(search_fields[field])|lower) }}">
         {{ search_help() }}</div></div>
       <div class="col-md-2">{{ material_select(material) }}</div>
+      <div class="col-md-2">{{ pack_select(pack) }}</div>
       {{ filter_buttons(request) }}
     </form>
   </div>
@@ -72,7 +73,7 @@
   {% if page.items %}
   <form method="post" action="/products/bulk-dims" id="bulkDims" class="card-footer bg-white">
     <input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}">
-    <input type="hidden" name="f_q" value="{{ q }}"><input type="hidden" name="f_material" value="{{ material }}">
+    <input type="hidden" name="f_q" value="{{ q }}"><input type="hidden" name="f_material" value="{{ material }}"><input type="hidden" name="f_pack" value="{{ pack }}">
     <input type="hidden" name="f_field" value="{{ field }}"><input type="hidden" name="f_mode" value="{{ mode }}">
     <div class="d-flex flex-wrap align-items-end gap-2">
       <strong class="small me-1 mb-1"><i class="bi bi-rulers"></i> {{ _("Medidas em massa:") }}</strong>

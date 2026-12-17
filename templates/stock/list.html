@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons, material_select %}
+{% from "_macros.html" import bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons, material_select, pack_select %}
 {% block title %}{{ _("Saldos") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -17,6 +17,7 @@
       {{ keep_params(request) }}
       <div class="col-md-2"><input class="form-control" type="search" name="sku" value="{{ sku }}" placeholder="{{ _("SKU ou nome") }}" title="{{ _("10* começa com · *10 termina com · 14*87 começa com 14 e termina com 87 · =10 igual · \"frase inteira\" · sku:10* só no SKU, nome:… só no nome") }}"></div>
       <div class="col-md-2">{{ material_select(material) }}</div>
+      <div class="col-md-2">{{ pack_select(pack) }}</div>
       <div class="col-md-2"><input class="form-control mono" type="search" name="address" value="{{ address }}" placeholder="{{ _("Endereço") }}" title="{{ _("A01 encontra A-01 · A-01* começa com · =A-01-1-1 igual") }}"></div>
       <div class="col-md-2">
         <select class="form-select" name="branch_id"><option value="">{{ _("Todas as filiais") }}</option>

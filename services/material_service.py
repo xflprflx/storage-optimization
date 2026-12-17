@@ -47,3 +47,43 @@ def material_condition(value: Optional[str]):
     if value == NO_MATERIAL:
         return Product.material_type == ""
     return Product.material_type == value
+
+
+# --------------------------------------------------------------------------- #
+# Filtro por tipo de embalagem (modelo de embalagem que o produto usa)
+# --------------------------------------------------------------------------- #
+NO_PACK = "__none__"  # valor do filtro para "produtos sem embalagem"
+ANY_PACK = "__any__"  # valor do filtro para "produtos com alguma embalagem"
+
+
+def pack_types(db: Session) -> list[tuple]:
+    """[(id, código, nome, nº de produtos)] dos modelos de embalagem, em ordem de código, e por último (None, '', '', n)
+    com os produtos sem embalagem."""
+    from models import PackagingModel, ProductPackaging
+
+    n = (select(func.count(func.distinct(ProductPackaging.product_id))).where(ProductPackaging.model_id == PackagingModel.id)
+         .correlate(PackagingModel).scalar_subquery())
+    rows = [tuple(r) for r in db.execute(select(PackagingModel.id, PackagingModel.code, PackagingModel.name, n)
+                                         .order_by(func.lower(PackagingModel.code)))]
+    none = db.scalar(select(func.count()).select_from(Product).where(~Product.packagings.any())) or 0
+    return rows + [(None, "", "", none)]
+
+
+def pack_condition(value: Optional[str]):
+    """Condição SQL sobre as embalagens do produto para o valor do filtro (None = sem filtro): id do modelo, NO_PACK
+    (sem embalagem) ou ANY_PACK (com alguma embalagem)."""
+    from models import ProductPackaging
+
+    value = str(value or "").strip()
+    if value == NO_PACK:
+        return ~Product.packagings.any()
+    if value == ANY_PACK:
+        return Product.packagings.any()
+    if value.isdigit():
+        return Product.packagings.any(ProductPackaging.model_id == int(value))
+    return None
+
+
+def product_conditions(material: Optional[str] = "", pack: Optional[str] = "") -> list:
+    """Condições dos filtros de produto (tipo de material e tipo de embalagem) que estão preenchidos."""
+    return [c for c in (material_condition(material), pack_condition(pack)) if c is not None]

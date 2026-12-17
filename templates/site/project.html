@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import material_select %}
+{% from "_macros.html" import material_select, pack_select %}
 {% block title %}{{ _h("{name} — Projeto de filial", name=(project.name)) }}{% endblock %}
 
 {% macro pct(v) -%}{% if v is none %}<span class="text-muted">—</span>{% else %}{{ v|dec(1) }}%{% endif %}{%- endmacro %}
@@ -316,6 +316,8 @@
             <input class="form-control form-control-sm" name="d_sku" value="{{ d.sku }}"></div>
           <div class="col-6"><label class="form-label small mb-0">{{ _("Tipo de material") }}</label>
             {{ material_select(d.material, name='d_material', cls='form-select form-select-sm', all_label=_('Todos')) }}</div>
+          <div class="col-6"><label class="form-label small mb-0">{{ _("Tipo de embalagem") }}</label>
+            {{ pack_select(d.pack, name='d_pack', cls='form-select form-select-sm', all_label=_('Todos')) }}</div>
           <div class="col-12"><label class="form-label small mb-0">{{ _("Quantidade considerada") }}</label>
             <select class="form-select form-select-sm" name="d_basis">
               {% for k, v in BASES.items() %}<option value="{{ k }}" {% if d.basis == k %}selected{% endif %}>{{ v }}</option>{% endfor %}

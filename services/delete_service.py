@@ -420,7 +420,7 @@ def filter_ids(db: Session, kind: str, params) -> Optional[list[int]]:
         from routers.products import filtered_products
 
         stmt = filtered_products(params.get("q", ""), params.get("material", ""), params.get("field", ""),
-                                 params.get("mode", "contains"))
+                                 params.get("mode", "contains"), pack=params.get("pack", ""))
         return list(db.scalars(stmt.with_only_columns(Product.id).order_by(None)))
     if kind == "stock":
         from routers.stock import filtered_stock

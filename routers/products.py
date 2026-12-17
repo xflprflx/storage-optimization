@@ -25,7 +25,7 @@ from routers.common import (
     text_search,
 )
 from services.addressing import normalize_code
-from services.material_service import MaterialResolver, material_condition
+from services.material_service import MaterialResolver, product_conditions
 from services.stock_service import refresh_occupancy, sync_default_locations
 from services.i18n import N_, _, seps
 
@@ -192,7 +192,7 @@ def _default_addresses(first: bool = False):
             .where(StockPolicy.product_id == Product.id).correlate(Product).scalar_subquery())
 
 
-def _filtered(q: str, material: str, field: str = "", mode: str = "contains"):
+def _filtered(q: str, material: str, field: str = "", mode: str = "contains", pack: str = ""):
     """Produtos que a busca da lista mostra (mesma regra da tela)."""
     DefLoc = aliased(StorageLocation)
     SL = aliased(StorageLocation)
@@ -204,8 +204,7 @@ def _filtered(q: str, material: str, field: str = "", mode: str = "contains"):
     stmt = text_search(stmt, q, Product.sku, Product.name, Product.material_type, default_addresses, stock_addresses,
                        address_columns=(default_addresses, stock_addresses), mode=mode, only=field or None,
                        fields=_search_fields(default_addresses, stock_addresses))
-    cond = material_condition(material)
-    return stmt.where(cond) if cond is not None else stmt
+    return stmt.where(*product_conditions(material, pack))
 
 
 @router.post("/bulk-dims")
@@ -236,7 +235,7 @@ def bulk_dims(form: FormData = Depends(form_data), db: Session = Depends(get_db)
         return redirect(back, _("Informe ao menos uma medida (altura, largura, comprimento ou peso) ou um produto modelo."), "warning")
     if f_str(form, "scope") == "filtered":
         ids = list(db.scalars(_filtered(f_str(form, "f_q"), f_str(form, "f_material"), f_str(form, "f_field"),
-                                        f_str(form, "f_mode") or "contains")))
+                                        f_str(form, "f_mode") or "contains", pack=f_str(form, "f_pack"))))
     else:
         ids = [i for i in (to_int(v) for v in form.getlist("ids")) if i]
     if not ids:
@@ -289,10 +288,10 @@ MISSING_FILTERS = {"": N_("Todos"), "missing": N_("Falta alguma medida ou o peso
 PER_PAGE = (50, 100, 200)
 
 
-def _measures_stmt(q: str, material: str, field: str, mode: str, missing: str):
+def _measures_stmt(q: str, material: str, field: str, mode: str, missing: str, pack: str = ""):
     from sqlalchemy import and_, or_
 
-    stmt = filtered_products(q, material, field, mode)
+    stmt = filtered_products(q, material, field, mode, pack=pack)
     cols = [getattr(Product, k) for k, _l in DIM_FIELDS]
     empty = [or_(c.is_(None), c == 0) for c in cols]
     if missing == "missing":
@@ -306,16 +305,16 @@ def _measures_stmt(q: str, material: str, field: str, mode: str, missing: str):
 
 @router.get("/measures")
 def measures_page(request: Request, q: str = "", material: str = "", field: str = "", mode: str = "contains",
-                  missing: str = "", page: int = 1, per_page: int = 50, db: Session = Depends(get_db)):
+                  missing: str = "", pack: str = "", page: int = 1, per_page: int = 50, db: Session = Depends(get_db)):
     """Medidas e peso em lote: filtra os SKUs, marca as linhas e aplica as medidas do formulário (com confirmação em 3D)."""
     field = field if field in SEARCH_FIELDS else ""
     mode = mode if mode in SEARCH_MODES else "contains"
     missing = missing if missing in MISSING_FILTERS else ""
     per_page = per_page if per_page in PER_PAGE else 50
-    pg = paginate(db, _measures_stmt(q, material, field, mode, missing), page, per_page)
+    pg = paginate(db, _measures_stmt(q, material, field, mode, missing, pack), page, per_page)
     from services.standard_measures import ordered
 
-    return render(request, "products/measures.html", page=pg, measures=ordered(db), q=q, material=material, field=field, mode=mode,
+    return render(request, "products/measures.html", page=pg, measures=ordered(db), q=q, material=material, pack=pack, field=field, mode=mode,
                   missing=missing, per_page=per_page, per_pages=PER_PAGE, missing_filters=MISSING_FILTERS,
                   search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES, dim_fields=DIM_FIELDS)
 
@@ -339,7 +338,8 @@ def measures_apply(form: FormData = Depends(form_data), db: Session = Depends(ge
         return redirect(back, _("Informe ao menos uma medida (altura, largura, comprimento ou peso)."), "warning")
     if f_str(form, "scope") == "filtered":
         ids = list(db.scalars(_measures_stmt(f_str(form, "f_q"), f_str(form, "f_material"), f_str(form, "f_field"),
-                                             f_str(form, "f_mode") or "contains", f_str(form, "f_missing"))
+                                             f_str(form, "f_mode") or "contains", f_str(form, "f_missing"),
+                                             f_str(form, "f_pack"))
                               .with_only_columns(Product.id)))
     else:
         ids = sorted({i for i in (to_int(v) for v in form.getlist("ids")) if i})
@@ -358,7 +358,7 @@ WALK_KEYS = ("height", "width", "length", "weight")
 
 
 def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, field: str, mode: str,
-                include_filled: bool, need: str = "dims") -> tuple[list[dict], int]:
+                include_filled: bool, need: str = "dims", pack: str = "") -> tuple[list[dict], int]:
     """SKUs do filtro com o endereço onde estão (o padrão da filial primeiro, depois o de maior saldo), na ordem dos
     endereços, para percorrer o estoque. Por padrão, só os que faltam: sem altura, largura ou comprimento
     (`need` = "dims", coleta de medidas) ou sem embalagem ("pack", coleta de embalagens)."""
@@ -366,7 +366,7 @@ def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, fi
 
     from models import Branch, StockPolicy
 
-    stmt = filtered_products(q, material, field, mode)
+    stmt = filtered_products(q, material, field, mode, pack=pack)
     if not include_filled and need == "pack":
         stmt = stmt.where(~Product.packagings.any())
     elif not include_filled:
@@ -411,7 +411,7 @@ def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, fi
 
 @router.get("/measures/walk")
 def measures_walk(request: Request, q: str = "", material: str = "", field: str = "", mode: str = "contains",
-                  branch_id: str = "", all: str = "", db: Session = Depends(get_db)):
+                  branch_id: str = "", all: str = "", pack: str = "", db: Session = Depends(get_db)):
     from models import Branch
     from routers.common import to_int
 
@@ -423,11 +423,11 @@ def measures_walk(request: Request, q: str = "", material: str = "", field: str 
         bid = None
     from services.standard_measures import as_dict, ordered
 
-    items, total = _walk_items(db, bid, q, material, field, mode, bool(all))
+    items, total = _walk_items(db, bid, q, material, field, mode, bool(all), pack=pack)
     return render(request, "products/measures_walk.html", items=items, total=total, limit=WALK_LIMIT, q=q,
                   measures=[as_dict(m) for m in ordered(db)], hidden=_walk_hidden(db),
-                  material=material, field=field, mode=mode, branch_id=bid, branches=branches, show_all=bool(all),
-                  search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES)
+                  material=material, pack=pack, field=field, mode=mode, branch_id=bid, branches=branches,
+                  show_all=bool(all), search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES)
 
 
 def _walk_user(db: Session):
@@ -538,8 +538,8 @@ async def measures_walk_set(request: Request, db: Session = Depends(get_db)):
     db.refresh(prod)
     return {"prev": prev, "now": {k: float(getattr(prod, k)) if getattr(prod, k) is not None else None for k in WALK_KEYS}}
 
-def filtered_products(q: str = "", material: str = "", field: str = "", mode: str = "contains"):
-    """select(Product) com a busca e o filtro de material da lista (também usado na exclusão de "todos do filtro")."""
+def filtered_products(q: str = "", material: str = "", field: str = "", mode: str = "contains", pack: str = ""):
+    """select(Product) com a busca e os filtros de material e de embalagem da lista (também usado na exclusão de "todos do filtro")."""
     field = field if field in SEARCH_FIELDS else ""
     mode = mode if mode in SEARCH_MODES else "contains"
     default_addresses = _default_addresses()
@@ -551,13 +551,12 @@ def filtered_products(q: str = "", material: str = "", field: str = "", mode: st
     stmt = text_search(select(Product), q, Product.sku, Product.name, Product.material_type, default_addresses,
                        stock_addresses, address_columns=(default_addresses, stock_addresses), mode=mode, only=field or None,
                        fields=_search_fields(default_addresses, stock_addresses))
-    cond = material_condition(material)
-    return stmt.where(cond) if cond is not None else stmt
+    return stmt.where(*product_conditions(material, pack))
 
 
 @router.get("")
 def list_products(request: Request, q: str = "", material: str = "", sort: str = "", dir: str = "", page: int = 1,
-                  field: str = "", mode: str = "contains", db: Session = Depends(get_db)):
+                  field: str = "", mode: str = "contains", pack: str = "", db: Session = Depends(get_db)):
     field = field if field in SEARCH_FIELDS else ""
     mode = mode if mode in SEARCH_MODES else "contains"
     total_stock = (select(func.coalesce(func.sum(StockItem.quantity), Decimal("0")))
@@ -567,7 +566,7 @@ def list_products(request: Request, q: str = "", material: str = "", sort: str =
     first_stock_address = (select(func.min(SL.address)).select_from(StockItem)
                            .join(SL, SL.id == StockItem.location_id)
                            .where(StockItem.product_id == Product.id).correlate(Product).scalar_subquery())
-    stmt = filtered_products(q, material, field, mode)
+    stmt = filtered_products(q, material, field, mode, pack=pack)
     stmt, srt = apply_sort(stmt, sort, dir, {
         "sku": Product.sku, "name": Product.name, "material": (func.nullif(Product.material_type, ""), Product.sku),
         "location": (func.coalesce(first_default, first_stock_address), Product.sku),
@@ -582,7 +581,7 @@ def list_products(request: Request, q: str = "", material: str = "", sort: str =
             .group_by(StockItem.product_id)
         ).all()
     ) if ids else {}
-    return render(request, "products/list.html", page=pg, q=q, material=material, sort=srt, totals=totals,
+    return render(request, "products/list.html", page=pg, q=q, material=material, pack=pack, sort=srt, totals=totals,
                   field=field, mode=mode, search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES,
                   places=product_places(db, pg.items), policies=_policies_summary(db, ids))
 

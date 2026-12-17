@@ -149,6 +149,18 @@
 {%- endmacro %}
 
 
+{% macro pack_select(value, name='pack', cls='form-select', all_label=_('Tipo de embalagem: todos')) -%}
+<select class="{{ cls }}" name="{{ name }}" title="{{ _("Modelo de embalagem que o produto usa") }}">
+  <option value="">{{ all_label }}</option>
+  <option value="{{ ANY_PACK }}" {% if value == ANY_PACK %}selected{% endif %}>{{ _("— Com alguma embalagem —") }}</option>
+  {% for mid, code, pname, n in pack_types() %}
+    {% if mid %}<option value="{{ mid }}" {% if value|string == mid|string %}selected{% endif %}>{{ code }} · {{ pname }} ({{ n }})</option>
+    {% else %}<option value="{{ NO_PACK }}" {% if value == NO_PACK %}selected{% endif %}>{{ _h("— Sem embalagem — ({n})", n=(n)) }}</option>{% endif %}
+  {% endfor %}
+</select>
+{%- endmacro %}
+
+
 {% macro search_help() -%}
 <button type="button" class="btn btn-outline-secondary" tabindex="-1" data-bs-toggle="popover" data-bs-trigger="focus" data-bs-html="true"
   data-bs-title="{{ _("Como buscar") }}" data-bs-content="{{ _("<div class='small'><b>10*</b> começa com 10<br><b>*10</b> termina com 10<br><b>14*87</b> começa com 14 e termina com 87<br><b>1?3</b> ? = um caractere qualquer<br><b>=10</b> igual a 10<br><b>\"duas palavras\"</b> frase inteira<br><b>sku:10*</b> só no SKU (também <b>nome:</b>, <b>tipo:</b>, <b>end:</b>)<br>Várias palavras: todas precisam aparecer.</div>") }}"

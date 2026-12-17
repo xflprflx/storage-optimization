@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import dup_button, pagination, delete_button, warehouse_options, occupied_badge, th, keep_params, filter_buttons, bins_summary, material_select %}
+{% from "_macros.html" import dup_button, pagination, delete_button, warehouse_options, occupied_badge, th, keep_params, filter_buttons, bins_summary, material_select, pack_select %}
 {% block title %}{{ _("Endereços") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -35,6 +35,7 @@
       <div class="col-md-2"><input class="form-control mono" type="search" name="q" value="{{ q }}" placeholder="{{ _("Endereço (ex.: A-01 ou A01)") }}" title="{{ _("A01 encontra A-01 · A-01* começa com · =A-01-1-1 igual") }}"></div>
       <div class="col-md-2"><input class="form-control" type="search" name="sku" value="{{ sku }}" placeholder="{{ _("SKU ou nome do produto") }}" title="{{ _("10* começa com · *10 termina com · 14*87 começa com 14 e termina com 87 · =10 igual · \"frase inteira\" · sku:10* só no SKU, nome:… só no nome") }}"></div>
       <div class="col-md-2">{{ material_select(material) }}</div>
+      <div class="col-md-2">{{ pack_select(pack) }}</div>
       <div class="col-md-2">
         <select class="form-select" name="occupied">
           <option value="">{{ _("Ocupação: todas") }}</option>

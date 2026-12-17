@@ -20,7 +20,7 @@
       {% for r in rows %}{% set k = r.k %}
         <tr>
           <td class="fw-semibold"><span class="mono">{{ k.model.code if k.model else k.name }}</span>{% if k.model %}<div class="small text-muted fw-normal">{{ k.model.name }}</div>{% endif %}</td>
-          <td>{{ k.inner_qty or '?' }} × {{ k.inner.model.code if k.inner and k.inner.model else (k.inner.name if k.inner else _("unidades")) }}</td>
+          <td>{% if k.inner_qty %}{{ k.inner_qty }}{% else %}<span class="badge text-bg-warning" title="{{ _("Sem quantidade: a embalagem não entra na otimização nem no arranjo.") }}">?</span>{% endif %} × {{ k.inner.model.code if k.inner and k.inner.model else (k.inner.name if k.inner else _("unidades")) }}</td>
           <td class="text-end">{{ r.units or '—' }}</td>
           <td>{% if r.dims[0] %}{{ r.dims[0]|dec }} × {{ r.dims[1]|dec }} × {{ r.dims[2]|dec }}{% else %}—{% endif %}</td>
           <td class="text-end">{{ r.weight|dec(3) if r.weight is not none else '—' }}</td>

@@ -380,6 +380,82 @@ def fill(k, product) -> list[str]:
     return notes
 
 
+def qty_problem(k, product) -> Optional[str]:
+    """Por que a quantidade de dentro da embalagem não pode ser calculada pelas medidas (None = está informada ou dá
+    para calcular)."""
+    from services.i18n import _
+
+    if k.inner_qty:
+        return None
+    m = getattr(k, "model", None)
+    code = m.code if m is not None else (k.name or "")
+    if not all(space_of(k)):
+        return _("o modelo de embalagem {code} não tem medidas", code=code)
+    inner = getattr(k, "inner", None)
+    d = inner_dims(k, product)
+    if not all(d):
+        if inner is not None:
+            return _("a embalagem de dentro {name} não tem medidas", name=inner.name)
+        return _("o produto não tem altura, largura e comprimento")
+    if not fit_in_case(d, None, space_of(k)):
+        what = inner.name if inner is not None else _("a peça")
+        return _("{what} não cabe no modelo {code} em nenhuma posição", what=what, code=code)
+    return None
+
+
+def loose_reason(product, store_as: str, mode: str, branch=ANY) -> Optional[str]:
+    """Por que um SKU que tem embalagem fica em unidades soltas na bin (None = sem embalagem, ou nada impede). O que
+    depende do encaixe (a embalagem não cabe na bin) fica com quem chama."""
+    from services.i18n import _
+
+    if product is None or not (getattr(product, "packagings", None) or []):
+        return None
+    if (store_as or "units") == "units":
+        return _("o tipo de bin guarda só unidades soltas (Armazena em)")
+    if mode == "off":
+        return _("a unitização da filial está desligada")
+    if getattr(product, "unitization", "branch") == "never":
+        return _("o SKU está para nunca unitizar")
+    if getattr(product, "store_pref", "auto") == "units":
+        return _("o SKU está em \"Sempre em unidades soltas\"")
+    on = ordered(product, branch)
+    if not on:
+        return _("nenhuma embalagem do SKU está habilitada na filial")
+    if not any(k.units() for k in on):
+        k = on[0]
+        why = qty_problem(k, product)
+        return (_("a embalagem {name} está sem quantidade: {why}", name=k.name, why=why) if why
+                else _("a embalagem {name} está sem quantidade", name=k.name))
+    if not any(all(dims_of(k)) for k in on if k.units()):
+        return _("a embalagem {name} não tem medidas", name=on[0].name)
+    return None
+
+
+def refill_missing(db: Session, product_ids=None) -> tuple[list[str], set]:
+    """Calcula pelas medidas as quantidades de dentro que ficaram vazias (as medidas do produto ou do modelo podem ter
+    chegado depois): dos produtos `product_ids` ou de todos. Devolve (notas do que foi calculado, produtos)."""
+    from models import ProductPackaging
+
+    base = select(ProductPackaging).where(ProductPackaging.inner_qty.is_(None))
+    if product_ids is None:
+        found = list(db.scalars(base))
+    else:
+        ids, found = list(product_ids), []
+        for i in range(0, len(ids), 900):
+            found += list(db.scalars(base.where(ProductPackaging.product_id.in_(ids[i:i + 900]))))
+    notes, pids = [], set()
+    for k in sorted(found, key=lambda k: (k.product_id, k.sort or 0, k.id)):
+        if k.inner_qty:  # já calculada como embalagem de dentro de outra
+            continue
+        got = fill_chain(k, k.product)
+        if k.inner_qty:
+            notes += [f"{k.product.sku}: {n}" for n in got]
+            pids.add(k.product_id)
+    if pids:
+        db.flush()
+    return notes, pids
+
+
 def check(k, product) -> list[str]:
     """Avisos de uma embalagem: sem medidas, conteúdo que não cabe, lastro que não cabe na base do palete."""
     from services.i18n import _
@@ -390,6 +466,10 @@ def check(k, product) -> list[str]:
         out.append(_("{name}: sem medidas — informe altura, largura e comprimento (ou um modelo de embalagem).",
                      name=k.name))
         return out
+    why = qty_problem(k, product)
+    if why:
+        out.append(_("{name}: quantidade não calculada: {why}. Sem ela, a embalagem não entra na otimização nem no "
+                     "arranjo (o SKU fica em unidades soltas).", name=k.name, why=why))
     if k.inner_qty:
         fit = fit_in_case(inner_dims(k, product), None, space_of(k))
         if fit and k.inner_qty > fit:

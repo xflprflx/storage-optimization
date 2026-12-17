@@ -708,6 +708,7 @@ def test_mixed_drawing_splits_cases_and_loose():
         loose = a.items[1] if len(a.items) > 1 else None
         return cases.real, (loose.real if loose else 0), (loose.overflow if loose else 0)
 
+    assert draw(5) == (0, 5, 0)  # menos que uma caixa: nenhuma caixa, só peças soltas
     assert draw(48) == (2, 0, 0)
     assert draw(30) == (1, 6, 0)
     assert draw(400) == (2, 352, 0)
@@ -715,3 +716,77 @@ def test_mixed_drawing_splits_cases_and_loose():
     # sobra pequena (sem espaço para soltas): o resto vai numa caixa aberta
     a = arrange("B", (20, 25, 50), [("S", 30, (20, 25, 25), 0, "caixa", {"unit": (5, 5, 5), "k": 24})])
     assert [i.real for i in a.items] == [2] and not a.items[0].overflow
+
+
+def test_missing_qty_reason_refill_and_list(client, db):
+    """Embalagem salva sem quantidade e sem como calcular: o motivo aparece (salvar, lista, filtro). Quando as medidas
+    que faltavam chegam (coleta de medidas, cadastro do produto ou do modelo), a quantidade é calculada sozinha."""
+    from models import Branch, PackagingModel, Product, ProductPackaging
+    from services.packaging import check, qty_problem
+
+    br = Branch(code="PKQ", name="Q", unitization="cases")
+    m = PackagingModel(code="PKQ-CX", name="Caixa", height=Decimal(20), width=Decimal(30), length=Decimal(20))
+    m2 = PackagingModel(code="PKQ-SEM", name="Sem medidas")
+    a = Product(sku="PKQ-A", name="Sem medidas")
+    b = Product(sku="PKQ-B", name="Grande", height=Decimal(50), width=Decimal(50), length=Decimal(50))
+    c = Product(sku="PKQ-C", name="Modelo sem medidas", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    ka, kb, kc = (ProductPackaging(model=mm, name=mm.code, inner_qty=None) for mm in (m, m, m2))
+    a.packagings.append(ka)
+    b.packagings.append(kb)
+    c.packagings.append(kc)
+    ka.branches.append(br)
+    db.add_all([br, m, m2, a, b, c])
+    db.commit()
+    assert qty_problem(ka, a) == "o produto não tem altura, largura e comprimento"
+    assert "não cabe no modelo PKQ-CX" in qty_problem(kb, b)
+    assert "PKQ-SEM" in qty_problem(kc, c)
+    assert any("quantidade não calculada" in w for w in check(ka, a))
+
+    r = client.get("/packagings?noqty=1&q=PKQ-")
+    assert r.status_code == 200
+    assert "PKQ-A" in r.text and "o produto não tem altura, largura e comprimento" in r.text
+
+    # coleta de medidas grava as medidas do produto: a quantidade da embalagem é calculada
+    r = client.post("/products/measures/walk/set", json={"product_id": a.id, "vals": {"height": 10, "width": 10, "length": 10}})
+    assert r.status_code == 200
+    db.expire_all()
+    assert db.get(ProductPackaging, ka.id).inner_qty == 12
+    assert '<td class="mono">PKQ-A</td>' not in client.get("/packagings?noqty=1&q=PKQ-").text  # já tem quantidade
+
+    # o modelo ganha medidas: as embalagens dele que estavam sem quantidade são calculadas
+    r = client.post(f"/packaging-models/{m2.id}/edit", data={"code": "PKQ-SEM", "name": "Agora com medidas",
+                                                               "height": "20", "width": "20", "length": "20"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    assert db.get(ProductPackaging, kc.id).inner_qty == 8
+    assert db.get(ProductPackaging, kb.id).inner_qty is None  # a peça continua não cabendo
+
+
+def test_drawing_says_why_loose_units(db):
+    """O desenho diz por que um SKU com embalagem ficou em unidades soltas, com o modo e as embalagens da filial."""
+    from models import BinType, Branch, PackagingModel, Product, ProductPackaging
+    from routers.packing import Arranger
+
+    br = Branch(code="PKW", name="W", unitization="off")
+    bu = BinType(code="PKW-U", name="U", height=Decimal(40), width=Decimal(40), length=Decimal(40))
+    bb = BinType(code="PKW-B", name="B", height=Decimal(40), width=Decimal(40), length=Decimal(40), store_as="both")
+    m = PackagingModel(code="PKW-CX", name="Caixa", height=Decimal(20), width=Decimal(30), length=Decimal(20))
+    pr = Product(sku="PKW-P", name="P", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    k = ProductPackaging(model=m, name="PKW-CX", inner_qty=None)
+    pr.packagings.append(k)
+    db.add_all([br, bu, bb, m, pr])
+    db.commit()
+    text = lambda bt: Arranger(db).view(bt.id, [("PKW-P", 30)], branch=br.id)["texts"]["PKW-P"]  # noqa: E731
+    assert "o tipo de bin guarda só unidades soltas" in text(bu)
+    assert "a unitização da filial está desligada" in text(bb)
+    br.unitization = "cases"
+    db.commit()
+    assert "nenhuma embalagem do SKU está habilitada na filial" in text(bb)
+    k.branches.append(br)
+    db.commit()
+    assert "a embalagem PKW-CX está sem quantidade" in text(bb)
+    k.inner_qty = 12
+    db.commit()
+    t = text(bb)
+    assert "unidades soltas:" not in t and "× pkw-cx de 12 un." in t  # caixas (e peças soltas nas sobras)

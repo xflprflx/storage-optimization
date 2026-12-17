@@ -753,7 +753,7 @@ def _bin_context(db: Session, loc, error: str | None = None) -> dict:
     for i, v in enumerate(view):
         items = [(c.product.sku, c.quantity) for c in v["contents"]]
         v["pack"] = arranger.view(v["bin"].type_id, items, f"{loc.address} · {tags[i]}", 60, seq=v["bin"].seq,
-                                  vao=vao) if items else None
+                                  vao=vao, branch=loc.branch_id) if items else None
         if v["pack"]:
             v["pack"]["url"] = f"{case}#b-before-{i}"
     in_bins: dict[int, float] = {}

@@ -1298,6 +1298,19 @@ display de 6 un. → caixa com 4 displays → master com 2 caixas = 48 un.), o p
 tara), a ordem, as **filiais em que está habilitada** e as **paletizações**: tipo de palete (tipo de bin com *Armazena
 em = Palete fechado*), caixas por camada e camadas — o mesmo palete pode ter mais de uma (baixo e alto).
 
+**Quantidade vazia ("?")**: sem a quantidade de dentro, a embalagem não entra na otimização nem no arranjo (o SKU fica
+em unidades soltas). Ao salvar, o sistema calcula pelas medidas; quando não dá, o aviso diz o motivo (o produto sem
+altura, largura e comprimento, o modelo sem medidas, a embalagem de dentro sem medidas ou a peça que não cabe no
+modelo). Quando as medidas que faltavam chegam (Coleta de medidas, Medidas em lote, cadastro ou importação do produto,
+cadastro do modelo), as quantidades vazias são calculadas sozinhas e o conteúdo das bins é recalculado. Em
+*Embalagens dos produtos*, o filtro **Só sem quantidade** lista as que faltam, com o motivo.
+
+**Por que em unidades soltas**: no desenho do arranjo (Ajuste do arranjo, endereço, 3D da bin), um SKU que tem
+embalagem e ficou em unidades soltas mostra o motivo: o tipo de bin guarda só unidades (*Armazena em*), a unitização
+da filial está desligada, o SKU está para nunca unitizar ou em *Sempre em unidades soltas*, nenhuma embalagem está
+habilitada na filial, a embalagem está sem quantidade ou sem medidas, ou a embalagem não cabe na bin. O desenho usa o
+modo de unitização e as embalagens habilitadas na filial do endereço (como a capacidade).
+
 **Hierarquia no modelo (independe dos produtos):** no cadastro do modelo de embalagem, **Contém** é uma **lista** de
 modelos com a quantidade de cada um, na ordem de preferência (ex.: o MASTER contém 4 CX-P **ou** 2 CX-M; a CX-P contém 6
 DISPLAY). Ao aplicar o MASTER num SKU (tela, lote, importação ou planilha do projeto), vale o 1º da lista que o SKU já

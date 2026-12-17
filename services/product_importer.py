@@ -241,6 +241,10 @@ def import_products(
         sync_default_locations(db, touched_products)
         # Endereços padrão mudaram: endereço com item atrelado fica ocupado
         refresh_occupancy(db, None)
+        # embalagens sem quantidade: com as medidas importadas, calcula
+        from services.packaging import refill_missing
+
+        result.notes += refill_missing(db, touched_products)[0][:20]
         db.commit()
 
     if opts.sync:

@@ -4,7 +4,7 @@ marcada: caixa → master)."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 from starlette.datastructures import FormData
 
@@ -23,8 +23,10 @@ def _ids(form: FormData, key: str) -> list[int]:
     return list(dict.fromkeys(out))
 
 
-def _list_stmt(q: str, model: int | None, branch: str):
+def _list_stmt(q: str, model: int | None, branch: str, noqty: str = ""):
     stmt = select(ProductPackaging).join(Product, Product.id == ProductPackaging.product_id)
+    if noqty:  # sem a quantidade de dentro: não entram na otimização
+        stmt = stmt.where(ProductPackaging.inner_qty.is_(None))
     if q:
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(Product.sku.ilike(like), Product.name.ilike(like)))
@@ -38,15 +40,21 @@ def _list_stmt(q: str, model: int | None, branch: str):
 
 
 @router.get("")
-def list_packagings(request: Request, q: str = "", model: str = "", branch: str = "", page: int = 1,
+def list_packagings(request: Request, q: str = "", model: str = "", branch: str = "", page: int = 1, noqty: str = "",
                     db: Session = Depends(get_db)):
     """Todas as embalagens dos produtos: marcar e aplicar um nível acima, ou remover."""
     mid = to_int(model)
-    stmt = _list_stmt(q, mid, branch).options(
+    stmt = _list_stmt(q, mid, branch, noqty).options(
         selectinload(ProductPackaging.product), selectinload(ProductPackaging.model),
         selectinload(ProductPackaging.inner).selectinload(ProductPackaging.model),
         selectinload(ProductPackaging.branches), selectinload(ProductPackaging.pallets))
-    return render(request, "packagings/list.html", page=paginate(db, stmt, page), q=q, model=mid, branch=branch,
+    from services.packaging import qty_problem
+
+    pg = paginate(db, stmt, page)
+    missing = select(func.count()).select_from(ProductPackaging).where(ProductPackaging.inner_qty.is_(None))
+    return render(request, "packagings/list.html", page=pg, q=q, model=mid, branch=branch, noqty=bool(noqty),
+                  why={k.id: qty_problem(k, k.product) for k in pg.items if not k.inner_qty},
+                  missing=db.scalar(missing) or 0,
                   models=list(db.scalars(select(PackagingModel).order_by(PackagingModel.code))),
                   branches=list(db.scalars(select(Branch).order_by(Branch.code))))
 
@@ -57,7 +65,8 @@ def _targets(db: Session, form: FormData):
     mode = "level" if f_str(form, "mode") == "level" else "skus"
     if mode == "level":
         if f_str(form, "scope") == "filtered":
-            ids = list(db.scalars(_list_stmt(f_str(form, "f_q"), to_int(form.get("f_model")), f_str(form, "f_branch"))
+            ids = list(db.scalars(_list_stmt(f_str(form, "f_q"), to_int(form.get("f_model")), f_str(form, "f_branch"),
+                                             f_str(form, "f_noqty"))
                                   .with_only_columns(ProductPackaging.id)))
         else:
             ids = _ids(form, "ids")

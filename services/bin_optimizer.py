@@ -571,7 +571,32 @@ def capacity(p: ProductUnit, b: BinSpec, prm: Params) -> int:
         if prm.enforce_weight and cu.weight and b.max_weight:
             n = min(n, int(math.floor(b.max_weight / cu.weight + EPS)))
         return max(0, n) * pk.qty
-    return _cap_units(cu, b, prm) * pk.qty
+    n = _cap_units(cu, b, prm)
+    return n * pk.qty + (loose_units(p, b, prm, pk, n) if mixes(p, b) else 0)
+
+
+def mixes(p: ProductUnit, b: BinSpec) -> bool:
+    """Bin "unidades ou caixas" com o SKU em "Automático": caixas inteiras e, no espaço que sobra, peças soltas."""
+    return ((getattr(b, "store_as", "units") or "units") == "both" and p.pack is not None
+            and (p.pack.pref or "auto") == "auto" and p.has_dims)
+
+
+def loose_units(p: ProductUnit, b: BinSpec, prm: Params, pk: Pack, cases: int) -> int:
+    """Peças soltas no espaço que sobra com `cases` caixas inteiras: o encaixe nas sobras do arranjo das caixas,
+    limitado pelo volume (enchimento máximo) e pelo peso máximo que restam."""
+    from services.unit_layout import loose_capacity
+
+    if not (prm.use_geometry and b.has_dims):
+        return 0
+    limits = [loose_capacity(b.uh, b.w, b.l, (pk.h, pk.w, pk.l), (p.h, p.w, p.l), prm.rotation,
+                             getattr(prm, "combine", True))]
+    cu = case_unit(p, pk)
+    bv, uv = b.unit_volume_cm3, p.volume_cm3
+    if bv is not None and uv and getattr(prm, "volume_cap", True):
+        limits.append(math.floor((bv * prm.fill_limit - cases * (cu.volume_cm3 or 0.0)) / uv + EPS))
+    if prm.enforce_weight and p.weight and b.max_weight:
+        limits.append(math.floor((b.max_weight - cases * (cu.weight or 0.0)) / p.weight + EPS))
+    return max(0, min(limits))
 
 
 def _cap_units(p: ProductUnit, b: BinSpec, prm: Params) -> int:

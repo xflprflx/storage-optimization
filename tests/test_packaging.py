@@ -17,7 +17,8 @@ def test_capacity_by_store_mode():
     n_cases = _cap_units(ProductUnit("", 0, 20, 30, 20, 7.0), cases, PRM)
     assert capacity(UNIT, units, PRM) == n_units == 64
     assert capacity(UNIT, cases, PRM) == n_cases * 12 and n_cases == 4  # caixas inteiras
-    assert capacity(UNIT, both, PRM) == n_cases * 12  # caixas inteiras + o resto solto (a caixa aberta ocupa uma caixa)
+    # caixas inteiras + peças soltas no espaço que sobra (40 cm de lado: 4 caixas e uma faixa de 10 cm = 16 peças)
+    assert capacity(UNIT, both, PRM) == n_cases * 12 + 16
     no_case = ProductUnit("Q", 0, 10, 10, 10, 0.5)
     assert capacity(no_case, cases, PRM) == n_units  # sem caixa cadastrada: unidades
     only_case = ProductUnit("P", 0, 10, 10, 10, 0.5, Pack(12, 20, 30, 20, 7.0, pref="cases"))
@@ -668,3 +669,49 @@ def test_saving_the_project_keeps_the_sku_packagings(client, db, tmp_path):
     client.post(f"/optimization/site/{sp.id}/clear-items")
     db.expire_all()
     assert db.get(SiteProject, sp.id).config["sku_packs"] == {}  # sem os SKUs do arquivo, sem as embalagens deles
+
+
+def test_mixed_cases_and_loose_units():
+    """Bin "unidades ou caixas": caixas inteiras primeiro e, nas sobras, peças soltas — limitadas pelo volume
+    (enchimento) e pelo peso que restam; "sempre na caixa" não mistura."""
+    from services.unit_layout import loose_capacity, loose_layout
+
+    # bin 30 × 40 × 60, caixa 20 × 25 × 25 (2 cabem), peça de 5 cm: as sobras somam o volume que falta
+    assert loose_capacity(30, 40, 60, (20, 25, 25), (5, 5, 5)) == (30 * 40 * 60 - 2 * 20 * 25 * 25) // 125
+    boxes = loose_layout(30, 40, 60, (20, 25, 25), (5, 5, 5), limit=50)
+    assert len(boxes) == 50
+    for x, y, z, dx, dy, dz in boxes:  # nenhuma peça dentro das caixas (x < 25, z < 50, y < 20)
+        assert not (x < 25 - 1e-6 and z < 50 - 1e-6 and y < 20 - 1e-6)
+        assert x + dx <= 40 + 1e-6 and y + dy <= 30 + 1e-6 and z + dz <= 60 + 1e-6
+
+    pk = Pack(24, 20, 25, 25, 3.0)
+    unit = ProductUnit("M", 0, 5, 5, 5, 0.1, pk)
+    both = BinSpec(1, "B", 30, 40, 60, store_as="both")
+    assert capacity(unit, both, PRM) == 2 * 24 + 376
+    assert capacity(unit, BinSpec(1, "B", 30, 40, 60, store_as="cases"), PRM) == 2 * 24  # só caixas: sem soltas
+    always_case = ProductUnit("M", 0, 5, 5, 5, 0.1, Pack(24, 20, 25, 25, 3.0, pref="cases"))
+    assert capacity(always_case, both, PRM) == 2 * 24
+    # peso: 20 kg − 2 caixas de 3 kg = 14 kg ÷ 0,1 = 140 peças soltas
+    assert capacity(unit, BinSpec(1, "B", 30, 40, 60, max_weight=20, store_as="both"), PRM) == 2 * 24 + 140
+    # enchimento de 50%: 36.000 cm³ − 25.000 das caixas = 11.000 ÷ 125 = 88 peças
+    assert capacity(unit, both, Params(fill_limit=0.5)) == 2 * 24 + 88
+
+
+def test_mixed_drawing_splits_cases_and_loose():
+    """O desenho reparte o saldo: caixas inteiras, o resto solto nas sobras; o resto que não cabe solto vai numa
+    caixa aberta enquanto houver lugar para caixa."""
+    from services.packing import arrange
+
+    def draw(q):
+        a = arrange("B", (30, 40, 60), [("S", q, (20, 25, 25), 0, "caixa de 24 un.", {"unit": (5, 5, 5), "k": 24})])
+        cases = a.items[0]
+        loose = a.items[1] if len(a.items) > 1 else None
+        return cases.real, (loose.real if loose else 0), (loose.overflow if loose else 0)
+
+    assert draw(48) == (2, 0, 0)
+    assert draw(30) == (1, 6, 0)
+    assert draw(400) == (2, 352, 0)
+    assert draw(2000) == (2, 376, 2000 - 48 - 376)
+    # sobra pequena (sem espaço para soltas): o resto vai numa caixa aberta
+    a = arrange("B", (20, 25, 50), [("S", 30, (20, 25, 25), 0, "caixa", {"unit": (5, 5, 5), "k": 24})])
+    assert [i.real for i in a.items] == [2] and not a.items[0].overflow

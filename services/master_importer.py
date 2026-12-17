@@ -888,7 +888,7 @@ MASTER_KINDS = {
                            N_("Permite fracionar a bin pai (sim/não), nos compartimentos: na otimização com bins existentes, uma bin "
                            "pai sobrando pode virar compartimentos deste tipo (colocando a divisória)."),
                            N_("Armazena em (unitização): unidades (soltas), caixas (caixas inteiras do produto), ambos (caixas "
-                           "inteiras + o resto solto) ou palete (palete fechado: caixas por camada × camadas). Vazio = unidades."),
+                           "inteiras e peças soltas no espaço que sobra) ou palete (palete fechado: caixas por camada × camadas). Vazio = unidades."),
                            N_("Tipos existentes são atualizados só nos campos preenchidos.")],
                   "sample": "Codigo;Nome;Altura (cm);Largura (cm);Comprimento (cm);Peso max (kg);Volume (L);Bin pai;Divisoes largura;Divisoes comprimento;Aberta em cima;Maximo acima da borda (cm);Permite fracionar a bin pai;Armazena em\n"
                             "CX-P;Caixa pequena;10;20;30;8;;;;;nao;;;unidades\nCX-M;Caixa média;20;30;40;15;;;;;nao;;;ambos\nPAL;Palete PBR;15;100;120;1000;;;;;sim;135;;palete\n"

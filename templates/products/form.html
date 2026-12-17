@@ -60,7 +60,7 @@
         <div class="col-md-5">
           <label class="form-label">{{ _("Guardar nas bins de unidades ou caixas") }}</label>
           <select class="form-select" name="store_pref" id="store_pref">
-            {% for v, lbl in [('auto', _('Automático: caixas inteiras + o resto solto')), ('units', _('Sempre em unidades soltas')), ('cases', _('Sempre na caixa (não vai para bin de unidades)'))] %}
+            {% for v, lbl in [('auto', _('Automático: caixas inteiras e peças soltas no espaço que sobra')), ('units', _('Sempre em unidades soltas')), ('cases', _('Sempre na caixa (não vai para bin de unidades)'))] %}
             <option value="{{ v }}" {% if (data.get('store_pref') or 'auto') == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
           </select>
         </div>

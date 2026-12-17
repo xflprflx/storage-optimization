@@ -1288,7 +1288,7 @@ desenho das bins não mostra caixas. Só caixas: usa as embalagens, mas nunca o 
 |---|---|
 | **Unidades soltas** (padrão) | o arranjo das unidades; um produto marcado *Sempre na caixa* não vai para essa bin |
 | **Caixas do produto** | embalagens inteiras × unidades por embalagem (o encaixe é feito com as medidas da embalagem) |
-| **Unidades ou caixas** | embalagens inteiras + o resto solto; a aberta ocupa o espaço de uma inteira. A que não cabe na bin fica solta |
+| **Unidades ou caixas** | embalagens inteiras primeiro e, no espaço que sobra ao lado e em cima delas, **peças soltas** (o desenho mostra as duas). O resto que não cabe solto vai numa embalagem aberta, no lugar de uma inteira. Vale com o SKU em *Automático*; a embalagem que não cabe na bin fica solta |
 | **Palete fechado** | embalagens por camada (lastro) × camadas, limitadas pelo vão do nível e pelo peso máximo |
 
 **Embalagens do produto** (produto → *Embalagens do produto*, `/products/{id}/packagings`): o produto tem uma

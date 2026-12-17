@@ -33,13 +33,38 @@
     {% if ask %}
     <div class="alert alert-warning mt-4 mb-0" id="smAsk">
       <div class="fw-semibold mb-1"><i class="bi bi-question-circle"></i> {{ _h("Aplicar para todos os itens que usam? <b>{n}</b> SKU(s) estão com a medida anterior.", n=ask.n) }}</div>
-      <div class="small mb-2">{{ ask.skus|join(', ') }}{% if ask.n > ask.skus|length %} {{ _("e mais {n}", n=ask.n - ask.skus|length) }}{% endif %}</div>
-      <div class="small text-muted mb-2">{{ _("Os produtos não guardam vínculo com a medida padrão: \"usam\" = estão com a mesma altura, largura e comprimento (e o mesmo peso, se a medida tem peso). Aplicando, a distribuição nas bins desses SKUs é recalculada.") }}</div>
-      <div class="d-flex flex-wrap gap-2">
-        <button class="btn btn-warning" name="apply" value="yes" id="smApplyYes"><i class="bi bi-check2-all"></i> {{ _h("Sim, aplicar aos {n} SKU(s)", n=ask.n) }}</button>
+      <div class="small text-muted mb-2">{{ _("Os produtos não guardam vínculo com a medida padrão: \"usam\" = estão com a mesma altura, largura e comprimento (e o mesmo peso, se a medida tem peso). Marque os que recebem a nova medida; a distribuição nas bins deles é recalculada.") }}</div>
+      <div class="border rounded bg-white mb-2 overflow-auto" style="max-height: 320px">
+        <table class="table table-sm table-hover mb-0 align-middle small">
+          <thead class="sticky-top bg-white"><tr>
+            <th style="width:36px"><input type="checkbox" class="form-check-input" id="smCheckAll" checked title="{{ _("Marcar/desmarcar todos") }}"></th>
+            <th>SKU</th><th>{{ _("Nome") }}</th><th class="text-end">{{ _("Peso") }} <small class="text-muted">(kg)</small></th></tr></thead>
+          <tbody>
+          {% for p in ask.rows %}
+            <tr data-sm-row><td><input type="checkbox" class="form-check-input sm-check" name="apply_ids" value="{{ p.id }}" id="smc{{ p.id }}" checked></td>
+              <td class="mono"><label for="smc{{ p.id }}">{{ p.sku }}</label></td><td>{{ p.name }}</td>
+              <td class="text-end">{{ p.weight|dec if p.weight else '—' }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <button class="btn btn-warning" name="apply" value="yes" id="smApplyYes"><i class="bi bi-check2-all"></i> {{ _("Aplicar aos selecionados") }} (<span id="smSelN">{{ ask.n }}</span>)</button>
         <button class="btn btn-outline-secondary" name="apply" value="no" id="smApplyNo">{{ _("Não, alterar só a medida padrão") }}</button>
       </div>
     </div>
+    <script>
+    (() => {
+      const all = document.getElementById('smCheckAll'), boxes = [...document.querySelectorAll('.sm-check')];
+      const n = document.getElementById('smSelN'), yes = document.getElementById('smApplyYes');
+      const sync = () => { const k = boxes.filter(b => b.checked).length; n.textContent = k; yes.disabled = !k;
+        all.checked = k === boxes.length; all.indeterminate = k > 0 && k < boxes.length; };
+      all.addEventListener('change', () => { boxes.forEach(b => b.checked = all.checked); sync(); });
+      boxes.forEach(b => b.addEventListener('change', sync));
+      document.querySelectorAll('[data-sm-row]').forEach(tr => tr.addEventListener('click', e => {
+        if (e.target.closest('input,label')) return; const b = tr.querySelector('.sm-check'); b.checked = !b.checked; sync(); }));
+    })();
+    </script>
     {% endif %}
     <div class="mt-4{% if ask %} d-none{% endif %}">
       <button class="btn btn-accent" data-tour="form-save"><i class="bi bi-check-lg"></i> {{ _("Salvar") }}</button>

@@ -75,11 +75,11 @@ def edit_measure(mid: int, request: Request, db: Session = Depends(get_db)):
 
 
 def _ask(db: Session, ids: list[int]) -> dict:
-    """A pergunta "aplicar para todos os itens que usam": quantos e os primeiros SKUs."""
+    """A pergunta "aplicar para todos os itens que usam": a relação dos SKUs (para marcar quais recebem a medida)."""
     from models import Product
 
-    skus = list(db.scalars(select(Product.sku).where(Product.id.in_(ids[:10])).order_by(Product.sku)))
-    return {"n": len(ids), "skus": skus}
+    items = [p for k in range(0, len(ids), 900) for p in db.scalars(select(Product).where(Product.id.in_(ids[k:k + 900])))]
+    return {"n": len(ids), "rows": sorted(items, key=lambda p: p.sku)}
 
 
 def _apply_to_users(db: Session, old: dict, vals: dict, ids: list[int]) -> tuple[int, dict]:
@@ -124,13 +124,16 @@ def update_measure(mid: int, request: Request, form: FormData = Depends(form_dat
         setattr(m, k, v)
     db.commit()
     msg = _("Medida padrão {v} atualizada.", v=_label(m))
-    if ids and decision == "yes":
+    from routers.common import to_int
+
+    chosen = sorted(set(ids) & {to_int(v) for v in form.getlist("apply_ids")}) if decision == "yes" else []
+    if chosen:
         from routers.products import _dims_message
 
-        n, applied = _apply_to_users(db, old, vals, ids)
-        msg += " " + _dims_message(n, len(ids), applied)
-    elif ids:
-        msg += " " + _("Os {n} SKU(s) com a medida anterior continuam como estavam.", n=len(ids))
+        n, applied = _apply_to_users(db, old, vals, chosen)
+        msg += " " + _dims_message(n, len(chosen), applied)
+    if len(ids) > len(chosen):
+        msg += " " + _("Os {n} SKU(s) com a medida anterior continuam como estavam.", n=len(ids) - len(chosen))
     return redirect(_back(form), msg)
 
 

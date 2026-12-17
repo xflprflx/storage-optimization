@@ -255,17 +255,25 @@ def _apply_dims(db: Session, ids: list[int], vals: dict) -> int:
                     setattr(prod, k, v)
                 n += 1
     db.flush()
-    # a distribuição presumida nas bins depende das medidas: recalcula onde esses produtos estão
+    from services.packaging import refill_missing
+
+    refill_missing(db, ids)  # embalagens sem quantidade: agora com as medidas do produto, calcula
+    _refresh_products(db, ids)
+    db.commit()
+    return n
+
+
+def _refresh_products(db: Session, ids) -> None:
+    """A distribuição presumida nas bins depende das medidas e das embalagens: recalcula onde os produtos estão."""
     from services.bin_content_service import refresh_contents
 
+    ids = list(ids)
     locs = set()
     for i in range(0, len(ids), 900):
         locs |= set(db.scalars(select(StockItem.location_id).where(StockItem.product_id.in_(ids[i:i + 900]),
                                                                   StockItem.quantity > 0)))
     if locs:
         refresh_contents(db, sorted(locs))
-    db.commit()
-    return n
 
 
 def _dims_message(n: int, total: int, vals: dict) -> str:
@@ -658,12 +666,10 @@ def create_product(request: Request, form: FormData = Depends(form_data), db: Se
     prod = Product(**data)
     db.add(prod)
     db.flush()
-    pack_notes = []
     refresh_occupancy(db, _save_policies(db, prod, rows))
     sync_default_locations(db, [prod.id])
     db.commit()
-    return redirect(f"/products/{prod.id}", " ".join([_("Produto {sku} criado.", sku=prod.sku)] + pack_notes),
-                    "warning" if pack_notes else "success")
+    return redirect(f"/products/{prod.id}", _("Produto {sku} criado.", sku=prod.sku))
 
 
 @router.get("/{product_id}")
@@ -705,17 +711,22 @@ def update_product(product_id: int, request: Request, form: FormData = Depends(f
     if errors:
         return _form(request, db, prod, data, errors, 422)
     rows = data.pop("policies")
+    dims_before = tuple(getattr(prod, k) for k in WALK_KEYS)
     for k, v in data.items():
         setattr(prod, k, v)
     db.flush()
-    pack_notes = []
+    pack_notes: list[str] = []
+    if tuple(getattr(prod, k) for k in WALK_KEYS) != dims_before:  # medidas novas: embalagens e conteúdo das bins
+        from services.packaging import refill_missing
+
+        pack_notes = refill_missing(db, [prod.id])[0]
+        _refresh_products(db, [prod.id])
     refresh_occupancy(db, _save_policies(db, prod, rows))
     if sync_default_locations(db, [prod.id]):
         db.commit()
-        return redirect(f"/products/{prod.id}", _("Produto {sku} atualizado. Em filial(is) onde ele tem saldo, o endereço padrão é o endereço onde o produto está (o de maior saldo, se o escolhido não tinha saldo).", sku=prod.sku), "warning")
+        return redirect(f"/products/{prod.id}", " ".join([_("Produto {sku} atualizado. Em filial(is) onde ele tem saldo, o endereço padrão é o endereço onde o produto está (o de maior saldo, se o escolhido não tinha saldo).", sku=prod.sku)] + pack_notes), "warning")
     db.commit()
-    return redirect(f"/products/{prod.id}", " ".join([_("Produto {sku} atualizado.", sku=prod.sku)] + pack_notes),
-                    "warning" if pack_notes else "success")
+    return redirect(f"/products/{prod.id}", " ".join([_("Produto {sku} atualizado.", sku=prod.sku)] + pack_notes))
 
 
 @router.post("/{product_id}/delete")

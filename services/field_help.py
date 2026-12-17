@@ -137,6 +137,7 @@ R(PPKB, r"pal_del_.*", "Remover", "Marque para não aplicar esta paletização."
 R(PPKB, "q", "Buscar", "Busca pelo SKU ou nome do produto.", "tag:name")
 R(PPKB, "model", "Modelo", "Mostra só as embalagens deste modelo (ex.: as caixas, para aplicar o master por cima).", "bin:h")
 R(PPKB, "branch", "Filial", "Mostra as embalagens habilitadas na filial, ou as sem filial habilitada.", "scope:link")
+R(PPKB, "noqty", "Só sem quantidade", "Mostra só as embalagens sem a quantidade de dentro (o \"?\"), com o motivo: elas não entram na otimização nem no arranjo. A quantidade é calculada sozinha quando as medidas que faltam (do produto, do modelo ou da embalagem de dentro) são informadas.", "bin:h")
 R(PPKB, "ids", "Marcar", "Marque as embalagens para aplicar um nível acima ou remover.", "tag:name")
 R(PPKB, "scope", "Onde aplicar", "Nas embalagens marcadas ou em todas as filtradas.", "tag:name")
 PPKM = r"/packaging-models"

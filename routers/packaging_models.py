@@ -188,6 +188,19 @@ def new_model(request: Request, copy: int = 0, db: Session = Depends(get_db)):
     return _form(request, db, None, {}, {})
 
 
+def _refill(db: Session) -> list[str]:
+    """Medidas do modelo novas: as embalagens dos produtos que estavam sem quantidade são calculadas, e o conteúdo das
+    bins desses produtos é recalculado. Devolve um resumo para a mensagem."""
+    from routers.products import _refresh_products
+    from services.packaging import refill_missing
+
+    notes, pids = refill_missing(db)
+    if not pids:
+        return []
+    _refresh_products(db, pids)
+    return [_("Quantidade de dentro calculada pelas medidas nas embalagens de {n} produto(s) que estavam sem.", n=len(pids))]
+
+
 @router.post("/new")
 def create_model(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     errors, data = _validate(db, form, None)
@@ -196,10 +209,12 @@ def create_model(request: Request, form: FormData = Depends(form_data), db: Sess
     m = PackagingModel(code=data["code"], name=data["name"])
     _save(db, m, data)
     db.add(m)
+    db.flush()
+    notes = _refill(db)
     db.commit()
     back = str(form.get("back") or "")
     return redirect(back if back.startswith("/") and not back.startswith("//") else "/packaging-models",
-                    _("Modelo de embalagem {code} criado.", code=m.code))
+                    " ".join([_("Modelo de embalagem {code} criado.", code=m.code)] + notes))
 
 
 @router.get("/{mid}/edit")
@@ -219,8 +234,10 @@ def update_model(mid: int, request: Request, form: FormData = Depends(form_data)
     if errors:
         return _form(request, db, m, data, errors, 422)
     _save(db, m, data)
+    db.flush()
+    notes = _refill(db)
     db.commit()
-    return redirect("/packaging-models", _("Modelo de embalagem {code} atualizado.", code=m.code))
+    return redirect("/packaging-models", " ".join([_("Modelo de embalagem {code} atualizado.", code=m.code)] + notes))
 
 
 @router.post("/{mid}/delete")

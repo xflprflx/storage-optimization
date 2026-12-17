@@ -46,6 +46,7 @@ class ItemArrangement:
     # caixas inteiras e peças soltas nas sobras (ver `_single_mix`)
     mix: Optional[dict] = None
     loose: bool = False  # as peças soltas de um SKU guardado em caixas (desenhadas nas sobras das caixas)
+    note: str = ""  # por que o SKU que tem embalagem ficou em unidades soltas (vai na frente do texto)
 
     def layers(self) -> list[tuple[int, float, float, int, int]]:
         """[(nº da camada a partir de baixo, y, altura, unidades físicas, posições de reserva)]"""
@@ -69,6 +70,11 @@ class ItemArrangement:
 
     @property
     def text(self) -> str:
+        t = self._text
+        return f"{self.note} · {t}" if self.note else t
+
+    @property
+    def _text(self) -> str:
         if self.loose:
             t = _("{n} un. soltas no espaço que sobra das caixas", n=self.real)
             if self.reserved:
@@ -168,7 +174,7 @@ def arrange(bin_code: str, bin_dims: Optional[tuple], items: list[tuple], rotati
             q, res, mix = math.ceil(float(q) / k - EPS), math.ceil(res / k - EPS), None
         out.append(ItemArrangement(sku, int(math.ceil(float(q) - EPS)), d or (None, None, None),
                                    color=PALETTE[i % len(PALETTE)], reserved=max(int(math.ceil(res - EPS)), 0),
-                                   unit=it[4] if len(it) > 4 else "", mix=mix))
+                                   unit=it[4] if len(it) > 4 else "", mix=mix, note=it[6] if len(it) > 6 else ""))
     arr = BinArrangement(bin_code, bin_dims, out, approx=len(out) > 1)
     if not bin_dims or not all(bin_dims):
         return arr
@@ -246,7 +252,8 @@ def _single(it: ItemArrangement, H: float, W: float, L: float, rotation: str, co
     from services.unit_layout import layout
 
     want = it.qty + it.reserved
-    lay = layout(H, W, L, it.dims, rotation, limit=want, combine=combine)  # só as peças a desenhar (peças miúdas: milhares)
+    # só as peças a desenhar (peças miúdas: milhares); ao menos uma, para a orientação (nenhuma caixa: só soltas)
+    lay = layout(H, W, L, it.dims, rotation, limit=max(want, 1), combine=combine)
     if not lay["total"]:  # não cabe: a orientação "em pé" só para o texto
         it.oriented, it.vertical = tuple(it.dims), DIM_NAMES[0]
         it.overflow = want

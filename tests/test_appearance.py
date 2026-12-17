@@ -1,5 +1,6 @@
 """Aparência 3D de bins e estruturas: biblioteca, código colado (gerado por IA), cadastro, prévia e o 3D."""
 import json
+from decimal import Decimal
 
 import pytest
 
@@ -367,3 +368,61 @@ def test_base_top_finds_the_feet_and_compressor_and_the_form_warns():
     class K:
         look_model, appearance, name = CUSTOM, fridge, "Refrigerador"
     assert kind_base(K) == 0.22 and kind_base(None) == 0.0
+
+
+def test_niche_dividers_and_back_are_not_a_floor_for_the_bins():
+    """Nicho com divisórias e fundo "por nível" começando na base: só a prateleira (plana) é piso; o conteúdo direto
+    na estrutura fica apoiado no nível, não 18 cm acima."""
+    from services.appearance import usable_insets
+
+    look = {"parts": [
+        {"x": 0, "y": -0.0088, "w": 1, "h": 0.0088, "d": 1, "l": 1},  # prateleira abaixo da base
+        {"x": 0, "y": 0.1211, "w": 1, "h": 0.0088, "d": 1, "l": 1},  # prateleira do topo (nível de cima)
+        {"x": 0, "y": 0, "w": 0.01, "h": 0.1211, "d": 1, "l": 1},  # divisória
+        {"x": 0, "y": 0, "z": 0.97, "w": 1, "h": 0.1211, "d": 0.03, "l": 1}]}  # fundo
+    assert usable_insets(look, 399.7, 227, 32.5)[2] == pytest.approx(0)
+    tray = {"parts": [{"x": 0, "y": 0, "w": 1, "h": 0.01, "d": 1, "l": 1}]}  # bandeja apoiada na base: é piso
+    assert usable_insets(tray, 100, 200, 60)[2] == pytest.approx(2)
+
+
+def test_direct_content_sits_on_the_level_of_a_niche(client, db):
+    from models import Branch, ShelfLevel, StorageLocation, StructureKind, StructureType, Product, StockItem
+    from services.appearance import enrich, parse
+    from services.branch_layout import auto_layout, build, clean, layout_3d, scope_bays
+    from services.structure_service import apply_structure
+
+    code = {"parts": [
+        {"shape": "box", "x": 0, "y": -0.0088, "z": 0, "w": 1, "h": 0.0088, "d": 1, "color": "#d8dadc", "each_level": True},
+        {"shape": "box", "x": 0, "y": 0.1211, "z": 0, "w": 1, "h": 0.0088, "d": 1, "color": "#d8dadc", "each_level": True},
+        {"shape": "box", "x": 0, "y": 0, "z": 0, "w": 0.01, "h": 0.1211, "d": 1, "color": "#d8dadc", "each_level": True,
+         "repeat": {"count": 10, "dx": 0.11, "dy": 0, "dz": 0}},
+        {"shape": "box", "x": 0, "y": 0, "z": 0.97, "w": 1, "h": 0.1211, "d": 0.03, "color": "#c9cbce", "each_level": True}]}
+    br = Branch(code="NIA", name="NIA")
+    db.add(br)
+    k = StructureKind(name="Nicho Aéreo R", floor=False, notes="", beam_cm=Decimal(2), column_cm=Decimal(2),
+                      look_model="custom", appearance=code)
+    db.add(k)
+    st = StructureType(code="NIA-R", name="N", kind=k.name, kind_id=k.id, width=Decimal("399.7"), depth=Decimal("32.5"),
+                       height=Decimal(227), levels=2, level_height=Decimal("27.5"), first_level_cm=Decimal(165),
+                       level_heights=[27.5, 27.5])
+    db.add(st)
+    p = Product(sku="NIA-P", name="x", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    db.add(p)
+    db.flush()
+    locs = []
+    for lv in ("1", "2"):
+        l = StorageLocation(branch_id=br.id, warehouse_id=None, aisle="A", bay="01", level=lv, position="1",
+                            compartment="", address=f"A-01-{lv}-1")
+        db.add(l); locs.append(l)
+    db.flush()
+    apply_structure(db, [(br.id, None, "A", "01")], st)
+    for sl in db.query(ShelfLevel).filter_by(branch_id=br.id):
+        sl.direct = True
+    for l in locs:
+        db.add(StockItem(product_id=p.id, location_id=l.id, quantity=Decimal(20)))
+    db.commit()
+    bays = scope_bays(db, br.id, None)
+    g = build(clean(auto_layout(bays)), bays, with_net=True)
+    d = enrich(db, layout_3d(db, g, br.id, None))
+    zs = sorted(b[2] for b in d["bins"] if b[9] in ("A-01-1-1", "A-01-2-1"))
+    assert zs == pytest.approx([165, 194.5])

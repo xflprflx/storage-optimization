@@ -7670,11 +7670,29 @@
    "templates/optimization/page.html:224"
   ]
  },
+ "Copiado!": {
+  "src": [
+   "static/copy_json.js:173"
+  ],
+  "js": true
+ },
+ "Copiar JSON": {
+  "src": [
+   "static/copy_json.js:168"
+  ],
+  "js": true
+ },
  "Copiar as medidas do SKU": {
   "src": [
    "services/field_help.py:715"
   ],
   "help": true
+ },
+ "Copiar os dados desta tela em JSON (para colar numa IA)": {
+  "src": [
+   "static/copy_json.js:167"
+  ],
+  "js": true
  },
  "Copiar prompt para a IA": {
   "src": [
@@ -19980,6 +19998,12 @@
    "services/jobs.py:40"
   ]
  },
+ "Não foi possível copiar": {
+  "src": [
+   "static/copy_json.js:173"
+  ],
+  "js": true
+ },
  "Não foi possível exportar.": {
   "src": [
    "templates/base.html:499",
@@ -32054,6 +32078,13 @@
   ],
   "js": true
  },
+ "coluna {n}": {
+  "src": [
+   "static/copy_json.js:113",
+   "static/copy_json.js:114"
+  ],
+  "js": true
+ },
  "colunas de quantidade (somadas)": {
   "src": [
    "static/field_help.js:201"
@@ -33169,6 +33200,12 @@
   "src": [
    "services/site_import.py:422"
   ]
+ },
+ "linhas": {
+  "src": [
+   "static/copy_json.js:53"
+  ],
+  "js": true
  },
  "linhas de pedido": {
   "src": [

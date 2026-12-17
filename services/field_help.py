@@ -668,6 +668,7 @@ PSTD = r"/standard-measures"
 R(PSTD, "height|width|length", "Medida da unidade (cm)", "Altura, largura e comprimento da unidade do produto. Obrigatórios.", "prod:h")
 R(PSTD, "weight", "Peso da unidade (kg), opcional", "Vazio: ao aplicar esta medida num SKU, o peso dele não muda.", "prod:weight")
 R(PSTD, "name", "Apelido", "Nome curto e único da medida (ex.: Caixa P, Fardo 12). É o que aparece nos botões da coleta de medidas e nos atalhos das medidas em lote. Obrigatório.", "prod:name")
+R(PSTD, "apply_ids|#smCheckAll", "SKUs que recebem a medida", "Os SKUs que estavam com a medida anterior. Marque os que recebem a nova medida (o do cabeçalho marca ou desmarca todos); os desmarcados continuam como estavam.", "find:check")
 R(PSTD, "apply", "Aplicar para todos os itens que usam", "Sim: os SKUs que estavam com a medida anterior (mesma A × L × C e, se a medida tem peso, o mesmo peso) recebem a nova, e a distribuição nas bins deles é recalculada. Não: muda só a medida padrão.", "prod:h")
 PMW = r"/products/measures/walk"
 R(PMW, "branch_id", "Filial", "A filial onde você vai percorrer os endereços. A lista traz só os SKUs com saldo ou endereço padrão nela, na ordem dos endereços.", "scope:branch")

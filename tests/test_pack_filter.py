@@ -74,11 +74,12 @@ def test_measure_apply_to_users(client, db):
     form = {"name": "PKF Caixa", "height": "12", "width": "20", "length": "30", "weight": "1,5"}
     # 1º salvar: pergunta (não grava nada ainda)
     r = client.post(f"/standard-measures/{m.id}/edit", data=form)
-    assert r.status_code == 200 and 'id="smAsk"' in r.text and "SMU-1, SMU-2" in r.text
+    assert r.status_code == 200 and 'id="smAsk"' in r.text and r.text.count('name="apply_ids"') == 2
     db.expire_all()
     assert db.get(StandardMeasure, m.id).height == 10
     # sim: aplica nos que usam; o peso novo só nos que estavam sem peso (a medida não tinha peso)
-    r = client.post(f"/standard-measures/{m.id}/edit", data={**form, "apply": "yes"}, follow_redirects=False)
+    r = client.post(f"/standard-measures/{m.id}/edit", data={**form, "apply": "yes", "apply_ids": [str(p1.id), str(p2.id)]},
+                    follow_redirects=False)
     assert r.status_code in (302, 303)
     db.expire_all()
     assert db.get(StandardMeasure, m.id).height == 12
@@ -90,6 +91,16 @@ def test_measure_apply_to_users(client, db):
                     follow_redirects=False)
     db.expire_all()
     assert db.get(StandardMeasure, m.id).height == 13 and db.get(Product, p1.id).height == 12
+    # só os marcados: volta para 12 e aplica 15 só no p1
+    client.post(f"/standard-measures/{m.id}/edit", data={**form, "weight": "", "apply": "no"}, follow_redirects=False)
+    r = client.post(f"/standard-measures/{m.id}/edit", data={**form, "weight": "", "height": "15", "apply": "yes",
+                                                             "apply_ids": [str(p1.id)]}, follow_redirects=False)
+    db.expire_all()
+    assert db.get(Product, p1.id).height == 15 and db.get(Product, p2.id).height == 12
     # sem ninguém usando a medida (13 cm): salva direto, sem perguntar
-    r = client.post(f"/standard-measures/{m.id}/edit", data={**form, "height": "14"}, follow_redirects=False)
+    # agora só o p1 está com a medida (15): a relação tem 1 SKU; "não" e depois, sem ninguém usando, salva direto
+    r = client.post(f"/standard-measures/{m.id}/edit", data={**form, "weight": "", "height": "14"})
+    assert r.status_code == 200 and r.text.count('name="apply_ids"') == 1
+    client.post(f"/standard-measures/{m.id}/edit", data={**form, "weight": "", "height": "14", "apply": "no"})
+    r = client.post(f"/standard-measures/{m.id}/edit", data={**form, "weight": "", "height": "16"}, follow_redirects=False)
     assert r.status_code in (302, 303)

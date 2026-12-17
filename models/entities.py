@@ -910,7 +910,8 @@ class LockReason(TenantMixin, TimestampMixin, Base):
 
 class StandardMeasure(TenantMixin, TimestampMixin, Base):
     """Medida padrão da empresa (A x L x C da unidade e, se quiser, o peso): as medidas que se repetem nos SKUs. Viram
-    botões na coleta de medidas e atalhos nas medidas em lote; `uses` conta quantas vezes foi aplicada num SKU."""
+    botões na coleta de medidas e atalhos nas medidas em lote. `uses` é o contador antigo de aplicações na coleta (não é
+    mais mostrado): a coluna Usos da tela é a contagem real dos SKUs com a medida (services.standard_measures.usage)."""
 
     __tablename__ = "standard_measures"
 

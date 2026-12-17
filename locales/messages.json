@@ -4298,7 +4298,7 @@
   ],
   "help": true
  },
- "As medidas que se repetem nos SKUs da empresa (A × L × C da unidade e, se quiser, o peso). Cada uma tem um apelido curto (ex.: Caixa P): na coleta de medidas vira um botão com o apelido (um toque grava no SKU); nas medidas em lote, um atalho que preenche o formulário. Valem para todos os usuários e aparelhos da empresa. As mais usadas aparecem primeiro.": {
+ "As medidas que se repetem nos SKUs da empresa (A × L × C da unidade e, se quiser, o peso). Cada uma tem um apelido curto (ex.: Caixa P): na coleta de medidas vira um botão com o apelido (um toque grava no SKU); nas medidas em lote, um atalho que preenche o formulário. Valem para todos os usuários e aparelhos da empresa. As mais usadas (com mais SKUs) aparecem primeiro.": {
   "src": [
    "templates/standard_measures/list.html:12"
   ]
@@ -24956,11 +24956,6 @@
   ],
   "help": true
  },
- "Quantas vezes foi aplicada num SKU": {
-  "src": [
-   "templates/standard_measures/list.html:17"
-  ]
- },
  "Quantas vezes mais rápido que o tempo real a animação roda (não muda o tempo calculado do pedido).": {
   "src": [
    "services/field_help.py:87"
@@ -25266,6 +25261,11 @@
    "services/field_help.py:685"
   ],
   "help": true
+ },
+ "Quantos SKUs estão com esta medida agora (mesma A × L × C e, se a medida tem peso, o mesmo peso)": {
+  "src": [
+   "templates/standard_measures/list.html:17"
+  ]
  },
  "Quantos corredores cortam as fileiras para encurtar a troca de corredor.": {
   "src": [

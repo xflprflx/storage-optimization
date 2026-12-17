@@ -722,32 +722,32 @@
  },
  "- \"tint\": true nas peças do corpo principal ou da carga: o software pinta essas peças com a cor da informação exibida (tipo, curva ABC, ocupação). Marque pelo menos uma.\n": {
   "src": [
-   "services/appearance.py:1044"
+   "services/appearance.py:1051"
   ]
  },
  "- Cada parte do desenho pertence a uma peça da estrutura: informe \"piece\" com o código dela, entre estas: {pieces}. Partes da mesma peça têm a mesma cor: use a cor real dessa peça na foto. Não use \"tint\".\n": {
   "src": [
-   "services/appearance.py:1047"
+   "services/appearance.py:1054"
   ]
  },
  "- Em cada peça, use exatamente as chaves x, y, z, w, h e d (não use position, size, center nem coordenadas a partir do centro).\n": {
   "src": [
-   "services/appearance.py:1065"
+   "services/appearance.py:1072"
   ]
  },
  "- O equipamento da foto tem {units} portas ou seções lado a lado, e cada seção é um módulo do software. Descreva só UMA seção na caixa acima (laterais, porta, prateleiras, divisória): o software repete a seção nos {units} módulos, cada um com a largura cadastrada. As peças do equipamento inteiro (base, tampo, pés, painel de controle, grelhas de ventilação) levam \"each_unit\": true e são desenhadas uma vez só; nelas, x e w são frações da largura do equipamento inteiro (as {units} seções juntas).\n": {
   "src": [
-   "services/appearance.py:1059"
+   "services/appearance.py:1066"
   ]
  },
  "- Tudo o que se repete por nível (prateleiras, divisórias de nichos, fundos) usa \"each_level\": true, com a altura da peça até o vão do nível: o software põe cada nível na altura cadastrada. Não desenhe os níveis um por um.\n": {
   "src": [
-   "services/appearance.py:1055"
+   "services/appearance.py:1062"
   ]
  },
  "- Use no máximo 50 peças, contando as repetições. Reproduza a forma e as cores reais; ignore etiquetas, textos e logotipos.": {
   "src": [
-   "services/appearance.py:1067"
+   "services/appearance.py:1074"
   ]
  },
  "- {aisle}: {n} estantes — {parts}; frente média {front} m; profundidade {depth} m": {
@@ -757,7 +757,7 @@
  },
  "- É uma estrutura de armazenagem com {levels} níveis. \"each_level\": true repete a peça em cada nível (longarinas, prateleiras, braços); nesse caso y é medido a partir da base do nível (ex.: longarina logo abaixo da base: \"y\": -0.04). Montantes, colunas e paredes não usam each_level. Não desenhe a carga: o software desenha as bins.\n": {
   "src": [
-   "services/appearance.py:1050"
+   "services/appearance.py:1057"
   ]
  },
  ". <b>Recurso infinito:</b> a quantidade de bins não é restrição — o plano pode usar bins que não existem hoje": {
@@ -7672,13 +7672,13 @@
  },
  "Copiado!": {
   "src": [
-   "static/copy_json.js:173"
+   "static/copy_json.js:187"
   ],
   "js": true
  },
  "Copiar JSON": {
   "src": [
-   "static/copy_json.js:168"
+   "static/copy_json.js:182"
   ],
   "js": true
  },
@@ -7690,7 +7690,7 @@
  },
  "Copiar os dados desta tela em JSON (para colar numa IA)": {
   "src": [
-   "static/copy_json.js:167"
+   "static/copy_json.js:181"
   ],
   "js": true
  },
@@ -9010,7 +9010,7 @@
  },
  "Descreva o objeto da foto anexada como um modelo 3D simples para um software de armazém. Responda SOMENTE com um JSON, sem texto antes ou depois, neste formato:\n{\"parts\": [{\"shape\": \"box\", \"x\": 0, \"y\": 0, \"z\": 0, \"w\": 1, \"h\": 0.1, \"d\": 1, \"color\": \"#8b5a2b\"}]}\n\nRegras:\n- O objeto ocupa uma caixa de {w} cm de largura (x, da esquerda para a direita, visto de frente), {h} cm de altura (y, de baixo para cima) e {d} cm de profundidade (z, da frente para o fundo).\n- x, y, z = canto da peça mais à esquerda, mais baixo e mais à frente; w, h, d = tamanho da peça. Tudo em fração (0 a 1) dessas medidas.\n- shape: \"box\" (caixa) ou \"cylinder\" (cilindro, com \"axis\": \"x\", \"y\" ou \"z\" = direção do eixo; padrão \"y\").\n- color: a cor real da peça, em hexadecimal. \"opacity\" (0.1 a 1) para peças transparentes ou translúcidas.\n- \"repeat\": {\"count\": n, \"dx\": 0.1, \"dy\": 0, \"dz\": 0} repete a peça n vezes, deslocando a cada cópia (use para ripas, grades, barras, gavetas).\n": {
   "src": [
-   "services/appearance.py:1029"
+   "services/appearance.py:1036"
   ]
  },
  "Descrição": {
@@ -20000,7 +20000,7 @@
  },
  "Não foi possível copiar": {
   "src": [
-   "static/copy_json.js:173"
+   "static/copy_json.js:187"
   ],
   "js": true
  },
@@ -32080,8 +32080,8 @@
  },
  "coluna {n}": {
   "src": [
-   "static/copy_json.js:113",
-   "static/copy_json.js:114"
+   "static/copy_json.js:129",
+   "static/copy_json.js:130"
   ],
   "js": true
  },
@@ -33203,7 +33203,7 @@
  },
  "linhas": {
   "src": [
-   "static/copy_json.js:53"
+   "static/copy_json.js:59"
   ],
   "js": true
  },

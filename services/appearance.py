@@ -933,11 +933,13 @@ SIMPLE_POST, SIMPLE_PLATE = 4.0, 2.5  # desenho simples do 3D (view3d.html): mon
 BIN_LIFT = 2.0  # quanto plan_3d/layout_3d põem as bins acima da base do nível (cm)
 
 
-def usable_insets(look: Optional[dict], front: float, height: float) -> tuple[float, float, float]:
+def usable_insets(look: Optional[dict], front: float, height: float,
+                  depth: Optional[float] = None) -> tuple[float, float, float]:
     """Área útil do nível pela aparência da estrutura: (sobra à esquerda, sobra à direita, piso) em cm, no sentido do
     modelo (frente vista do corredor). Esquerda/direita = os montantes altos encostados nas laterais; piso = o topo da
-    longarina/prateleira de cada nível (peças "por nível" que começam na base ou abaixo dela). Sem aparência: o
-    desenho simples (montantes de 4 cm e bandeja de 2,5 cm)."""
+    longarina/prateleira de cada nível: as peças "por nível" que começam na base ou abaixo dela e são planas (a altura
+    não passa da largura nem da profundidade). Divisórias de nicho e fundos também começam na base, mas sobem pelo
+    vão: não são piso. Sem aparência: o desenho simples (montantes de 4 cm e bandeja de 2,5 cm)."""
     if not look:
         return SIMPLE_POST, SIMPLE_POST, SIMPLE_PLATE
     left = right = 0.0
@@ -947,8 +949,12 @@ def usable_insets(look: Optional[dict], front: float, height: float) -> tuple[fl
         if p.get("u"):
             continue  # peça do equipamento inteiro: não é montante deste módulo
         if p.get("l"):
-            if y <= 1e-6:  # longarina, prateleira, braço: as bins apoiam no topo
-                floor = max(floor, (y + h) * height)
+            top = (y + h) * height
+            if y <= 1e-6 and top > 0:  # começa na base ou abaixo e passa dela: prateleira/bandeja, se for plana
+                hc, wc = h * height, w * front
+                dc = float(p.get("d", 1)) * depth if depth else None
+                if hc <= wc + 1e-6 and (dc is None or hc <= dc + 1e-6):
+                    floor = max(floor, top)
             continue
         if h < 0.5 or w > 0.3:  # só os montantes: peças altas e estreitas da armação, encostadas na lateral
             continue
@@ -977,7 +983,8 @@ def fit_bins(data: dict) -> None:
             continue
         fx = bool(m.get("fx"))
         front = float(m["w"] if fx else m["d"])
-        floor = usable_insets(st.get("look"), front, float(m.get("h") or st.get("h") or 0))[2]
+        floor = usable_insets(st.get("look"), front, float(m.get("h") or st.get("h") or 0),
+                              float(m["d"] if fx else m["w"]))[2]
         a, n = (0, 3) if fx else (1, 4)  # coordenada ao longo da frente e o tamanho da bin nela
         lo = float(m["x"] if fx else m["y"])
         hi = lo + front

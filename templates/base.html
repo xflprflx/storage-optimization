@@ -248,7 +248,8 @@
         {{ nk_item("/structures", "bi-bookshelf", _("Modelos de estrutura"), p.startswith('/structures'), sub=True) }}
         {{ nk_item("/structure-kinds", "bi-diagram-3", _("Tipos de estrutura"), p.startswith('/structure-kinds'), sub=True) }}
         {{ nk_item("/packaging-models", "bi-box2", _("Modelos de embalagem"), p.startswith('/packaging-models'), sub=True) }}
-        {{ nk_item("/packagings", "bi-boxes", _("Embalagens dos produtos"), p.startswith('/packagings'), sub=True) }}
+        {{ nk_item("/packagings", "bi-boxes", _("Embalagens dos produtos"), p.startswith('/packagings') and not p.startswith('/packagings/walk'), sub=True) }}
+        {{ nk_item("/packagings/walk", "bi-signpost-split", _("Coleta de embalagens"), p.startswith('/packagings/walk'), sub=True) }}
         {{ nk_item("/lock-reasons", "bi-lock", _("Motivos de estante travada"), p.startswith('/lock-reasons'), sub=True) }}
         {{ nk_item("/structure-pieces", "bi-nut", _("Peças de estrutura"), p.startswith('/structure-pieces'), sub=True) }}
         {{ nk_item("/products", "bi-tag", _("Produtos"), p.startswith('/products') and not p.startswith('/products/measures'), sub=True) }}

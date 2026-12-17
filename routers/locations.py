@@ -50,7 +50,7 @@ from services.batch_generator import (
     RangeType,
     run_batch,
 )
-from services.material_service import material_condition
+from services.material_service import product_conditions
 from services.bin_service import BULK_MODES, bulk_assign, capacity_of, parse_bin_rows, set_location_bins, validate_types
 from services.level_service import (
     capacity_warnings,
@@ -207,7 +207,7 @@ def _validate(db: Session, form: FormData, location_id: int | None):
     return errors, data
 
 
-FILTER_KEYS = ("branch_id", "warehouse_id", "q", "sku", "material", "occupied", "bin_type_id")
+FILTER_KEYS = ("branch_id", "warehouse_id", "q", "sku", "material", "pack", "occupied", "bin_type_id")
 
 
 def location_contents(db: Session, ids: list[int]) -> dict[int, list[dict]]:
@@ -234,9 +234,9 @@ def location_contents(db: Session, ids: list[int]) -> dict[int, list[dict]]:
     return out
 
 
-def linked_location_ids(sku_query: str = "", material: str = ""):
+def linked_location_ids(sku_query: str = "", material: str = "", pack: str = ""):
     """Subconsulta com os endereços ligados (saldo ou endereço padrão) a produtos que correspondem
-    à busca por SKU/nome e/ou ao tipo de material."""
+    à busca por SKU/nome, ao tipo de material e/ou ao tipo de embalagem."""
     via_stock = text_search(
         select(StockItem.location_id.label("lid")).join(Product, Product.id == StockItem.product_id),
         sku_query, Product.sku, Product.name, fields=sku_name_fields(Product))
@@ -244,9 +244,9 @@ def linked_location_ids(sku_query: str = "", material: str = ""):
         select(StockPolicy.default_location_id.label("lid")).join(Product, Product.id == StockPolicy.product_id)
         .where(StockPolicy.default_location_id.is_not(None)),
         sku_query, Product.sku, Product.name, fields=sku_name_fields(Product))
-    cond = material_condition(material)
-    if cond is not None:
-        via_stock, via_default = via_stock.where(cond), via_default.where(cond)
+    conds = product_conditions(material, pack)
+    if conds:
+        via_stock, via_default = via_stock.where(*conds), via_default.where(*conds)
     return union(via_stock, via_default)
 
 
@@ -264,9 +264,10 @@ def _apply_filters(stmt, f: dict):
     stmt = text_search(stmt, f.get("q") or "", L.address, address_columns=(L.address,))
     sku = (f.get("sku") or "").strip()
     material = (f.get("material") or "").strip()
-    if sku or material:
-        # Endereços ligados a um produto que corresponda (SKU/nome e tipo de material): saldo ou endereço padrão
-        stmt = stmt.where(L.id.in_(linked_location_ids(sku, material)))
+    pack = (f.get("pack") or "").strip()
+    if sku or material or pack:
+        # Endereços ligados a um produto que corresponda (SKU/nome, material, embalagem): saldo ou endereço padrão
+        stmt = stmt.where(L.id.in_(linked_location_ids(sku, material, pack)))
     occ = f.get("occupied") or ""
     if occ == "1":
         stmt = stmt.where(L.is_occupied.is_(True))
@@ -290,6 +291,7 @@ def list_locations(
     q: str = "",
     sku: str = "",
     material: str = "",
+    pack: str = "",
     occupied: str = "",
     bin_type_id: str = "",
     sort: str = "",
@@ -330,7 +332,7 @@ def list_locations(
                  .correlate(L).scalar_subquery())
     physical = (L.aisle, L.bay, L.level, L.position, L.compartment)
     filters = {"branch_id": branch_id, "warehouse_id": warehouse_id, "q": q, "sku": sku, "material": material,
-               "occupied": occupied, "bin_type_id": bin_type_id}
+               "pack": pack, "occupied": occupied, "bin_type_id": bin_type_id}
     stmt = _apply_filters(stmt, filters)
     stmt, srt = apply_sort(stmt, sort, dir, {
         "branch": (Branch.code, Warehouse.code, *physical),
@@ -361,7 +363,7 @@ def list_locations(
     totals = {lid: sum((r["quantity"] or Decimal("0") for r in items), Decimal("0")) for lid, items in contents.items()}
     capacities = {lid: capacity_of(items) for lid, items in bins.items()}
     total_filtered = pg.total
-    return render(request, "locations/list.html", page=pg, q=q, sku=sku, material=material, branch_id=to_int(branch_id),
+    return render(request, "locations/list.html", page=pg, q=q, sku=sku, material=material, pack=pack, branch_id=to_int(branch_id),
                   warehouse_id=warehouse_id, occupied=occupied, bin_type_id=bin_type_id, per_page=per_page,
                   contents=contents, totals=totals, bins=bins, capacities=capacities, sort=srt,
                   filters=filters, total_filtered=total_filtered, bulk_modes=BULK_MODES, **_lookups(db))

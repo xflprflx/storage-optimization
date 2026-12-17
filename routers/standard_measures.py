@@ -11,7 +11,7 @@ from database import get_db
 from models import StandardMeasure
 from routers.common import FormErrors, f_dec, f_str, form_data, redirect, render
 from services.i18n import N_, _
-from services.standard_measures import FIELDS, as_dict, clean_alias, next_alias, ordered, to_dec, validate
+from services.standard_measures import DIMS, FIELDS, as_dict, clean_alias, next_alias, ordered, to_dec, users_of, validate
 
 router = APIRouter(prefix="/standard-measures", tags=[N_("Medidas padrão")])
 BACK = "/standard-measures"
@@ -71,7 +71,33 @@ def edit_measure(mid: int, request: Request, db: Session = Depends(get_db)):
     if not m:
         return redirect(BACK, _("Medida padrão não encontrada."), "danger")
     data = {k: getattr(m, k) for k in ("name", "height", "width", "length", "weight")}
-    return render(request, "standard_measures/form.html", item=m, data=data, errors={})
+    return render(request, "standard_measures/form.html", item=m, data=data, errors={}, n_users=len(users_of(db, m)))
+
+
+def _ask(db: Session, ids: list[int]) -> dict:
+    """A pergunta "aplicar para todos os itens que usam": quantos e os primeiros SKUs."""
+    from models import Product
+
+    skus = list(db.scalars(select(Product.sku).where(Product.id.in_(ids[:10])).order_by(Product.sku)))
+    return {"n": len(ids), "skus": skus}
+
+
+def _apply_to_users(db: Session, old: dict, vals: dict, ids: list[int]) -> tuple[int, dict]:
+    """Grava a medida nova nos produtos que estavam com a antiga. O peso só muda se a medida tem peso: nos que estavam
+    com o peso antigo (medida com peso) ou, se a medida não tinha peso, só nos SKUs ainda sem peso."""
+    from models import Product
+    from routers.products import _apply_dims
+
+    dims = {k: vals[k] for k in DIMS}
+    if vals.get("weight") is None:
+        return _apply_dims(db, ids, dims), dims
+    with_w = ids if old.get("weight") is not None else \
+        [i for k in range(0, len(ids), 900) for i in db.scalars(select(Product.id).where(
+            Product.id.in_(ids[k:k + 900]), Product.weight.is_(None)))]
+    rest = sorted(set(ids) - set(with_w))
+    n = _apply_dims(db, with_w, {**dims, "weight": vals["weight"]}) if with_w else 0
+    n += _apply_dims(db, rest, dims) if rest else 0
+    return n, {**dims, "weight": vals["weight"]}
 
 
 @router.post("/{mid}/edit")
@@ -85,12 +111,27 @@ def update_measure(mid: int, request: Request, form: FormData = Depends(form_dat
             errors.add(k, msg)
     if errors:
         return render(request, "standard_measures/form.html", status_code=422, item=m,
-                      data={**vals, "name": name}, errors=errors)
+                      data={**vals, "name": name}, errors=errors, n_users=len(users_of(db, m)))
+    old = {k: getattr(m, k) for k, _l in FIELDS}
+    changed = any(old[k] != vals[k] for k, _l in FIELDS)
+    ids = users_of(db, old) if changed else []
+    decision = str(form.get("apply") or "")
+    if ids and decision not in ("yes", "no"):  # pergunta antes de salvar
+        return render(request, "standard_measures/form.html", item=m, data={**vals, "name": name}, errors={},
+                      n_users=len(ids), ask=_ask(db, ids))
     m.name = name
     for k, v in vals.items():
         setattr(m, k, v)
     db.commit()
-    return redirect(BACK, _("Medida padrão {v} atualizada.", v=_label(m)))
+    msg = _("Medida padrão {v} atualizada.", v=_label(m))
+    if ids and decision == "yes":
+        from routers.products import _dims_message
+
+        n, applied = _apply_to_users(db, old, vals, ids)
+        msg += " " + _dims_message(n, len(ids), applied)
+    elif ids:
+        msg += " " + _("Os {n} SKU(s) com a medida anterior continuam como estavam.", n=len(ids))
+    return redirect(_back(form), msg)
 
 
 @router.post("/{mid}/delete")

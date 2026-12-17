@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import material_select %}
+{% from "_macros.html" import material_select, pack_select %}
 {% block title %}{{ _("Otimização cega (pool de bins)") }}{% endblock %}
 
 {% macro hidden_all() -%}
@@ -52,6 +52,8 @@
         <input class="form-control form-control-sm mb-2" name="sku" value="{{ filters.sku }}">
         <label class="form-label small mb-0">{{ _("Tipo de material") }}</label>
         {{ material_select(filters.material, cls='form-select form-select-sm mb-2', all_label=_('Todos')) }}
+        <label class="form-label small mb-0">{{ _("Tipo de embalagem") }}</label>
+        {{ pack_select(filters.pack, cls='form-select form-select-sm mb-2', all_label=_('Todos')) }}
         <label class="form-label small mb-0">{{ _("Bins atuais") }}</label>
         <select class="form-select form-select-sm" name="bin_type_id">
           <option value="">{{ _("Todas") }}</option>

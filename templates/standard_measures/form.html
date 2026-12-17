@@ -27,7 +27,21 @@
       </div>
       {% endfor %}
     </div>
-    <div class="mt-4">
+    {% if item and n_users and not ask %}
+    <div class="form-text mt-3"><i class="bi bi-info-circle"></i> {{ _h("<b>{n}</b> SKU(s) estão com esta medida. Ao alterar a medida, o sistema pergunta se aplica a eles também.", n=n_users) }}</div>
+    {% endif %}
+    {% if ask %}
+    <div class="alert alert-warning mt-4 mb-0" id="smAsk">
+      <div class="fw-semibold mb-1"><i class="bi bi-question-circle"></i> {{ _h("Aplicar para todos os itens que usam? <b>{n}</b> SKU(s) estão com a medida anterior.", n=ask.n) }}</div>
+      <div class="small mb-2">{{ ask.skus|join(', ') }}{% if ask.n > ask.skus|length %} {{ _("e mais {n}", n=ask.n - ask.skus|length) }}{% endif %}</div>
+      <div class="small text-muted mb-2">{{ _("Os produtos não guardam vínculo com a medida padrão: \"usam\" = estão com a mesma altura, largura e comprimento (e o mesmo peso, se a medida tem peso). Aplicando, a distribuição nas bins desses SKUs é recalculada.") }}</div>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-warning" name="apply" value="yes" id="smApplyYes"><i class="bi bi-check2-all"></i> {{ _h("Sim, aplicar aos {n} SKU(s)", n=ask.n) }}</button>
+        <button class="btn btn-outline-secondary" name="apply" value="no" id="smApplyNo">{{ _("Não, alterar só a medida padrão") }}</button>
+      </div>
+    </div>
+    {% endif %}
+    <div class="mt-4{% if ask %} d-none{% endif %}">
       <button class="btn btn-accent" data-tour="form-save"><i class="bi bi-check-lg"></i> {{ _("Salvar") }}</button>
       <a href="/standard-measures" class="btn btn-link">{{ _("Cancelar") }}</a>
     </div>

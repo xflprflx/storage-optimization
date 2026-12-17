@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, search_help %}
+{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, pack_select, search_help %}
 {% block title %}{{ _("Medidas e peso em lote") }}{% endblock %}
 {% block head %}
 <style>
@@ -28,7 +28,7 @@
     <strong><i class="bi bi-funnel"></i> {{ _("Filtrar SKUs") }}</strong>
     <button class="btn btn-sm btn-outline-secondary ms-auto d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#msFilter">{{ _("Filtros") }}</button>
   </div>
-  <div class="collapse d-md-block{% if q or material or missing %} show{% endif %}" id="msFilter">
+  <div class="collapse d-md-block{% if q or material or pack or missing %} show{% endif %}" id="msFilter">
     <form class="card-body row g-2" method="get" id="msFilterForm">
       <div class="col-12 col-md-6 col-xl-4"><div class="input-group"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _('Buscar por SKU, nome, tipo de material ou endereço') if not field else _('Buscar {campo}', campo=tr(search_fields[field])|lower) }}">
         {{ search_help() }}</div></div>
@@ -37,6 +37,7 @@
       <div class="col-6 col-md-3 col-xl-2"><select class="form-select" name="mode" title="{{ _("Como comparar") }}">
         {% for k, v in search_modes.items() %}<option value="{{ k }}" {% if mode == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
       <div class="col-12 col-md-6 col-xl-2">{{ material_select(material) }}</div>
+      <div class="col-12 col-md-6 col-xl-2">{{ pack_select(pack) }}</div>
       <div class="col-8 col-md-4 col-xl-2"><select class="form-select" name="missing" title="{{ _("Situação das medidas") }}">
         {% for k, v in missing_filters.items() %}<option value="{{ k }}" {% if missing == k %}selected{% endif %}>{{ _('Medidas: {v}', v=_(v)) }}</option>{% endfor %}</select></div>
       <div class="col-4 col-md-2 col-xl-auto"><select class="form-select" name="per_page" title="{{ _("Linhas por página") }}">
@@ -51,7 +52,7 @@
   <div class="col-lg-4 order-lg-2">
     <form method="post" action="/products/measures" id="msForm" class="card">
       <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
-      <input type="hidden" name="f_q" value="{{ q }}"><input type="hidden" name="f_material" value="{{ material }}">
+      <input type="hidden" name="f_q" value="{{ q }}"><input type="hidden" name="f_material" value="{{ material }}"><input type="hidden" name="f_pack" value="{{ pack }}">
       <input type="hidden" name="f_field" value="{{ field }}"><input type="hidden" name="f_mode" value="{{ mode }}">
       <input type="hidden" name="f_missing" value="{{ missing }}">
       <div class="card-header bg-white"><strong><i class="bi bi-box"></i> {{ _("Medidas a aplicar") }}</strong></div>

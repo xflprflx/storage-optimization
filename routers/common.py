@@ -180,6 +180,20 @@ templates.env.globals["material_types"] = _material_types_global
 templates.env.globals["NO_MATERIAL"] = "__none__"
 
 
+def _pack_types_global():
+    """Opções de tipo de embalagem para os filtros de produto."""
+    from database import SessionLocal
+    from services.material_service import pack_types
+
+    with SessionLocal() as db:
+        return pack_types(db)
+
+
+templates.env.globals["pack_types"] = _pack_types_global
+templates.env.globals["NO_PACK"] = "__none__"
+templates.env.globals["ANY_PACK"] = "__any__"
+
+
 def _tours_seen() -> dict:
     """Tours do guia já vistos pelo usuário logado ({id: "done" | "seen"})."""
     from services.auth import current_user

@@ -203,7 +203,7 @@ def _packs_of(prod: Product) -> list[dict]:
 
 @router.get("/walk")
 def packaging_walk(request: Request, q: str = "", material: str = "", field: str = "", mode: str = "contains",
-                   branch_id: str = "", all: str = "", db: Session = Depends(get_db)):
+                   branch_id: str = "", all: str = "", pack: str = "", db: Session = Depends(get_db)):
     """Coleta de embalagens: os SKUs na ordem dos endereços (por padrão, só os sem embalagem) e um toque no modelo."""
     from routers.products import SEARCH_FIELDS, SEARCH_MODES, _walk_hidden, _walk_items
 
@@ -213,7 +213,7 @@ def packaging_walk(request: Request, q: str = "", material: str = "", field: str
     branches = list(db.scalars(select(Branch).order_by(Branch.code)))
     if bid not in {b.id for b in branches}:
         bid = None
-    items, total = _walk_items(db, bid, q, material, field, mode, bool(all), need="pack")
+    items, total = _walk_items(db, bid, q, material, field, mode, bool(all), need="pack", pack=pack)
     prods = {}
     ids = [i["id"] for i in items]
     for i in range(0, len(ids), 900):
@@ -228,7 +228,7 @@ def packaging_walk(request: Request, q: str = "", material: str = "", field: str
 
     return render(request, "packagings/walk.html", items=items, total=total, limit=WALK_LIMIT, q=q,
                   models=[_model_dict(m) for m in db.scalars(select(PackagingModel).order_by(PackagingModel.code))],
-                  hidden=_walk_hidden(db, "pack_walk_hidden"), material=material, field=field, mode=mode,
+                  hidden=_walk_hidden(db, "pack_walk_hidden"), material=material, pack=pack, field=field, mode=mode,
                   branch_id=bid, branches=branches, show_all=bool(all), search_fields=SEARCH_FIELDS,
                   search_modes=SEARCH_MODES)
 

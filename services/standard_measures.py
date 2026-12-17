@@ -87,3 +87,20 @@ def ordered(db: Session) -> list[StandardMeasure]:
 def as_dict(m: StandardMeasure) -> dict:
     return {"id": m.id, "name": m.name or "", "uses": m.uses,
             **{k: float(getattr(m, k)) if getattr(m, k) is not None else None for k, _l in FIELDS}}
+
+
+DIMS = ("height", "width", "length")
+
+
+def users_of(db: Session, m) -> list[int]:
+    """Ids dos produtos que "usam" a medida: o produto não guarda vínculo com a medida padrão, então são os que estão com
+    a mesma A × L × C (e o mesmo peso, quando a medida tem peso). `m` = a medida ou um dict com os valores."""
+    from models import Product
+
+    get = (lambda k: m.get(k)) if isinstance(m, dict) else (lambda k: getattr(m, k))
+    if any(get(k) is None for k in DIMS):
+        return []
+    stmt = select(Product.id).where(*[getattr(Product, k) == get(k) for k in DIMS])
+    if get("weight") is not None:
+        stmt = stmt.where(Product.weight == get("weight"))
+    return list(db.scalars(stmt.order_by(Product.sku)))

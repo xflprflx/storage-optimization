@@ -27,7 +27,7 @@ from routers.common import (
     to_int,
 )
 from services.addressing import normalize_code
-from services.material_service import material_condition
+from services.material_service import product_conditions
 from services.bin_content_service import refresh_contents
 from services.stock_service import refresh_occupancy, sync_default_locations
 from services.i18n import N_, _
@@ -58,9 +58,7 @@ def filtered_stock(p):
     if wid:
         base = base.where(L.warehouse_id == wid)
     base = text_search(base, p.get("sku") or "", Product.sku, Product.name, fields=sku_name_fields(Product))
-    cond = material_condition(p.get("material") or "")
-    if cond is not None:
-        base = base.where(cond)
+    base = base.where(*product_conditions(p.get("material") or "", p.get("pack") or ""))
     base = text_search(base, p.get("address") or "", L.address, address_columns=(L.address,))
     if (p.get("only_positive") if p.get("only_positive") is not None else "1") == "1":
         base = base.where(StockItem.quantity != Decimal("0"))
@@ -74,6 +72,7 @@ def list_stock(
     warehouse_id: str = "",
     sku: str = "",
     material: str = "",
+    pack: str = "",
     address: str = "",
     only_positive: str = "1",
     sort: str = "",
@@ -83,7 +82,7 @@ def list_stock(
 ):
     L = StorageLocation
     base = filtered_stock({"branch_id": branch_id, "warehouse_id": warehouse_id, "sku": sku, "material": material,
-                           "address": address, "only_positive": only_positive})
+                           "pack": pack, "address": address, "only_positive": only_positive})
     physical = (L.aisle, L.bay, L.level, L.position, L.compartment)
     stmt = base.options(
         joinedload(StockItem.product),
@@ -102,7 +101,7 @@ def list_stock(
     from models import UnaddressedStock
 
     n_pending = db.scalar(select(func.count()).select_from(UnaddressedStock)) or 0
-    return render(request, "stock/list.html", page=pg, n_pending=n_pending, branch_id=to_int(branch_id), warehouse_id=to_int(warehouse_id), sku=sku, material=material, address=address,
+    return render(request, "stock/list.html", page=pg, n_pending=n_pending, branch_id=to_int(branch_id), warehouse_id=to_int(warehouse_id), sku=sku, material=material, pack=pack, address=address,
                   only_positive=only_positive, total_qty=total_qty, sort=srt, **_lookups(db))
 
 

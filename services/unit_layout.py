@@ -269,3 +269,70 @@ def layout(H: float, W: float, L: float, dims: tuple, rotation: str = "upright",
                 boxes.append((round(x, 3), round(y, 3), round(z, 3), dx, v, dz))
             y += v
     return {"total": total, "boxes": boxes, "layers": layers, "mixed": len(kinds) > 1}
+
+
+# --------------------------------------------------------------------------- caixas + peças soltas (misto)
+def _extent(plan: tuple, W: float, L: float) -> tuple:
+    """Até onde as caixas da camada chegam na largura e no comprimento (as sobras dentro do arranjo, como o miolo do
+    catavento, ficam de fora)."""
+    X = Z = 0.0
+    for x, z, dx, dz in base_rects(plan, 0.0, 0.0, W, L):
+        X, Z = max(X, x + dx), max(Z, z + dz)
+    return X, Z
+
+
+@lru_cache(maxsize=50_000)
+def _leftover(H: float, W: float, L: float, case: tuple, unit: tuple, rotation: str, combine: bool) -> tuple:
+    """(peças soltas, [(x, y, z, altura, largura, comprimento)]) — os espaços que sobram com as caixas inteiras no
+    arranjo da capacidade e quantas peças cabem neles. Para cada grupo de camadas de caixas, as faixas ao lado (na
+    largura e no comprimento, a divisão que guarda mais); em cima das caixas, o que sobra da altura."""
+    total, used = _stack(H, W, L, case, rotation, combine)
+    if not total:
+        return (0, ())
+    fit = lambda h, w, ln: capacity(h, w, ln, unit, rotation, combine) if min(h, w, ln) > EPS else 0  # noqa: E731
+    n, spaces, y = 0, [], 0.0
+    for v, i, m in used:
+        a, b = next((a, b) for vv, a, b, ii in _verticals(case, rotation) if ii == i)
+        X, Z = _extent(_base(W, L, a, b, combine)[1], W, L)
+        h = v * m
+        # faixa na largura (comprimento inteiro) + faixa no comprimento (só a largura das caixas), ou o contrário
+        splits = [((X, 0.0, W - X, L), (0.0, Z, X, L - Z)), ((0.0, Z, W, L - Z), (X, 0.0, W - X, Z))]
+        best = max(splits, key=lambda s: sum(fit(h, w, ln) for _x, _z, w, ln in s))
+        for x, z, w, ln in best:
+            k = fit(h, w, ln)
+            if k:
+                n += k
+                spaces.append((x, y, z, h, w, ln))
+        y += h
+    if H - y > EPS:
+        k = fit(H - y, W, L)
+        if k:
+            n += k
+            spaces.append((0.0, y, 0.0, H - y, W, L))
+    return (n, tuple(spaces))
+
+
+def loose_capacity(H: float, W: float, L: float, case: tuple, unit: tuple, rotation: str = "upright",
+                   combine: bool = True) -> int:
+    """Peças soltas que cabem no espaço que sobra com o máximo de caixas inteiras (bin "unidades ou caixas")."""
+    if not all(case) or not all(unit) or not (H and W and L):
+        return 0
+    return _leftover(_k(H), _k(W), _k(L), tuple(_k(v) for v in case), tuple(_k(v) for v in unit), rotation,
+                     bool(combine))[0]
+
+
+def loose_layout(H: float, W: float, L: float, case: tuple, unit: tuple, rotation: str = "upright",
+                 limit: int | None = None, combine: bool = True) -> list:
+    """As posições das peças soltas nas sobras: [(x, y, z, dx, dy, dz)], as `limit` primeiras."""
+    if not all(case) or not all(unit) or not (H and W and L):
+        return []
+    _n, spaces = _leftover(_k(H), _k(W), _k(L), tuple(_k(v) for v in case), tuple(_k(v) for v in unit), rotation,
+                           bool(combine))
+    out = []
+    for x0, y0, z0, h, w, ln in spaces:
+        room = None if limit is None else limit - len(out)
+        if room is not None and room <= 0:
+            break
+        for x, y, z, dx, dy, dz in layout(h, w, ln, unit, rotation, limit=room, combine=combine)["boxes"]:
+            out.append((round(x0 + x, 3), round(y0 + y, 3), round(z0 + z, 3), dx, dy, dz))
+    return out

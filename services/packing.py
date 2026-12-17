@@ -42,6 +42,10 @@ class ItemArrangement:
     real: int = 0  # quantas das `boxes` são unidades físicas (as demais são reserva)
     unit: str = ""  # unitização: "caixas de 12 un." quando o desenho é das caixas do produto (vazio = unidades)
     mixed: bool = False  # orientações combinadas (peças giradas nas sobras, catavento ou camadas deitadas)
+    # bin "unidades ou caixas": {"unit": medidas da peça, "k": peças por caixa} — `qty` em peças, repartidas entre
+    # caixas inteiras e peças soltas nas sobras (ver `_single_mix`)
+    mix: Optional[dict] = None
+    loose: bool = False  # as peças soltas de um SKU guardado em caixas (desenhadas nas sobras das caixas)
 
     def layers(self) -> list[tuple[int, float, float, int, int]]:
         """[(nº da camada a partir de baixo, y, altura, unidades físicas, posições de reserva)]"""
@@ -65,6 +69,13 @@ class ItemArrangement:
 
     @property
     def text(self) -> str:
+        if self.loose:
+            t = _("{n} un. soltas no espaço que sobra das caixas", n=self.real)
+            if self.reserved:
+                t += _(" · + espaço reservado para mais {reserved} un. do plano", reserved=self.reserved)
+            if self.overflow:
+                t += _(" · {overflow} un. não cabem", overflow=self.overflow)
+            return t
         if not self.oriented:
             return _("sem dimensões: orientação não calculada")
         oh, ow, ol = self.oriented
@@ -104,7 +115,8 @@ class BinArrangement:
         return {"code": self.code, "h": h, "w": w, "l": l_, "approx": self.approx, "parent": self.parent, "load_h": self.load_h,
                 "items": [{"sku": i.sku, "qty": i.qty, "unit": i.unit, "color": i.color, "text": i.text, "boxes": i.boxes,
                            "layers": [list(x) for x in i.layers()], "real": i.real, "reserved": i.reserved,
-                           "dims": i.dims, "oriented": i.oriented, "overflow": i.overflow, "mixed": i.mixed} for i in self.items]}
+                           "dims": i.dims, "oriented": i.oriented, "overflow": i.overflow, "mixed": i.mixed,
+                           "loose": i.loose} for i in self.items]}
 
 
 def _n(v) -> str:
@@ -149,10 +161,14 @@ def arrange(bin_code: str, bin_dims: Optional[tuple], items: list[tuple], rotati
     out = []
     for i, it in enumerate(items):
         sku, q, d = it[:3]
-        res = int(math.ceil(float(it[3]) - EPS)) if len(it) > 3 and it[3] else 0
+        res = float(it[3]) if len(it) > 3 and it[3] else 0.0
+        mix = it[5] if len(it) > 5 else None
+        if mix and len(items) > 1:  # vários SKUs na bin: só caixas (a aberta conta como uma inteira)
+            k = mix["k"]
+            q, res, mix = math.ceil(float(q) / k - EPS), math.ceil(res / k - EPS), None
         out.append(ItemArrangement(sku, int(math.ceil(float(q) - EPS)), d or (None, None, None),
-                                   color=PALETTE[i % len(PALETTE)], reserved=max(res, 0),
-                                   unit=it[4] if len(it) > 4 else ""))
+                                   color=PALETTE[i % len(PALETTE)], reserved=max(int(math.ceil(res - EPS)), 0),
+                                   unit=it[4] if len(it) > 4 else "", mix=mix))
     arr = BinArrangement(bin_code, bin_dims, out, approx=len(out) > 1)
     if not bin_dims or not all(bin_dims):
         return arr
@@ -164,11 +180,19 @@ def arrange(bin_code: str, bin_dims: Optional[tuple], items: list[tuple], rotati
         if free_top:  # sobe só o necessário para as unidades, com a melhor base (orientações combinadas)
             from services.unit_layout import height_for
 
-            need = height_for(out[0].qty + out[0].reserved, W, L, out[0].dims, rotation, combine)
+            want = out[0].qty + out[0].reserved
+            if out[0].mix:  # em caixas inteiras (a sobra vai solta ao lado)
+                want = math.ceil(want / out[0].mix["k"] - EPS)
+            need = height_for(want, W, L, out[0].dims, rotation, combine)
             HU = max(H, need or 0.0)
-        _single(out[0], HU, W, L, rotation, combine)  # o mesmo arranjo da capacidade (orientações combinadas)
+        if out[0].mix:
+            loose = _single_mix(out[0], HU, W, L, rotation, combine)
+            if loose is not None:
+                out.append(loose)
+        else:
+            _single(out[0], HU, W, L, rotation, combine)  # o mesmo arranjo da capacidade (orientações combinadas)
         if open_top:
-            tops = [y + dy for (_x, y, _z, _dx, dy, _dz) in out[0].boxes]
+            tops = [y + dy for it in out for (_x, y, _z, _dx, dy, _dz) in it.boxes]
             if tops and max(tops) > H + EPS:
                 arr.load_h = round(max(tops), 3)
         return arr
@@ -243,6 +267,48 @@ def _single(it: ItemArrangement, H: float, W: float, L: float, rotation: str, co
     it.overflow = max(0, want - it.per_bin)
     it.region = (0.0, L)
     it.boxes = list(lay["boxes"][:it.placed])  # já limitadas a `want`
+
+
+def _single_mix(it: ItemArrangement, H: float, W: float, L: float, rotation: str, combine: bool = True):
+    """Um SKU sozinho numa bin "unidades ou caixas": caixas inteiras primeiro (o arranjo da capacidade) e as peças que
+    sobram soltas no espaço que fica livre ao lado e em cima delas. Se as peças que sobram não cabem soltas e ainda
+    há lugar para caixa, vão numa caixa aberta (ocupa o lugar de uma inteira). `it` passa a ser o das caixas; devolve
+    o das peças soltas (None sem peças soltas)."""
+    from services.unit_layout import capacity, loose_capacity, loose_layout
+
+    k, unit = it.mix["k"], tuple(it.mix["unit"])
+    real_q, want = it.qty, it.qty + it.reserved  # em peças
+    cc = capacity(H, W, L, it.dims, rotation, combine)
+    lc = loose_capacity(H, W, L, it.dims, unit, rotation, combine)
+
+    def split(n: int) -> tuple:  # (caixas, peças soltas, peças que não cabem)
+        full = min(n // k, cc)
+        rest = n - full * k
+        if rest <= lc:
+            return full, rest, 0
+        if full < cc:
+            return full + 1, 0, 0
+        return full, lc, rest - lc
+
+    cases, loose, over = split(want)
+    r_cases, r_loose, _o = split(real_q)
+    r_cases, r_loose = min(r_cases, cases), min(r_loose, loose)
+    it.qty, it.reserved = r_cases, cases - r_cases
+    _single(it, H, W, L, rotation, combine)
+    it.overflow = 0
+    it.unit = f"{r_cases} × {it.unit}" if it.unit else it.unit
+    if not (loose or over):
+        return None
+    li = ItemArrangement(it.sku, r_loose, unit, color=PALETTE[(PALETTE.index(it.color) + 1) % len(PALETTE)]
+                         if it.color in PALETTE else PALETTE[1], reserved=loose - r_loose, loose=True)
+    li.oriented, li.vertical = unit, DIM_NAMES[0]
+    li.boxes = loose_layout(H, W, L, it.dims, unit, rotation, limit=loose, combine=combine)
+    li.placed = len(li.boxes)
+    li.per_bin = lc  # quantas cabem soltas nas sobras
+    li.real = min(r_loose, li.placed)
+    li.overflow = over
+    li.region = (0.0, L)
+    return li
 
 
 def svg_mini(arr: BinArrangement, size: int = 70) -> str:

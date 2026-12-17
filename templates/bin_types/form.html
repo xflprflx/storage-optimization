@@ -114,7 +114,7 @@
             {% for v, lbl in [('units', _('Unidades soltas')), ('cases', _('Caixas do produto')), ('both', _('Unidades ou caixas')), ('pallet', _('Palete fechado'))] %}
             <option value="{{ v }}" {% if (data.get('store_as') or 'units') == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
           </select>
-          <div class="form-text">{{ _("Caixas: a capacidade conta caixas inteiras do produto (cadastro de produtos → Embalagem). Unidades ou caixas: caixas inteiras + o resto solto. Palete fechado: caixas por camada × camadas. Produto sem caixa cadastrada fica em unidades.") }}</div>
+          <div class="form-text">{{ _("Caixas: a capacidade conta caixas inteiras do produto (cadastro de produtos → Embalagem). Unidades ou caixas: caixas inteiras e, no espaço que sobra, peças soltas. Palete fechado: caixas por camada × camadas. Produto sem caixa cadastrada fica em unidades.") }}</div>
         </div>
       </div>
       <div class="row g-3 mt-1">

@@ -44,7 +44,7 @@ def _item(bt, p, sku: str, q, res=0, mode: str = "off") -> tuple:
     embalagens escolhidas para a bin (medidas da embalagem e a quantidade em embalagens, arredondada para cima)."""
     import math
 
-    from services.bin_optimizer import BinSpec, choose
+    from services.bin_optimizer import BinSpec, choose, mixes
     from services.packaging import unit_of
 
     if p is None or None in (p.height, p.width, p.length):
@@ -52,12 +52,16 @@ def _item(bt, p, sku: str, q, res=0, mode: str = "off") -> tuple:
     d = (_f(p.height), _f(p.width), _f(p.length))
     if bt is not None and (bt.store_as or "units") != "units" and mode != "off":
         u = unit_of(p, 0, mode)
-        ch = choose(u, BinSpec(bt.id, bt.code, _f(bt.height), _f(bt.width), _f(bt.length), store_as=bt.store_as,
-                               unit_h=(_f(bt.height) + _f(bt.over_cm)) if bt.open_top and bt.over_cm else None))
+        spec = BinSpec(bt.id, bt.code, _f(bt.height), _f(bt.width), _f(bt.length), store_as=bt.store_as,
+                       unit_h=(_f(bt.height) + _f(bt.over_cm)) if bt.open_top and bt.over_cm else None)
+        ch = choose(u, spec)
         if ch.how in ("cases", "pallet"):
             k = ch.pack.qty
             cq = lambda v: math.ceil(float(v or 0) / k - 1e-9)  # noqa: E731
             label = (ch.pack.name or _("caixas")).lower()
+            if ch.how == "cases" and mixes(u, spec):  # caixas inteiras + peças soltas nas sobras: em unidades
+                return (sku, q, (ch.pack.h, ch.pack.w, ch.pack.l), res, _("{name} de {k} un.", name=label, k=k),
+                        {"unit": d, "k": k})
             return (sku, cq(q), (ch.pack.h, ch.pack.w, ch.pack.l), cq(res), _("{name} de {k} un.", name=label, k=k))
     return (sku, q, d, res)
 
@@ -175,6 +179,14 @@ def arrangement_data(request: Request, bt: int = 0, rot: str = "upright", title:
     return arr.as_json()
 
 
+def _texts(arr) -> dict:
+    """Texto de cada SKU no desenho (caixas + peças soltas do mesmo SKU: os dois juntos)."""
+    out: dict = {}
+    for i in arr.items:
+        out[i.sku] = f"{out[i.sku]} + {i.text}" if i.sku in out else i.text
+    return out
+
+
 class Arranger:
     """Calcula arranjos em lote para uma tela (carrega tipos e produtos uma vez)."""
 
@@ -208,7 +220,7 @@ class Arranger:
         q = [("bt", type_id), ("rot", self.rotation), ("title", title)] + ([] if self.combine else [("mix", "0")]) \
             + ([] if vao is NO_VAO else [("vao", "" if vao is None else f"{vao:g}")]) + [("i", _tok(i)) for i in items]
         return {"svg": svg_mini(arr, size) if arr.ok else "", "url": "/packing/3d?" + self._urlencode(q),
-                "texts": {i.sku: i.text for i in arr.items}, "overflow": any(i.overflow for i in arr.items), "ok": arr.ok,
+                "texts": _texts(arr), "overflow": any(i.overflow for i in arr.items), "ok": arr.ok,
                 "above": round(arr.load_h - float(bt.height), 1) if arr.load_h and bt is not None and bt.height else None,
                 "over_max": _f(bt.over_cm) if bt is not None else None}
 

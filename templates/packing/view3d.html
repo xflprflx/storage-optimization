@@ -31,10 +31,13 @@
       {% for it in arr.items %}
       <div class="mb-2">
         <div><span class="d-inline-block rounded me-1" style="width:12px;height:12px;background:{{ it.color }};vertical-align:-1px"></span>
-          {{ _h("<span class=\"mono fw-semibold\">{sku}</span> · {qty} un.", sku=(it.sku), qty=(it.qty)) }}
-          {% if it.dims[0] %}<span class="text-muted">{{ _h("(produto {v}×{v2}×{v3} cm, A × L × C)", v=(it.dims[0]|dec), v2=(it.dims[1]|dec), v3=(it.dims[2]|dec)) }}</span>{% endif %}</div>
+          {% if it.unit and not it.loose %}{{ _h("<span class=\"mono fw-semibold\">{sku}</span> · {qty} embalagem(ns)", sku=(it.sku), qty=(it.qty)) }}
+          {% if it.dims[0] %}<span class="text-muted">{{ _h("(embalagem {v}×{v2}×{v3} cm, A × L × C)", v=(it.dims[0]|dec), v2=(it.dims[1]|dec), v3=(it.dims[2]|dec)) }}</span>{% endif %}
+          {% else %}{{ _h("<span class=\"mono fw-semibold\">{sku}</span> · {qty} un.", sku=(it.sku), qty=(it.qty)) }}
+          {% if it.dims[0] %}<span class="text-muted">{{ _h("(produto {v}×{v2}×{v3} cm, A × L × C)", v=(it.dims[0]|dec), v2=(it.dims[1]|dec), v3=(it.dims[2]|dec)) }}</span>{% endif %}{% endif %}</div>
         <div class="text-muted">{{ it.text }}</div>
-        {% if it.oriented and it.mixed %}<div class="text-muted">{{ _h("Capacidade com orientações combinadas: {per_bin} un. em {ny} camada(s)", per_bin=(it.per_bin), ny=(it.ny)) }}</div>{% elif it.oriented %}<div class="text-muted">{{ _h("Capacidade nesta orientação: {per_bin} un. ({nx} × {nz} × {ny})", per_bin=(it.per_bin), nx=(it.nx), nz=(it.nz), ny=(it.ny)) }}</div>{% endif %}
+        {% if it.loose %}<div class="text-muted">{{ _h("Cabem {n} peça(s) soltas no espaço que sobra das embalagens.", n=(it.per_bin)) }}</div>
+        {% elif it.oriented and it.mixed %}<div class="text-muted">{{ _h("Capacidade com orientações combinadas: {per_bin} un. em {ny} camada(s)", per_bin=(it.per_bin), ny=(it.ny)) }}</div>{% elif it.oriented %}<div class="text-muted">{{ _h("Capacidade nesta orientação: {per_bin} un. ({nx} × {nz} × {ny})", per_bin=(it.per_bin), nx=(it.nx), nz=(it.nz), ny=(it.ny)) }}</div>{% endif %}
         {% if it.overflow %}<div class="text-danger">{{ _h("{overflow} unidade(s) não cabem na bin pela geometria.", overflow=(it.overflow)) }}</div>{% endif %}
       </div>
       {% endfor %}

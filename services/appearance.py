@@ -32,7 +32,7 @@ from services.i18n import N_, _
 
 MAX_PARTS = 60  # peças depois das repetições (o 3D desenha cada peça de todos os itens de uma vez: instancing)
 CUSTOM = "custom"
-EXAMPLE_DIMS = {"bin": (40.0, 30.0, 60.0), "struct": (100.0, 200.0, 60.0)}  # prévia sem medidas (largura, altura, prof.)
+EXAMPLE_DIMS = {"bin": (40.0, 30.0, 60.0), "struct": (100.0, 200.0, 60.0), "pack": (30.0, 20.0, 40.0)}  # prévia sem medidas (largura, altura, prof.)
 SIMPLE = "simple"
 _HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -588,6 +588,43 @@ LIBRARY_BINS: dict[str, tuple[str, Callable]] = {
     "big_bag": (N_("Big bag"), _big_bag),
     "drawers": (N_("Gaveteiro"), _drawers),
 }
+def _bundle(w, h, d):
+    """Fardo: os produtos (tingidos) envoltos em filme plástico."""
+    k = _Kit(w, h, d)
+    k.box(w * 0.02, 0, d * 0.02, w * 0.96, h * 0.97, d * 0.96, "#9fb3c0", tint=True)
+    k.box(0, 0, 0, w, h, d, "#eef3f6", opacity=0.35)  # filme
+    k.box(w * 0.35, h - 0.3, -0.2, w * 0.3, 0.5, d + 0.4, "#d9c6a5")  # alça
+    return k.done()
+
+
+def _bag(w, h, d):
+    """Saco (ráfia, papel): o corpo e a boca dobrada em cima."""
+    k = _Kit(w, h, d)
+    k.box(w * 0.03, 0, d * 0.03, w * 0.94, h * 0.88, d * 0.94, "#e8e2c8", tint=True)
+    k.box(w * 0.08, h * 0.88, d * 0.25, w * 0.84, h * 0.12, d * 0.5, "#d8d0b0")  # boca dobrada
+    k.box(w * 0.25, h * 0.3, -0.3, w * 0.5, h * 0.3, 0.3, "#ffffff")  # estampa
+    return k.done()
+
+
+def _display(w, h, d):
+    """Display: caixa com a frente recortada mostrando os produtos (tingidos)."""
+    k = _Kit(w, h, d)
+    t = max(0.3, min(0.8, w * 0.03))
+    k.box(0, 0, 0, w, t, d, "#c69c6d").box(0, 0, d - t, w, h, t, "#c69c6d")
+    k.box(0, 0, 0, t, h, d, "#c69c6d").box(w - t, 0, 0, t, h, d, "#c69c6d")
+    k.box(0, 0, 0, w, h * 0.3, t, "#c69c6d")  # frente baixa
+    k.box(t, t, t, w - 2 * t, h * 0.8, d - 2 * t, "#9fb3c0", tint=True)  # produtos
+    return k.done()
+
+
+LIBRARY_PACKS: dict[str, tuple[str, Callable]] = {
+    "carton": (N_("Caixa de papelão"), _carton),
+    "bundle": (N_("Fardo (filme plástico)"), _bundle),
+    "bag": (N_("Saco"), _bag),
+    "display": (N_("Display (frente aberta)"), _display),
+    "tote": (N_("Caixa plástica (monobloco)"), _tote),
+    "drum": (N_("Tambor / bombona"), _drum),
+}
 LIBRARY_STRUCTS: dict[str, tuple[str, Callable]] = {
     "rack": (N_("Porta-palete (longarinas)"), _rack),
     "shelving": (N_("Estante de aço (prateleiras)"), _shelving),
@@ -598,7 +635,7 @@ LIBRARY_STRUCTS: dict[str, tuple[str, Callable]] = {
 
 
 def library(kind: str) -> dict[str, tuple[str, Callable]]:
-    return LIBRARY_STRUCTS if kind == "struct" else LIBRARY_BINS
+    return LIBRARY_STRUCTS if kind == "struct" else LIBRARY_PACKS if kind == "pack" else LIBRARY_BINS
 
 
 def model_choices(kind: str) -> list[tuple[str, str]]:
@@ -611,6 +648,9 @@ _BIN_WORDS = (("pallet", r"palete|pallet|pbr|chep"), ("cage", r"gaiola|cage|aram
               ("big_bag", r"big ?bag|bag"), ("carton", r"papel[aã]o|carton|cardboard|caixa de papel"),
               ("drawers", r"gaveteiro|drawer"), ("shelf_bin", r"bin|gaveta|bandeja|frente aberta"),
               ("tote", r"caixa|pl[aá]stic|monobloco|tote|organizador|crate|box"))
+_PACK_WORDS = (("bundle", r"fardo|bundle|filme|shrink"), ("bag", r"saco|sacaria|bag"), ("display", r"display|expositor"),
+               ("drum", r"tambor|bombona|drum|gal[aã]o|balde"), ("tote", r"pl[aá]stic|monobloco|tote|engradado|crate"),
+               ("carton", r"caixa|papel[aã]o|carton|cardboard|\bcx|master"))
 _STRUCT_WORDS = (("cold_room", r"c[aâ]mara|fri[ao]|refriger|congel|cold"), ("flow", r"flow|din[aâ]mic|rolete"),
                  ("cantilever", r"cantilever|bra[cç]o"), ("rack", r"porta.?palete|pallet ?rack|seletiv|drive"),
                  ("shelving", r"estante|prateleira|shelv"))
@@ -621,7 +661,7 @@ def suggest(kind: str, *texts: str) -> Optional[str]:
     próprio do 3D (paletes no piso, sem armação)."""
     from services.site_planner import is_floor
 
-    words = _STRUCT_WORDS if kind == "struct" else _BIN_WORDS
+    words = _STRUCT_WORDS if kind == "struct" else _PACK_WORDS if kind == "pack" else _BIN_WORDS
     if kind == "struct" and is_floor(texts[0] if texts else ""):
         return None
     order = (list(texts[1:]) + list(texts[:1])) if kind == "struct" else list(texts)  # estrutura: (tipo, nome…)
@@ -629,7 +669,7 @@ def suggest(kind: str, *texts: str) -> Optional[str]:
         for key, rx in words:
             if re.search(rx, (t or "").casefold()):
                 return key
-    return None
+    return "carton" if kind == "pack" else None  # embalagem que não combina com nada: caixa de papelão
 
 
 def look_of(kind: str, model: str, appearance, dims: tuple, *texts: str) -> Optional[dict]:
@@ -638,7 +678,7 @@ def look_of(kind: str, model: str, appearance, dims: tuple, *texts: str) -> Opti
     if model == SIMPLE:
         return None
     if w <= 0 or h <= 0 or d <= 0:  # medidas ainda não preenchidas: as de exemplo (o código colado é em proporção)
-        w, h, d = EXAMPLE_DIMS[kind if kind == "struct" else "bin"]
+        w, h, d = EXAMPLE_DIMS.get(kind, EXAMPLE_DIMS["bin"])
     if model == CUSTOM:
         look, _err = normalize(appearance, structure=kind == "struct") if appearance else (None, "")
         return look
@@ -702,6 +742,11 @@ def kind_comp_colors(kind) -> list:
 
 def bin_look(bt) -> Optional[dict]:
     return look_of("bin", bt.look_model or "", bt.appearance, (bt.out_width, bt.out_height, bt.out_length), bt.name, bt.code)
+
+
+def pack_look(m) -> Optional[dict]:
+    """Aparência do modelo de embalagem (PackagingModel) nas medidas externas dele."""
+    return look_of("pack", m.look_model or "", m.appearance, (m.width, m.height, m.length), m.name, m.code)
 
 
 def struct_look(st, kind=None) -> Optional[dict]:

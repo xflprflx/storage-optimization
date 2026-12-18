@@ -20,7 +20,8 @@ IGNORED_COLUMNS = {"created_at", "updated_at", "last_seen_at", "expires_at", "la
 IGNORED_TABLES = {"user_sessions", "app_settings"}  # sessão do login; Configurações grava os padrões (conferido à parte)
 REWRITTEN = {"location_bins", "packaging_model_contents", "structure_kind_pieces", "packaging_pallets"}  # lista regravada
 # colunas opcionais que só fazem sentido em outro tipo de registro, já coberto por outra linha da tabela
-OPTIONAL_OK = {"users.last_login_at"}
+# storage_locations.arranged_sig: assinatura do saldo arranjado, gravada pelo rearranjo (não é campo de tela)
+OPTIONAL_OK = {"users.last_login_at", "storage_locations.arranged_sig"}
 
 
 # --------------------------------------------------------------------------- #
@@ -238,7 +239,8 @@ def rich(client):
                     LocationBin(location_id=loc.id, bin_type_id=half.id, quantity=1, shelf_level_id=sl2.id),
                     LevelCapacity(shelf_level_id=sl2.id, bin_type_id=cx.id, max_bins=4, calc_bins=4, manual_bins=3)])
         dsp = PackagingModel(code=f"{P}-DSP", name="Display", height=D(10), width=D(15), length=D(20), tare=D("0.2"),
-                             in_height=D(9), in_width=D(14), in_length=D(19), notes="display com nota")
+                             in_height=D(9), in_width=D(14), in_length=D(19), notes="display com nota",
+                             look_model="custom", appearance=_look("pack"))
         mst = PackagingModel(code=f"{P}-MST", name="Master", height=D(22), width=D(32), length=D(42), tare=D("0.8"),
                              in_height=D(21), in_width=D(31), in_length=D(41), notes="master com nota")
         db.add_all([dsp, mst])

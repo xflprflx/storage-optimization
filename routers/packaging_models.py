@@ -76,6 +76,10 @@ def _validate(db: Session, form: FormData, mid: int | None):
             errors.add("contents", _("{label}: número inteiro maior que zero.", label=_("Quantidade")))
         rows.append(row)
     data["contents"] = rows
+    from services.appearance import form_values
+
+    data.update(form_values(form, "pack", errors, (data.get("width"), data.get("height"), data.get("length"))))
+    data["look_code"] = f_str(form, "look_code", 20000)
     if not errors:  # quantidade vazia = quantas cabem (no espaço interno); avisa o que não cabe
         keys = ("in_height", "in_width", "in_length") if all(given) else ("height", "width", "length")
         dims = tuple(float(data[k]) for k in keys)
@@ -113,7 +117,7 @@ def _contains(db: Session, mid: int, target: int, _depth: int = 0) -> bool:
 def _save(db: Session, m: PackagingModel, data: dict) -> None:
     from models import PackagingModelContent
 
-    for k in SAVED:
+    for k in SAVED + ("look_model", "appearance"):
         setattr(m, k, data[k])
     m.contents[:] = [PackagingModelContent(inner_model_id=r["inner_model_id"], qty=r["qty"], sort=n)
                      for n, r in enumerate(data["contents"], start=1)]
@@ -172,7 +176,10 @@ def _form(request: Request, db: Session, m, data: dict, errors, status_code: int
 
 def _model_data(m: PackagingModel) -> dict:
     """Dados do formulário do modelo (editar e duplicar)."""
-    data = {k: getattr(m, k) for k in SAVED}
+    from services.appearance import code_text
+
+    data = {k: getattr(m, k) for k in SAVED + ("look_model",)}
+    data["look_code"] = code_text(m.appearance)
     data["contents"] = [{"idx": f"e{n}", "inner_model_id": c.inner_model_id, "qty": c.qty}
                         for n, c in enumerate(m.contents)]
     return data

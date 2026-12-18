@@ -606,7 +606,7 @@ scene.add(binsPick, lookStructs, lookBins);
       const its = items.filter(i => !!(of === 'mod' ? mods[i] : of === 'pbin' ? mods[pbox(PB[i]).mi] : mods[data.bins[i][8]]).fx === fx);
       if (!its.length) return;
       look.parts.forEach(p => {
-        const n = p.l && of === 'mod' ? its.reduce((a, i) => a + mods[i].levels.length, 0) : its.length;
+        const n = (p.l || look.pal) && of === 'mod' ? its.reduce((a, i) => a + mods[i].levels.length, 0) : its.length;
         const ax = place(p, { x: 0, y: 0, z: 0, W: 1, D: 1, H: 1, fx, ff: false }).ax;
         const mesh = new THREE.InstancedMesh(geoOf(LG, p, ax), material(p), Math.max(1, n));
         mesh.count = 0; grp.add(mesh);
@@ -688,6 +688,14 @@ function updateLooks(showMod, cut, mode, on, onBins = on) {
         const vis = U.some(j => showMod(mods[j])) && o.z >= -0.01 && o.z < cut;
         setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, Math.max(Math.min(o.z + o.h, cut) - o.z, 0.01), vis);
         L.mesh.setColorAt(k++, partColor(L.p, L.look, colS.set(structById[mods[i].s]?.color || '#888'), col2));
+      } else if (L.of === 'mod' && L.look.pal) {  // "Palete no chão": o modelo é o palete na base de cada nível
+        const m = mods[i], show = showMod(m);
+        colS.set(structById[m.s]?.color || '#888');
+        m.levels.forEach(l => {
+          const o = place(L.p, { x: m.x + 3, y: m.y + 3, z: l.z, W: (m.fx ? m.w : m.d) - 6, D: (m.fx ? m.d : m.w) - 6, H: L.look.pal, fx: m.fx, ff: !!m.ff });
+          setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, o.h, show && l.z <= cut);
+          L.mesh.setColorAt(k++, partColor(L.p, L.look, colS, col2));
+        });
       } else if (L.of === 'mod') {
         const m = mods[i], show = showMod(m);
         colS.set(structById[m.s]?.color || '#888');

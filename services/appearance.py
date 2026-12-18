@@ -757,6 +757,24 @@ def struct_look(st, kind=None) -> Optional[dict]:
     return apply_piece_colors(look, kind_comp_colors(kind))
 
 
+def floor_look(db, st) -> Optional[dict]:
+    """"Palete no chão": sem modelo escolhido (automático ou desenho simples), o 3D desenha o palete de madeira
+    próprio; com um modelo da biblioteca ou o código colado, o desenho é o palete na base de cada nível (camada), na
+    altura do palete (`pal`, cm) e na frente × profundidade da estrutura."""
+    from services.branch_layout import PALLET_H
+    from services.structure_kinds import kind_of
+
+    k = kind_of(db, st)
+    src = k if k is not None else st
+    model = src.look_model or ""
+    if model in ("", SIMPLE):
+        return None
+    look = look_of("struct", model, src.appearance, (st.width, PALLET_H, st.depth),
+                   k.name if k is not None else st.kind, st.name)
+    look = apply_piece_colors(look, kind_comp_colors(k))
+    return {**look, "pal": PALLET_H} if look else None
+
+
 def enrich(db, data: dict) -> dict:
     """Payload do 3D: a aparência de cada estrutura e tipo de bin (pelo id do cadastro)."""
     from models import BinType, StructureType
@@ -773,7 +791,7 @@ def enrich(db, data: dict) -> dict:
                 s["col"] = float(k.column_cm)  # largura da coluna cadastrada no tipo (cm)
             s["door"] = door_of(k)  # porta: arco no piso e as folhas, que abrem quando o separador para ali
         else:
-            s["look"] = None
+            s["look"] = floor_look(db, st) if st is not None else None
     for t in data.get("types") or []:
         bt = db.get(BinType, t.get("id")) if t.get("id") else None
         t["look"] = bin_look(bt) if bt is not None else None

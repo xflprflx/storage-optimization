@@ -106,3 +106,35 @@ def test_walk_preset_choice(client, db):
     assert client.post("/products/measures/walk/presets", json={"hidden": ["x"]}).status_code == 422
     client.post("/products/measures/walk/presets", json={"hidden": []})
     assert hid() == []
+
+
+def test_walk_address_search_shows_only_matching_addresses(client, db):
+    """Busca por endereço "começa com C.": um SKU com mais saldo em A-* e um pouco em C.* aparece no C.*; outro que
+    só tem C.* em outra filial não aparece."""
+    import json
+    import re
+
+    from models import Branch, Product, StockItem, StorageLocation
+
+    br, other = Branch(code="MWADR", name="Adr"), Branch(code="MWADR2", name="Outra")
+    db.add_all([br, other])
+    db.flush()
+    a = StorageLocation(branch_id=br.id, aisle="A", bay="01", address="A.01.1")
+    c = StorageLocation(branch_id=br.id, aisle="C", bay="02", address="C.02.1")
+    c_other = StorageLocation(branch_id=other.id, aisle="C", bay="09", address="C.09.1")
+    p1, p2 = Product(sku="WADR-1", name="Um"), Product(sku="WADR-2", name="Dois")
+    db.add_all([a, c, c_other, p1, p2])
+    db.flush()
+    db.add_all([StockItem(product_id=p1.id, location_id=a.id, quantity=Decimal(50)),
+                StockItem(product_id=p1.id, location_id=c.id, quantity=Decimal(1)),
+                StockItem(product_id=p2.id, location_id=a.id, quantity=Decimal(5)),
+                StockItem(product_id=p2.id, location_id=c_other.id, quantity=Decimal(5))])
+    db.commit()
+    for url in (f"/products/measures/walk?branch_id={br.id}&q=C.&field=address&mode=starts&all=1",
+                f"/products/measures/walk?branch_id={br.id}&q=end:^C.&all=1"):
+        r = client.get(url)
+        it = json.loads(re.search(r"const ITEMS = (\[.*?\]);\n", r.text).group(1))
+        assert [(x["sku"], x["address"], x["others"]) for x in it] == [("WADR-1", "C.02.1", [])], url
+    # sem busca por endereço continua mostrando o principal
+    r = client.get(f"/products/measures/walk?branch_id={br.id}&q=WADR-1&all=1")
+    assert json.loads(re.search(r"const ITEMS = (\[.*?\]);\n", r.text).group(1))[0]["address"] == "A.01.1"

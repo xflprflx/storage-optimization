@@ -181,7 +181,7 @@
  },
  " {v} já tinham essas medidas.": {
   "src": [
-   "routers/products.py:283"
+   "routers/products.py:285"
   ]
  },
  " · + espaço reservado para mais {reserved} un. do plano": {
@@ -2929,7 +2929,7 @@
   "src": [
    "routers/bin_types.py:30",
    "routers/packaging_models.py:17",
-   "routers/products.py:34",
+   "routers/products.py:36",
    "services/field_help.py:161",
    "services/product_importer.py:38",
    "services/standard_measures.py:17"
@@ -6870,7 +6870,7 @@
  },
  "Com todas as medidas": {
   "src": [
-   "routers/products.py:287"
+   "routers/products.py:289"
   ],
   "lazy": true
  },
@@ -7179,7 +7179,7 @@
   "src": [
    "routers/bin_types.py:32",
    "routers/packaging_models.py:17",
-   "routers/products.py:34",
+   "routers/products.py:36",
    "services/field_help.py:163",
    "services/product_importer.py:40",
    "services/standard_measures.py:17"
@@ -10069,7 +10069,7 @@
  },
  "Em bin ou direto na estrutura": {
   "src": [
-   "routers/products.py:68",
+   "routers/products.py:70",
    "templates/products/form.html:70"
   ],
   "lazy": true
@@ -10595,7 +10595,7 @@
  "Endereço": {
   "src": [
    "routers/optimization.py:545",
-   "routers/products.py:177",
+   "routers/products.py:179",
    "services/action_plan.py:196",
    "services/field_help.py:507",
    "services/field_help.py:726",
@@ -11210,7 +11210,7 @@
  },
  "Escolha a filial de cada política de estoque.": {
   "src": [
-   "routers/products.py:112"
+   "routers/products.py:114"
   ]
  },
  "Escolha a filial do histórico.": {
@@ -12758,7 +12758,7 @@
  },
  "Exige bin": {
   "src": [
-   "routers/products.py:68",
+   "routers/products.py:70",
    "templates/products/form.html:70"
   ],
   "lazy": true
@@ -12980,7 +12980,7 @@
  },
  "Falta alguma medida ou o peso": {
   "src": [
-   "routers/products.py:286"
+   "routers/products.py:288"
   ],
   "lazy": true
  },
@@ -13463,7 +13463,7 @@
  },
  "Filial inválida.": {
   "src": [
-   "routers/products.py:116"
+   "routers/products.py:118"
   ]
  },
  "Filial mostrada no mapa do estoque.": {
@@ -13540,7 +13540,7 @@
  },
  "Filial {code} aparece mais de uma vez: uma política por filial.": {
   "src": [
-   "routers/products.py:119"
+   "routers/products.py:121"
   ]
  },
  "Filial {code} atualizada.": {
@@ -15174,19 +15174,19 @@
  },
  "Informe altura, largura e comprimento.": {
   "src": [
-   "routers/products.py:533",
+   "routers/products.py:539",
    "templates/products/measures_walk.html:200"
   ],
   "js": true
  },
  "Informe ao menos uma medida (altura, largura, comprimento ou peso) ou um produto modelo.": {
   "src": [
-   "routers/products.py:235"
+   "routers/products.py:237"
   ]
  },
  "Informe ao menos uma medida (altura, largura, comprimento ou peso).": {
   "src": [
-   "routers/products.py:338",
+   "routers/products.py:340",
    "templates/products/measures.html:200"
   ],
   "js": true
@@ -15647,7 +15647,7 @@
   "src": [
    "routers/bin_types.py:31",
    "routers/packaging_models.py:17",
-   "routers/products.py:34",
+   "routers/products.py:36",
    "services/field_help.py:162",
    "services/product_importer.py:39",
    "services/standard_measures.py:17"
@@ -16386,7 +16386,7 @@
  },
  "Lista inválida.": {
   "src": [
-   "routers/products.py:464"
+   "routers/products.py:470"
   ]
  },
  "Livre": {
@@ -19067,8 +19067,8 @@
  },
  "Nenhum produto selecionado.": {
   "src": [
-   "routers/products.py:242",
-   "routers/products.py:347"
+   "routers/products.py:244",
+   "routers/products.py:349"
   ]
  },
  "Nenhum projeto ainda.": {
@@ -19452,7 +19452,7 @@
  },
  "Nome": {
   "src": [
-   "routers/products.py:177",
+   "routers/products.py:179",
    "services/field_help.py:39",
    "services/field_help.py:44",
    "services/field_help.py:160",
@@ -19688,7 +19688,7 @@
    "routers/bin_types.py:56",
    "routers/branches.py:47",
    "routers/lock_reasons.py:26",
-   "routers/products.py:60",
+   "routers/products.py:62",
    "routers/structure_kinds.py:46",
    "routers/structure_kinds.py:134"
   ]
@@ -20366,7 +20366,7 @@
  },
  "Nível máximo": {
   "src": [
-   "routers/products.py:108",
+   "routers/products.py:110",
    "templates/products/detail.html:38"
   ]
  },
@@ -20379,7 +20379,7 @@
  },
  "Nível mínimo": {
   "src": [
-   "routers/products.py:107",
+   "routers/products.py:109",
    "templates/products/detail.html:38"
   ]
  },
@@ -21018,7 +21018,7 @@
  },
  "O produto {sku} tem saldo ou política em filial que você não acessa: só quem acessa todas as filiais pode excluí-lo.": {
   "src": [
-   "routers/products.py:749"
+   "routers/products.py:755"
   ]
  },
  "O projeto não tem plano válido: ": {
@@ -22945,7 +22945,7 @@
  },
  "Peso": {
   "src": [
-   "routers/products.py:34",
+   "routers/products.py:36",
    "services/product_importer.py:41",
    "services/standard_measures.py:17",
    "templates/products/detail.html:24",
@@ -24232,7 +24232,7 @@
  },
  "Produto modelo {model_sku} não encontrado.": {
   "src": [
-   "routers/products.py:224"
+   "routers/products.py:226"
   ]
  },
  "Produto não encontrado.": {
@@ -24241,8 +24241,8 @@
    "routers/product_packagings.py:138",
    "routers/product_packagings.py:152",
    "routers/product_packagings.py:169",
-   "routers/products.py:687",
-   "routers/products.py:709"
+   "routers/products.py:693",
+   "routers/products.py:715"
   ]
  },
  "Produto ou modelo de embalagem não encontrado.": {
@@ -24252,27 +24252,27 @@
  },
  "Produto {sku} atualizado.": {
   "src": [
-   "routers/products.py:737"
+   "routers/products.py:743"
   ]
  },
  "Produto {sku} atualizado. Em filial(is) onde ele tem saldo, o endereço padrão é o endereço onde o produto está (o de maior saldo, se o escolhido não tinha saldo).": {
   "src": [
-   "routers/products.py:735"
+   "routers/products.py:741"
   ]
  },
  "Produto {sku} criado.": {
   "src": [
-   "routers/products.py:680"
+   "routers/products.py:686"
   ]
  },
  "Produto {sku} excluído (saldos removidos).": {
   "src": [
-   "routers/products.py:758"
+   "routers/products.py:764"
   ]
  },
  "Produtos": {
   "src": [
-   "routers/products.py:32",
+   "routers/products.py:34",
    "services/onboarding.py:258",
    "services/onboarding.py:341",
    "templates/base.html:261",
@@ -26218,7 +26218,7 @@
  },
  "SKU deve ter no máximo 60 caracteres.": {
   "src": [
-   "routers/products.py:52"
+   "routers/products.py:54"
   ]
  },
  "SKU e modelo de embalagem são obrigatórios": {
@@ -26292,7 +26292,7 @@
  },
  "SKU {sku} já cadastrado.": {
   "src": [
-   "routers/products.py:58"
+   "routers/products.py:60"
   ]
  },
  "SKU {sku} não cabe em nenhum tipo de bin permitido.": {
@@ -26312,7 +26312,7 @@
  },
  "SKU é obrigatório.": {
   "src": [
-   "routers/products.py:50"
+   "routers/products.py:52"
   ]
  },
  "SKUs": {
@@ -27167,7 +27167,7 @@
  },
  "Sem nenhuma medida": {
   "src": [
-   "routers/products.py:286"
+   "routers/products.py:288"
   ],
   "lazy": true
  },
@@ -28149,7 +28149,7 @@
  },
  "Só direto na estrutura (sem bin)": {
   "src": [
-   "routers/products.py:69",
+   "routers/products.py:71",
    "templates/products/form.html:70"
   ],
   "lazy": true
@@ -28437,7 +28437,7 @@
  },
  "Temperatura máxima": {
   "src": [
-   "routers/products.py:88",
+   "routers/products.py:90",
    "services/field_help.py:695",
    "templates/products/form.html:85"
   ],
@@ -28451,7 +28451,7 @@
  },
  "Temperatura mínima": {
   "src": [
-   "routers/products.py:87",
+   "routers/products.py:89",
    "services/field_help.py:694",
    "templates/products/form.html:85"
   ],
@@ -28465,7 +28465,7 @@
  },
  "Temperatura: a máxima deve ser maior ou igual à mínima.": {
   "src": [
-   "routers/products.py:90",
+   "routers/products.py:92",
    "services/product_importer.py:188"
   ]
  },
@@ -29077,7 +29077,7 @@
  "Tipo de material": {
   "src": [
    "routers/optimization.py:1112",
-   "routers/products.py:177",
+   "routers/products.py:179",
    "services/field_help.py:154",
    "services/field_help.py:302",
    "services/field_help.py:391",
@@ -29371,7 +29371,7 @@
   "src": [
    "routers/optimization.py:1132",
    "routers/optimization.py:1111",
-   "routers/products.py:286",
+   "routers/products.py:288",
    "templates/layout/index.html:74",
    "templates/layout/index.html:179",
    "templates/optimization/index.html:65"
@@ -29643,7 +29643,7 @@
  },
  "Tudo": {
   "src": [
-   "routers/products.py:177"
+   "routers/products.py:179"
   ],
   "lazy": true
  },
@@ -29901,7 +29901,7 @@
  },
  "Umidade máxima": {
   "src": [
-   "routers/products.py:91",
+   "routers/products.py:93",
    "services/field_help.py:696",
    "templates/products/form.html:85"
   ],
@@ -29915,7 +29915,7 @@
  },
  "Umidade máxima: de 0 a 100%.": {
   "src": [
-   "routers/products.py:93",
+   "routers/products.py:95",
    "services/product_importer.py:190"
   ]
  },
@@ -30294,7 +30294,7 @@
  "Usuário não encontrado.": {
   "src": [
    "routers/companies.py:110",
-   "routers/products.py:459",
+   "routers/products.py:465",
    "routers/users.py:102",
    "routers/users.py:113"
   ]
@@ -35825,17 +35825,17 @@
  },
  "{code}: escolha o endereço padrão na lista (ou deixe vazio).": {
   "src": [
-   "routers/products.py:123"
+   "routers/products.py:125"
   ]
  },
  "{code}: nível máximo deve ser maior ou igual ao mínimo.": {
   "src": [
-   "routers/products.py:129"
+   "routers/products.py:131"
   ]
  },
  "{code}: o endereço padrão precisa ser da própria filial.": {
   "src": [
-   "routers/products.py:127"
+   "routers/products.py:129"
   ]
  },
  "{code}: só nas zonas com corredor de pelo menos {need} cm (porta de giro: folha + {p} cm de passagem).": {
@@ -36131,9 +36131,9 @@
  },
  "{label}: informe um valor maior que zero (vazio = não muda).": {
   "src": [
-   "routers/products.py:232",
-   "routers/products.py:335",
-   "routers/products.py:529",
+   "routers/products.py:234",
+   "routers/products.py:337",
+   "routers/products.py:535",
    "templates/products/measures.html:197",
    "templates/products/measures_walk.html:202"
   ],
@@ -36183,7 +36183,7 @@
   "src": [
    "routers/optimization.py:87",
    "routers/optimization.py:830",
-   "routers/products.py:527",
+   "routers/products.py:533",
    "services/site_service.py:87"
   ]
  },
@@ -37019,7 +37019,7 @@
  },
  "{n} produto(s) atualizado(s) ({what}).": {
   "src": [
-   "routers/products.py:282"
+   "routers/products.py:284"
   ]
  },
  "{n} resultado(s) excluído(s).": {

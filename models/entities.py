@@ -1024,6 +1024,34 @@ class OptimizationRun(TenantMixin, TimestampMixin, Base):
 
 
 
+class OptimizationApply(TenantMixin, TimestampMixin, Base):
+    """Uma aplicação da Otimização por endereço ou do Pool (services/apply_log): indicadores medidos no cadastro antes
+    e depois de gravar, os previstos pela rodada e, para desfazer, o estado anterior (e o gravado) só dos endereços,
+    produtos e níveis que a aplicação mudou."""
+
+    __tablename__ = "optimization_applies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id", ondelete="CASCADE"), nullable=False, index=True)
+    run_id: Mapped[Optional[int]] = mapped_column(ForeignKey("optimization_runs.id", ondelete="SET NULL"), nullable=True,
+                                                  index=True)
+    title: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    user_name: Mapped[str] = mapped_column(String(150), nullable=False, default="", server_default="")
+    n_scope: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    n_locations: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    n_products: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    snap_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    planned: Mapped[list] = mapped_column(JSON, nullable=False, default=list)  # indicadores previstos pela rodada
+    measured: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)  # {"before": {...}, "after": {...}}
+    changes: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)  # None = cópia descartada
+    undone: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    undone_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    undone_by: Mapped[str] = mapped_column(String(150), nullable=False, default="", server_default="")
+
+    branch: Mapped[Branch] = relationship()
+
+
 class AppSetting(TenantMixin, TimestampMixin, Base):
     """Configuração do sistema (chave -> valor em JSON), ex.: ordenação dos códigos de endereço."""
 

@@ -148,7 +148,7 @@ Detalhes do login:
 - **Barra do topo:** a marca (volta ao Painel), o idioma e as unidades, o **Guia**, o usuário e a **ajuda nos campos**.
 - **Menu lateral** (sidenav), por assunto:
   - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Saldos, Ajuste do arranjo e Conformidade;
-  - *Planejamento*: **Otimização de bins** (Por endereço, Pool, Projeto de filial nova, Resultados salvos) e
+  - *Planejamento*: **Otimização de bins** (Por endereço, Pool, Projeto de filial nova, Resultados salvos, Aplicações) e
     **Simulador** (Simular trajeto e 3D, Histórico de pedidos, Tempos padrão);
   - *Cadastros*, em grupos por assunto:
     - **Filiais e endereços**: Filiais, Armazéns, Endereços, Gerar endereços em lote, Capacidade dos níveis;
@@ -660,6 +660,35 @@ Cada execução de otimização fica guardada (tabela `optimization_runs`): Por 
   - Excel (indicadores, detalhes e parâmetros), reabrir com os mesmos parâmetros e excluir.
 - **Comparar:** marque dois ou mais resultados. A tela mostra os indicadores lado a lado, com a diferença em relação ao 1º (verde = melhor, vermelho = pior), e a tabela dos parâmetros que mudaram.
 - **Após rodar:** a própria tela do resultado mostra "Resultado salvo como nº …" com o link para comparar.
+
+## 6.0.2.0 Aplicações: antes e depois, Desfazer e plano de volta
+
+Cada **Aplicar** da Otimização por endereço e do Pool fica registrado (tabela `optimization_applies`,
+`services/apply_log.py`, rotas `/optimization/applies`).
+
+- **Como grava:** logo antes e logo depois de gravar, o Aplicar lê da filial as bins de cada endereço, o conteúdo de
+  cada bin, os saldos, o endereço padrão dos produtos, o vão dos níveis e o "ocupado" dos endereços. Guarda só o que
+  mudou (o antes e o gravado de cada endereço, produto e nível alterado). Se nada mudou, não há registro.
+- **Antes e depois (medido no cadastro):** nos endereços do escopo da rodada — endereços com saldo, endereços com
+  bins, bins cadastradas, bins com conteúdo, volume de bins, volume das bins com conteúdo, largura de frente e
+  ocupação (volume dos produtos pelas medidas da unidade × saldo ÷ volume das bins; produto sem medidas não entra).
+  Bins, volume e largura seguem as definições da otimização. Ao lado, os cartões **previstos** pela rodada (os da
+  tela no momento de aplicar; num Aplicar parcial, o previsto é o do plano inteiro). A tela mostra também quanto
+  tempo a cópia e a medição somaram ao Aplicar.
+- **Onde ver:** a mensagem do Aplicar dá o nº da aplicação; a tela da otimização mostra a **última aplicação da
+  filial** com o link; a aba **Aplicações** lista todas (filtro por filial).
+- **Desfazer aplicação:** volta os endereços alterados às bins, conteúdo e saldos de antes, o endereço padrão (a
+  política criada pela aplicação só para o endereço padrão é excluída), o vão dos níveis (a capacidade calculada
+  acompanha) e tira os níveis que a aplicação criou e ficaram sem uso. Regras:
+  - só desfaz se o que a aplicação gravou continua igual: se um desses endereços, produtos ou níveis mudou depois
+    (importação de saldo, edição, outra tela), mostra quais e não altera nada;
+  - numa filial, desfaz-se da mais recente para a mais antiga (há uma mais recente valendo: desfaça-a primeiro);
+  - as últimas **20** aplicações de cada filial guardam o estado anterior; das mais antigas fica só o antes e depois.
+- **Plano de movimentação de volta** (tela, Excel e PDF, no formato do plano de ação): o que fazer no depósito para
+  voltar ao estado anterior. Etapa 1: tirar o saldo que sai de cada endereço — direto para o destino quando as bins
+  do destino não mudam, senão para a área de espera; etapa 2: trocar as bins (com a bin de antes de cada produto que
+  fica) e arrumar o conteúdo dos endereços que só mudaram o conteúdo; etapa 3: da área de espera para o destino;
+  etapa 4: o vão dos níveis. Vale também depois de desfeita no sistema, para conferir o depósito.
 
 ## 6.0.2.1 Editar no mapa do estoque
 

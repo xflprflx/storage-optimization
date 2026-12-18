@@ -96,7 +96,7 @@ def _pages(client, ids) -> dict[str, str]:
              f"/optimization?branch_id={b}&warehouse_id={w}&run=1&slot=1", f"/optimization/pool?branch_id={b}&warehouse_id={w}&run=1&slot=1",
              f"/optimization/slotting/routes?branch_id={b}&warehouse_id={w}", f"/optimization/slotting/skus?branch_id={b}",
              "/optimization/site", f"/optimization/site/{ids['prj']}", f"/optimization/site/{ids['prj']}/3d",
-             "/optimization/runs"]
+             "/optimization/runs", "/optimization/applies"]
     skip = re.compile(r"\.(xlsx|pdf|csv|json)|/delete|/export|template|seed\.xlsx|examples/|run=1|^/lang/|^/units/")
     out: dict[str, str] = {}
     queue = collections.deque(start)

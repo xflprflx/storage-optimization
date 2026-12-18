@@ -361,6 +361,11 @@ R(PRUNS, "ids|#row-check", "Selecionar resultado", "Marque dois ou mais para com
 R(PRUNS, "note", "Nome / observação", "Texto livre para lembrar o que esta execução testou.", "tag:notes")
 R(PRUNS, "#rowFilter", "Filtrar linhas", "Mostra só as linhas do detalhe que contêm o texto.", "find:text")
 
+# =========================================================================== aplicações da otimização
+PAPPL = r"/optimization/applies"
+R(PAPPL, "branch_id", "Filial", "Mostra só as aplicações de uma filial.", "scope:branch")
+R(PAPPL, "#chgFilter", "Filtrar endereços", "Mostra só os endereços alterados que contêm o texto (endereço, bin ou SKU).", "find:text")
+
 # =========================================================================== relatório de SKUs
 R(r"/optimization/slotting/skus", "#skuFilter", "Filtrar SKUs", "Mostra só os SKUs que contêm o texto digitado.", "find:text")
 

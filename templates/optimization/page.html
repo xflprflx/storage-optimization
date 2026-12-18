@@ -62,7 +62,16 @@
   <li class="nav-item"><a class="nav-link {{ 'active' if POOL }}" href="/optimization/pool">{{ _h("Pool de bins <small class=\"text-muted\">(bins fixas, produtos mudam de lugar)</small>") }}</a></li>
   <li class="nav-item"><a class="nav-link" href="/optimization/site"><i class="bi bi-building-add"></i> {{ _h("Projeto de filial nova <small class=\"text-muted\">(imóvel e estruturas do zero)</small>") }}</a></li>
   <li class="nav-item"><a class="nav-link" href="/optimization/runs"><i class="bi bi-clock-history"></i> {{ _("Resultados salvos") }}</a></li>
+  <li class="nav-item"><a class="nav-link" href="/optimization/applies"><i class="bi bi-arrow-counterclockwise"></i> {{ _("Aplicações") }}</a></li>
 </ul>
+{% if last_apply %}{% set la = last_apply %}
+<div class="alert {{ 'alert-secondary' if la.undone else 'alert-info' }} py-2 small d-flex flex-wrap gap-2 align-items-center" id="lastApply">
+  <i class="bi bi-arrow-counterclockwise"></i>
+  <span>{{ _h("Última aplicação nesta filial: <b>nº {n}</b> ({kind}, {when}) · {locs} endereço(s) alterado(s).", n=la.id, kind=_(apply_kinds.get(la.kind, la.kind)), when=fmt_datetime(la.created_at) if la.created_at else '', locs=la.n_locations) }}
+    {% if la.undone %}<b>{{ _("Desfeita.") }}</b>{% endif %}</span>
+  <a class="btn btn-sm btn-outline-primary" href="/optimization/applies/{{ la.id }}"><i class="bi bi-bar-chart-steps"></i> {{ _("Antes e depois") }}{% if not la.undone and la.changes is not none %} · {{ _("Desfazer") }}{% endif %}</a>
+</div>
+{% endif %}
 
 {% for e in errors %}<div class="alert alert-danger py-2"><i class="bi bi-exclamation-triangle"></i> {{ e }}</div>{% endfor %}
 
@@ -674,6 +683,7 @@
     <form method="post" action="{{ base_url }}/apply" id="applyForm">
       {{ param_hidden() }}
       <input type="hidden" name="rt" value="{{ run_token or '' }}">
+      <input type="hidden" name="run_id" value="{{ run_id or '' }}">
       <div class="card mb-3" data-tour="opt-table">
         <div class="card-header bg-white">
           <div class="d-flex flex-wrap gap-2 justify-content-between align-items-center mb-2">

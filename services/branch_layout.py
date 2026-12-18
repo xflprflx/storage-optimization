@@ -1324,7 +1324,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             "obstacles": [{**o, "h": min(300.0, hmax)} for o in d["obstacles"]], "sectors": [], "zones": [],
             "structs": list(structs.values()), "types": out_types, "modules": out_mods, "bins": out_bins,
             "pbins": out_pbins,
-            "aisles": aisles, "skus": names, "ref": d["ref"], "stock": _stock_3d(locs, stock_of, bins_of, types, per_of, tidx, all_out, vaos), "bin_seq": bin_seq, "arr": list(arr_options()[:2]),
+            "aisles": aisles, "skus": names, "ref": d["ref"], "stock": _stock_3d(locs, stock_of, bins_of, types, per_of, tidx, all_out, vaos), "bin_seq": bin_seq, "arr": list(arr_options()[:2]), "branch": branch_id,
             "kpis": {"modules": len(out_mods), "bins": len(out_bins) - n_direct, "bin_fill": sum(allf) / len(allf) if allf else None,
                      "level_fill": None}}
 

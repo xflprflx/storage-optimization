@@ -39,9 +39,10 @@ def parent_info(bt, seq: Optional[int] = None) -> Optional[dict]:
             "slot": slot + 1, "n": ((seq or 1) - 1) // k + 1, "label": bt.fraction_label, "code": p.code}
 
 
-def _item(bt, p, sku: str, q, res=0, mode: str = "off", branch=None) -> tuple:
+def _item(bt, p, sku: str, q, res=0, mode: str = "off", branch=None, packs: Optional[dict] = None) -> tuple:
     """Item do desenho: unidades soltas ou, quando a bin guarda caixas/palete e a unitização está ligada, as
-    embalagens escolhidas para a bin (medidas da embalagem e a quantidade em embalagens, arredondada para cima)."""
+    embalagens escolhidas para a bin (medidas da embalagem e a quantidade em embalagens, arredondada para cima).
+    `packs` (opcional) recebe {SKU: nome da embalagem} dos que vão em caixas (a aparência 3D delas)."""
     import math
 
     from services.bin_optimizer import BinSpec, choose, mixes
@@ -58,6 +59,8 @@ def _item(bt, p, sku: str, q, res=0, mode: str = "off", branch=None) -> tuple:
                        unit_h=(_f(bt.height) + _f(bt.over_cm)) if bt.open_top and bt.over_cm else None)
         ch = choose(u, spec)
         if ch.how in ("cases", "pallet"):
+            if packs is not None:
+                packs[sku] = ch.pack.name or ""
             k = ch.pack.qty
             cq = lambda v: math.ceil(float(v or 0) / k - 1e-9)  # noqa: E731
             label = (ch.pack.name or _("caixas")).lower()
@@ -93,6 +96,31 @@ def _top(bt, vao) -> Optional[float]:
     b = BinSpec(bt.id, bt.code, _f(bt.height), _f(bt.width), _f(bt.length), open_top=True, over_cm=_f(bt.over_cm),
                 store_as=bt.store_as or "units", **outer_kw(bt))
     return open_height(b, vao) or _f(bt.height)
+
+
+def pack_looks(db: Session, arr, packs: dict, products: dict) -> None:
+    """Aparência 3D das caixas: cada SKU guardado em embalagens leva a do modelo dela (a embalagem do produto tem o
+    nome = código do modelo); sem modelo, a automática pelo nome (caixa de papelão quando nada combina)."""
+    from models import PackagingModel
+    from services.appearance import look_of, pack_look
+
+    if arr is None or not packs:
+        return
+    names = {n for n in packs.values() if n}
+    models = {m.code: m for m in db.scalars(select(PackagingModel).where(PackagingModel.code.in_(names)))} if names else {}
+    cache: dict = {}
+    for it in arr.items:
+        name = packs.get(it.sku)
+        if name is None or it.loose or not it.unit:
+            continue
+        if name not in cache:
+            m = models.get(name)
+            if m is not None:
+                cache[name] = pack_look(m)
+            else:
+                d = (it.dims[1], it.dims[0], it.dims[2]) if it.dims else (0, 0, 0)  # (largura, altura, comprimento)
+                cache[name] = look_of("pack", "", None, d, name)
+        it.look = cache[name]
 
 
 def _arrange_bt(bt, data, rotation, seq=None, combine: bool = True, vao=NO_VAO):
@@ -185,9 +213,12 @@ def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]
     mode = _unit_mode(db, branch)
     if full:  # lotação máxima
         items = full_items(bt, items, prods, mode, branch, vao)
+    packs: dict = {}
     for sku, q, *res in items:
-        data.append(_item(bt, prods.get(sku), sku, q, res[0] if res else 0, mode, branch))
-    return _arrange_bt(bt, data, rotation, seq, combine, vao)
+        data.append(_item(bt, prods.get(sku), sku, q, res[0] if res else 0, mode, branch, packs))
+    arr = _arrange_bt(bt, data, rotation, seq, combine, vao)
+    pack_looks(db, arr, packs, prods)
+    return arr
 
 
 def _vao_q(request: Request):
@@ -234,6 +265,46 @@ def arrangement_data(request: Request, bt: int = 0, rot: str = "upright", title:
     size = to_int(request.query_params.get("size"))
     # o desenho 2D e os textos vão junto: quem troca para a lotação máxima redesenha sem recarregar a página
     return {**arr.as_json(), "svg": svg_mini(arr, min(size or 130, 400)), "texts": _texts(arr)}
+
+
+MANY_BINS = 400  # bins por pedido das embalagens na planta (uma estante, sob demanda)
+MANY_BOXES = 30000  # caixas/unidades no total: acima disso, as bins seguintes ficam sem desenho (e o 3D avisa)
+
+
+@router.post("/many")
+async def arrangement_many(request: Request, db: Session = Depends(get_db)):
+    """Embalagens na planta 3D, sob demanda: o arranjo de várias bins de uma vez (as de uma estante).
+    {rot, mix, br, bins: [{bt, seq, vao?, i: [[SKU, qtd], ...]}]} -> {bins: [arranjo | null], boxes, capped}."""
+    body = await request.json()
+    rot = "any" if body.get("rot") == "any" else "upright"
+    combine = body.get("mix") not in (False, 0, "0")
+    branch = to_int(body.get("br"))
+    out, total, capped = [], 0, False
+    for b in (body.get("bins") or [])[:MANY_BINS]:
+        items = []
+        for row in b.get("i") or []:
+            try:
+                sku, q = str(row[0]), float(row[1])
+            except (TypeError, ValueError, IndexError):
+                continue
+            if q > 0:
+                items.append((sku, q))
+        if capped or not items:
+            out.append(None)
+            continue
+        vao = NO_VAO if "vao" not in b else (None if b.get("vao") in (None, "") else float(b["vao"]))
+        arr = bin_arrangement(db, to_int(b.get("bt")) or 0, items, rot, to_int(b.get("seq")), combine, vao, branch)
+        if arr is None or not arr.dims:
+            out.append(None)
+            continue
+        n = sum(len(i.boxes) for i in arr.items)
+        if total + n > MANY_BOXES:
+            capped = True
+            out.append(None)
+            continue
+        total += n
+        out.append(arr.as_json())
+    return {"bins": out, "boxes": total, "capped": capped, "limit": MANY_BOXES}
 
 
 def _texts(arr) -> dict:
@@ -310,9 +381,11 @@ def bin_card(arranger: "Arranger", type_id: int, label: str, items: list, seq: O
     bt = arranger.types.get(type_id)
     arranger._load([i[0] for i in items])
     data = []
+    packs: dict = {}
     for sku, q, *res in items:
-        data.append(_item(bt, arranger.products.get(sku), sku, q, res[0] if res else 0, arranger.unit_mode))
+        data.append(_item(bt, arranger.products.get(sku), sku, q, res[0] if res else 0, arranger.unit_mode, packs=packs))
     arr = _arrange_bt(bt, data, arranger.rotation, seq, arranger.combine)
+    pack_looks(arranger.db, arr, packs, arranger.products)
     return {"label": label, "arr": arr, "svg": svg_mini(arr, 150) if arr.ok and (items or arr.parent) else "",
             "json": json.dumps(arr.as_json()) if arr.dims else "null", "empty": not items}
 

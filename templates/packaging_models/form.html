@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import dup_button, field_error, invalid, form_alert %}
+{% from "_look.html" import look_section, look_scripts %}
 {% block title %}{{ _("Editar modelo de embalagem") if item else _("Novo modelo de embalagem") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -69,6 +70,7 @@
       <div class="small" id="modelInfo"></div>
     </div>
     <div class="form-text mt-2">{{ _("Altura, largura e comprimento: medidas externas da caixa, usadas para arrumá-la nas bins e nos paletes. As medidas internas, se informadas, valem para calcular quantas peças ou caixas de dentro cabem. A tara (caixa vazia) entra no peso da caixa cheia quando o produto não informa o peso da caixa: unidades × peso da unidade + tara.") }}</div>
+    {{ look_section('pack', data, errors, look_choices('pack'), look_prompt('pack')) }}
     <div class="mt-4">
       <button class="btn btn-accent" data-tour="form-save"><i class="bi bi-check-lg"></i> {{ _("Salvar") }}</button>
       <a href="/packaging-models" class="btn btn-link">{{ _("Cancelar") }}</a>
@@ -77,6 +79,7 @@
 </div></div>
 {% endblock %}
 {% block scripts %}
+{{ look_scripts('pack') }}
 <script>
 (() => {
   const $ = id => document.getElementById(id);

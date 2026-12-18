@@ -491,6 +491,10 @@ class PackagingModel(TenantMixin, TimestampMixin, Base):
     in_width: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     in_length: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
+    # aparência 3D da embalagem no arranjo das bins (services/appearance.py, kind "pack"): modelo da biblioteca ou
+    # código colado de uma IA ("" = automático pelo nome; sem combinar, caixa de papelão)
+    look_model: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    appearance: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
     # hierarquia entre modelos (independe dos produtos): a lista do que o modelo pode conter, na ordem de preferência
     # (ex.: o MASTER contém 4 CX-P ou 2 CX-M). Ao aplicar este modelo num produto, vale o 1º conteúdo que o produto já
     # tem; se não tiver nenhum, o 1º da lista é criado nele.

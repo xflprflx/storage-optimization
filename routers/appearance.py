@@ -10,12 +10,12 @@ router = APIRouter(prefix="/appearance", tags=[N_("Aparência 3D")])
 
 @router.post("/preview")
 async def preview(request: Request):
-    """{kind: "bin"|"struct", model, code, w, h, d, name, type} -> {look (None = desenho simples), error, notes (o que
+    """{kind: "bin"|"struct"|"pack", model, code, w, h, d, name, type} -> {look (None = desenho simples), error, notes (o que
     foi consertado no código colado), model, auto}."""
     from services.appearance import CUSTOM, look_of, model_choices, parse, suggest
 
     body = await request.json()
-    kind = "struct" if body.get("kind") == "struct" else "bin"
+    kind = body.get("kind") if body.get("kind") in ("struct", "pack") else "bin"
     model, code = str(body.get("model") or ""), str(body.get("code") or "").strip()
     if model not in {k for k, _l in model_choices(kind)}:
         model = ""

@@ -2,6 +2,27 @@
 // binViewer(el, data) desenha dentro de `el` (os botões [data-view] dentro dele trocam a vista) e devolve {dispose}.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { geometries, geoOf, material, partColor } from './look3d.js';
+
+// caixas com a aparência da embalagem (it.look): cada peça do desenho é UM InstancedMesh com todas as caixas do SKU
+// (poucas chamadas de desenho, mesmo com centenas de caixas). Peça em fração da caixa: x = largura, y = altura,
+// z = profundidade a partir da frente; a frente da bin fica em z = comprimento (a seta).
+const LG = geometries(), _o = new THREE.Object3D(), _c = new THREE.Color();
+export function lookMeshes(look, boxes, color) {
+  const view = new THREE.Color(color), out = [];
+  look.parts.forEach(p => {
+    const mesh = new THREE.InstancedMesh(geoOf(LG, p, p.a), material(p), Math.max(1, boxes.length));
+    boxes.forEach(([x, y, z, dx, dy, dz], k) => {
+      _o.position.set(x + p.x * dx, y + p.y * dy, z + (1 - p.z - p.d) * dz);
+      _o.scale.set(Math.max(p.w * dx, 1e-4), Math.max(p.h * dy, 1e-4), Math.max(p.d * dz, 1e-4));
+      _o.updateMatrix(); mesh.setMatrixAt(k, _o.matrix);
+      mesh.setColorAt(k, partColor(p, look, view, _c));
+    });
+    mesh.count = boxes.length;
+    out.push(mesh);
+  });
+  return out;
+}
 
 function label(text, size) {
   const c = document.createElement('canvas'); c.width = 64; c.height = 64;
@@ -54,7 +75,10 @@ export function binViewer(el, data) {
     const mat = new THREE.MeshLambertMaterial({ color: it.color });
     const lineMat = new THREE.LineBasicMaterial({ color: 0x1f2d33, transparent: true, opacity: 0.45 });
     const ghostMat = new THREE.LineDashedMaterial({ color: it.color, dashSize: 1, gapSize: 0.8 });
+    const real = it.real !== undefined ? it.boxes.slice(0, it.real) : it.boxes;
+    if (it.look && real.length) lookMeshes(it.look, real, it.color).forEach(m => root.add(m));
     it.boxes.forEach(([x, y, z, dx, dy, dz], k) => {
+      if (it.look && (it.real === undefined || k < it.real)) return;  // desenhada pela aparência da embalagem
       const g = new THREE.BoxGeometry(dx * 0.97, dy * 0.97, dz * 0.97);
       const pos = new THREE.Vector3(x + dx / 2, y + dy / 2, z + dz / 2);
       if (it.real !== undefined && k >= it.real) {  // espaço reservado (min/max level): só o contorno tracejado

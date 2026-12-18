@@ -47,6 +47,7 @@ class ItemArrangement:
     mix: Optional[dict] = None
     loose: bool = False  # as peças soltas de um SKU guardado em caixas (desenhadas nas sobras das caixas)
     note: str = ""  # por que o SKU que tem embalagem ficou em unidades soltas (vai na frente do texto)
+    look: Optional[dict] = None  # aparência 3D da embalagem (caixas do SKU; services/appearance.pack_look)
 
     def layers(self) -> list[tuple[int, float, float, int, int]]:
         """[(nº da camada a partir de baixo, y, altura, unidades físicas, posições de reserva)]"""
@@ -122,7 +123,7 @@ class BinArrangement:
                 "items": [{"sku": i.sku, "qty": i.qty, "unit": i.unit, "color": i.color, "text": i.text, "boxes": i.boxes,
                            "layers": [list(x) for x in i.layers()], "real": i.real, "reserved": i.reserved,
                            "dims": i.dims, "oriented": i.oriented, "overflow": i.overflow, "mixed": i.mixed,
-                           "loose": i.loose} for i in self.items]}
+                           "loose": i.loose, "look": i.look} for i in self.items]}
 
 
 def _n(v) -> str:

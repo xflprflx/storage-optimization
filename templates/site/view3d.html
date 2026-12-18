@@ -606,7 +606,7 @@ scene.add(binsPick, lookStructs, lookBins);
       const its = items.filter(i => !!(of === 'mod' ? mods[i] : of === 'pbin' ? mods[pbox(PB[i]).mi] : mods[data.bins[i][8]]).fx === fx);
       if (!its.length) return;
       look.parts.forEach(p => {
-        const n = p.l && of === 'mod' ? its.reduce((a, i) => a + mods[i].levels.length, 0) : its.length;
+        const n = (p.l || look.pal) && of === 'mod' ? its.reduce((a, i) => a + mods[i].levels.length, 0) : its.length;
         const ax = place(p, { x: 0, y: 0, z: 0, W: 1, D: 1, H: 1, fx, ff: false }).ax;
         const mesh = new THREE.InstancedMesh(geoOf(LG, p, ax), material(p), Math.max(1, n));
         mesh.count = 0; grp.add(mesh);
@@ -688,6 +688,14 @@ function updateLooks(showMod, cut, mode, on, onBins = on) {
         const vis = U.some(j => showMod(mods[j])) && o.z >= -0.01 && o.z < cut;
         setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, Math.max(Math.min(o.z + o.h, cut) - o.z, 0.01), vis);
         L.mesh.setColorAt(k++, partColor(L.p, L.look, colS.set(structById[mods[i].s]?.color || '#888'), col2));
+      } else if (L.of === 'mod' && L.look.pal) {  // "Palete no chão": o modelo é o palete na base de cada nível
+        const m = mods[i], show = showMod(m);
+        colS.set(structById[m.s]?.color || '#888');
+        m.levels.forEach(l => {
+          const o = place(L.p, { x: m.x + 3, y: m.y + 3, z: l.z, W: (m.fx ? m.w : m.d) - 6, D: (m.fx ? m.d : m.w) - 6, H: L.look.pal, fx: m.fx, ff: !!m.ff });
+          setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, o.h, show && l.z <= cut);
+          L.mesh.setColorAt(k++, partColor(L.p, L.look, colS, col2));
+        });
       } else if (L.of === 'mod') {
         const m = mods[i], show = showMod(m);
         colS.set(structById[m.s]?.color || '#888');
@@ -759,11 +767,71 @@ function climColor(c) {
   if (c[2] === 'unv') return CLIM.unv;
   return c[0] !== 'ok' ? CLIM.none : c[2] === 'ok' ? CLIM.good : CLIM.ok;
 }
+// ------------------------------------------------------------------ embalagens de uma estante (sob demanda)
+// O arranjo de cada bin da estante vem de /packing/many (as caixas de cada SKU com a aparência do modelo de embalagem
+// e as unidades soltas); cada peça é um InstancedMesh com todas as caixas que a usam. Só a estante pedida: a filial
+// inteira seria pesada demais (o arranjo de cada bin e uma caixa por embalagem).
+const PACKS = { mods: new Set(), group: new THREE.Group(), busy: false };
+scene.add(PACKS.group);
+const PLAIN = { parts: [{ s: 'b', x: 0.015, y: 0, z: 0.015, w: 0.97, h: 0.97, d: 0.97, t: 1 }], tint: true };
+function packsClear() {
+  PACKS.group.children.forEach(o => { o.geometry !== LG.b && o.geometry?.dispose?.(); o.material?.dispose?.(); });
+  PACKS.group.clear(); PACKS.mods.clear();
+}
+async function packsShow(mi) {
+  if (PACKS.busy) return;
+  const list = data.bins.map((b, i) => [b, i]).filter(([b, i]) => b[8] === mi && !data.types[b[6]]?.direct && data.types[b[6]]?.id >= 0
+    && (binContent(i)?.items || []).length);
+  if (!list.length) return { n: 0 };
+  PACKS.busy = true;
+  try {
+    const req = list.map(([b, i]) => {
+      const e = STOCK[b[9]] || {}, x = { bt: data.types[b[6]].id, seq: BSEQ[i], i: binContent(i).items.map(it => [it[0], it[1]]) };
+      if ('vao' in e) x.vao = e.vao;
+      return x;
+    });
+    const r = await (await fetch('/packing/many', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rot: ARR[0], mix: ARR[1] ? 1 : 0, br: data.branch, bins: req }) })).json();
+    packsClear();
+    const groups = {}, m = mods[mi];
+    r.bins.forEach((a, k) => {
+      if (!a) return;
+      const b = list[k][0];
+      const it = { x: b[0] + 0.5, y: b[1] + 0.5, z: b[2], W: (m.fx ? b[3] : b[4]) - 1, D: (m.fx ? b[4] : b[3]) - 1, H: a.h || b[5], fx: m.fx, ff: !!m.ff };
+      a.items.forEach(item => {
+        const look = item.look || PLAIN, key = item.look ? JSON.stringify(item.look) : 'plain';
+        const real = item.real !== undefined ? item.boxes.slice(0, item.real) : item.boxes;
+        real.forEach(([x, y, z, dx, dy, dz]) => {
+          const o = place({ x: x / a.w, w: dx / a.w, y: y / a.h, h: dy / a.h, z: (a.l - z - dz) / a.l, d: dz / a.l }, it);
+          const inner = { x: o.x, y: o.y, z: o.z, W: m.fx ? o.w : o.d, D: m.fx ? o.d : o.w, H: o.h, fx: m.fx, ff: !!m.ff };
+          look.parts.forEach((p, pi) => {
+            const g = groups[key + '|' + pi] ||= { p, look, rows: [] };
+            g.rows.push([place(p, inner), item.sku]);
+          });
+        });
+      });
+    });
+    let n = 0;
+    Object.values(groups).forEach(g => {
+      const mesh = new THREE.InstancedMesh(geoOf(LG, g.p, g.rows[0][0].ax), material(g.p), g.rows.length);
+      g.rows.forEach(([o, sku], k) => {
+        setBox(mesh, k, o.x, o.y, o.z, o.w, o.d, o.h, true);
+        mesh.setColorAt(k, partColor(g.p, g.look, stockColor(sku), col2));
+      });
+      mesh.computeBoundingSphere(); PACKS.group.add(mesh); n += g.rows.length;
+    });
+    PACKS.mods.add(mi);
+    rebuild();
+    return { n: r.boxes, capped: r.capped, limit: r.limit };
+  } finally { PACKS.busy = false; }
+}
+
 function rebuild() {
   const sel = aisleSel(), cut = +$('nkCut').value, mode = $('nkColor').value;
   aisleText();
   $('nkCutV').textContent = nkU.text(`${fmt(cut / 100, 2)} m`);
   const showMod = m => !sel.size || sel.has(aisleOf(m));
+  PACKS.group.visible = [...PACKS.mods].every(mi => showMod(mods[mi]));
   const useLook = $('nkLook').checked;
   const stockOn = SEG.length > 0 && $('nkStock').checked, lookB = useLook && !stockOn;
   const bm = bins.material;
@@ -809,7 +877,7 @@ function rebuild() {
   });
   SEG.forEach(([bi, f0, f1, sku], k) => {
     const b = data.bins[bi], m = mods[b[8]], H = Math.max(b[5] - 2, 0.5);
-    const vis = stockOn && showMod(m) && b[2] + b[5] <= cut + 0.1;
+    const vis = stockOn && showMod(m) && b[2] + b[5] <= cut + 0.1 && !PACKS.mods.has(b[8]);  // embalagens no lugar
     setBox(stockMesh, k, b[0] + 2, b[1] + 2, b[2] + 1 + H * f0, b[3] - 4, b[4] - 4, Math.max(H * (f1 - f0), 0.3), vis);
     stockMesh.setColorAt(k, findSet ? (findSet.has(b) && (b[9].toUpperCase().includes(findQ) || sku.toUpperCase().includes(findQ)) ? col.set('#e11d48') : col.set('#d5dade')) : stockColor(sku));
   });
@@ -922,6 +990,19 @@ function select(i) {
   const same = data.bins.filter(x => x[9] === b[9]).length;
   info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + (t?.direct ? '<i class="bi bi-bookshelf"><\/i> ' + _t('Direto na estrutura (sem bin) · faixa de {fmt} cm da frente', {fmt: fmt(m.fx ? b[3] : b[4])}) + '<\/div>' : _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>') + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
   info.insertAdjacentHTML('beforeend', stockHtml(b, t, same));
+  if (data.bins.some((x, k) => x[8] === b[8] && (binContent(k)?.items || []).length)) {
+    const on = PACKS.mods.has(b[8]);
+    info.insertAdjacentHTML('beforeend', '<div class="mt-1"><button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-outline-primary') + '" id="nkPacks" title="'
+      + esc(_t('Desenha as caixas e as unidades de cada bin desta estante, com a aparência do modelo de embalagem. Só esta estante: a filial inteira seria pesada demais.')) + '"><i class="bi bi-boxes"><\/i> '
+      + (on ? _t('Ocultar embalagens da estante') : _t('Ver embalagens desta estante')) + '<\/button><span class="small text-muted ms-2" id="nkPacksMsg"><\/span><\/div>');
+    $('nkPacks').addEventListener('click', async () => {
+      if (PACKS.mods.has(b[8])) { packsClear(); rebuild(); select(i); return; }
+      $('nkPacksMsg').textContent = _t('Calculando o arranjo…');
+      const r = await packsShow(b[8]);
+      select(i);
+      $('nkPacksMsg').textContent = r && r.capped ? _t('Parte das bins ficou sem desenho: mais de {n} caixas.', { n: r.limit.toLocaleString(NK_I18N.locale) }) : '';
+    });
+  }
   info.style.display = 'block';
   info.querySelector('.btn-close').addEventListener('click', () => select(null));
 }

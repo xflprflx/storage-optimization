@@ -249,6 +249,36 @@ def _level_codes(existing: list[str], n: int) -> list[str]:
     return [str(i).zfill(pad) for i in range(1, n + 1)]
 
 
+def _drop_surplus(db: Session, keys: list, n: int) -> list:
+    """Tira os níveis a mais que uma aplicação anterior criou sem precisar (antes, um endereço no nível "99" ganhava
+    também o "01"): só os vazios — sem endereço, sem bin, não direto, com a observação da estrutura ou nenhuma — e só
+    até a estante ficar com os níveis da estrutura. Os demais ficam."""
+    from models import LocationBin, ShelfLevel, StorageLocation
+    from services.layout_service import level_order_key
+
+    if len(keys) <= n:
+        return keys
+    auto = {""} | {_("Estrutura {code}", code=c) for c in db.scalars(select(StructureType.code))}
+    out, extra = list(keys), len(keys) - n
+    for k in sorted(keys, key=lambda k: level_order_key(k[4]), reverse=True):  # de cima para baixo
+        if extra <= 0:
+            break
+        b, w, a, bay, code = k
+        sl = db.scalar(_scope(select(ShelfLevel), ShelfLevel, b, w).where(ShelfLevel.aisle == a, ShelfLevel.bay == bay,
+                                                                         ShelfLevel.level == code))
+        if sl is None or sl.direct or sl.notes not in auto:
+            continue
+        used = db.scalar(_scope(select(StorageLocation.id), StorageLocation, b, w).where(
+            StorageLocation.aisle == a, StorageLocation.bay == bay, StorageLocation.level == code).limit(1))
+        if used is not None or db.scalar(select(LocationBin.id).where(LocationBin.shelf_level_id == sl.id).limit(1)):
+            continue
+        db.delete(sl)
+        out.remove(k)
+        extra -= 1
+    db.flush()
+    return out
+
+
 def apply_structure(db: Session, bays: list[BayKey], st: StructureType, *, create_levels: bool = True,
                     set_heights: bool = True, clear_manual: bool = False,
                     top_gap_cm: float = 5.0, first_level_cm="keep") -> dict:
@@ -282,12 +312,20 @@ def apply_structure(db: Session, bays: list[BayKey], st: StructureType, *, creat
         stats["bays"] += 1
         keys = list(by_bay.get(bk, []))
         if create_levels:
+            # os níveis que a estante já tem (dos endereços ou cadastrados) ocupam os da estrutura de baixo para cima,
+            # qualquer que seja o código (ex.: endereço no nível "99" = o 1º nível): só os que faltam são criados
+            keys = _drop_surplus(db, keys, st.levels)
             have = {k[4] for k in keys}
-            for code in _level_codes(sorted(have), st.levels):
-                if code not in have and not (code.lstrip("0") or "0") in {h.lstrip("0") or "0" for h in have}:
+            norm = {h.lstrip("0") or "0" for h in have}
+            missing = st.levels - len(keys)
+            for code in _level_codes(sorted(have), st.levels + len(keys)):
+                if missing <= 0:
+                    break
+                if code not in have and (code.lstrip("0") or "0") not in norm:
                     ensure_level(db, (b, w, a, bay, code))
                     keys.append((b, w, a, bay, code))
                     stats["levels_created"] += 1
+                    missing -= 1
         if len(keys) > st.levels:
             stats["extra_levels"] += len(keys) - st.levels
         stats["levels"] += len(keys)

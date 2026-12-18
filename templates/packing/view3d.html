@@ -63,6 +63,7 @@
 <script type="module">
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { lookMeshes } from '/static/bin3d.js?v={{ static_v() }}';
 const data = {{ data|safe }};
 const el = document.getElementById('view3d');
 const scene = new THREE.Scene();
@@ -108,7 +109,10 @@ for (const it of data.items) {
   const mat = new THREE.MeshLambertMaterial({ color: it.color });
   const lineMat = new THREE.LineBasicMaterial({ color: 0x1f2d33, transparent: true, opacity: 0.45 });
   const ghostMat = new THREE.LineDashedMaterial({ color: it.color, dashSize: 1, gapSize: 0.8 });
+  const real = it.real !== undefined ? it.boxes.slice(0, it.real) : it.boxes;
+  if (it.look && real.length) lookMeshes(it.look, real, it.color).forEach(m => root.add(m));  // aparência da embalagem
   it.boxes.forEach(([x, y, z, dx, dy, dz], k) => {
+    if (it.look && (it.real === undefined || k < it.real)) return;
     const g = new THREE.BoxGeometry(dx * 0.97, dy * 0.97, dz * 0.97);
     const pos = new THREE.Vector3(x + dx / 2, y + dy / 2, z + dz / 2);
     if (it.real !== undefined && k >= it.real) {  // espaço reservado (min/max level): só o contorno tracejado

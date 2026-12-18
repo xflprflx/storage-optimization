@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pagination %}
+{% block title %}{{ _("Aplicações da otimização") }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-arrow-counterclockwise"></i> {{ _("Aplicações da otimização") }}</h1>
+    <div class="small text-muted">{{ _h("Cada Aplicar da Otimização por endereço e do Pool fica registrado com os indicadores medidos no cadastro antes e depois. As últimas {keep} aplicações de cada filial guardam o estado anterior para desfazer, da mais recente para a mais antiga.", keep=keep) }}</div>
+  </div>
+</div>
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item"><a class="nav-link" href="/optimization">{{ _("Por endereço") }}</a></li>
+  <li class="nav-item"><a class="nav-link" href="/optimization/pool">{{ _("Pool de bins") }}</a></li>
+  <li class="nav-item"><a class="nav-link" href="/optimization/runs"><i class="bi bi-clock-history"></i> {{ _("Resultados salvos") }}</a></li>
+  <li class="nav-item"><a class="nav-link active" href="/optimization/applies"><i class="bi bi-arrow-counterclockwise"></i> {{ _("Aplicações") }}</a></li>
+</ul>
+<form class="row g-2 align-items-end mb-3" method="get">
+  <div class="col-auto"><label class="form-label small mb-0" >{{ _("Filial") }}</label>
+    <select class="form-select form-select-sm" name="branch_id" onchange="this.form.submit()"><option value="">{{ _("Todas") }}</option>
+      {% for b in branches %}<option value="{{ b.id }}" {% if branch_id == b.id|string %}selected{% endif %}>{{ b.code }} - {{ b.name }}</option>{% endfor %}</select></div>
+</form>
+<div class="card">
+  <div class="card-header bg-white"><strong>{{ _h("{total} aplicação(ões)", total=page.total) }}</strong></div>
+  <div class="table-responsive"><table class="table table-sm table-hover mb-0 align-middle" id="applyList">
+    <thead class="small"><tr><th>Nº</th><th>{{ _("Quando") }}</th><th>{{ _("Filial") }}</th><th>{{ _("Modo") }}</th><th class="text-end">{{ _("Endereços alterados") }}</th>
+      <th>{{ _("Bins com conteúdo") }}</th><th>{{ _("Situação") }}</th><th class="text-end">{{ _("Ações") }}</th></tr></thead>
+    <tbody>
+    {% for a in page.items %}{% set mb = (a.measured or {}).get('before') or {} %}{% set ma = (a.measured or {}).get('after') or {} %}
+      <tr>
+        <td class="mono"><a href="/optimization/applies/{{ a.id }}">{{ a.id }}</a></td>
+        <td class="small text-nowrap">{{ fmt_datetime(a.created_at) if a.created_at else '' }}{% if a.user_name %}<div class="text-muted">{{ a.user_name }}</div>{% endif %}</td>
+        <td class="small">{{ a.branch.code if a.branch else '' }}</td>
+        <td class="small"><span class="badge text-bg-light border">{{ _(kinds.get(a.kind, a.kind)) }}</span></td>
+        <td class="text-end">{{ a.n_locations|dec }}</td>
+        <td class="small text-nowrap">{{ mb.get('bins_used', 0)|dec }} → <b>{{ ma.get('bins_used', 0)|dec }}</b></td>
+        <td class="small">{% if a.undone %}<span class="badge text-bg-secondary">{{ _("Desfeita") }}</span>{% elif a.changes is none %}<span class="badge text-bg-light border">{{ _("Só indicadores") }}</span>{% else %}<span class="badge text-bg-success">{{ _("Valendo") }}</span>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          <a class="btn btn-sm btn-outline-secondary" href="/optimization/applies/{{ a.id }}" title="{{ _("Ver") }}"><i class="bi bi-eye"></i></a>
+          {% if a.changes is not none %}<a class="btn btn-sm btn-outline-primary" href="/optimization/applies/{{ a.id }}/rollback" title="{{ _("Plano de movimentação de volta") }}"><i class="bi bi-list-check"></i></a>{% endif %}
+        </td>
+      </tr>
+    {% else %}<tr><td colspan="8" class="text-muted text-center py-4">{{ _("Nenhuma aplicação ainda: aplique uma otimização Por endereço ou do Pool.") }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{{ pagination(request, page) }}
+{% endblock %}

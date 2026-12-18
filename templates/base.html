@@ -231,6 +231,7 @@
         {{ nk_item("/optimization/occupancy", "bi-bucket", _("Plano de ocupação"), p.startswith('/optimization/occupancy'), sub=True) }}
         {{ nk_item("/optimization/site", "bi-rulers", _("Projeto de filial nova"), p.startswith('/optimization/site') and not is_sim, sub=True) }}
         {{ nk_item("/optimization/runs", "bi-collection", _("Resultados salvos"), p.startswith('/optimization/runs'), sub=True) }}
+        {{ nk_item("/optimization/applies", "bi-arrow-counterclockwise", _("Aplicações"), p.startswith('/optimization/applies'), sub=True) }}
       </div>
       {{ nk_group("nkGrpSim", "bi-person-walking", _("Simulador"), is_sim or p.startswith('/imports/history'), "nav-sim") }}
       <div class="collapse{% if is_sim or p.startswith('/imports/history') %} show{% endif %}" id="nkGrpSim">

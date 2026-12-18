@@ -422,7 +422,15 @@ def _common_ctx(db: Session, mode: str, filters: dict, raw: dict, errors: list, 
             "orphan_modes": ORPHAN_MODES, "orphans": [], "displaced": 0, "filters": filters, "params": raw, "errors": errors, "objectives": objectives, "bases": BASES,
             "bins_modes": BINS_MODES, "unlimited": unlimited, "results": None,
             "base_url": "/optimization" if mode == "address" else "/optimization/pool", **_lookups(db),
-            "slot_info": _slot_setup(db, filters, raw), "slot": None, "unit_branch_label": _unit_branch_label(db, filters)}
+            "slot_info": _slot_setup(db, filters, raw), "slot": None, "unit_branch_label": _unit_branch_label(db, filters),
+            **_last_apply(db, filters)}
+
+
+def _last_apply(db: Session, filters: dict) -> dict:
+    """A última aplicação da filial filtrada (aviso no topo, com o antes e depois e o Desfazer)."""
+    from services.apply_log import KINDS, last_for_branch
+
+    return {"last_apply": last_for_branch(db, to_int(filters.get("branch_id"))), "apply_kinds": KINDS}
 
 
 def _unit_branch_label(db: Session, filters: dict) -> str:
@@ -596,14 +604,34 @@ def apply_page(form: FormData = Depends(form_data), db: Session = Depends(get_db
     stored, why = _stored_run(db, form, "address", scope_ids)
     if why:
         return redirect(back, why, "warning")
+    rec = _recorder(db, "address", filters, sorted(set(scope_ids) | set(donors or [])))
     try:
         changed = apply_suggestions(db, scope_ids, prm, only, donors, results=stored)
     except ValueError as exc:
         return redirect(back, str(exc), "danger")
     _drop_run(form)
+    log = rec.finish(to_int(form.get("run_id")))
     extra = (_(" {v} endereço(s) foram junto por liberarem as bins recebidas (bins existentes).", v=changed - len(only))
              if only is not None and changed > len(only) else "")
-    return redirect(_no_run(back), _("Sugestões aplicadas em {changed} endereço(s).{extra} Clique em Otimizar para ver a análise com as novas bins.", changed=changed, extra=extra))
+    return redirect(_no_run(back), _("Sugestões aplicadas em {changed} endereço(s).{extra} Clique em Otimizar para ver a análise com as novas bins.", changed=changed, extra=extra) + _applied_note(log))
+
+
+def _recorder(db: Session, kind: str, filters: dict, scope_ids):
+    """Captura o estado da filial antes do Aplicar (antes e depois medido e Desfazer: services/apply_log)."""
+    from services.apply_log import Recorder
+
+    bid = to_int(filters.get("branch_id"))
+    if not bid and scope_ids:  # sem filial no filtro: a dos endereços, se for uma só
+        bs = set(db.scalars(select(StorageLocation.branch_id).where(StorageLocation.id.in_(list(scope_ids)[:900]))))
+        bid = bs.pop() if len(bs) == 1 else None
+    rec = Recorder(db, kind, bid, scope_ids)
+    rec.start()
+    return rec
+
+
+def _applied_note(log) -> str:
+    return (_(" Antes e depois medido e Desfazer: aplicação nº {n} (Otimização › Aplicações).", n=log.id)
+            if log is not None else "")
 
 
 def _stored_run(db: Session, form, kind: str, ids: list[int]):
@@ -1078,11 +1106,13 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
     stored, why = _stored_run(db, form, "pool", ids)
     if why:
         return redirect(back, why, "warning")
+    rec = _recorder(db, "pool", filters, ids)
     try:
         n, nl, applied, left_out = apply_pool(db, ids, prm, basis, only, focus, results=stored, complete_only=complete)
     except ValueError as exc:
         return redirect(back, str(exc), "danger")
     _drop_run(form)
+    log = rec.finish(to_int(form.get("run_id")))
     extra = ""
     if only is not None and len(applied) > len(only):
         dep = sorted(applied - only)
@@ -1096,7 +1126,7 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
             extra += _(" e {n} que dependem deles — iriam para bins de onde eles teriam de sair ({skus})", n=len(dp),
                        skus=", ".join(dp[:8]) + ("…" if len(dp) > 8 else ""))
         extra += "."
-    return redirect(_no_run(back), _("Plano aplicado: {n} SKU(s) movimentado(s) em {nl} endereço(s).{extra} Clique em Otimizar para ver a análise com os novos saldos.", n=n, nl=nl, extra=extra))
+    return redirect(_no_run(back), _("Plano aplicado: {n} SKU(s) movimentado(s) em {nl} endereço(s).{extra} Clique em Otimizar para ver a análise com os novos saldos.", n=n, nl=nl, extra=extra) + _applied_note(log))
 
 
 # --------------------------------------------------------------------------- #

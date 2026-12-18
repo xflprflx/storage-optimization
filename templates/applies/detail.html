@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{{ _h("Aplicação {id}", id=log.id) }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-arrow-counterclockwise"></i> {{ _h("Aplicação nº {id}", id=log.id) }} <small class="text-muted fs-6">{{ _(kinds.get(log.kind, log.kind)) }}</small></h1>
+    <div class="small text-muted">{{ log.title }}</div>
+    <div class="small text-muted">{{ _h("{branch} · {when}{who} · {n} endereço(s) no escopo, {locs} alterado(s), {prods} produto(s) envolvido(s)", branch=(log.branch.code ~ ' - ' ~ log.branch.name) if log.branch else '', when=fmt_datetime(log.created_at) if log.created_at else '', who=(' · ' ~ log.user_name) if log.user_name else '', n=log.n_scope|dec, locs=log.n_locations|dec, prods=log.n_products|dec) }}</div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="/optimization/applies" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Aplicações") }}</a>
+    {% if log.run_id %}<a href="/optimization/runs/{{ log.run_id }}" class="btn btn-outline-secondary"><i class="bi bi-clipboard-data"></i> {{ _h("Rodada nº {n}", n=log.run_id) }}</a>{% endif %}
+    {% if log.changes is not none %}<a href="/optimization/applies/{{ log.id }}/rollback" class="btn btn-outline-primary" id="rbPlan"><i class="bi bi-list-check"></i> {{ _("Plano de movimentação de volta") }}</a>{% endif %}
+    {% if not why and not conflicts %}
+    <form method="post" action="/optimization/applies/{{ log.id }}/undo" id="undoForm" onsubmit="return confirm(_t('Desfazer esta aplicação? As bins, os saldos e o conteúdo dos endereços alterados voltam ao que eram antes dela.'))">
+      <button class="btn btn-warning" id="undoBtn"><i class="bi bi-arrow-counterclockwise"></i> {{ _("Desfazer aplicação") }}</button></form>
+    {% endif %}
+  </div>
+</div>
+
+{% if log.undone %}<div class="alert alert-secondary py-2 small"><i class="bi bi-info-circle"></i> {{ _h("Desfeita em {when}{who}. O cadastro voltou ao estado anterior; o plano de movimentação de volta ajuda a fazer o mesmo no depósito.", when=fmt_datetime(log.undone_at) if log.undone_at else '', who=(' · ' ~ log.undone_by) if log.undone_by else '') }}</div>
+{% elif why %}<div class="alert alert-light border py-2 small"><i class="bi bi-lock"></i> {{ why }}</div>
+{% elif conflicts %}<div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle"></i> {{ _h("Não dá para desfazer: {n} item(ns) mudaram depois desta aplicação (importação de saldo, edição ou outra tela). Desfazer apagaria essas mudanças:", n=conflicts|length) }}
+  <span class="mono">{{ conflicts[:30]|join(', ') }}{% if conflicts|length > 30 %}…{% endif %}</span></div>{% endif %}
+
+<div class="row g-3">
+  <div class="col-xl-6">
+    <div class="card mb-3">
+      <div class="card-header bg-white"><strong>{{ _("Antes e depois (medido no cadastro)") }}</strong>
+        <div class="small text-muted">{{ _("Os endereços do escopo da rodada, lidos do banco logo antes e logo depois de gravar.") }}</div></div>
+      <table class="table table-sm mb-0 small" id="measured">
+        <thead><tr><th>{{ _("Indicador") }}</th><th class="text-end">{{ _("Antes") }}</th><th class="text-end">{{ _("Depois") }}</th><th class="text-end">{{ _("Diferença") }}</th></tr></thead>
+        <tbody>{% for k in rows %}
+          <tr data-key="{{ k.key }}"><td>{{ k.label }}{% if k.hint %}<div class="text-muted" style="font-size:.72rem">{{ k.hint }}</div>{% endif %}</td>
+            <td class="text-end text-muted text-nowrap">{{ (k.before|dec(k.places) ~ k.unit) if k.before is not none else '—' }}</td>
+            <td class="text-end fw-semibold text-nowrap">{{ (k.after|dec(k.places) ~ k.unit) if k.after is not none else '—' }}</td>
+            <td class="text-end text-nowrap {{ 'text-success' if k.good else ('text-danger' if k.good == false else 'text-muted') }}">{% if k.delta is not none %}{{ '+' if k.delta > 0 else '' }}{{ k.delta|dec(k.places) }}{{ k.unit }}{% else %}—{% endif %}</td></tr>{% endfor %}</tbody>
+      </table>
+      <div class="card-body small border-top text-muted">{{ _h("Cópia do estado para desfazer e medição: {ms} ms a mais no Aplicar.", ms=log.snap_ms|dec) }}</div>
+    </div>
+    {% if log.planned %}
+    <div class="card mb-3">
+      <div class="card-header bg-white"><strong>{{ _("Previsto pela rodada") }}</strong>
+        <div class="small text-muted">{{ _("Os cartões da tela da otimização no momento de aplicar (com as definições daquela tela; num Aplicar parcial, o previsto é o do plano inteiro).") }}</div></div>
+      <table class="table table-sm mb-0 small" id="planned">
+        <thead><tr><th>{{ _("Indicador") }}</th><th class="text-end">{{ _("Antes") }}</th><th class="text-end">{{ _("Previsto") }}</th></tr></thead>
+        <tbody>{% for k in log.planned %}{% set v = k.get('after') if k.get('after') is not none else k.get('value') %}
+          <tr><td>{{ k.label }}</td>
+            <td class="text-end text-muted">{{ (k.get('before')|dec(k.places or 0) ~ (k.unit or '')) if k.get('before') is not none else '' }}</td>
+            <td class="text-end fw-semibold">{{ (v|dec(k.places or 0) ~ (k.unit or '')) if v is not none else '—' }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div>
+    {% endif %}
+  </div>
+  <div class="col-xl-6">
+    <div class="card">
+      <div class="card-header bg-white d-flex justify-content-between gap-2"><strong>{{ _h("Endereços alterados ({n})", n=changed|length) }}</strong>
+        <input class="form-control form-control-sm" style="max-width:220px" type="search" placeholder="{{ _("Filtrar") }}" id="chgFilter" aria-label="{{ _("Filtrar") }}"></div>
+      {% if log.changes is none %}<div class="card-body small text-muted">{{ _h("O estado anterior não está mais guardado (o sistema guarda as últimas {keep} aplicações de cada filial).", keep=keep) }}</div>
+      {% elif changed %}<div class="table-responsive" style="max-height:620px"><table class="table table-sm table-hover mb-0 small" id="chgTable" data-no-resize>
+        <thead class="sticky-top bg-white"><tr><th>{{ _("Endereço") }}</th><th>{{ _("Bins antes") }}</th><th>{{ _("Bins depois") }}</th><th>{{ _("Saldo antes") }}</th><th>{{ _("Saldo depois") }}</th></tr></thead>
+        <tbody>{% for r in changed[:1500] %}<tr><td class="mono">{{ r.address }}{% if r.contents_only %}<div class="text-muted" style="font-size:.7rem">{{ _("só o conteúdo das bins") }}</div>{% endif %}</td>
+          <td>{{ r.bins_before }}</td><td>{{ r.bins_after }}</td><td>{{ r.stock_before }}</td><td>{{ r.stock_after }}</td></tr>{% endfor %}</tbody>
+      </table></div>{% if changed|length > 1500 %}<div class="card-footer small text-muted">{{ _h("Mostrando 1.500 de {n} — veja todos no plano de volta (Excel).", n=changed|length) }}</div>{% endif %}
+      {% else %}<div class="card-body small text-muted">{{ _("Nenhum endereço mudou (só o cadastro: endereço padrão ou vão dos níveis).") }}</div>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () { const f = document.getElementById('chgFilter'); if (f) f.addEventListener('input', () => { const q = f.value.trim().toLowerCase();
+  document.querySelectorAll('#chgTable tbody tr').forEach(tr => { tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none'; }); }); })();
+</script>
+{% endblock %}

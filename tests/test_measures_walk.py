@@ -59,3 +59,82 @@ def test_measures_walk(client, db):
     assert client.post("/products/measures/walk/set", json={"product_id": pid, "vals": {"height": 1}}).status_code == 422
     assert client.post("/products/measures/walk/set", json={"product_id": pid, "vals": {"height": 0, "width": 1, "length": 1}}).status_code == 422
     assert client.post("/products/measures/walk/set", json={"product_id": 999999, "vals": {}}).status_code == 404
+
+
+def test_walk_clear_measures(client, db):
+    """"Remover medida": zera A, L e C (o peso só se pedido), não conta uso e o desfazer volta ao que era."""
+    from models import Product, StandardMeasure
+
+    p = Product(sku="WLK-CLR", name="Limpar", height=Decimal(1), width=Decimal(2), length=Decimal(3), weight=Decimal(4))
+    m = StandardMeasure(name="CLR-M", height=Decimal(1), width=Decimal(2), length=Decimal(3), uses=5)
+    db.add_all([p, m])
+    db.commit()
+    r = client.post("/products/measures/walk/set", json={"product_id": p.id, "clear": True, "measure_id": m.id,
+                                                          "vals": {"height": 9, "width": 9, "length": 9}})
+    assert r.status_code == 200, r.text
+    assert r.json()["now"] == {"height": None, "width": None, "length": None, "weight": 4.0}
+    prev = r.json()["prev"]
+    db.expire_all()
+    assert db.get(StandardMeasure, m.id).uses == 5
+    r = client.post("/products/measures/walk/set", json={"product_id": p.id, "clear": True, "clear_weight": True})
+    assert r.json()["now"]["weight"] is None
+    client.post("/products/measures/walk/set", json={"product_id": p.id, "restore": True, "vals": prev})
+    db.expire_all()
+    q = db.get(Product, p.id)
+    assert (q.height, q.width, q.length, q.weight) == (1, 2, 3, 4)
+
+
+def test_walk_preset_choice(client, db):
+    """O usuário escolhe quais medidas padrão aparecem na coleta: guarda as ocultas, por empresa."""
+    import json
+    import re
+
+    from models import StandardMeasure, User
+
+    ms = [StandardMeasure(name=f"VIS-{i}", height=Decimal(i), width=Decimal(1), length=Decimal(1)) for i in (1, 2, 3)]
+    db.add_all(ms)
+    db.commit()
+    hid = lambda: json.loads(re.search(r"const hidden = new Set\((\[.*?\])\);", client.get("/products/measures/walk").text).group(1))
+    assert hid() == []
+    r = client.post("/products/measures/walk/presets", json={"hidden": [ms[0].id, ms[2].id, 999999]})
+    assert r.status_code == 200, r.text
+    assert r.json()["hidden"] == sorted([ms[0].id, ms[2].id])  # id inexistente fica de fora
+    assert hid() == sorted([ms[0].id, ms[2].id])
+    db.expire_all()
+    admin = db.scalar(__import__("sqlalchemy").select(User).where(User.username == "admin"))
+    assert admin.prefs["walk_hidden"]["1"] == sorted([ms[0].id, ms[2].id])
+    assert client.post("/products/measures/walk/presets", json={"hidden": ["x"]}).status_code == 422
+    client.post("/products/measures/walk/presets", json={"hidden": []})
+    assert hid() == []
+
+
+def test_walk_address_search_shows_only_matching_addresses(client, db):
+    """Busca por endereço "começa com C.": um SKU com mais saldo em A-* e um pouco em C.* aparece no C.*; outro que
+    só tem C.* em outra filial não aparece."""
+    import json
+    import re
+
+    from models import Branch, Product, StockItem, StorageLocation
+
+    br, other = Branch(code="MWADR", name="Adr"), Branch(code="MWADR2", name="Outra")
+    db.add_all([br, other])
+    db.flush()
+    a = StorageLocation(branch_id=br.id, aisle="A", bay="01", address="A.01.1")
+    c = StorageLocation(branch_id=br.id, aisle="C", bay="02", address="C.02.1")
+    c_other = StorageLocation(branch_id=other.id, aisle="C", bay="09", address="C.09.1")
+    p1, p2 = Product(sku="WADR-1", name="Um"), Product(sku="WADR-2", name="Dois")
+    db.add_all([a, c, c_other, p1, p2])
+    db.flush()
+    db.add_all([StockItem(product_id=p1.id, location_id=a.id, quantity=Decimal(50)),
+                StockItem(product_id=p1.id, location_id=c.id, quantity=Decimal(1)),
+                StockItem(product_id=p2.id, location_id=a.id, quantity=Decimal(5)),
+                StockItem(product_id=p2.id, location_id=c_other.id, quantity=Decimal(5))])
+    db.commit()
+    for url in (f"/products/measures/walk?branch_id={br.id}&q=C.&field=address&mode=starts&all=1",
+                f"/products/measures/walk?branch_id={br.id}&q=end:^C.&all=1"):
+        r = client.get(url)
+        it = json.loads(re.search(r"const ITEMS = (\[.*?\]);\n", r.text).group(1))
+        assert [(x["sku"], x["address"], x["others"]) for x in it] == [("WADR-1", "C.02.1", [])], url
+    # sem busca por endereço continua mostrando o principal
+    r = client.get(f"/products/measures/walk?branch_id={br.id}&q=WADR-1&all=1")
+    assert json.loads(re.search(r"const ITEMS = (\[.*?\]);\n", r.text).group(1))[0]["address"] == "A.01.1"

@@ -5,23 +5,26 @@ from decimal import Decimal
 
 from services.bin_optimizer import BinSpec, Params, ProductUnit, at_vao, capacity, open_height
 
-PAL = BinSpec(1, "PAL", 15, 100, 120, open_top=True)  # palete: 15 cm de altura
+PAL = BinSpec(1, "PAL", 15, 100, 120, open_top=True, store_as="pallet")  # palete fechado: 15 cm de altura
+BOX = BinSpec(1, "CX", 15, 100, 120, open_top=True)  # caixa aberta, sem máximo acima da borda
 TALL = ProductUnit("ALTO", 8, 40, 50, 60)  # 40 cm de altura: não cabe nos 15 cm do palete
 
 
 def test_usable_height_goes_up_to_the_level_or_the_maximum():
     prm = Params(fill_limit=1.0)
     assert capacity(TALL, PAL, prm) == 0  # sem o nível: só a altura da bin
-    assert open_height(PAL, 100) == 95  # 100 de vão − 5 de folga
+    assert open_height(PAL, 100) == 100  # até o vão do nível (sem folga)
     assert capacity(TALL, at_vao({1: PAL}, 100)[1], prm) == 8  # 2 camadas × 2 × 2
     capped = BinSpec(1, "PAL", 15, 100, 120, open_top=True, over_cm=50)
     assert open_height(capped, 100) == 65 and capacity(TALL, at_vao({1: capped}, 100)[1], prm) == 4
     assert open_height(capped, None) == 65  # nível sem vão: vale o máximo do tipo
     closed = BinSpec(1, "CX", 15, 100, 120)
     assert open_height(closed, 100) is None and capacity(TALL, at_vao({1: closed}, 100)[1], prm) == 0
-    assert open_height(PAL, 18) is None  # vão sem espaço acima da borda
+    assert open_height(PAL, 15) is None and open_height(PAL, 18) == 18  # vão igual à bin: nada acima da borda
+    # aberta sem "máximo acima da borda" (e que não é palete fechado): a carga para na borda, com ou sem o vão
+    assert open_height(BOX, 100) is None and capacity(TALL, at_vao({1: BOX}, 100)[1], prm) == 0
     # o volume útil acompanha a altura útil (o limite de volume não corta a carga acima da borda)
-    assert at_vao({1: PAL}, 100)[1].unit_volume_cm3 == 95 * 100 * 120
+    assert at_vao({1: PAL}, 100)[1].unit_volume_cm3 == 100 * 100 * 120
 
 
 def test_address_mode_uses_the_vao_of_the_address_level():
@@ -53,9 +56,9 @@ def test_pool_uses_the_smallest_height_among_the_levels(db):
     db.flush()
     bins = [PoolBin(i + 1, loc.id, loc.address, 1, 1) for i, loc in enumerate(locs)]
     types, note = _open_types(db, {1: PAL}, bins, unlimited=False)
-    assert types[1].unit_h == 15 + (60 - 5 - 15) and "PAL" in note  # o nível de 60 cm limita
+    assert types[1].unit_h == 60 and "PAL" in note  # o nível de 60 cm limita
     types, _n = _open_types(db, {1: PAL}, bins[1:], unlimited=False)
-    assert types[1].unit_h == 120 - 5
+    assert types[1].unit_h == 120
     types, _n = _open_types(db, {1: PAL}, bins, unlimited=True)  # bins ilimitadas: sem nível, só o máximo (nenhum)
     assert types[1].unit_h is None
     db.rollback()
@@ -107,7 +110,8 @@ def test_address_optimization_end_to_end_reads_the_level_vao(db):
     from services.optimization_service import run
 
     br = Branch(code="OT2", name="Aberta em cima 2")
-    pal = BinType(code="OT2-PAL", name="Palete", height=Decimal(15), width=Decimal(100), length=Decimal(120), open_top=True)
+    pal = BinType(code="OT2-PAL", name="Palete", height=Decimal(15), width=Decimal(100), length=Decimal(120), open_top=True,
+                  store_as="pallet")
     pr = Product(sku="OT2-ALTO", name="Produto alto", height=Decimal(40), width=Decimal(50), length=Decimal(60))
     db.add_all([br, pal, pr])
     db.flush()
@@ -163,3 +167,12 @@ def test_cd_example_uses_an_open_pallet(client, db):
     assert not errs and not plan.errors
     on_pallet = [p for p in plan.positions if p.type_id == pal.id]
     assert on_pallet and all(p.struct_code.startswith("PP") for p in on_pallet)
+
+
+def test_level_clearance_without_hidden_gap():
+    """Sem folga escondida: a carga sobe até o vão do nível. Bin 9,5 × 11,5 × 47,5 com 20 cm acima da borda num nível
+    de 11,5: o produto 5,1 × 10,5 × 1,8 fica com os 10,5 na vertical (6 × 9 = 54 por camada)."""
+    b = BinSpec(1, "P", 9.5, 11.5, 47.5, open_top=True, over_cm=20)
+    assert open_height(b, 11.5) == 11.5
+    prm = Params(fill_limit=1.0, rotation="any", volume_cap=False)
+    assert capacity(ProductUnit("X", 0, 5.1, 10.5, 1.8), at_vao({1: b}, 11.5)[1], prm) == 54

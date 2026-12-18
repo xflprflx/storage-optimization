@@ -135,10 +135,10 @@ def address_scope(db: Session, filters: dict, raw: dict) -> tuple[list[int], Opt
     ids = _scope_ids(db, filters)
     on = str(raw.get("focus") or "").lower() in {"1", "on", "true"}
     sku, material = (filters.get("sku") or "").strip(), (filters.get("material") or "").strip()
-    if not on or not (sku or material) or raw.get("bins_mode") == "unlimited":
+    if not on or not (sku or material or (filters.get("pack") or "").strip()) or raw.get("bins_mode") == "unlimited":
         return ids, None
     mine = set(ids)
-    return ids, [i for i in _scope_ids(db, {**filters, "sku": "", "material": ""}) if i not in mine]
+    return ids, [i for i in _scope_ids(db, {**filters, "sku": "", "material": "", "pack": ""}) if i not in mine]
 
 
 def _lookups(db: Session) -> dict:
@@ -654,20 +654,19 @@ def pool_scope(db: Session, filters: dict, raw: dict) -> tuple[list[int], Option
     endereço, bins atuais). Sem foco (ou sem filtro de SKU/material), o filtro escolhe os endereços, como antes."""
     on = str(raw.get("focus") or "").lower() in {"1", "on", "true"}
     sku, material = (filters.get("sku") or "").strip(), (filters.get("material") or "").strip()
-    if not on or not (sku or material):
+    pack = (filters.get("pack") or "").strip()
+    if not on or not (sku or material or pack):
         return _scope_ids(db, filters), None
     from models import Product
     from routers.common import sku_name_fields, text_search
-    from services.material_service import material_condition
+    from services.material_service import product_conditions
 
     stmt = text_search(select(Product.id), sku, Product.sku, Product.name, fields=sku_name_fields(Product))
-    cond = material_condition(material)
-    if cond is not None:
-        stmt = stmt.where(cond)
+    stmt = stmt.where(*product_conditions(material, pack))
     pids = set(db.scalars(stmt))
     if not pids:
-        raise ValueError(_("Nenhum produto corresponde ao filtro de SKU / tipo de material."))
-    return _scope_ids(db, {**filters, "sku": "", "material": ""}), pids
+        raise ValueError(_("Nenhum produto corresponde ao filtro de SKU / tipo de material / tipo de embalagem."))
+    return _scope_ids(db, {**filters, "sku": "", "material": "", "pack": ""}), pids
 
 
 def case_link(qp, mode: str, key) -> str:
@@ -1114,6 +1113,13 @@ def _scope_desc(db: Session, filters: dict) -> list[tuple[str, str]]:
         if filters.get(k):
             v = filters[k]
             out.append((label, _("Sem tipo de material") if v == "__none__" else v))
+    pk = filters.get("pack") or ""
+    if pk:
+        from models import PackagingModel
+
+        m = db.get(PackagingModel, to_int(pk)) if to_int(pk) else None
+        out.append((_("Tipo de embalagem"), f"{m.code} - {m.name}" if m else
+                    {"__none__": _("Sem embalagem"), "__any__": _("Com alguma embalagem")}.get(pk, pk)))
     bt = filters.get("bin_type_id") or ""
     if bt:
         t = db.get(BinType, to_int(bt)) if to_int(bt) else None

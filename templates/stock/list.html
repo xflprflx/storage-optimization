@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons, material_select %}
+{% from "_macros.html" import bulk_delete_bar, pagination, delete_button, th, keep_params, filter_buttons, material_select, pack_select %}
 {% block title %}{{ _("Saldos") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -17,6 +17,7 @@
       {{ keep_params(request) }}
       <div class="col-md-2"><input class="form-control" type="search" name="sku" value="{{ sku }}" placeholder="{{ _("SKU ou nome") }}" title="{{ _("10* começa com · *10 termina com · 14*87 começa com 14 e termina com 87 · =10 igual · \"frase inteira\" · sku:10* só no SKU, nome:… só no nome") }}"></div>
       <div class="col-md-2">{{ material_select(material) }}</div>
+      <div class="col-md-2">{{ pack_select(pack) }}</div>
       <div class="col-md-2"><input class="form-control mono" type="search" name="address" value="{{ address }}" placeholder="{{ _("Endereço") }}" title="{{ _("A01 encontra A-01 · A-01* começa com · =A-01-1-1 igual") }}"></div>
       <div class="col-md-2">
         <select class="form-select" name="branch_id"><option value="">{{ _("Todas as filiais") }}</option>
@@ -61,6 +62,7 @@
           <td class="small text-muted">{{ fmt_datetime(s.updated_at) if s.updated_at else '' }}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="/stock/{{ s.id }}/edit" title="{{ _("Ajustar") }}"><i class="bi bi-pencil"></i></a>
+            <a class="btn btn-sm btn-outline-secondary" href="/stock/move?product_id={{ s.product_id }}&from={{ s.location_id }}&back={{ (request.url.path ~ '?' ~ request.url.query)|urlencode }}" title="{{ _("Mudar de endereço (saldo e/ou endereço padrão)") }}"><i class="bi bi-arrow-left-right"></i></a>
             {{ delete_button('/stock/' ~ s.id ~ '/delete', '', _('Excluir o registro de saldo?')) }}
           </td>
         </tr>

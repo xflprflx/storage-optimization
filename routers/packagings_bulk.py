@@ -4,7 +4,7 @@ marcada: caixa → master)."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 from starlette.datastructures import FormData
 
@@ -23,8 +23,10 @@ def _ids(form: FormData, key: str) -> list[int]:
     return list(dict.fromkeys(out))
 
 
-def _list_stmt(q: str, model: int | None, branch: str):
+def _list_stmt(q: str, model: int | None, branch: str, noqty: str = ""):
     stmt = select(ProductPackaging).join(Product, Product.id == ProductPackaging.product_id)
+    if noqty:  # sem a quantidade de dentro: não entram na otimização
+        stmt = stmt.where(ProductPackaging.inner_qty.is_(None))
     if q:
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(Product.sku.ilike(like), Product.name.ilike(like)))
@@ -38,15 +40,21 @@ def _list_stmt(q: str, model: int | None, branch: str):
 
 
 @router.get("")
-def list_packagings(request: Request, q: str = "", model: str = "", branch: str = "", page: int = 1,
+def list_packagings(request: Request, q: str = "", model: str = "", branch: str = "", page: int = 1, noqty: str = "",
                     db: Session = Depends(get_db)):
     """Todas as embalagens dos produtos: marcar e aplicar um nível acima, ou remover."""
     mid = to_int(model)
-    stmt = _list_stmt(q, mid, branch).options(
+    stmt = _list_stmt(q, mid, branch, noqty).options(
         selectinload(ProductPackaging.product), selectinload(ProductPackaging.model),
         selectinload(ProductPackaging.inner).selectinload(ProductPackaging.model),
         selectinload(ProductPackaging.branches), selectinload(ProductPackaging.pallets))
-    return render(request, "packagings/list.html", page=paginate(db, stmt, page), q=q, model=mid, branch=branch,
+    from services.packaging import qty_problem
+
+    pg = paginate(db, stmt, page)
+    missing = select(func.count()).select_from(ProductPackaging).where(ProductPackaging.inner_qty.is_(None))
+    return render(request, "packagings/list.html", page=pg, q=q, model=mid, branch=branch, noqty=bool(noqty),
+                  why={k.id: qty_problem(k, k.product) for k in pg.items if not k.inner_qty},
+                  missing=db.scalar(missing) or 0,
                   models=list(db.scalars(select(PackagingModel).order_by(PackagingModel.code))),
                   branches=list(db.scalars(select(Branch).order_by(Branch.code))))
 
@@ -57,7 +65,8 @@ def _targets(db: Session, form: FormData):
     mode = "level" if f_str(form, "mode") == "level" else "skus"
     if mode == "level":
         if f_str(form, "scope") == "filtered":
-            ids = list(db.scalars(_list_stmt(f_str(form, "f_q"), to_int(form.get("f_model")), f_str(form, "f_branch"))
+            ids = list(db.scalars(_list_stmt(f_str(form, "f_q"), to_int(form.get("f_model")), f_str(form, "f_branch"),
+                                             f_str(form, "f_noqty"))
                                   .with_only_columns(ProductPackaging.id)))
         else:
             ids = _ids(form, "ids")
@@ -174,3 +183,166 @@ def delete_selected(form: FormData = Depends(form_data), db: Session = Depends(g
                     _("{n} embalagem(ns) removida(s).", n=removed)
                     + (" " + _("{n} mantida(s): usadas dentro de outra embalagem.", n=kept) if kept else ""),
                     "warning" if kept else "success")
+
+
+# --------------------------------------------------------------------------- #
+# Coleta de embalagens (como a coleta de medidas): endereço a endereço, apontar o modelo de embalagem de cada SKU
+# --------------------------------------------------------------------------- #
+def _model_dict(m: PackagingModel) -> dict:
+    f = lambda v: float(v) if v is not None else None  # noqa: E731
+    return {"id": m.id, "code": m.code, "name": m.name if m.name != m.code else "", "height": f(m.height),
+            "width": f(m.width), "length": f(m.length)}
+
+
+def _packs_of(prod: Product) -> list[dict]:
+    """As embalagens do SKU, para a tela: modelo, quantidade de dentro (None = "?") e filiais."""
+    return [{"id": k.id, "model_id": k.model_id, "code": k.model.code if k.model else k.name, "qty": k.inner_qty,
+             "units": k.units(), "inner": (k.inner.model.code if k.inner and k.inner.model else ""),
+             "branches": [b.code for b in k.branches]} for k in prod.packagings]
+
+
+@router.get("/walk")
+def packaging_walk(request: Request, q: str = "", material: str = "", field: str = "", mode: str = "contains",
+                   branch_id: str = "", all: str = "", pack: str = "", db: Session = Depends(get_db)):
+    """Coleta de embalagens: os SKUs na ordem dos endereços (por padrão, só os sem embalagem) e um toque no modelo."""
+    from routers.products import SEARCH_FIELDS, SEARCH_MODES, _walk_hidden, _walk_items
+
+    field = field if field in SEARCH_FIELDS else ""
+    mode = mode if mode in SEARCH_MODES else "contains"
+    bid = to_int(branch_id)
+    branches = list(db.scalars(select(Branch).order_by(Branch.code)))
+    if bid not in {b.id for b in branches}:
+        bid = None
+    items, total = _walk_items(db, bid, q, material, field, mode, bool(all), need="pack", pack=pack)
+    prods = {}
+    ids = [i["id"] for i in items]
+    for i in range(0, len(ids), 900):
+        for p in db.scalars(select(Product).where(Product.id.in_(ids[i:i + 900])).options(
+                selectinload(Product.packagings).selectinload(ProductPackaging.model),
+                selectinload(Product.packagings).selectinload(ProductPackaging.branches),
+                selectinload(Product.packagings).selectinload(ProductPackaging.inner))):
+            prods[p.id] = p
+    for it in items:
+        it["packs"] = _packs_of(prods[it["id"]]) if it["id"] in prods else []
+    from routers.products import WALK_LIMIT
+
+    return render(request, "packagings/walk.html", items=items, total=total, limit=WALK_LIMIT, q=q,
+                  models=[_model_dict(m) for m in db.scalars(select(PackagingModel).order_by(PackagingModel.code))],
+                  hidden=_walk_hidden(db, "pack_walk_hidden"), material=material, pack=pack, field=field, mode=mode,
+                  branch_id=bid, branches=branches, show_all=bool(all), search_fields=SEARCH_FIELDS,
+                  search_modes=SEARCH_MODES)
+
+
+@router.post("/walk/models")
+async def packaging_walk_models(request: Request, db: Session = Depends(get_db)):
+    """Quais modelos ficam ocultos na coleta de embalagens (preferência do usuário, por empresa)."""
+    from routers.products import save_walk_hidden
+
+    return await save_walk_hidden(request, db, "pack_walk_hidden", PackagingModel)
+
+
+def _json_body(raw) -> dict:
+    return raw if isinstance(raw, dict) else {}
+
+
+@router.post("/walk/set")
+async def packaging_walk_set(request: Request, db: Session = Depends(get_db)):
+    """Aponta o modelo de embalagem no SKU: cria a embalagem (ou atualiza, se ele já tem esse modelo) com a quantidade
+    informada (vazia = calculada pelas medidas) e habilitada nas filiais escolhidas. Devolve o que é preciso para
+    desfazer."""
+    from fastapi.responses import JSONResponse
+
+    from routers.products import _refresh_products
+    from services.packaging import apply_bulk
+
+    try:
+        body = _json_body(await request.json())
+        prod = db.get(Product, int(body.get("product_id")))
+        model = db.get(PackagingModel, int(body.get("model_id")))
+    except (ValueError, TypeError):
+        prod = model = None
+    if prod is None or model is None:
+        return JSONResponse({"error": _("Produto ou modelo de embalagem não encontrado.")}, status_code=404)
+    raw = body.get("qty")
+    qty = None
+    if raw not in (None, ""):
+        qty = to_int(raw)
+        if not qty or qty <= 0:
+            return JSONResponse({"error": _("{label}: número inteiro maior que zero.", label=_("Unidades na embalagem"))},
+                                status_code=422)
+    branch_ids = [to_int(x) for x in body.get("branch_ids") or []]
+    branches = list(db.scalars(select(Branch).where(Branch.id.in_([b for b in branch_ids if b])))) if branch_ids else []
+    old = next((k for k in prod.packagings if k.model_id == model.id), None)
+    prev = None
+    if old is not None:  # para desfazer: como estava
+        prev = {"id": old.id, "inner_qty": old.inner_qty, "weight": str(old.weight) if old.weight is not None else None,
+                "branch_ids": sorted(old.branch_ids), "inner_id": old.inner_id}
+    before = {k.id for k in prod.packagings}
+    out = apply_bulk(db, [(prod, None)], model, qty, None, branches, [], "update")
+    db.flush()
+    created = sorted({k.id for k in prod.packagings} - before)
+    _refresh_products(db, [prod.id])
+    db.commit()
+    db.refresh(prod)
+    k = next((x for x in prod.packagings if x.model_id == model.id), None)
+    return {"created": created, "prev": prev, "packs": _packs_of(prod), "warnings": out["warnings"],
+            "qty": k.inner_qty if k else None, "units": k.units() if k else None, "code": model.code}
+
+
+@router.post("/walk/undo")
+async def packaging_walk_undo(request: Request, db: Session = Depends(get_db)):
+    """Desfaz um apontamento: apaga as embalagens criadas e volta a que foi atualizada ao que era."""
+    from decimal import Decimal
+
+    from fastapi.responses import JSONResponse
+
+    from routers.products import _refresh_products
+
+    try:
+        body = _json_body(await request.json())
+        prod = db.get(Product, int(body.get("product_id")))
+    except (ValueError, TypeError):
+        prod = None
+    if prod is None:
+        return JSONResponse({"error": _("Produto não encontrado.")}, status_code=404)
+    for kid in body.get("created") or []:
+        k = db.get(ProductPackaging, to_int(kid) or 0)
+        if k is not None and k.product_id == prod.id:
+            prod.packagings.remove(k)
+    prev = body.get("prev") or None
+    if prev:
+        k = db.get(ProductPackaging, to_int(prev.get("id")) or 0)
+        if k is not None and k.product_id == prod.id:
+            k.inner_qty = to_int(prev.get("inner_qty"))
+            k.weight = Decimal(str(prev["weight"])) if prev.get("weight") not in (None, "") else None
+            k.inner_id = to_int(prev.get("inner_id"))
+            ids = [to_int(x) for x in prev.get("branch_ids") or []]
+            k.branches = list(db.scalars(select(Branch).where(Branch.id.in_([i for i in ids if i])))) if ids else []
+    db.flush()
+    _refresh_products(db, [prod.id])
+    db.commit()
+    db.refresh(prod)
+    return {"packs": _packs_of(prod)}
+
+
+@router.post("/walk/model")
+async def packaging_walk_model(request: Request, db: Session = Depends(get_db)):
+    """Novo modelo de embalagem criado na coleta (código, nome e medidas externas), com as regras do cadastro."""
+    from fastapi.responses import JSONResponse
+    from starlette.datastructures import FormData as FD
+
+    from routers.packaging_models import _refill, _save, _validate
+
+    body = _json_body(await request.json())
+    form = FD([(k, str(body.get(k) if body.get(k) is not None else "")) for k in ("code", "name", "height", "width",
+                                                                                 "length", "tare")])
+    errors, data = _validate(db, form, None)
+    if errors:
+        return JSONResponse({"error": " ".join(dict.fromkeys(errors.values()))}, status_code=422)
+    m = PackagingModel(code=data["code"], name=data["name"])
+    _save(db, m, data)
+    db.add(m)
+    db.flush()
+    _refill(db)
+    db.commit()
+    return {"item": _model_dict(m)}

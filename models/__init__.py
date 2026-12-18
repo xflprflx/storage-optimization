@@ -83,3 +83,7 @@ from sqlalchemy.orm import Session as _Session  # noqa: E402
 from services import tenancy as _tenancy  # noqa: E402
 
 _tenancy.install(_Session, TenantMixin)
+
+from services import branch_scope as _branch_scope  # noqa: E402
+
+_branch_scope.install(_Session)  # depois do filtro por empresa: permissão por filial

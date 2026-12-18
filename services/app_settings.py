@@ -31,7 +31,11 @@ DEFAULTS: dict[str, Any] = {"addr_sort": "natural", "addr_zero_eq": False,
                             # largura mínima do corredor (cm) por equipamento que anda nele e o equipamento padrão
                             # (fileira sem equipamento escolhido na planta) — usados na proposta de rearranjo
                             "aisle_foot": 90.0, "aisle_cart": 120.0, "aisle_jack": 180.0, "aisle_reach": 280.0,
-                            "aisle_forklift": 350.0, "aisle_equip": "cart"}
+                            "aisle_forklift": 350.0, "aisle_equip": "cart",
+                            # conteúdo das bins (distribuição automática do saldo, "Refazer arranjo das bins"):
+                            # rotação das unidades, orientações combinadas e o que passa da capacidade —
+                            # "in" = tudo nas bins (a última fica acima de 100%) | "out" = até o topo, o resto fora
+                            "arr_rotation": "upright", "arr_combine": True, "arr_overflow": "in"}
 EQUIPS = ("foot", "cart", "jack", "reach", "forklift")  # do mais estreito ao mais largo
 AISLE_LIMITS = (40.0, 600.0)  # até o vão máximo entre fileiras que se olham (branch_layout.MAX_AISLE)
 SIM_VIDEO = (1, 2, 5, 10, 20, 50)
@@ -102,6 +106,12 @@ def save(db, values: dict) -> None:
         db.add(row)
     db.commit()
     load(db)
+
+
+def arr_options() -> tuple[str, bool, str]:
+    """(rotação, combinada, excedente) da distribuição automática do saldo pelas bins."""
+    rot = "any" if get("arr_rotation") == "any" else "upright"
+    return rot, bool(get("arr_combine")), "out" if get("arr_overflow") == "out" else "in"
 
 
 def addr_seps() -> tuple[str, str, str, str]:

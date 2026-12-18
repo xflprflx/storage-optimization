@@ -24,7 +24,7 @@ from models import (
 )
 from services.bin_optimizer import BASES, OBJECTIVES, BinSpec, ProductUnit, canonical_objective
 from services.file_reader import parse_decimal
-from services.material_service import material_condition
+from services.material_service import NO_PACK, pack_condition, product_conditions
 from services.optimization_service import load_types
 from services.site_planner import (
     CAP_ALIGN,
@@ -63,7 +63,7 @@ DEFAULT_CONFIG = {
     "building": {k: d for k, _x, d, _x in BUILDING_FIELDS} | {"have_building": "1", "ratio": "2", "orientation": "auto", "end_caps": "1", "cap_align": "row", "address_mode": "aisle", "serpentine": "", "propose": "",
                                                           "zones": [], "obstacles": [], "sectors": []},
     "structures": {},
-    "demand": {"source": "catalog", "branch_id": "", "warehouse_id": "", "sku": "", "material": "", "basis": "max", "growth": "0",
+    "demand": {"source": "catalog", "branch_id": "", "warehouse_id": "", "sku": "", "material": "", "pack": "", "basis": "max", "growth": "0",
                "factor": "100", "unitization": "off"},
     "params": {"objective": "modules", "bin_objective": "min_volume", "fill_limit": "85", "rotation": "upright",
                "single_type": "1", "weight": "1", "level_fill": "100", "top_gap_cm": "5", "side_gap_cm": "0",
@@ -174,7 +174,7 @@ def config_from_form(form: Mapping) -> dict:
             "min_qty": str(form.get(f"s_min_{sid}") or "").strip(),
             "max_qty": str(form.get(f"s_max_{sid}") or "").strip(),
         }
-    for k in ("branch_id", "warehouse_id", "sku", "material", "growth", "factor"):
+    for k in ("branch_id", "warehouse_id", "sku", "material", "pack", "growth", "factor"):
         cfg["demand"][k] = str(form.get(f"d_{k}") or "").strip()
     cfg["demand"]["basis"] = form.get("d_basis") if form.get("d_basis") in BASES else "stock"
     cfg["demand"]["source"] = "upload" if form.get("d_source") == "upload" else "catalog"
@@ -432,6 +432,12 @@ def load_uploaded_demand(db: Session, items: list[dict], dc: dict,
     ref = int(dc["branch_id"]) if str(dc.get("branch_id") or "").isdigit() else ALL  # embalagens da filial de referência
     models, pallets = catalogs(db)
     withpk = load_products(db, [p.id for p in cat.values()]) if mode != "off" else {}
+    pack = str(dc.get("pack") or "").strip()
+    cond = pack_condition(pack)
+    pack_ok = None
+    if cond is not None:
+        ids = [p.id for p in cat.values()]
+        pack_ok = {i for k in range(0, len(ids), 900) for i in db.scalars(select(Product.id).where(Product.id.in_(ids[k:k + 900]), cond))}
     out, no_level, from_cat, sug_q, sug_p = [], 0, 0, 0, 0
     for it in items:
         p = cat.get(it["sku"])
@@ -441,6 +447,8 @@ def load_uploaded_demand(db: Session, items: list[dict], dc: dict,
             continue
         if mat and ((mat == "__none__" and material) or (mat != "__none__" and material != mat)):
             continue
+        if pack_ok is not None and (p.id if p else None) not in pack_ok and not (pack == NO_PACK and p is None):
+            continue  # filtro de embalagem: vale o cadastro do produto (sem cadastro = sem embalagem)
         q = it.get("stock") or 0.0
         if basis != "stock":
             lvl = it.get(basis)
@@ -493,9 +501,7 @@ def load_demand(db: Session, dc: dict) -> tuple[list[Demand], list[str]]:
             stock_q = stock_q.where(StorageLocation.warehouse_id == int(wid))
     stock = {pid: float(q or 0) for pid, q in db.execute(stock_q.group_by(StockItem.product_id))}
     stmt = select(Product)
-    cond = material_condition(dc.get("material"))
-    if cond is not None:
-        stmt = stmt.where(cond)
+    stmt = stmt.where(*product_conditions(dc.get("material"), dc.get("pack")))
     term = (dc.get("sku") or "").strip()
     if term:
         like = f"%{term}%"

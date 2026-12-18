@@ -106,7 +106,7 @@
 
 {% macro bin_row(bin_types, type_id, qty, level_id=none, level_options=none, own_info=none) -%}
 <div class="d-flex flex-wrap gap-2 align-items-center mb-1 bin-row">
-  <select class="form-select form-select-sm" name="bin_type_id" style="max-width: 320px">
+  <select class="form-select form-select-sm" name="bin_type_id" style="max-width: 320px" title="{{ _("Tipo de bin") }}">
     {% for bt in bin_types %}
     <option value="{{ bt.id }}" {% if bt.id == type_id %}selected{% endif %}>{{ bt.code }} - {{ bt.name }}{% if bt.height is not none and bt.width is not none and bt.length is not none %} ({{ bt.height|dec }}×{{ bt.width|dec }}×{{ bt.length|dec }} cm){% endif %}</option>
     {% endfor %}
@@ -144,6 +144,18 @@
   {% for mt, n in material_types() %}
     {% if mt %}<option value="{{ mt }}" {% if value == mt %}selected{% endif %}>{{ mt }} ({{ n }})</option>
     {% else %}<option value="{{ NO_MATERIAL }}" {% if value == NO_MATERIAL %}selected{% endif %}>{{ _h("— Sem tipo de material — ({n})", n=(n)) }}</option>{% endif %}
+  {% endfor %}
+</select>
+{%- endmacro %}
+
+
+{% macro pack_select(value, name='pack', cls='form-select', all_label=_('Tipo de embalagem: todos')) -%}
+<select class="{{ cls }}" name="{{ name }}" title="{{ _("Modelo de embalagem que o produto usa") }}">
+  <option value="">{{ all_label }}</option>
+  <option value="{{ ANY_PACK }}" {% if value == ANY_PACK %}selected{% endif %}>{{ _("— Com alguma embalagem —") }}</option>
+  {% for mid, code, pname, n in pack_types() %}
+    {% if mid %}<option value="{{ mid }}" {% if value|string == mid|string %}selected{% endif %}>{{ code }} · {{ pname }} ({{ n }})</option>
+    {% else %}<option value="{{ NO_PACK }}" {% if value == NO_PACK %}selected{% endif %}>{{ _h("— Sem embalagem — ({n})", n=(n)) }}</option>{% endif %}
   {% endfor %}
 </select>
 {%- endmacro %}

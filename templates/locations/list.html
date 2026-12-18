@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import dup_button, pagination, delete_button, warehouse_options, occupied_badge, th, keep_params, filter_buttons, bins_summary, material_select %}
+{% from "_macros.html" import dup_button, pagination, delete_button, warehouse_options, occupied_badge, th, keep_params, filter_buttons, bins_summary, material_select, pack_select %}
 {% block title %}{{ _("Endereços") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -8,6 +8,8 @@
     <form method="post" action="/locations/recalculate-occupancy" onsubmit="return confirm(_t('Recalcular a ocupação de todos os endereços a partir dos saldos?'));">
       <button class="btn btn-outline-secondary"><i class="bi bi-arrow-repeat"></i> {{ _("Recalcular ocupação") }}</button>
     </form>
+    <a href="/locations/arrange-walk{% if branch_id %}?branch_id={{ branch_id }}{% endif %}" class="btn btn-outline-secondary" title="{{ _("Visitar os endereços e arrumar as bins como o sistema definiu") }}"><i class="bi bi-ui-checks-grid"></i> {{ _("Ajuste do arranjo") }}</a>
+    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#rearrModal" id="rearrBtn"><i class="bi bi-boxes"></i> {{ _("Refazer arranjo das bins") }}</button>
     <a href="/imports/locations" class="btn btn-outline-secondary"><i class="bi bi-upload"></i> {{ _("Importar") }}</a>
   <a href="/locations/batch" class="btn btn-outline-primary"><i class="bi bi-magic"></i> {{ _("Gerar em lote") }}</a>
     <a href="/locations/new" class="btn btn-accent"><i class="bi bi-plus-lg"></i> {{ _("Novo endereço") }}</a>
@@ -33,6 +35,7 @@
       <div class="col-md-2"><input class="form-control mono" type="search" name="q" value="{{ q }}" placeholder="{{ _("Endereço (ex.: A-01 ou A01)") }}" title="{{ _("A01 encontra A-01 · A-01* começa com · =A-01-1-1 igual") }}"></div>
       <div class="col-md-2"><input class="form-control" type="search" name="sku" value="{{ sku }}" placeholder="{{ _("SKU ou nome do produto") }}" title="{{ _("10* começa com · *10 termina com · 14*87 começa com 14 e termina com 87 · =10 igual · \"frase inteira\" · sku:10* só no SKU, nome:… só no nome") }}"></div>
       <div class="col-md-2">{{ material_select(material) }}</div>
+      <div class="col-md-2">{{ pack_select(pack) }}</div>
       <div class="col-md-2">
         <select class="form-select" name="occupied">
           <option value="">{{ _("Ocupação: todas") }}</option>
@@ -95,7 +98,8 @@
             <td class="text-end text-nowrap">
               <a class="btn btn-sm btn-outline-primary" href="/locations/{{ l.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
             {{ dup_button('/locations/new?copy=' ~ l.id) }}
-              <button class="btn btn-sm btn-outline-danger" type="submit" form="del{{ l.id }}" {% if l.is_occupied %}disabled{% endif %} title="{{ _("Excluir") }}"><i class="bi bi-trash"></i></button>
+              {% if l.is_occupied %}<a class="btn btn-sm btn-outline-danger" href="/locations/{{ l.id }}/delete?back={{ (request.url.path ~ '?' ~ request.url.query)|urlencode }}" title="{{ _("Excluir (escolha o que fazer com os itens)") }}"><i class="bi bi-trash"></i></a>
+              {% else %}<button class="btn btn-sm btn-outline-danger" type="submit" form="del{{ l.id }}" title="{{ _("Excluir") }}"><i class="bi bi-trash"></i></button>{% endif %}
             </td>
           </tr>
         {% else %}
@@ -138,6 +142,58 @@
   <form id="del{{ l.id }}" method="post" action="/locations/{{ l.id }}/delete" class="d-none nk-del" data-address="{{ l.address }}">
     <input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}"></form>
   {% endfor %}
+  <div class="modal fade" id="rearrModal" tabindex="-1">
+    <div class="modal-dialog"><form class="modal-content" method="post" action="/locations/rearrange" id="rearrForm">
+      <input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}">
+      {% for k, v in filters.items() %}<input type="hidden" name="f_{{ k }}" value="{{ v or '' }}">{% endfor %}
+      <div class="modal-header py-2"><h6 class="modal-title"><i class="bi bi-boxes"></i> {{ _("Refazer arranjo das bins") }}</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body small">
+        <p class="mb-2">{{ _h("Redistribui os saldos de cada endereço pelas bins dele com a capacidade <b>atual</b> (encaixe das unidades, inclusive orientações combinadas). Saldos, bins e endereços não mudam; só o conteúdo de cada bin.") }}</p>
+        <label class="form-label mb-1" for="scope_rearr">{{ _("Endereços") }}</label>
+        <select class="form-select form-select-sm mb-2" name="scope_rearr" id="scope_rearr">
+          <option value="filtered">{{ _h("os {total_filtered} endereço(s) filtrados", total_filtered=(total_filtered)) }}</option>
+          <option value="all">{{ _("todos os endereços") }}</option>
+        </select>
+        {% set ao = arr_options() %}
+        <div class="row g-2 mb-2">
+          <div class="col-sm-6">
+            <label class="form-label mb-1" for="arr_rotation">{{ _("Rotação das unidades") }}</label>
+            <select class="form-select form-select-sm" name="arr_rotation" id="arr_rotation">
+              <option value="upright" {% if ao[0] == 'upright' %}selected{% endif %}>{{ _("Só no plano (altura para cima)") }}</option>
+              <option value="any" {% if ao[0] == 'any' %}selected{% endif %}>{{ _("Qualquer orientação (pode deitar)") }}</option>
+            </select>
+          </div>
+          <div class="col-sm-6">
+            <label class="form-label mb-1" for="arr_combine">{{ _("Encaixe") }}</label>
+            <select class="form-select form-select-sm" name="arr_combine" id="arr_combine">
+              <option value="1" {% if ao[1] %}selected{% endif %}>{{ _("Combinado (peças giradas nas sobras)") }}</option>
+              <option value="0" {% if not ao[1] %}selected{% endif %}>{{ _("Padrão (grade, uma orientação)") }}</option>
+            </select>
+          </div>
+        </div>
+        <div class="mb-1">{{ _("O que passa da capacidade") }}</div>
+        <div class="form-check">
+          <input class="form-check-input" type="radio" name="arr_overflow" value="in" id="arrOverIn" {% if ao[2] != 'out' %}checked{% endif %}>
+          <label class="form-check-label" for="arrOverIn">{{ _h("<b>Tudo nas bins</b>: o que não cabe fica na última bin do SKU (acima de 100%)") }}</label>
+        </div>
+        <div class="form-check mb-1">
+          <input class="form-check-input" type="radio" name="arr_overflow" value="out" id="arrOverOut" {% if ao[2] == 'out' %}checked{% endif %}>
+          <label class="form-check-label" for="arrOverOut">{{ _h("<b>Até o topo</b>: cada bin até a capacidade e o resto fica fora, como excedente (no 3D aparece só o aviso nas bins)") }}</label>
+        </div>
+        <div class="form-text mb-2">{{ _("Essas escolhas ficam salvas e valem também quando o sistema recalcula o conteúdo sozinho (novo saldo, bins alteradas).") }}</div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="informed" value="1" id="rearrInformed">
+          <label class="form-check-label" for="rearrInformed">{{ _h("<b>Refazer também o conteúdo informado</b> (digitado no endereço ou gravado por um plano aplicado)") }}</label>
+        </div>
+        <div class="form-text">{{ _("Sem esta opção, esses endereços ficam como estão.") }}</div>
+      </div>
+      <div class="modal-footer py-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">{{ _("Cancelar") }}</button>
+        <button class="btn btn-sm btn-accent" id="rearrOk"><i class="bi bi-arrow-repeat"></i> {{ _("Refazer") }}</button>
+      </div>
+    </form></div>
+  </div>
   <div class="modal fade" id="delModal" tabindex="-1">
     <div class="modal-dialog"><div class="modal-content">
       <div class="modal-header py-2"><h6 class="modal-title"><i class="bi bi-trash text-danger"></i> <span id="delTitle">{{ _("Excluir endereço") }}</span></h6>

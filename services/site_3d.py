@@ -34,7 +34,7 @@ MAX_LOADS = 30000  # caixas desenhadas nos paletes fechados (limite do desenho)
 
 def _unitization(unit, spec, upb: float, bwx: float, bdy: float):
     """Como o SKU fica nesta bin (unitização): ("u"|"c"|"p", texto, caixas do palete para desenhar)."""
-    from services.bin_optimizer import choose
+    from services.bin_optimizer import choose, mixes
     from services.i18n import _
 
     if unit is None or spec is None:
@@ -45,6 +45,10 @@ def _unitization(unit, spec, upb: float, bwx: float, bdy: float):
     pk = ch.pack
     code = pk.name or _("caixa")
     n = int(math.ceil(upb / pk.qty - 1e-9)) if pk.qty else 0
+    if ch.how == "cases" and mixes(unit, spec) and pk.qty and upb % pk.qty:
+        full = int(upb // pk.qty)
+        return "c", _("{n} × {code} de {k} un. + {r} un. soltas no espaço que sobra", n=full, code=code, k=pk.qty,
+                      r=_r(upb - full * pk.qty)), None
     if ch.how == "cases":
         return "c", _("{n} × {code} de {k} un. (embalagens inteiras)", n=n, code=code, k=pk.qty), None
     # palete fechado: o arranjo das caixas na base (o que mais cabe, em pé) e as camadas

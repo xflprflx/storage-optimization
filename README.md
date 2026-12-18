@@ -115,6 +115,14 @@ armazém...) pode existir em empresas diferentes.
   Empresas** e dá acesso aos usuários. Ele acessa todas as empresas.
 - **Administrador da empresa**: gerencia os usuários *dela* em **Usuários** (o perfil de administrador é por empresa).
   Ele não altera nome, senha ou situação de quem também acessa outras empresas; isso fica com o superadmin.
+- **Permissão por filial**: em **Usuários**, cada usuário (não administrador) acessa *todas as filiais* (padrão,
+  inclusive as criadas depois) ou *só as marcadas*. Com filiais marcadas, ele só vê e altera os dados delas:
+  endereços, saldos, bins e conteúdo, níveis, estruturas das estantes, travas, plantas, políticas de estoque,
+  histórico de pedidos e resultados de otimização; os armazéns ligados a elas. O cadastro de produtos e os demais
+  cadastros da empresa (tipos de bin, estruturas, embalagens, medidas padrão) continuam visíveis, e o total de
+  saldo do produto conta só as filiais dele. Ele não cria filiais. A troca vale a partir da próxima tela.
+  Para desenvolvedores: funciona como o filtro por empresa (`services/branch_scope.py`), em toda consulta ORM
+  (tabelas com `branch_id`, com `location_id` e `warehouses`), e gravar em filial não permitida é recusado (403).
 - **Usuário com várias empresas**: troca a empresa ativa no **menu do usuário** (o nome da empresa aparece ao lado do
   usuário). A escolha vale para a sessão.
 - Banco de versão anterior: na primeira inicialização, os dados viram a empresa **"Minha empresa"**, os usuários
@@ -139,11 +147,24 @@ Detalhes do login:
 
 - **Barra do topo:** a marca (volta ao Painel), o idioma e as unidades, o **Guia**, o usuário e a **ajuda nos campos**.
 - **Menu lateral** (sidenav), por assunto:
-  - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Saldos e Conformidade;
+  - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Saldos, Ajuste do arranjo e Conformidade;
   - *Planejamento*: **Otimização de bins** (Por endereço, Pool, Projeto de filial nova, Resultados salvos) e
     **Simulador** (Simular trajeto e 3D, Histórico de pedidos, Tempos padrão);
-  - *Dados*: Cadastros e Importações;
+  - *Cadastros*, em grupos por assunto:
+    - **Filiais e endereços**: Filiais, Armazéns, Endereços, Gerar endereços em lote, Capacidade dos níveis;
+    - **Estruturas e bins**: Tipos de Bin, Tipos de estrutura, Modelos de estrutura, Peças de estrutura, Motivos de
+      estante travada;
+    - **Produtos e medidas**: Produtos, Medidas padrão, Medidas e peso em lote, Coleta de medidas;
+    - **Embalagens**: Modelos de embalagem, Embalagens dos produtos, Coleta de embalagens;
+    - **Importações**;
   - *Sistema*: Configurações.
+
+- **Copiar JSON** (botão ao lado do título, em toda tela com formulário ou tabela): copia para a área de
+  transferência os dados da tela em JSON, para colar numa IA sem digitar nem tirar print. Traz o nome da tela e o
+  endereço; em `cadastro`, os campos do formulário (rótulo → valor, como estão na tela, inclusive o que ainda não foi
+  salvo; as linhas de editores, como as políticas por filial ou as bins do endereço, viram listas de objetos); em
+  `filtros`, os filtros aplicados; e em `tabelas`, as linhas das tabelas (cabeçalho → célula). Senhas, campos ocultos e
+  arquivos ficam de fora. Um bloco com `class="nk-nojson"` não entra (`static/copy_json.js`).
 
   O grupo da tela aberta já vem expandido, com o item em destaque. Em tela larga, o botão ☰ ao lado da marca
   alterna entre **expandido → só os ícones → oculto** (a tela passa a usar a largura toda) e volta ao expandido; o
@@ -257,8 +278,10 @@ O **cadastro do produto é único** e vale para todas as filiais: SKU, nome, tip
 - **Tela do produto:** a tabela *Política de estoque por filial* tem filial, endereço padrão (a busca mostra só endereços daquela filial), mínimo e máximo. Dá para adicionar outra filial ou remover uma. O detalhe e a lista (coluna *Mín.–Máx. por filial*) mostram as políticas.
 - **Endereço padrão automático:** continua a regra de antes, agora por filial. Com saldo na filial, o padrão é um dos endereços onde o produto está (o de maior saldo, se o escolhido não tiver saldo).
 - **Medidas e peso em lote** (Cadastros → *Medidas e peso em lote*, ou o botão *Medidas em lote* em Produtos): filtre os SKUs (busca, tipo de material e situação das medidas, como "falta alguma medida ou o peso"), informe altura, largura, comprimento e/ou peso (campo vazio não muda), marque as linhas (tocar na linha também marca; o checkbox do cabeçalho marca a página, e há a opção *todos do filtro*) e clique em **Aplicar nos itens selecionados**. Antes de gravar, a tela mostra as medidas e uma caixa em 3D com elas e pede a confirmação. Feita para o celular: os filtros recolhem e o botão de aplicar fica fixo embaixo da tela.
-- **Coleta de medidas** (Cadastros → *Coleta de medidas*), como uma lista de separação: escolha a filial e o filtro (por padrão, só os SKUs sem altura, largura ou comprimento; uma opção mostra também os que já têm). Antes de começar, cadastre as medidas que se repetem (A × L × C e o peso, opcional), que ficam guardadas no aparelho. Na coleta, a tela mostra um SKU por vez, com o endereço (o padrão da filial ou o de maior saldo), na ordem dos endereços. Toque na medida pré-cadastrada (grava na hora), em **Nova medida** (pode virar pré-cadastrada) ou em **Pular**. **Desfazer último** volta o SKU às medidas de antes.
-- **Medidas padrão** (Cadastros → *Medidas padrão*, tabela `standard_measures`): as medidas que se repetem nos SKUs da empresa (A × L × C da unidade, peso opcional e um **apelido** curto e único, como *Caixa P* ou *Fardo 12*, que é o texto dos botões da coleta e dos atalhos; criada na coleta sem apelido, ganha um automático: M1, M2…). Valem para todos os usuários e aparelhos da empresa. As medidas do SKU continuam sendo atributos do produto: aplicar uma medida padrão copia os valores para o SKU, e excluir a medida padrão não mexe nos SKUs. Na coleta de medidas, cada uma vira um botão (e a *Nova medida* pode virar medida padrão); nas medidas em lote, um atalho que preenche o formulário. A coluna *Usos* conta quantas vezes cada uma foi aplicada na coleta (o desfazer desconta), e as mais usadas aparecem primeiro. As medidas que versões anteriores guardavam só no aparelho são importadas na primeira vez que a coleta abre.
+- **Coleta de medidas** (Cadastros → *Coleta de medidas*), como uma lista de separação: escolha a filial e o filtro (por padrão, só os SKUs sem altura, largura ou comprimento; uma opção mostra também os que já têm). Antes de começar, cadastre as medidas que se repetem (A × L × C e o peso, opcional), que ficam guardadas no aparelho. Na coleta, a tela mostra um SKU por vez, com o endereço (o padrão da filial ou o de maior saldo), na ordem dos endereços. Toque na medida pré-cadastrada (grava na hora), em **Nova medida** (pode virar pré-cadastrada) ou em **Pular**. **Desfazer último** volta o SKU às medidas de antes. **Remover medida** (em qualquer SKU da coleta, também voltando com *Anterior*) apaga altura, largura e comprimento do SKU, e o peso se marcado; dá para desfazer. Na preparação, marque quais medidas padrão aparecem como botão na coleta (com filtro e *Todas*/*Nenhuma*): a escolha é do usuário, por empresa (`users.prefs`), e medidas novas já vêm marcadas; na coleta, um link mostra as ocultas só daquela vez.
+- **Coleta de embalagens** (Cadastros → *Coleta de embalagens*, `/packagings/walk`), no mesmo padrão da coleta de medidas: os SKUs na ordem dos endereços (por padrão, só os que ainda não têm embalagem). Na preparação, marque quais modelos de embalagem aparecem como botão (preferência do usuário, por empresa), cadastre um modelo novo (código e medidas externas) e escolha em quais filiais a embalagem fica habilitada. Na coleta, um toque no modelo cria a embalagem no SKU (ou atualiza, se ele já tem esse modelo), com a quantidade informada ou, vazia, calculada pelas medidas; os avisos (ex.: sem medidas) aparecem na hora. **Desfazer último** apaga a embalagem criada ou volta a atualizada ao que era.
+- **Medidas padrão** (Cadastros → *Medidas padrão*, tabela `standard_measures`): as medidas que se repetem nos SKUs da empresa (A × L × C da unidade, peso opcional e um **apelido** curto e único, como *Caixa P* ou *Fardo 12*, que é o texto dos botões da coleta e dos atalhos; criada na coleta sem apelido, ganha um automático: M1, M2…). Valem para todos os usuários e aparelhos da empresa. As medidas do SKU continuam sendo atributos do produto: aplicar uma medida padrão copia os valores para o SKU, e excluir a medida padrão não mexe nos SKUs. Na coleta de medidas, cada uma vira um botão (e a *Nova medida* pode virar medida padrão); nas medidas em lote, um atalho que preenche o formulário. A coluna *Usos* é quantos SKUs estão com a medida agora (mesma A × L × C e, se a medida tem peso, o mesmo peso): acompanha a coleta, o lote, a edição do produto e o *aplicar aos selecionados*. As mais usadas aparecem primeiro, também nos botões da coleta. As medidas que versões anteriores guardavam só no aparelho são importadas na primeira vez que a coleta abre. **Alterar uma medida padrão** (A, L, C ou peso) pergunta antes de salvar: *Aplicar para todos os itens que usam?*, com quantos e quais SKUs. Como o produto não guarda vínculo com a medida, "usam" = os SKUs com a mesma A × L × C da medida anterior (e o mesmo peso, quando a medida tem peso). A tela lista esses SKUs com um checkbox para cada um (e um no cabeçalho para marcar ou desmarcar todos); *Aplicar aos selecionados* grava a nova medida nos marcados e recalcula a distribuição nas bins; o peso novo vai para os que estavam com o peso antigo ou, se a medida não tinha peso, só para os SKUs ainda sem peso. *Não* muda só a medida padrão.
+- **Filtro por tipo de embalagem**: onde há busca de produto (Produtos, Medidas em lote, as duas coletas, Saldos, Endereços, Otimização e Pool, e a demanda do Projeto de filial), um filtro mostra só os produtos que usam um modelo de embalagem (em qualquer nível da hierarquia), os com alguma embalagem ou os sem nenhuma. Vale também para as ações "todos do filtro" (excluir, medidas em massa).
 - **Importação de produtos:** dimensões atualizam o cadastro único. Min/max e endereço padrão vão para a política da filial da linha (ou da filial do endereço).
 - **Otimizações** (Por endereço, Pool, cenários min/max) e **projeto de filial nova:** usam a política da filial do escopo ou de referência. "Todas as filiais" soma as políticas. Ao gerar o cadastro de uma filial nova, os produtos que já existem são reaproveitados, e só a política da filial nova é criada (min/max do arquivo e endereço padrão).
 - **Migração automática** de bancos antigos (os campos ficavam no produto):
@@ -347,6 +370,17 @@ flowchart TD
 
 - **Visualização**: Cada item otimizado pode ser visto em uma tela `/optimization/case`, demonstrando o encaixe com o cenário atual, min-level e max-level, gerando os arranjos no espaço.
 - **Planos Seguros**: Movimentações (De-Para) levam em consideração evitar conflito; em caso de troca circular, os itens aguardam na "Área de Espera".
+- **Orientações combinadas** (`services/unit_layout.py`, o mesmo cálculo na capacidade da otimização e no arranjo das unidades de um SKU na bin): além da grade simples nas duas orientações do plano, o arranjo
+- **Refazer arranjo das bins** (Endereços → "Refazer arranjo das bins", `bin_content_service.rearrange_contents`): redistribui em lote os saldos pelas bins com a capacidade atual, nos endereços do filtro ou em todos. O conteúdo informado (digitado ou de plano aplicado) só é refeito se marcado. No modal também se escolhem a rotação das unidades, o encaixe (combinado ou padrão, em grade) e o que passa da capacidade: tudo nas bins (a última fica acima de 100%) ou até o topo (o resto fica fora das bins, como excedente; no 3D da filial cada bin mostra o próprio conteúdo e só avisa o excedente). As escolhas ficam salvas (`arr_rotation`, `arr_combine`, `arr_overflow`) e valem também para o recálculo automático do conteúdo.
+- **Ajuste do arranjo** (`/locations/arrange-walk`, `services/arrange_walk.py`): como a coleta de medidas, percorre os endereços na ordem e mostra, para cada bin, os SKUs, as quantidades e o desenho do arranjo das unidades, com as bins acima de 100% e o saldo fora destacados em vermelho. "Arranjado" marca o conteúdo como conferido (informado); dá para desfazer. No 3D da filial, cada estante com bin acima de 100% (ou saldo fora) ganha um aviso visível de longe com a quantidade de bins (clicar seleciona a 1ª), e as bins pulsam em vermelho com uma faixa na frente. **Quantidade atual / Lotação máxima** (no Ajuste do arranjo, guardado no aparelho, e no 3D da bin, parâmetro `full=1`): a lotação máxima desenha a bin cheia com a mesma capacidade da conta do conteúdo (encaixe, vão do nível, peso máximo, caixas e peças soltas); com vários SKUs na bin, todos sobem na mesma proporção até 100%.
+- **Mudar item de endereço** (`/stock/move`, `services/stock_move.py`): botão "Mover" nos saldos, no endereço e no produto. Escolhe a origem (endereços com saldo ou o padrão), o destino (mesma filial) e o que muda: todo o saldo, só uma parte e/ou o endereço padrão, juntos ou separados. **Excluir endereço com itens** (`/locations/{id}/delete`): mover tudo (saldo e padrão) para outro endereço, deixar em Saldos sem endereço ou apagar o saldo. O conteúdo das bins usa o encaixe geométrico quando a bin tem medidas (o volume cadastrado não corta antes); o peso máximo continua limitando, e o Ajuste do arranjo avisa quando é o peso que limita.
+- **Destacar ocupação no 3D** (`templates/site/view3d.html`): a ocupação de cada bin é quantidade ÷ unidades que cabem nela (encaixe e peso, a mesma conta do conteúdo), não mais o volume cadastrado. Uma faixa (mín.–máx. %, 200 = sem limite) escolhe quais bins destacar, com aviso em cima de cada estante (vermelho acima de 100%, laranja nas outras faixas) e a opção de incluir as com excedente. O painel da bin mostra "qtd / cabem" e quando é o peso que limita. O conteúdo de um plano aplicado também enche cada bin até o limite físico (o enchimento máximo da otimização só decide quantas bins).
+- **Bin aberta em cima:** sem "máximo acima da borda", a carga para na borda; com ele, sobe até esse máximo, limitada ao vão do nível do endereço (o topo da carga chega, no máximo, ao nível de cima; sem folga). O palete fechado (guarda "palete") sem máximo sobe até o vão. O conteúdo das bins, o desenho do arranjo, o 3D, o otimizador e o Pool usam a mesma altura útil, e o Ajuste do arranjo avisa cada bin com carga acima da borda e o porquê (o máximo do tipo).
+  1. preenche as **sobras com peças giradas** (faixas encadeadas: uma faixa numa orientação e o resto de novo);
+  2. usa o **catavento** na base (quatro blocos nos cantos, alternando a orientação, e um no meio — o arranjo clássico de paletização), quando as peças por lado são poucas o bastante;
+  3. com a rotação **"qualquer"**, escolhe camada a camada que medida fica na vertical (ex.: camadas em pé e, na altura que sobra, uma deitada).
+
+  Com a rotação "altura na vertical", só as orientações do plano se combinam. Ex.: base 50 × 50 e peça 20 × 30 → 4 por camada (a grade dava 2). Vários SKUs na mesma bin continuam divididos ao longo do comprimento, cada um em grade numa orientação (aproximação). A paletização sugerida pelas medidas escolhe as caixas por camada que dão o **maior total** com o limite de peso do palete (às vezes menos caixas por camada, com mais camadas); o aviso de lastro maior que a base compara com o máximo geométrico.
 
 ---
 
@@ -1185,10 +1219,10 @@ sobe acima da borda. A bin continua com as próprias medidas para o encaixe no n
 
 | Onde | Até onde a carga sobe |
 |---|---|
-| **Por endereço** | o vão do nível do endereço − 5 cm (folga para pegar), limitado ao máximo do tipo; nível sem vão cadastrado: só o máximo |
+| **Por endereço** | até o máximo do tipo, limitado ao vão do nível do endereço (o topo da carga chega, no máximo, ao nível de cima, sem folga); nível sem vão cadastrado: só o máximo. Sem o máximo, para na borda (palete fechado: até o vão) |
 | **Pool** | os SKUs mudam de endereço, então cada tipo usa a **menor** altura livre entre os níveis onde as bins dele estão no pool (cabe em qualquer uma); bins ilimitadas: só o máximo. O resultado avisa quais tipos usaram |
 | **Projeto de filial nova** | só com o máximo informado: a carga sobe até ele, e o tipo só vai para níveis cujo vão comporta a bin + o máximo + a folga. Sem o máximo, a carga fica na altura da bin (o resultado avisa) |
-| **Arranjo das unidades** (desenho da bin) | até o máximo; sem ele, as camadas que forem precisas. A borda aparece tracejada e a carga acima dela |
+| **Arranjo das unidades** (desenho da bin) | a mesma altura do conteúdo (máximo e vão do nível do endereço); sem o máximo, para na borda. A borda aparece tracejada e a carga acima dela |
 
 Importação: as colunas opcionais *Aberta em cima (sim/não)* e *Máximo acima da borda (cm)* entram na importação de
 tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo marca a bin como aberta).
@@ -1230,7 +1264,7 @@ eliminar a ociosidade volumétrica e aumentar o lote de reposição — a filial
 - **Impacto**: ocupação das bins com o max atual → com o novo, soma dos max levels e, com o histórico de pedidos da
   filial, **cobertura** (dias = max ÷ saída por dia) e **reposições por mês** (saída por dia × 30 ÷ lote, lote = max −
   min); o período vem das datas dos pedidos ou do campo *Dias do histórico*;
-- **Filtros**: filial, armazém, endereço, SKU e tipo de material;
+- **Filtros**: filial, armazém, endereço, SKU, tipo de material e tipo de embalagem;
 - **Ações**: **Exportar** (planilha com todos os números por SKU) e **Aplicar max levels** (nos SKUs marcados ou em
   todos) — grava na política de estoque da filial.
 
@@ -1277,7 +1311,7 @@ desenho das bins não mostra caixas. Só caixas: usa as embalagens, mas nunca o 
 |---|---|
 | **Unidades soltas** (padrão) | o arranjo das unidades; um produto marcado *Sempre na caixa* não vai para essa bin |
 | **Caixas do produto** | embalagens inteiras × unidades por embalagem (o encaixe é feito com as medidas da embalagem) |
-| **Unidades ou caixas** | embalagens inteiras + o resto solto; a aberta ocupa o espaço de uma inteira. A que não cabe na bin fica solta |
+| **Unidades ou caixas** | embalagens inteiras primeiro e, no espaço que sobra ao lado e em cima delas, **peças soltas** (o desenho mostra as duas). O resto que não cabe solto vai numa embalagem aberta, no lugar de uma inteira. Vale com o SKU em *Automático*; a embalagem que não cabe na bin fica solta |
 | **Palete fechado** | embalagens por camada (lastro) × camadas, limitadas pelo vão do nível e pelo peso máximo |
 
 **Embalagens do produto** (produto → *Embalagens do produto*, `/products/{id}/packagings`): o produto tem uma
@@ -1286,6 +1320,19 @@ cada item da lista: a **quantidade** de unidades que vai no modelo (ou de embala
 display de 6 un. → caixa com 4 displays → master com 2 caixas = 48 un.), o peso cheia (opcional; vazio = conteúdo +
 tara), a ordem, as **filiais em que está habilitada** e as **paletizações**: tipo de palete (tipo de bin com *Armazena
 em = Palete fechado*), caixas por camada e camadas — o mesmo palete pode ter mais de uma (baixo e alto).
+
+**Quantidade vazia ("?")**: sem a quantidade de dentro, a embalagem não entra na otimização nem no arranjo (o SKU fica
+em unidades soltas). Ao salvar, o sistema calcula pelas medidas; quando não dá, o aviso diz o motivo (o produto sem
+altura, largura e comprimento, o modelo sem medidas, a embalagem de dentro sem medidas ou a peça que não cabe no
+modelo). Quando as medidas que faltavam chegam (Coleta de medidas, Medidas em lote, cadastro ou importação do produto,
+cadastro do modelo), as quantidades vazias são calculadas sozinhas e o conteúdo das bins é recalculado. Em
+*Embalagens dos produtos*, o filtro **Só sem quantidade** lista as que faltam, com o motivo.
+
+**Por que em unidades soltas**: no desenho do arranjo (Ajuste do arranjo, endereço, 3D da bin), um SKU que tem
+embalagem e ficou em unidades soltas mostra o motivo: o tipo de bin guarda só unidades (*Armazena em*), a unitização
+da filial está desligada, o SKU está para nunca unitizar ou em *Sempre em unidades soltas*, nenhuma embalagem está
+habilitada na filial, a embalagem está sem quantidade ou sem medidas, ou a embalagem não cabe na bin. O desenho usa o
+modo de unitização e as embalagens habilitadas na filial do endereço (como a capacidade).
 
 **Hierarquia no modelo (independe dos produtos):** no cadastro do modelo de embalagem, **Contém** é uma **lista** de
 modelos com a quantidade de cada um, na ordem de preferência (ex.: o MASTER contém 4 CX-P **ou** 2 CX-M; a CX-P contém 6

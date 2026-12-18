@@ -59,6 +59,13 @@ def _addr_seps():
     return list(addr_seps())
 
 
+def _arr_options():
+    from services.app_settings import arr_options
+
+    return arr_options()
+
+
+templates.env.globals["arr_options"] = _arr_options  # rotação, encaixe e excedente do conteúdo das bins
 templates.env.globals["addr_seps"] = _addr_seps  # separadores do endereço (Configurações)
 
 
@@ -171,6 +178,20 @@ def _material_types_global():
 
 templates.env.globals["material_types"] = _material_types_global
 templates.env.globals["NO_MATERIAL"] = "__none__"
+
+
+def _pack_types_global():
+    """Opções de tipo de embalagem para os filtros de produto."""
+    from database import SessionLocal
+    from services.material_service import pack_types
+
+    with SessionLocal() as db:
+        return pack_types(db)
+
+
+templates.env.globals["pack_types"] = _pack_types_global
+templates.env.globals["NO_PACK"] = "__none__"
+templates.env.globals["ANY_PACK"] = "__any__"
 
 
 def _tours_seen() -> dict:
@@ -378,16 +399,35 @@ def text_search(stmt, q: str, *columns, address_columns=(), fields: Optional[dic
             cols, addr = columns, address_columns
         folded = fold_text(word)
         conds = [func.nk_fold(col).like(_like_pattern(folded, md), escape="\\") for col in cols if col is not None]
-        compact = re.sub(r"[-./\s|\\]+", "", folded)
-        if compact:
-            pat = {"starts": f"% {_esc(compact)}%", "ends": f"%{_esc(compact)} %",
-                   "exact": f"% {_esc(compact)} %", "glob": f"% {_like_pattern(compact, 'glob')} %"
-                   }.get(md, f"%{_esc(compact)}%")
-            for col in addr:
-                bare = func.replace(func.replace(func.replace(col, "-", ""), ".", ""), "/", "")  # qualquer separador
-                conds.append(func.nk_fold(" " + bare + " ").like(pat, escape="\\"))
+        conds += [_address_like(col, folded, md) for col in addr if re.sub(r"[-./\s|\\]+", "", folded)]
         stmt = stmt.where(or_(*conds) if conds else false())
     return stmt
+
+
+def _address_like(col, folded: str, md: str):
+    """Condição de endereço sem separadores ('A01', 'A 01' e 'A.01' encontram 'A-01'); `col` pode ser uma lista de
+    endereços separados por espaço (começa/termina/igual valem para cada endereço)."""
+    compact = re.sub(r"[-./\s|\\]+", "", folded)
+    pat = {"starts": f"% {_esc(compact)}%", "ends": f"%{_esc(compact)} %",
+           "exact": f"% {_esc(compact)} %", "glob": f"% {_like_pattern(compact, 'glob')} %"
+           }.get(md, f"%{_esc(compact)}%")
+    bare = func.replace(func.replace(func.replace(col, "-", ""), ".", ""), "/", "")  # qualquer separador
+    return func.nk_fold(" " + bare + " ").like(pat, escape="\\")
+
+
+def address_terms_filter(stmt, q: str, col, mode: str = "contains", only: Optional[str] = None):
+    """Aplica em `col` (um endereço) só os termos da busca que são de endereço (`end:termo`, ou todos quando
+    `only` = "address"). Serve para mostrar, de um produto que passou na busca, apenas os endereços que casam."""
+    for fkey, word, md in parse_search(q, mode):
+        if (fkey or only) == "address":
+            folded = fold_text(word)
+            if re.sub(r"[-./\s|\\]+", "", folded):
+                stmt = stmt.where(_address_like(col, folded, md))
+    return stmt
+
+
+def has_address_terms(q: str, only: Optional[str] = None) -> bool:
+    return any((fkey or only) == "address" for fkey, _w, _m in parse_search(q))
 
 
 # --------------------------------------------------------------------------- #

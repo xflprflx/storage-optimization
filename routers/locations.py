@@ -50,7 +50,7 @@ from services.batch_generator import (
     RangeType,
     run_batch,
 )
-from services.material_service import material_condition
+from services.material_service import product_conditions
 from services.bin_service import BULK_MODES, bulk_assign, capacity_of, parse_bin_rows, set_location_bins, validate_types
 from services.level_service import (
     capacity_warnings,
@@ -207,7 +207,7 @@ def _validate(db: Session, form: FormData, location_id: int | None):
     return errors, data
 
 
-FILTER_KEYS = ("branch_id", "warehouse_id", "q", "sku", "material", "occupied", "bin_type_id")
+FILTER_KEYS = ("branch_id", "warehouse_id", "q", "sku", "material", "pack", "occupied", "bin_type_id")
 
 
 def location_contents(db: Session, ids: list[int]) -> dict[int, list[dict]]:
@@ -234,9 +234,9 @@ def location_contents(db: Session, ids: list[int]) -> dict[int, list[dict]]:
     return out
 
 
-def linked_location_ids(sku_query: str = "", material: str = ""):
+def linked_location_ids(sku_query: str = "", material: str = "", pack: str = ""):
     """Subconsulta com os endereços ligados (saldo ou endereço padrão) a produtos que correspondem
-    à busca por SKU/nome e/ou ao tipo de material."""
+    à busca por SKU/nome, ao tipo de material e/ou ao tipo de embalagem."""
     via_stock = text_search(
         select(StockItem.location_id.label("lid")).join(Product, Product.id == StockItem.product_id),
         sku_query, Product.sku, Product.name, fields=sku_name_fields(Product))
@@ -244,9 +244,9 @@ def linked_location_ids(sku_query: str = "", material: str = ""):
         select(StockPolicy.default_location_id.label("lid")).join(Product, Product.id == StockPolicy.product_id)
         .where(StockPolicy.default_location_id.is_not(None)),
         sku_query, Product.sku, Product.name, fields=sku_name_fields(Product))
-    cond = material_condition(material)
-    if cond is not None:
-        via_stock, via_default = via_stock.where(cond), via_default.where(cond)
+    conds = product_conditions(material, pack)
+    if conds:
+        via_stock, via_default = via_stock.where(*conds), via_default.where(*conds)
     return union(via_stock, via_default)
 
 
@@ -264,9 +264,10 @@ def _apply_filters(stmt, f: dict):
     stmt = text_search(stmt, f.get("q") or "", L.address, address_columns=(L.address,))
     sku = (f.get("sku") or "").strip()
     material = (f.get("material") or "").strip()
-    if sku or material:
-        # Endereços ligados a um produto que corresponda (SKU/nome e tipo de material): saldo ou endereço padrão
-        stmt = stmt.where(L.id.in_(linked_location_ids(sku, material)))
+    pack = (f.get("pack") or "").strip()
+    if sku or material or pack:
+        # Endereços ligados a um produto que corresponda (SKU/nome, material, embalagem): saldo ou endereço padrão
+        stmt = stmt.where(L.id.in_(linked_location_ids(sku, material, pack)))
     occ = f.get("occupied") or ""
     if occ == "1":
         stmt = stmt.where(L.is_occupied.is_(True))
@@ -290,6 +291,7 @@ def list_locations(
     q: str = "",
     sku: str = "",
     material: str = "",
+    pack: str = "",
     occupied: str = "",
     bin_type_id: str = "",
     sort: str = "",
@@ -330,7 +332,7 @@ def list_locations(
                  .correlate(L).scalar_subquery())
     physical = (L.aisle, L.bay, L.level, L.position, L.compartment)
     filters = {"branch_id": branch_id, "warehouse_id": warehouse_id, "q": q, "sku": sku, "material": material,
-               "occupied": occupied, "bin_type_id": bin_type_id}
+               "pack": pack, "occupied": occupied, "bin_type_id": bin_type_id}
     stmt = _apply_filters(stmt, filters)
     stmt, srt = apply_sort(stmt, sort, dir, {
         "branch": (Branch.code, Warehouse.code, *physical),
@@ -361,7 +363,7 @@ def list_locations(
     totals = {lid: sum((r["quantity"] or Decimal("0") for r in items), Decimal("0")) for lid, items in contents.items()}
     capacities = {lid: capacity_of(items) for lid, items in bins.items()}
     total_filtered = pg.total
-    return render(request, "locations/list.html", page=pg, q=q, sku=sku, material=material, branch_id=to_int(branch_id),
+    return render(request, "locations/list.html", page=pg, q=q, sku=sku, material=material, pack=pack, branch_id=to_int(branch_id),
                   warehouse_id=warehouse_id, occupied=occupied, bin_type_id=bin_type_id, per_page=per_page,
                   contents=contents, totals=totals, bins=bins, capacities=capacities, sort=srt,
                   filters=filters, total_filtered=total_filtered, bulk_modes=BULK_MODES, **_lookups(db))
@@ -598,6 +600,70 @@ def recalc_occupancy(db: Session = Depends(get_db)):
     return redirect("/locations", _("Ocupação de todos os endereços recalculada a partir dos saldos."))
 
 
+@router.get("/arrange-walk")
+def arrange_walk(request: Request, branch_id: str = "", warehouse_id: str = "", q: str = "", sku: str = "",
+                 status: str = "pending", db: Session = Depends(get_db)):
+    """Ajuste do arranjo nas bins: percorrer os endereços e arrumar as bins como o sistema definiu."""
+    from services.arrange_walk import STATUSES, WALK_LIMIT, walk_items
+
+    status = status if status in STATUSES else "pending"
+    filters = {"branch_id": branch_id, "warehouse_id": warehouse_id, "q": q, "sku": sku}
+    ids = list(db.scalars(_apply_filters(select(StorageLocation.id), filters)))
+    items, total = walk_items(db, ids, status)
+    return render(request, "locations/arrange_walk.html", items=items, total=total, limit=WALK_LIMIT, status=status,
+                  branch_id=to_int(branch_id), warehouse_id=warehouse_id, q=q, sku=sku, **_lookups(db))
+
+
+@router.post("/arrange-walk/set")
+async def arrange_walk_set(request: Request, db: Session = Depends(get_db)):
+    """{location_id, sig} marca o endereço como arranjado (conteúdo conferido); {location_id, restore: [...]} desfaz."""
+    from fastapi.responses import JSONResponse
+
+    from services.arrange_walk import confirm, restore
+
+    try:
+        body = await request.json()
+        loc = db.get(StorageLocation, int(body.get("location_id")))
+    except (ValueError, TypeError):
+        loc = None
+    if loc is None:
+        return JSONResponse({"error": _("Endereço não encontrado.")}, status_code=404)
+    if "restore" in body:
+        restore(db, loc.id, body.get("restore") or [])
+        return {"ok": True}
+    prev, err = confirm(db, loc.id, str(body.get("sig") or ""))
+    if err:
+        return JSONResponse({"error": err}, status_code=409)
+    return {"ok": True, "prev": prev}
+
+
+@router.post("/rearrange")
+def rearrange_bins(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Refaz em lote o conteúdo das bins (distribuição dos saldos) com a capacidade atual: nos endereços do filtro
+    ou em todos. O conteúdo informado (manual ou de plano aplicado) só é refeito com `informed`."""
+    from services import app_settings
+    from services.bin_content_service import rearrange_contents
+
+    back = f_str(form, "back") or "/locations"
+    if not back.startswith("/locations"):
+        back = "/locations"
+    if f_str(form, "scope_rearr") == "filtered":
+        filters = {k: f_str(form, f"f_{k}") for k in FILTER_KEYS}
+        ids = list(db.scalars(_apply_filters(select(StorageLocation.id), filters)))
+    else:
+        ids = list(db.scalars(select(StorageLocation.id)))
+    # rotação, encaixe e excedente: ficam salvos e valem também para os próximos cálculos automáticos do conteúdo
+    app_settings.save(db, {"arr_rotation": "any" if f_str(form, "arr_rotation") == "any" else "upright",
+                           "arr_combine": f_str(form, "arr_combine") != "0",
+                           "arr_overflow": "out" if f_str(form, "arr_overflow") == "out" else "in"})
+    res = rearrange_contents(db, ids, include_informed=bool(f_str(form, "informed")))
+    db.commit()
+    msg = _("Arranjo refeito: {changed} de {total} endereço(s) com bins mudaram.", changed=res["changed"], total=res["total"])
+    if res["kept"]:
+        msg += " " + _("{kept} endereço(s) com conteúdo informado ficaram como estavam.", kept=res["kept"])
+    return redirect(back, msg)
+
+
 @router.post("/bulk-delete")
 def bulk_delete(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     """Exclui os endereços marcados (ou, com scope_del=filtered, todos os do filtro). Com `cascade`, os ocupados também
@@ -675,14 +741,21 @@ def _bin_context(db: Session, loc, error: str | None = None) -> dict:
     from routers.packing import case_url
 
     view = contents_view(db, loc.id)
-    arranger = Arranger(db)
+    from services.app_settings import arr_options
+
+    rot, comb, _o = arr_options()
+    arranger = Arranger(db, rot, comb)
     tags = [f"{v['type'].code if v['type'] else '?'} #{v['bin'].seq}" + (f" ↳{v['bin'].level}" if v['bin'].level else "") for v in view]
-    case = case_url(_("endereço {address}", address=loc.address), "upright",
+    case = case_url(_("endereço {address}", address=loc.address), rot,
                     [("before", v["bin"].type_id, tags[i], [(c.product.sku, c.quantity) for c in v["contents"]])
-                     for i, v in enumerate(view)])
+                     for i, v in enumerate(view)], comb)
+    from services.bin_content_service import location_vaos
+
+    vao = location_vaos(db, [loc.id]).get(loc.id)  # bins abertas em cima: a carga sobe até o vão do nível
     for i, v in enumerate(view):
         items = [(c.product.sku, c.quantity) for c in v["contents"]]
-        v["pack"] = arranger.view(v["bin"].type_id, items, f"{loc.address} · {tags[i]}", 60, seq=v["bin"].seq) if items else None
+        v["pack"] = arranger.view(v["bin"].type_id, items, f"{loc.address} · {tags[i]}", 60, seq=v["bin"].seq,
+                                  vao=vao, branch=loc.branch_id) if items else None
         if v["pack"]:
             v["pack"]["url"] = f"{case}#b-before-{i}"
     in_bins: dict[int, float] = {}
@@ -751,16 +824,65 @@ def update_location(location_id: int, request: Request, form: FormData = Depends
     return redirect("/locations", msg, lvl)
 
 
-@router.post("/{location_id}/delete")
-def delete_location(location_id: int, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+@router.get("/{location_id}/delete")
+def delete_location_form(location_id: int, request: Request, back: str = "", db: Session = Depends(get_db)):
+    """Excluir um endereço com itens: o que fazer com o saldo e com o endereço padrão de quem está nele."""
+    from services.stock_move import location_items
+
     loc = db.get(StorageLocation, location_id)
     if not loc:
         return redirect("/locations", _("Endereço não encontrado."), "danger")
-    if loc.is_occupied or location_has_items(db, location_id):
-        return redirect("/locations", _("Endereço {address} está ocupado (tem item atrelado) e não pode ser excluído.", address=loc.address), "danger")
-    address, key = loc.address, level_key_of(loc)
-    db.execute(delete(StorageLocation).where(StorageLocation.id == location_id))
-    lv_msg = _levels_msg(*drop_unused_levels(db, [key])) if f_str(form, "drop_levels") else ""
-    db.commit()
+    back = back if back.startswith("/locations") else "/locations"
+    return render(request, "locations/delete.html", location=loc, items=location_items(db, loc.id), back=back)
+
+
+@router.post("/{location_id}/delete")
+def delete_location(location_id: int, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Exclui o endereço. Com itens: `items` = "move" (tudo para `to_id`, inclusive o endereço padrão), "pending"
+    (o saldo vai para Saldos sem endereço e os produtos ficam sem endereço padrão) ou "drop" (o saldo é apagado)."""
+    from models import UnaddressedStock
+    from services.bin_content_service import refresh_contents
+    from services.stock_move import location_items, move_location_items
+    from services.stock_service import sync_default_locations
+
+    loc = db.get(StorageLocation, location_id)
     back = f_str(form, "back") or "/locations"
-    return redirect(back if back.startswith("/locations") else "/locations", _("Endereço {address} excluído.", address=address) + lv_msg)
+    back = back if back.startswith("/locations") and not back.startswith(f"/locations/{location_id}/") else "/locations"
+    if not loc:
+        return redirect(back, _("Endereço não encontrado."), "danger")
+    items = location_items(db, loc.id) if (loc.is_occupied or location_has_items(db, location_id)) else []
+    how = f_str(form, "items")
+    if items and how not in ("move", "pending", "drop"):
+        return redirect(f"/locations/{location_id}/delete?back={back}",
+                        _("O endereço {address} tem itens: escolha o que fazer com eles.", address=loc.address), "warning")
+    address, key = loc.address, level_key_of(loc)
+    pids = [it["product_id"] for it in items]
+    extra, dst = "", None
+    if items and how == "move":
+        dst = db.get(StorageLocation, f_int(form, "to_id") or 0)
+        if dst is None or dst.id == loc.id or dst.branch_id != loc.branch_id:
+            return redirect(f"/locations/{location_id}/delete?back={back}",
+                            _("Escolha um endereço de destino da mesma filial."), "danger")
+        n = move_location_items(db, loc, dst)
+        extra = " " + _("{n} SKU(s) levado(s) para {address}.", n=n, address=dst.address)
+    elif items and how == "pending":
+        n = 0
+        for si in db.scalars(select(StockItem).where(StockItem.location_id == loc.id, StockItem.quantity > 0)):
+            db.add(UnaddressedStock(branch_id=loc.branch_id, warehouse_id=loc.warehouse_id, product_id=si.product_id,
+                                    quantity=si.quantity, former_address=loc.address, note=_("endereço excluído")))
+            n += 1
+        if n:
+            extra = " " + _("{n} SKU(s) com saldo ficaram em Saldos sem endereço.", n=n)
+    elif items:
+        extra = " " + _("Os saldos do endereço foram apagados.")
+    db.flush()
+    db.execute(delete(StorageLocation).where(StorageLocation.id == location_id))  # saldos: ON DELETE CASCADE
+    db.flush()
+    lv_msg = _levels_msg(*drop_unused_levels(db, [key])) if f_str(form, "drop_levels") else ""
+    if dst is not None:
+        refresh_occupancy(db, [dst.id])
+        refresh_contents(db, [dst.id])
+    if pids:
+        sync_default_locations(db, pids)
+    db.commit()
+    return redirect(back, _("Endereço {address} excluído.", address=address) + extra + lv_msg, "warning" if how == "drop" else "success")

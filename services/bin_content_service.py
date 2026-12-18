@@ -63,18 +63,43 @@ def physical_bins(db: Session, location_ids: Iterable[int]) -> dict[int, list[Ph
     return out
 
 
-def _loc_mode(db: Session, location_id: int, prm=None) -> tuple:
-    """(modo de unitização, filial) do endereço: o escolhido na rodada (prm.unitization) ou o da filial dele."""
+def location_vaos(db: Session, location_ids: Iterable[int]) -> dict[int, Optional[float]]:
+    """Vão (cm) do nível de cada endereço: até onde a carga de uma bin aberta em cima pode subir (None = sem vão
+    cadastrado). Códigos equivalentes nas Configurações ("07" = "7") são o mesmo nível."""
+    from models import ShelfLevel
+    from services.app_settings import canon
+
+    c = lambda v: canon((v or "").upper())  # noqa: E731
+    keys: dict[int, tuple] = {}
+    for ch in _chunks([i for i in location_ids if i]):
+        for lid, b, w, a, bay, lv in db.execute(select(StorageLocation.id, StorageLocation.branch_id, StorageLocation.warehouse_id,
+                                                       StorageLocation.aisle, StorageLocation.bay, StorageLocation.level)
+                                                .where(StorageLocation.id.in_(ch))):
+            keys[lid] = (b, w, c(a), c(bay), c(lv))
+    if not keys:
+        return {}
+    branches = {k[0] for k in keys.values()}
+    height: dict[tuple, float] = {}
+    for sl in db.scalars(select(ShelfLevel).where(ShelfLevel.branch_id.in_(list(branches)), ShelfLevel.height_cm.is_not(None))):
+        height.setdefault((sl.branch_id, sl.warehouse_id, c(sl.aisle), c(sl.bay), c(sl.level)), float(sl.height_cm))
+    return {lid: height.get(k) for lid, k in keys.items()}
+
+
+def _loc_mode(db: Session, location_id: int, prm=None, vaos: Optional[dict] = None) -> tuple:
+    """(modo de unitização, filial, vão do nível) do endereço: o modo escolhido na rodada (prm.unitization) ou o da
+    filial dele; o vão limita a carga das bins abertas em cima (`vaos`: os já calculados em lote)."""
     from services.packaging import branch_mode, run_mode
 
     loc = db.get(StorageLocation, location_id)
     bid = loc.branch_id if loc is not None else None
-    return run_mode(branch_mode(db, bid), getattr(prm, "unitization", None)), bid
+    vao = vaos.get(location_id) if vaos is not None else location_vaos(db, [location_id]).get(location_id)
+    return run_mode(branch_mode(db, bid), getattr(prm, "unitization", None)), bid, vao
 
 
 def _caps(product: Product, bt: BinType, prm=None, mode=("off", None)) -> Optional[int]:
-    """Capacidade de uma bin do tipo para o produto. Sem `prm`: encaixe geométrico, enchimento 100%
-    (conteúdo de hoje). Com `prm`: os mesmos parâmetros da otimização (enchimento máximo, rotação...)."""
+    """Capacidade de uma bin do tipo para o produto. Sem `prm`: encaixe geométrico, enchimento 100% e o peso máximo
+    (conteúdo de hoje), com a rotação e o encaixe de "Refazer arranjo das bins". Com `prm`: os mesmos parâmetros da
+    otimização (enchimento máximo, rotação...)."""
     from services.bin_optimizer import BinSpec, Params, ProductUnit, capacity
 
     f = lambda v: float(v) if v is not None else None  # noqa: E731
@@ -82,15 +107,35 @@ def _caps(product: Product, bt: BinType, prm=None, mode=("off", None)) -> Option
 
     from services.bin_type_service import outer_kw
 
-    p = unit_of(product, 0, *mode)  # embalagens habilitadas na filial do endereço
+    p = unit_of(product, 0, *mode[:2])  # embalagens habilitadas na filial do endereço
+    vao = mode[2] if len(mode) > 2 else None  # vão do nível do endereço (bins abertas em cima)
     b = BinSpec(bt.id, bt.code, f(bt.height), f(bt.width), f(bt.length), f(bt.volume), f(bt.max_weight),
                 open_top=bool(bt.open_top), over_cm=f(bt.over_cm), store_as=bt.store_as or "units", **outer_kw(bt))
     if not p.has_dims or b.volume_cm3 is None:
         return None
     from services.bin_optimizer import at_vao
 
-    b = at_vao({b.id: b}, None)[b.id]  # aberta em cima: a carga sobe até o máximo do tipo (o nível não é conhecido aqui)
-    return capacity(p, b, prm if prm is not None else Params(fill_limit=1.0))
+    b = at_vao({b.id: b}, vao)[b.id]  # aberta em cima: até o máximo acima da borda do tipo e o vão do nível
+    if prm is None:  # conteúdo de hoje: rotação e encaixe escolhidos em "Refazer arranjo das bins"
+        from services.app_settings import arr_options
+
+        rot, comb, _o = arr_options()
+        prm = Params(fill_limit=1.0, rotation=rot, combine=comb, volume_cap=False)
+    return capacity(p, b, prm)
+
+
+def cap_limit(product: Product, bt: BinType, mode=("off", None)) -> Optional[dict]:
+    """Por que a bin guarda menos unidades do que o encaixe permite: {"cap", "geo", "kg"} quando o peso máximo da bin
+    limita o conteúdo (None quando vale o encaixe)."""
+    from services.app_settings import arr_options
+    from services.bin_optimizer import Params
+
+    rot, comb, _o = arr_options()
+    cap = _caps(product, bt, None, mode)
+    geo = _caps(product, bt, Params(fill_limit=1.0, rotation=rot, combine=comb, volume_cap=False, enforce_weight=False), mode)
+    if cap is None or geo is None or cap >= geo:
+        return None
+    return {"cap": cap, "geo": geo, "kg": float(bt.max_weight) if bt.max_weight is not None else None}
 
 
 def split_units(total: Decimal, weights: list[float]) -> list[Decimal]:
@@ -122,14 +167,21 @@ def split_units(total: Decimal, weights: list[float]) -> list[Decimal]:
 
 
 def presume_distribution(bins: list[PhysBin], stock: dict[int, Decimal], products: dict[int, Product],
-                         types: dict[int, BinType], prm=None, mode=("off", None)) -> list[tuple[PhysBin, int, Decimal]]:
+                         types: dict[int, BinType], prm=None, mode=("off", None),
+                         overflow: str = "in") -> list[tuple[PhysBin, int, Decimal]]:
     """Distribuição automática do saldo pelas bins: um SKU por bin, maior volume primeiro. Bins que sobrariam vazias
     vão para os SKUs mais apertados, e cada SKU é dividido entre as suas bins na proporção da capacidade —
-    assim nenhuma bin do endereço fica vazia enquanto houver unidades para dividir."""
+    assim nenhuma bin do endereço fica vazia enquanto houver unidades para dividir.
+    `overflow`: "in" = o que não cabe fica na última bin do SKU (acima de 100%); "out" = cada bin só até a
+    capacidade, e o resto fica fora das bins (excedente do endereço)."""
     if not bins:
         return []
     vol = lambda pid: float(products[pid].height or 0) * float(products[pid].width or 0) * float(products[pid].length or 0)  # noqa: E731
     order = sorted((pid for pid, q in stock.items() if q > 0), key=lambda pid: (-vol(pid) * float(stock[pid]), products[pid].sku))
+    if prm is not None:  # plano: a rotação e o encaixe dele, mas cada bin enche até o limite físico antes do excedente
+        import dataclasses
+
+        prm = dataclasses.replace(prm, fill_limit=1.0, volume_cap=False)
     cap = lambda pid, b: _caps(products[pid], types[b.type_id], prm, mode) if b.type_id in types else None  # noqa: E731
     free = list(bins)
     mine: dict[int, list[PhysBin]] = {}
@@ -167,10 +219,15 @@ def presume_distribution(bins: list[PhysBin], stock: dict[int, Decimal], product
     for pid in order:
         got = mine.get(pid, [])
         if not got:
+            if overflow == "out":
+                continue  # nenhuma bin comporta: todo o saldo fica fora das bins
             got = [bins[-1]]  # nenhuma bin comporta: fica na última (aparece como excedente)
         caps_ = [cap(pid, b) for b in got]
         weights = [float(c) if c else 1.0 for c in caps_]
-        for b, q in zip(got, split_units(stock[pid], weights)):
+        total = stock[pid]
+        if overflow == "out" and all(c is not None for c in caps_):
+            total = min(total, Decimal(sum(max(c, 0) for c in caps_)))  # até o topo; o resto fica fora
+        for b, q in zip(got, split_units(total, weights)):
             if q > 0:
                 out.append((b, pid, q))
     return out
@@ -198,6 +255,10 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
     for ch in _chunks(pids):
         products.update({p.id: p for p in db.scalars(select(Product).where(Product.id.in_(ch)))})
     types = {t.id: t for t in db.scalars(select(BinType))}
+    from services.app_settings import arr_options
+
+    over = arr_options()[2] if prm is None else "in"
+    vaos = location_vaos(db, ids)
     dropped: list[int] = []
     to_insert = []
     to_delete = []
@@ -208,7 +269,7 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
         manual = [c for c in cur if not c.presumed]
         if cur and not manual and not force:
             # presumido igual à distribuição presumida atual: mantém (sem regravar)
-            fresh = sorted((b.type_id, b.seq, pid, round(float(q), 4)) for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm)))
+            fresh = sorted((b.type_id, b.seq, pid, round(float(q), 4)) for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm, vaos), over))
             if fresh == sorted((c.bin_type_id, c.seq, c.product_id, round(float(c.quantity), 4)) for c in cur):
                 continue
         if manual and not force:
@@ -225,7 +286,7 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
             dropped.append(lid)
         # recalcula a distribuição presumida
         to_delete.append(lid)
-        for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm)):
+        for b, pid, q in presume_distribution(bins, st, products, types, prm, _loc_mode(db, lid, prm, vaos), over):
             to_insert.append({"location_id": lid, "bin_type_id": b.type_id, "seq": b.seq, "product_id": pid,
                               "quantity": q, "presumed": prm is None})  # com prm: distribuição do plano aplicado (fica)
     for ch in _chunks(to_delete):
@@ -234,6 +295,31 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
         db.execute(insert(BinContent), to_insert)
     db.flush()
     return dropped
+
+
+def rearrange_contents(db: Session, location_ids: Iterable[int], include_informed: bool = False) -> dict:
+    """Refaz em lote a distribuição dos saldos pelas bins com a capacidade atual (ex.: depois de uma melhora no
+    encaixe das unidades). Endereços com conteúdo informado (manual ou de um plano aplicado) ficam como estão,
+    a menos que `include_informed`. Retorna {total, changed, kept}: endereços com bins considerados, os que
+    mudaram e os informados mantidos."""
+    ids = set(i for i in location_ids if i)
+    with_bins: set[int] = set()
+    before: dict[int, list] = {}
+    informed: set[int] = set()
+    for ch in _chunks(ids):
+        with_bins |= set(db.scalars(select(LocationBin.location_id).where(LocationBin.location_id.in_(ch)).distinct()))
+        for c in db.scalars(select(BinContent).where(BinContent.location_id.in_(ch))):
+            before.setdefault(c.location_id, []).append((c.bin_type_id, c.seq, c.product_id, round(float(c.quantity), 4)))
+            if not c.presumed:
+                informed.add(c.location_id)
+    scope = (with_bins | set(before)) - (set() if include_informed else informed)
+    refresh_contents(db, scope, force=True)
+    after: dict[int, list] = {}
+    for ch in _chunks(scope):
+        for c in db.scalars(select(BinContent).where(BinContent.location_id.in_(ch))):
+            after.setdefault(c.location_id, []).append((c.bin_type_id, c.seq, c.product_id, round(float(c.quantity), 4)))
+    changed = sum(1 for lid in scope if sorted(before.get(lid, [])) != sorted(after.get(lid, [])))
+    return {"total": len(scope), "changed": changed, "kept": len(informed & (with_bins | set(before))) if not include_informed else 0}
 
 
 def set_contents(db: Session, location_id: int, rows: list[tuple[int, int, int, Decimal]],

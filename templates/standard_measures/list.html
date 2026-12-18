@@ -9,19 +9,19 @@
     <a href="/standard-measures/new" class="btn btn-accent"><i class="bi bi-plus-lg"></i> {{ _("Nova medida padrão") }}</a>
   </div>
 </div>
-<div class="small text-muted mb-3">{{ _("As medidas que se repetem nos SKUs da empresa (A × L × C da unidade e, se quiser, o peso). Cada uma tem um apelido curto (ex.: Caixa P): na coleta de medidas vira um botão com o apelido (um toque grava no SKU); nas medidas em lote, um atalho que preenche o formulário. Valem para todos os usuários e aparelhos da empresa. As mais usadas aparecem primeiro.") }}</div>
+<div class="small text-muted mb-3">{{ _("As medidas que se repetem nos SKUs da empresa (A × L × C da unidade e, se quiser, o peso). Cada uma tem um apelido curto (ex.: Caixa P): na coleta de medidas vira um botão com o apelido (um toque grava no SKU); nas medidas em lote, um atalho que preenche o formulário. Valem para todos os usuários e aparelhos da empresa. As mais usadas (com mais SKUs) aparecem primeiro.") }}</div>
 <div class="card">
   <div class="table-responsive">
     <table class="table table-hover mb-0 align-middle">
       <thead><tr><th>{{ _("Apelido") }}</th><th>{{ _("Medida") }}</th><th class="text-end">{{ _("Peso") }} <small class="text-muted">(kg)</small></th>
-        <th class="text-end" title="{{ _("Quantas vezes foi aplicada num SKU") }}">{{ _("Usos") }}</th><th class="text-end" style="width:120px">{{ _("Ações") }}</th></tr></thead>
+        <th class="text-end" title="{{ _("Quantos SKUs estão com esta medida agora (mesma A × L × C e, se a medida tem peso, o mesmo peso)") }}">{{ _("Usos") }}</th><th class="text-end" style="width:120px">{{ _("Ações") }}</th></tr></thead>
       <tbody>
       {% for m in items %}
         <tr>
           <td class="fw-semibold">{{ m.name or '—' }}</td>
           <td><span class="mono text-nowrap">{{ m.height|dec }} × {{ m.width|dec }} × {{ m.length|dec }} cm</span></td>
           <td class="text-end">{{ m.weight|dec if m.weight else '—' }}</td>
-          <td class="text-end">{{ m.uses or '' }}</td>
+          <td class="text-end">{{ m.live_uses or '' }}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="/standard-measures/{{ m.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
             {{ dup_button('/standard-measures/new?copy=' ~ m.id) }}

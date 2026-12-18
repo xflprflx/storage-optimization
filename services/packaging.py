@@ -246,22 +246,37 @@ def fit_in_case(unit_dims: tuple, unit_weight: Optional[float], case: tuple) -> 
                                                                         enforce_weight=False))
 
 
-def suggest_pallet(case: tuple, weight: Optional[float], pallet) -> tuple[int, int]:
-    """(caixas por camada, camadas) sugeridos para o palete (tipo de bin): o arranjo das caixas em pé na base do
-    palete; camadas pela altura máxima de carga (máximo acima da borda do tipo ou 150 cm) e pelo peso máximo."""
+def layer_fit(case: tuple, pallet) -> int:
+    """Caixas em pé que cabem numa camada na base do palete (arranjo geométrico, orientações combinadas)."""
     from services.bin_optimizer import BinSpec, Params, ProductUnit, _cap_units
 
     h, w, ln = case
     if not (h and w and ln) or pallet is None or not (pallet.width and pallet.length):
-        return 0, 0
+        return 0
     base = BinSpec(0, "palete", h, float(pallet.width), float(pallet.length))
-    layer = _cap_units(ProductUnit("", 0, h, w, ln, None), base, Params(fill_limit=1.0, rotation="upright",
-                                                                         enforce_weight=False))
+    return _cap_units(ProductUnit("", 0, h, w, ln, None), base, Params(fill_limit=1.0, rotation="upright",
+                                                                       enforce_weight=False))
+
+
+def suggest_pallet(case: tuple, weight: Optional[float], pallet) -> tuple[int, int]:
+    """(caixas por camada, camadas) sugeridos para o palete (tipo de bin): o arranjo das caixas em pé na base do
+    palete; camadas pela altura máxima de carga (máximo acima da borda do tipo ou 150 cm) e pelo peso máximo."""
+    h, w, ln = case
+    layer = layer_fit(case, pallet)
+    if not layer:
+        return 0, 0
     max_h = _f(pallet.over_cm) or PALLET_MAX_H
-    layers = int(math.floor(max_h / h + 1e-9))
-    if weight and pallet.max_weight and layer:
-        layers = min(layers, int(math.floor(float(pallet.max_weight) / (weight * layer) + 1e-9)))
-    return max(0, layer), max(0, layers)
+    by_h = int(math.floor(max_h / h + 1e-9))
+
+    def layers_of(n: int) -> int:
+        if weight and pallet.max_weight and n:
+            return min(by_h, int(math.floor(float(pallet.max_weight) / (weight * n) + 1e-9)))
+        return by_h
+
+    # com limite de peso, menos caixas por camada pode dar mais camadas (e mais caixas no palete): vale o maior total;
+    # no empate, a camada mais cheia (palete mais baixo)
+    best = max(range(max(layer, 0), 0, -1), key=lambda n: (n * max(layers_of(n), 0), n), default=0)
+    return max(0, best), max(0, layers_of(best)) if best else 0
 
 
 def model_contents(m) -> list:
@@ -365,6 +380,82 @@ def fill(k, product) -> list[str]:
     return notes
 
 
+def qty_problem(k, product) -> Optional[str]:
+    """Por que a quantidade de dentro da embalagem não pode ser calculada pelas medidas (None = está informada ou dá
+    para calcular)."""
+    from services.i18n import _
+
+    if k.inner_qty:
+        return None
+    m = getattr(k, "model", None)
+    code = m.code if m is not None else (k.name or "")
+    if not all(space_of(k)):
+        return _("o modelo de embalagem {code} não tem medidas", code=code)
+    inner = getattr(k, "inner", None)
+    d = inner_dims(k, product)
+    if not all(d):
+        if inner is not None:
+            return _("a embalagem de dentro {name} não tem medidas", name=inner.name)
+        return _("o produto não tem altura, largura e comprimento")
+    if not fit_in_case(d, None, space_of(k)):
+        what = inner.name if inner is not None else _("a peça")
+        return _("{what} não cabe no modelo {code} em nenhuma posição", what=what, code=code)
+    return None
+
+
+def loose_reason(product, store_as: str, mode: str, branch=ANY) -> Optional[str]:
+    """Por que um SKU que tem embalagem fica em unidades soltas na bin (None = sem embalagem, ou nada impede). O que
+    depende do encaixe (a embalagem não cabe na bin) fica com quem chama."""
+    from services.i18n import _
+
+    if product is None or not (getattr(product, "packagings", None) or []):
+        return None
+    if (store_as or "units") == "units":
+        return _("o tipo de bin guarda só unidades soltas (Armazena em)")
+    if mode == "off":
+        return _("a unitização da filial está desligada")
+    if getattr(product, "unitization", "branch") == "never":
+        return _("o SKU está para nunca unitizar")
+    if getattr(product, "store_pref", "auto") == "units":
+        return _("o SKU está em \"Sempre em unidades soltas\"")
+    on = ordered(product, branch)
+    if not on:
+        return _("nenhuma embalagem do SKU está habilitada na filial")
+    if not any(k.units() for k in on):
+        k = on[0]
+        why = qty_problem(k, product)
+        return (_("a embalagem {name} está sem quantidade: {why}", name=k.name, why=why) if why
+                else _("a embalagem {name} está sem quantidade", name=k.name))
+    if not any(all(dims_of(k)) for k in on if k.units()):
+        return _("a embalagem {name} não tem medidas", name=on[0].name)
+    return None
+
+
+def refill_missing(db: Session, product_ids=None) -> tuple[list[str], set]:
+    """Calcula pelas medidas as quantidades de dentro que ficaram vazias (as medidas do produto ou do modelo podem ter
+    chegado depois): dos produtos `product_ids` ou de todos. Devolve (notas do que foi calculado, produtos)."""
+    from models import ProductPackaging
+
+    base = select(ProductPackaging).where(ProductPackaging.inner_qty.is_(None))
+    if product_ids is None:
+        found = list(db.scalars(base))
+    else:
+        ids, found = list(product_ids), []
+        for i in range(0, len(ids), 900):
+            found += list(db.scalars(base.where(ProductPackaging.product_id.in_(ids[i:i + 900]))))
+    notes, pids = [], set()
+    for k in sorted(found, key=lambda k: (k.product_id, k.sort or 0, k.id)):
+        if k.inner_qty:  # já calculada como embalagem de dentro de outra
+            continue
+        got = fill_chain(k, k.product)
+        if k.inner_qty:
+            notes += [f"{k.product.sku}: {n}" for n in got]
+            pids.add(k.product_id)
+    if pids:
+        db.flush()
+    return notes, pids
+
+
 def check(k, product) -> list[str]:
     """Avisos de uma embalagem: sem medidas, conteúdo que não cabe, lastro que não cabe na base do palete."""
     from services.i18n import _
@@ -375,6 +466,10 @@ def check(k, product) -> list[str]:
         out.append(_("{name}: sem medidas — informe altura, largura e comprimento (ou um modelo de embalagem).",
                      name=k.name))
         return out
+    why = qty_problem(k, product)
+    if why:
+        out.append(_("{name}: quantidade não calculada: {why}. Sem ela, a embalagem não entra na otimização nem no "
+                     "arranjo (o SKU fica em unidades soltas).", name=k.name, why=why))
     if k.inner_qty:
         fit = fit_in_case(inner_dims(k, product), None, space_of(k))
         if fit and k.inner_qty > fit:
@@ -384,7 +479,7 @@ def check(k, product) -> list[str]:
         pal = pp.pallet_type
         if pal is None or not pp.layer:
             continue
-        layer, _layers = suggest_pallet(case, weight_of(k, product), pal)
+        layer = layer_fit(case, pal)  # o máximo pela base (a sugestão pode usar menos, pelo peso)
         if layer and pp.layer > layer:
             out.append(_("{name}: {n} por camada não cabem na base do palete {code}: cabem até {fit}.",
                          name=k.name, n=pp.layer, code=pal.code, fit=layer))

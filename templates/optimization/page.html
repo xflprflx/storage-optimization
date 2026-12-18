@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import material_select %}
+{% from "_macros.html" import material_select, pack_select %}
 {% set POOL = mode == 'pool' %}
 {% block title %}{{ _h("Otimização de bins — {v}", v=(_('pool de bins') if POOL else _('por endereço'))) }}{% endblock %}
 
@@ -92,6 +92,8 @@
         <input class="form-control form-control-sm mb-2" name="sku" value="{{ filters.sku }}" title="{{ _("10* começa com · *10 termina com · 14*87 começa com 14 e termina com 87 · =10 igual · \"frase inteira\" · sku:10* só no SKU, nome:… só no nome") }}">
         <label class="form-label small mb-0">{{ _("Tipo de material") }}</label>
         {{ material_select(filters.material, cls='form-select form-select-sm mb-2', all_label=_('Todos')) }}
+        <label class="form-label small mb-0">{{ _("Tipo de embalagem") }}</label>
+        {{ pack_select(filters.pack, cls='form-select form-select-sm mb-2', all_label=_('Todos')) }}
         <label class="form-label small mb-0">{{ _("Bins atuais") }}</label>
         <select class="form-select form-select-sm" name="bin_type_id">
           <option value="">{{ _("Todas") }}</option>

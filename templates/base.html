@@ -145,8 +145,8 @@
 {% macro nk_item(href, icon, label, on=False, sub=False, tour=None) -%}
 <a class="nk-item{% if sub %} nk-sub{% endif %}{% if on %} active{% endif %}" href="{{ href }}"{% if tour %} data-tour="{{ tour }}"{% endif %} title="{{ label }}"{% if on %} aria-current="page"{% endif %}><i class="bi {{ icon }}"></i><span class="nk-label">{{ label }}</span></a>
 {%- endmacro %}
-{% macro nk_group(id, icon, label, open, tour) -%}
-<button type="button" class="nk-item nk-grp{% if open %} nk-open{% endif %}" data-bs-toggle="collapse" data-bs-target="#{{ id }}" aria-expanded="{{ 'true' if open else 'false' }}" aria-controls="{{ id }}" data-tour="{{ tour }}" title="{{ label }}"><i class="bi {{ icon }}"></i><span class="nk-label">{{ label }}</span><i class="bi bi-chevron-down nk-chev"></i></button>
+{% macro nk_group(id, icon, label, open, tour="") -%}
+<button type="button" class="nk-item nk-grp{% if open %} nk-open{% endif %}" data-bs-toggle="collapse" data-bs-target="#{{ id }}" aria-expanded="{{ 'true' if open else 'false' }}" aria-controls="{{ id }}" {% if tour %} data-tour="{{ tour }}"{% endif %} title="{{ label }}"><i class="bi {{ icon }}"></i><span class="nk-label">{{ label }}</span><i class="bi bi-chevron-down nk-chev"></i></button>
 {%- endmacro %}
 <header class="navbar navbar-dark nk-top px-2">
   <div class="d-flex align-items-center">
@@ -202,8 +202,10 @@
   </div>
 </header>
 {% set is_sim = p.startswith('/simulator') or p in ('/optimization/slotting/routes', '/optimization/slotting/skus') or (p.startswith('/optimization/site/') and (p.endswith('/routes') or p.endswith('/skus'))) %}
-{% set cad_paths = ('/branches', '/warehouses', '/locations', '/bin-types', '/levels', '/structure', '/products', '/lock-reasons', '/standard-measures', '/packaging-models', '/packagings') %}
-{% set is_cad = p.startswith(cad_paths) %}
+{% set is_cad_br = p.startswith(('/branches', '/warehouses', '/locations', '/levels')) and not p.startswith('/locations/arrange-walk') %}
+{% set is_cad_str = p.startswith(('/bin-types', '/structure', '/lock-reasons')) %}
+{% set is_cad_prod = p.startswith(('/products', '/standard-measures')) %}
+{% set is_cad_pack = p.startswith(('/packaging-models', '/packagings')) %}
 {% set is_opt = p.startswith('/optimization') and not is_sim %}
 {% set is_imp = p.startswith('/imports') and not p.startswith('/imports/history') %}
 <div class="nk-shell">
@@ -219,6 +221,7 @@
       {{ nk_item("/layout/plan", "bi-map", _("Planta da filial"), p.startswith('/layout/plan')) }}
       {{ nk_item("/insights", "bi-clipboard-data", _("Raio-X da filial"), p.startswith('/insights')) }}
       {{ nk_item("/stock", "bi-boxes", _("Saldos"), p.startswith('/stock'), tour="nav-stock") }}
+      {{ nk_item("/locations/arrange-walk", "bi-ui-checks-grid", _("Ajuste do arranjo"), p.startswith('/locations/arrange-walk')) }}
       {{ nk_item("/conformity", "bi-thermometer-half", _("Conformidade"), p.startswith('/conformity')) }}
       <div class="nk-sec">{{ _("Planejamento") }}</div>
       {{ nk_group("nkGrpOpt", "bi-sliders", _("Otimização de bins"), is_opt, "nav-opt") }}
@@ -235,25 +238,37 @@
         {{ nk_item("/imports/history", "bi-clock-history", _("Histórico de pedidos"), p.startswith('/imports/history'), sub=True) }}
         {{ nk_item("/settings#simulacao", "bi-stopwatch", _("Tempos padrão"), sub=True) }}
       </div>
-      <div class="nk-sec">{{ _("Dados") }}</div>
-      {{ nk_group("nkGrpCad", "bi-database", _("Cadastros"), is_cad, "nav-cadastros") }}
-      <div class="collapse{% if is_cad %} show{% endif %}" id="nkGrpCad">
+      <div class="nk-sec">{{ _("Cadastros") }}</div>
+      <div data-tour="nav-cadastros">
+      {{ nk_group("nkGrpBr", "bi-building", _("Filiais e endereços"), is_cad_br) }}
+      <div class="collapse{% if is_cad_br %} show{% endif %}" id="nkGrpBr">
         {{ nk_item("/branches", "bi-building", _("Filiais"), p.startswith('/branches'), sub=True) }}
         {{ nk_item("/warehouses", "bi-house-gear", _("Armazéns"), p.startswith('/warehouses'), sub=True) }}
-        {{ nk_item("/locations", "bi-grid-3x3-gap", _("Endereços"), p.startswith('/locations') and p != '/locations/batch', sub=True) }}
+        {{ nk_item("/locations", "bi-grid-3x3-gap", _("Endereços"), p.startswith('/locations') and p != '/locations/batch' and not p.startswith('/locations/arrange-walk'), sub=True) }}
         {{ nk_item("/locations/batch", "bi-magic", _("Gerar endereços em lote"), p == '/locations/batch', sub=True) }}
-        {{ nk_item("/bin-types", "bi-inboxes", _("Tipos de Bin"), p.startswith('/bin-types'), sub=True) }}
         {{ nk_item("/levels", "bi-layers", _("Capacidade dos níveis"), p.startswith('/levels'), sub=True) }}
-        {{ nk_item("/structures", "bi-bookshelf", _("Modelos de estrutura"), p.startswith('/structures'), sub=True) }}
+      </div>
+      {{ nk_group("nkGrpStr", "bi-bookshelf", _("Estruturas e bins"), is_cad_str) }}
+      <div class="collapse{% if is_cad_str %} show{% endif %}" id="nkGrpStr">
+        {{ nk_item("/bin-types", "bi-inboxes", _("Tipos de Bin"), p.startswith('/bin-types'), sub=True) }}
         {{ nk_item("/structure-kinds", "bi-diagram-3", _("Tipos de estrutura"), p.startswith('/structure-kinds'), sub=True) }}
-        {{ nk_item("/packaging-models", "bi-box2", _("Modelos de embalagem"), p.startswith('/packaging-models'), sub=True) }}
-        {{ nk_item("/packagings", "bi-boxes", _("Embalagens dos produtos"), p.startswith('/packagings'), sub=True) }}
-        {{ nk_item("/lock-reasons", "bi-lock", _("Motivos de estante travada"), p.startswith('/lock-reasons'), sub=True) }}
+        {{ nk_item("/structures", "bi-bookshelf", _("Modelos de estrutura"), p.startswith('/structures'), sub=True) }}
         {{ nk_item("/structure-pieces", "bi-nut", _("Peças de estrutura"), p.startswith('/structure-pieces'), sub=True) }}
+        {{ nk_item("/lock-reasons", "bi-lock", _("Motivos de estante travada"), p.startswith('/lock-reasons'), sub=True) }}
+      </div>
+      {{ nk_group("nkGrpProd", "bi-tag", _("Produtos e medidas"), is_cad_prod) }}
+      <div class="collapse{% if is_cad_prod %} show{% endif %}" id="nkGrpProd">
         {{ nk_item("/products", "bi-tag", _("Produtos"), p.startswith('/products') and not p.startswith('/products/measures'), sub=True) }}
+        {{ nk_item("/standard-measures", "bi-bounding-box", _("Medidas padrão"), p.startswith('/standard-measures'), sub=True) }}
         {{ nk_item("/products/measures", "bi-rulers", _("Medidas e peso em lote"), p == '/products/measures', sub=True) }}
         {{ nk_item("/products/measures/walk", "bi-signpost-split", _("Coleta de medidas"), p.startswith('/products/measures/walk'), sub=True) }}
-        {{ nk_item("/standard-measures", "bi-bounding-box", _("Medidas padrão"), p.startswith('/standard-measures'), sub=True) }}
+      </div>
+      {{ nk_group("nkGrpPack", "bi-box2", _("Embalagens"), is_cad_pack) }}
+      <div class="collapse{% if is_cad_pack %} show{% endif %}" id="nkGrpPack">
+        {{ nk_item("/packaging-models", "bi-box2", _("Modelos de embalagem"), p.startswith('/packaging-models'), sub=True) }}
+        {{ nk_item("/packagings", "bi-boxes", _("Embalagens dos produtos"), p.startswith('/packagings') and not p.startswith('/packagings/walk'), sub=True) }}
+        {{ nk_item("/packagings/walk", "bi-signpost-split", _("Coleta de embalagens"), p.startswith('/packagings/walk'), sub=True) }}
+      </div>
       </div>
       {{ nk_group("nkGrpImp", "bi-upload", _("Importações"), is_imp, "nav-imports") }}
       <div class="collapse{% if is_imp %} show{% endif %}" id="nkGrpImp">
@@ -683,6 +698,7 @@ document.addEventListener('DOMContentLoaded', () => { try { document.querySelect
 </script>
 <script src="/static/field_help.js?v={{ static_v() }}" data-v="{{ help_version }}" defer></script>
 <script src="/static/onboarding.js?v={{ static_v() }}"></script>
+<script src="/static/copy_json.js?v={{ static_v() }}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

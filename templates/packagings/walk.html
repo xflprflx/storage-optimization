@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% from "_macros.html" import material_select, pack_select, search_help %}
+{% block title %}{{ _("Coleta de embalagens") }}{% endblock %}
+{% block head %}
+<style>
+  .nk-walk-addr { font-size: clamp(2rem, 9vw, 3.2rem); font-weight: 700; letter-spacing: .02em; line-height: 1.1; word-break: break-all; }
+  .nk-walk-sku { font-size: 1.35rem; }
+  .nk-preset-btn { min-height: 4.2rem; font-size: 1.15rem; font-weight: 600; line-height: 1.15; }
+  .nk-preset-btn small { font-weight: 400; font-size: .8rem; }
+  .nk-walk-bar { position: sticky; bottom: 0; z-index: 1020; }
+  #pwStatus:empty { display: none !important; }
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-signpost-split"></i> {{ _("Coleta de embalagens") }}</h1>
+  <a href="/packagings" class="btn btn-outline-secondary"><i class="bi bi-boxes"></i> {{ _("Embalagens dos produtos") }}</a>
+</div>
+
+{# ============================ 1. Preparação ============================ #}
+<div id="pwPrep">
+  <div class="card mb-3">
+    <div class="card-header bg-white d-flex align-items-center">
+      <strong><i class="bi bi-funnel"></i> {{ _("1. Quais SKUs visitar") }}</strong>
+      <button class="btn btn-sm btn-outline-secondary ms-auto d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#pwFilter">{{ _("Filtros") }}</button>
+    </div>
+    <div class="collapse d-md-block{% if q or material or pack or branch_id or show_all %} show{% endif %}" id="pwFilter">
+      <form class="card-body row g-2" method="get">
+        <div class="col-12 col-md-4"><select class="form-select" name="branch_id" title="{{ _("Filial onde você vai percorrer os endereços") }}">
+          <option value="">{{ _("Todas as filiais") }}</option>
+          {% for b in branches %}<option value="{{ b.id }}" {% if branch_id == b.id %}selected{% endif %}>{{ b.code }} · {{ b.name }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-8"><div class="input-group"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _('Buscar por SKU, nome, tipo de material ou endereço') if not field else _('Buscar {campo}', campo=tr(search_fields[field])|lower) }}">
+          {{ search_help() }}</div></div>
+        <div class="col-6 col-md-3"><select class="form-select" name="field" title="{{ _("Em qual campo buscar") }}">
+          {% for k, v in search_fields.items() %}<option value="{{ k }}" {% if field == k %}selected{% endif %}>{{ _('Buscar em: {v}', v=v) if not k else v }}</option>{% endfor %}</select></div>
+        <div class="col-6 col-md-3"><select class="form-select" name="mode" title="{{ _("Como comparar") }}">
+          {% for k, v in search_modes.items() %}<option value="{{ k }}" {% if mode == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
+        <div class="col-12 col-md-3">{{ material_select(material) }}</div>
+        <div class="col-12 col-md-3">{{ pack_select(pack) }}</div>
+        <div class="col-12 col-md-3 d-flex align-items-center">
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="all" value="1" id="pwAll" {% if show_all %}checked{% endif %}>
+            <label class="form-check-label small" for="pwAll">{{ _("Mostrar também os que já têm embalagem") }}</label></div>
+        </div>
+        <div class="col-12"><button class="btn btn-outline-secondary"><i class="bi bi-search"></i> {{ _("Filtrar") }}</button></div>
+      </form>
+    </div>
+    <div class="card-footer bg-white small">
+      {{ _h("<b>{total}</b> SKU(s) na lista, na ordem dos endereços.", total=total) }}
+      {% if not show_all %}{{ _("Só os que ainda não têm embalagem.") }}{% endif %}
+      {% if total > limit %}<span class="text-warning-emphasis">{{ _h("Mostrando os {limit} primeiros: filtre mais para ver o resto.", limit=limit) }}</span>{% endif %}
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header bg-white"><strong><i class="bi bi-box2"></i> {{ _("2. Modelos que você vai encontrar") }}</strong></div>
+    <div class="card-body">
+      <div class="d-flex flex-wrap align-items-center gap-2 mb-2" id="pwPickBar">
+        <span class="small" id="pwPickCount"></span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="pwPickAll">{{ _("Todas") }}</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="pwPickNone">{{ _("Nenhuma") }}</button>
+        <input class="form-control form-control-sm ms-md-auto" style="max-width:16rem" type="search" id="pwPickQ" autocomplete="off" placeholder="{{ _("Filtrar modelos") }}">
+      </div>
+      <div class="form-text mt-0 mb-2" id="pwPickHelp">{{ _("Marque os modelos de embalagem que vão aparecer como botão na coleta. A escolha é sua (vale para você nesta empresa, em qualquer aparelho); modelos novos já vêm marcados.") }}</div>
+      <div id="pwModelList" class="d-flex flex-wrap gap-2 mb-2"></div>
+      <div class="small mb-3"><a href="/packaging-models"><i class="bi bi-box2"></i> {{ _("Gerenciar os modelos de embalagem") }}</a></div>
+      <div class="fw-semibold small mb-1">{{ _("Novo modelo") }}</div>
+      <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-1" for="pwm_code">{{ _("Código") }}</label>
+          <input class="form-control" id="pwm_code" maxlength="30" autocomplete="off" placeholder="{{ _("Ex.: CX-P") }}">
+        </div>
+        <div class="col-6 col-md-3">
+          <label class="form-label small mb-1" for="pwm_name">{{ _("Nome (opcional)") }}</label>
+          <input class="form-control" id="pwm_name" maxlength="150" autocomplete="off">
+        </div>
+        {% for k, lbl in [('h', _('Altura')), ('w', _('Largura')), ('l', _('Comprimento'))] %}
+        <div class="col-4 col-md">
+          <label class="form-label small mb-1" for="pwm_{{ k }}">{{ lbl }} <small class="text-muted">(cm)</small></label>
+          <input class="form-control text-end" id="pwm_{{ k }}" data-u="cm" inputmode="decimal" autocomplete="off">
+        </div>
+        {% endfor %}
+        <div class="col-12 col-md-auto"><button type="button" class="btn btn-outline-primary w-100" id="pwAdd"><i class="bi bi-plus-lg"></i> {{ _("Adicionar modelo") }}</button></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card mb-3">
+    <div class="card-header bg-white"><strong><i class="bi bi-building"></i> {{ _("3. Habilitar a embalagem nas filiais") }}</strong></div>
+    <div class="card-body">
+      <div class="form-text mt-0 mb-2">{{ _("A embalagem apontada entra na otimização e no arranjo só nas filiais marcadas (e só onde a unitização está ligada).") }}</div>
+      <div class="d-flex flex-wrap gap-3">
+        {% for b in branches %}<div class="form-check"><input class="form-check-input pw-br" type="checkbox" id="pwb_{{ b.id }}" value="{{ b.id }}" {% if (branch_id and branch_id == b.id) or not branch_id %}checked{% endif %}>
+          <label class="form-check-label" for="pwb_{{ b.id }}"><span class="mono">{{ b.code }}</span> · {{ b.name }}{% if (b.unitization or 'off') == 'off' %} <span class="badge text-bg-light border fw-normal">{{ _("unitização desligada") }}</span>{% endif %}</label></div>{% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="nk-walk-bar bg-body py-2">
+    <button type="button" class="btn btn-accent btn-lg w-100" id="pwStart" {% if not items %}disabled{% endif %}><i class="bi bi-play-fill"></i> {{ _("Iniciar coleta") }} ({{ items|length }})</button>
+  </div>
+</div>
+
+{# ============================ 2. Coleta ============================ #}
+<div id="pwWalk" hidden>
+  <div class="d-flex align-items-center gap-2 mb-2">
+    <span class="fw-semibold" id="pwPos"></span>
+    <div class="progress flex-grow-1" style="height:.5rem"><div class="progress-bar" id="pwBar"></div></div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="pwStop"><i class="bi bi-pause"></i> {{ _("Parar") }}</button>
+  </div>
+  <div class="alert alert-success py-2 small" id="pwStatus"></div>
+  <div class="card mb-3">
+    <div class="card-body">
+      <div class="small text-muted" id="pwBranch"></div>
+      <div class="nk-walk-addr mono" id="pwAddr"></div>
+      <div class="small text-muted" id="pwOthers"></div>
+      <hr class="my-2">
+      <div class="nk-walk-sku mono fw-semibold" id="pwSku"></div>
+      <div class="text-muted" id="pwName"></div>
+      <div class="small mt-1" id="pwDims"></div>
+      <div class="small mt-1" id="pwPacks"></div>
+    </div>
+  </div>
+  <div class="row g-2 align-items-end mb-2">
+    <div class="col-12 col-md-5">
+      <label class="form-label small mb-1" for="pw_qty">{{ _("Unidades na embalagem") }}</label>
+      <input class="form-control form-control-lg text-end" id="pw_qty" inputmode="numeric" autocomplete="off" placeholder="{{ _("vazio = calcula pelas medidas") }}">
+    </div>
+  </div>
+  <div class="row g-2 mb-1" id="pwModels"></div>
+  <div class="small mb-3"><button type="button" class="btn btn-sm btn-link p-0" id="pwShowHidden" hidden></button></div>
+  <div class="nk-walk-bar bg-body py-2 d-flex gap-2">
+    <button type="button" class="btn btn-outline-secondary" id="pwPrev" title="{{ _("Anterior") }}"><i class="bi bi-chevron-left"></i></button>
+    <button type="button" class="btn btn-outline-secondary flex-fill" id="pwSkip">{{ _("Pular") }} <i class="bi bi-chevron-right"></i></button>
+    <button type="button" class="btn btn-outline-danger" id="pwUndo" title="{{ _("Desfazer último") }}" disabled><i class="bi bi-arrow-counterclockwise"></i><span class="d-none d-sm-inline"> {{ _("Desfazer último") }}</span></button>
+  </div>
+</div>
+
+{# ============================ 3. Fim ============================ #}
+<div id="pwDone" hidden>
+  <div class="card mb-3"><div class="card-body text-center py-4">
+    <div class="display-6 mb-2"><i class="bi bi-flag-fill text-success"></i></div>
+    <h2 class="h4">{{ _("Fim da lista") }}</h2>
+    <p class="mb-3" id="pwSummary"></p>
+    <div class="d-flex flex-wrap gap-2 justify-content-center">
+      <button type="button" class="btn btn-outline-danger" id="pwUndo2"><i class="bi bi-arrow-counterclockwise"></i> {{ _("Desfazer último") }}</button>
+      <button type="button" class="btn btn-outline-secondary" id="pwRestart"><i class="bi bi-arrow-repeat"></i> {{ _("Voltar ao início da lista") }}</button>
+      <a class="btn btn-accent" href="{{ request.url }}"><i class="bi bi-list-check"></i> {{ _("Atualizar a lista") }}</a>
+    </div>
+  </div></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const ITEMS = {{ items|tojson }};
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const num = v => v ? nkNum(nkU.toDisp(v, 'cm'), 0, 2) : '—';
+  const dims = o => `${num(o.height)} × ${num(o.width)} × ${num(o.length)} ${nkU.unit('cm')}`;
+  let models = {{ models|tojson }};
+  const hidden = new Set({{ hidden|tojson }});
+  let showHidden = false;
+  const visible = () => models.filter(m => showHidden || !hidden.has(m.id));
+  async function api(url, body) {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || _t('Não foi possível gravar.'));
+    return j;
+  }
+
+  // ---------- preparação: quais modelos aparecem ----------
+  function drawModelList() {
+    const q = $('pwPickQ').value.trim().toLowerCase();
+    const on = models.filter(m => !hidden.has(m.id)).length;
+    $('pwPickBar').hidden = $('pwPickHelp').hidden = !models.length;
+    $('pwPickCount').innerHTML = _t('Na coleta: <b>{on}</b> de {n}', { on, n: models.length });
+    $('pwModelList').innerHTML = models.length ? models.map(m => (q && !`${m.code} ${m.name} ${dims(m)}`.toLowerCase().includes(q)) ? '' :
+      `<label class="badge rounded-pill text-bg-light ${hidden.has(m.id) ? 'opacity-50' : ''} border fs-6 fw-normal d-inline-flex align-items-center gap-2 py-2">
+         <input class="form-check-input m-0" type="checkbox" data-vis="${m.id}" ${hidden.has(m.id) ? '' : 'checked'} aria-label="${esc(_t('Mostrar na coleta'))}">
+         <b class="mono">${esc(m.code)}</b>${m.name ? `<span class="small">${esc(m.name)}</span>` : ''}<span class="mono small">${esc(dims(m))}</span></label>`).join('')
+      : `<span class="text-muted small">${esc(_t('Nenhum modelo de embalagem ainda. Cadastre abaixo.'))}</span>`;
+  }
+  let visTimer = null;
+  function saveHidden() {
+    clearTimeout(visTimer);
+    visTimer = setTimeout(() => api('/packagings/walk/models', { hidden: [...hidden] }).catch(err => alert(err.message)), 400);
+  }
+  function setVis(ids, show) { ids.forEach(id => show ? hidden.delete(id) : hidden.add(id)); drawModelList(); saveHidden(); }
+  $('pwModelList').addEventListener('change', e => { const c = e.target.closest('[data-vis]'); if (c) setVis([+c.dataset.vis], c.checked); });
+  const shown = () => [...$('pwModelList').querySelectorAll('[data-vis]')].map(c => +c.dataset.vis);
+  $('pwPickAll').addEventListener('click', () => setVis(shown(), true));
+  $('pwPickNone').addEventListener('click', () => setVis(shown(), false));
+  $('pwPickQ').addEventListener('input', drawModelList);
+  $('pwAdd').addEventListener('click', async () => {
+    const body = { code: $('pwm_code').value.trim(), name: $('pwm_name').value.trim() };
+    for (const [k, name] of [['h', 'height'], ['w', 'width'], ['l', 'length']]) {
+      const v = $('pwm_' + k).value.trim() ? nkU.get($('pwm_' + k)) : null;
+      body[name] = v == null ? '' : String(v);
+    }
+    try {
+      const j = await api('/packagings/walk/model', body);
+      models.push(j.item);
+      models.sort((a, b) => a.code.localeCompare(b.code));
+      for (const k of ['code', 'name', 'h', 'w', 'l']) $('pwm_' + k).value = '';
+      drawModelList();
+      $('pwm_code').focus();
+    } catch (err) { alert(err.message); }
+  });
+  drawModelList();
+
+  // ---------- coleta ----------
+  let idx = 0, saving = false, saved = 0, skipped = 0;
+  const undo = [];  // {idx, id, sku, created, prev}
+  const show = v => { for (const id of ['pwPrep', 'pwWalk', 'pwDone']) $(id).hidden = id !== v; window.scrollTo(0, 0); };
+  const branchIds = () => [...document.querySelectorAll('.pw-br:checked')].map(c => +c.value);
+  function packsHtml(packs) {
+    if (!packs.length) return `<span class="badge text-bg-warning">${esc(_t('sem embalagem'))}</span>`;
+    return packs.map(k => `<span class="badge text-bg-light border fw-normal me-1"><b class="mono">${esc(k.code)}</b> ·
+      ${k.qty ? esc(k.qty) : '<span class="text-danger">?</span>'} × ${esc(k.inner || _t('unidades'))}${k.branches.length ? ' · ' + esc(k.branches.join(', ')) : ''}</span>`).join('');
+  }
+  function drawItem() {
+    if (idx >= ITEMS.length) return finish();
+    const it = ITEMS[idx];
+    $('pwPos').textContent = `${idx + 1} / ${ITEMS.length}`;
+    $('pwBar').style.width = `${100 * idx / ITEMS.length}%`;
+    $('pwBranch').textContent = it.branch ? _t('Filial {v}', { v: it.branch }) : '';
+    $('pwAddr').textContent = it.address || _t('sem endereço');
+    $('pwOthers').textContent = it.others.length ? _t('também em: {v}', { v: it.others.join(', ') }) : '';
+    $('pwSku').textContent = it.sku;
+    $('pwName').textContent = it.name;
+    $('pwDims').innerHTML = (it.height && it.width && it.length) ? `${esc(_t('Peça:'))} <span class="mono">${esc(dims(it))}</span>`
+      : `<span class="badge text-bg-warning">${esc(_t('sem medidas: a quantidade na embalagem não pode ser calculada'))}</span>`;
+    $('pwPacks').innerHTML = `${esc(_t('Embalagens:'))} ${packsHtml(it.packs)}`;
+    const vis = visible();
+    $('pwModels').innerHTML = vis.length ? vis.map(m =>
+      `<div class="col-6 col-md-4 col-xl-3"><button type="button" class="btn ${hidden.has(m.id) ? 'btn-outline-secondary' : 'btn-outline-success'} w-100 nk-preset-btn" data-model="${m.id}">
+         <span class="d-block text-truncate mono">${esc(m.code)}</span>${m.name ? `<small class="d-block text-truncate">${esc(m.name)}</small>` : ''}<small class="mono">${esc(dims(m))}</small></button></div>`).join('')
+      : `<div class="col-12 text-muted small">${esc(_t('Nenhum modelo marcado para a coleta. Pare e marque os modelos na preparação.'))}</div>`;
+    const nHid = models.filter(m => hidden.has(m.id)).length;
+    $('pwShowHidden').hidden = !nHid;
+    $('pwShowHidden').textContent = showHidden ? _t('Esconder os {n} modelo(s) fora da coleta', { n: nHid })
+                                               : _t('Ver também os {n} modelo(s) fora da coleta', { n: nHid });
+    $('pwPrev').disabled = idx === 0;
+    $('pwUndo').disabled = !undo.length;
+  }
+  function finish() {
+    $('pwSummary').textContent = _t('{saved} SKU(s) com embalagem apontada · {skipped} pulado(s)', { saved, skipped });
+    $('pwUndo2').disabled = !undo.length;
+    show('pwDone');
+  }
+  function status(html, ok = true) {
+    const el = $('pwStatus');
+    el.className = `alert ${ok ? 'alert-success' : 'alert-danger'} py-2 small`;
+    el.innerHTML = html;
+  }
+  async function apply(mid) {
+    if (saving || idx >= ITEMS.length) return;
+    const br = branchIds();
+    if (!br.length && !confirm(_t('Nenhuma filial marcada: a embalagem não vai entrar na otimização. Gravar assim mesmo?'))) return;
+    saving = true;
+    const it = ITEMS[idx];
+    try {
+      const j = await api('/packagings/walk/set', { product_id: it.id, model_id: mid, qty: $('pw_qty').value.trim(), branch_ids: br });
+      undo.push({ idx, id: it.id, sku: it.sku, created: j.created, prev: j.prev });
+      it.packs = j.packs;
+      saved++;
+      $('pw_qty').value = '';
+      const what = j.qty ? _t('{code} com {n} un.', { code: j.code, n: j.units || j.qty }) : _t('{code} sem quantidade', { code: j.code });
+      status(`<div><i class="bi bi-check-circle"></i> <b class="mono">${esc(it.sku)}</b> ← ${esc(what)}</div>`
+        + j.warnings.map(w => `<div class="text-warning-emphasis"><i class="bi bi-exclamation-triangle"></i> ${esc(w)}</div>`).join(''), true);
+      idx++; drawItem();
+    } catch (e) { status(esc(e.message), false); } finally { saving = false; }
+  }
+  async function undoLast() {
+    if (saving || !undo.length) return;
+    saving = true;
+    const u = undo.pop();
+    try {
+      const j = await api('/packagings/walk/undo', { product_id: u.id, created: u.created, prev: u.prev });
+      ITEMS[u.idx].packs = j.packs;
+      saved--;
+      idx = u.idx;
+      status(`<i class="bi bi-arrow-counterclockwise"></i> ${esc(_t('Desfeito: {sku} voltou às embalagens de antes.', { sku: u.sku }))}`);
+      show('pwWalk'); drawItem();
+    } catch (e) { undo.push(u); status(esc(e.message), false); } finally { saving = false; }
+  }
+  $('pwModels').addEventListener('click', e => { const b = e.target.closest('[data-model]'); if (b) apply(+b.dataset.model); });
+  $('pwShowHidden').addEventListener('click', () => { showHidden = !showHidden; drawItem(); });
+  $('pwSkip').addEventListener('click', () => { if (saving) return; skipped++; idx++; drawItem(); });
+  $('pwPrev').addEventListener('click', () => { if (saving || !idx) return; idx--; drawItem(); });
+  $('pwUndo').addEventListener('click', undoLast);
+  $('pwUndo2').addEventListener('click', undoLast);
+  $('pwStart').addEventListener('click', () => { $('pwStatus').innerHTML = ''; show('pwWalk'); drawItem(); });
+  $('pwStop').addEventListener('click', () => { drawModelList(); show('pwPrep'); });
+  $('pwRestart').addEventListener('click', () => { idx = 0; skipped = 0; show('pwWalk'); drawItem(); });
+  window.addEventListener('beforeunload', e => { if (!$('pwWalk').hidden && idx < ITEMS.length && saved) { e.preventDefault(); e.returnValue = ''; } });
+})();
+</script>
+{% endblock %}

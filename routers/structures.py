@@ -285,6 +285,11 @@ def delete_structure(sid: int, db: Session = Depends(get_db)):
     if n:
         return redirect("/structures", _("O modelo {code} está em {n} estante(s). Remova-o das estantes em Capacidade dos níveis → Aplicar modelo → remover, antes de excluir.", code=st.code, n=n), "danger")
     code = st.code
+    from services.structure_service import orphan_bay_structures
+
+    for ln in orphan_bay_structures(db, [st.id]):  # estantes sem endereço que ainda apontavam para o modelo
+        db.delete(ln)
+    db.flush()
     db.delete(st)
     db.commit()
     return redirect("/structures", _("Modelo {code} excluído.", code=code))

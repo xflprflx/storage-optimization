@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, Request
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 from starlette.datastructures import FormData
@@ -25,7 +27,7 @@ from routers.common import (
     to_int,
 )
 from services.addressing import normalize_code
-from services.material_service import material_condition
+from services.material_service import product_conditions
 from services.bin_content_service import refresh_contents
 from services.stock_service import refresh_occupancy, sync_default_locations
 from services.i18n import N_, _
@@ -56,9 +58,7 @@ def filtered_stock(p):
     if wid:
         base = base.where(L.warehouse_id == wid)
     base = text_search(base, p.get("sku") or "", Product.sku, Product.name, fields=sku_name_fields(Product))
-    cond = material_condition(p.get("material") or "")
-    if cond is not None:
-        base = base.where(cond)
+    base = base.where(*product_conditions(p.get("material") or "", p.get("pack") or ""))
     base = text_search(base, p.get("address") or "", L.address, address_columns=(L.address,))
     if (p.get("only_positive") if p.get("only_positive") is not None else "1") == "1":
         base = base.where(StockItem.quantity != Decimal("0"))
@@ -72,6 +72,7 @@ def list_stock(
     warehouse_id: str = "",
     sku: str = "",
     material: str = "",
+    pack: str = "",
     address: str = "",
     only_positive: str = "1",
     sort: str = "",
@@ -81,7 +82,7 @@ def list_stock(
 ):
     L = StorageLocation
     base = filtered_stock({"branch_id": branch_id, "warehouse_id": warehouse_id, "sku": sku, "material": material,
-                           "address": address, "only_positive": only_positive})
+                           "pack": pack, "address": address, "only_positive": only_positive})
     physical = (L.aisle, L.bay, L.level, L.position, L.compartment)
     stmt = base.options(
         joinedload(StockItem.product),
@@ -100,7 +101,7 @@ def list_stock(
     from models import UnaddressedStock
 
     n_pending = db.scalar(select(func.count()).select_from(UnaddressedStock)) or 0
-    return render(request, "stock/list.html", page=pg, n_pending=n_pending, branch_id=to_int(branch_id), warehouse_id=to_int(warehouse_id), sku=sku, material=material, address=address,
+    return render(request, "stock/list.html", page=pg, n_pending=n_pending, branch_id=to_int(branch_id), warehouse_id=to_int(warehouse_id), sku=sku, material=material, pack=pack, address=address,
                   only_positive=only_positive, total_qty=total_qty, sort=srt, **_lookups(db))
 
 
@@ -174,6 +175,44 @@ def pending_discard(pid: int, db: Session = Depends(get_db)):
     db.delete(u)
     db.commit()
     return redirect("/stock/pending", msg, "secondary")
+
+
+def _safe_back(back: str, default: str = "/stock") -> str:
+    return back if back.startswith("/") and not back.startswith("//") else default
+
+
+@router.get("/move")
+def move_form(request: Request, product_id: int = 0, src: int = Query(0, alias="from"), back: str = "",
+              db: Session = Depends(get_db)):
+    """Mudar um item de endereço: o saldo e/ou o endereço padrão, juntos ou separados."""
+    from services.stock_move import places
+
+    prod = db.get(Product, product_id)
+    loc = db.get(StorageLocation, src)
+    if prod is None or loc is None:
+        return redirect(_safe_back(back), _("Item não encontrado."), "danger")
+    pl = places(db, prod.id, loc.branch_id)
+    return render(request, "stock/move.html", product=prod, loc=loc, places=pl, back=_safe_back(back),
+                  here=next((p for p in pl if p["id"] == loc.id), None))
+
+
+@router.post("/move")
+def move_run(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    from services.stock_move import move_item
+
+    back = _safe_back(f_str(form, "back"))
+    pid, src, dst = f_int(form, "product_id"), f_int(form, "from_id"), f_int(form, "to_id")
+    qty = None
+    if f_str(form, "how") == "part":
+        errors = FormErrors()
+        qty = f_dec(form, "quantity", errors, N_("Quantidade"))
+        if errors or qty is None:
+            return redirect(f"/stock/move?product_id={pid}&from={src}", _("Informe a quantidade a mover."), "danger")
+    msg, level = move_item(db, pid or 0, src or 0, dst or 0, qty, bool(f_str(form, "move_stock")),
+                           bool(f_str(form, "set_default")))
+    if level == "danger":
+        return redirect(f"/stock/move?product_id={pid}&from={src}&back={quote(back)}", msg, level)
+    return redirect(back, msg, level)
 
 
 @router.get("/new")

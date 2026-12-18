@@ -78,6 +78,8 @@ class UserCompany(TimestampMixin, Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     company_id: Mapped[int] = mapped_column(ForeignKey("companies.id", ondelete="CASCADE"), primary_key=True, index=True)
     is_admin: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # filiais que o usuário acessa nesta empresa (lista de ids); None = todas. O admin da empresa vê sempre todas.
+    branch_ids: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
 
     company: Mapped["Company"] = relationship()
 
@@ -160,6 +162,9 @@ class StorageLocation(TenantMixin, TimestampMixin, Base):
     # endereço GENÉRICO: não usa o próprio nível — as bins ficam no nível escolhido em cada linha ou ocupam os níveis
     # da estante de baixo para cima (o código pode ter qualquer granularidade)
     is_generic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # nível direto na estrutura (sem bin): assinatura do saldo quando a pessoa marcou "arranjado" no ajuste do arranjo
+    # (vale enquanto o saldo do endereço continuar o mesmo)
+    arranged_sig: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
 
     branch: Mapped[Branch] = relationship(back_populates="locations")
     warehouse: Mapped[Optional[Warehouse]] = relationship(back_populates="locations")
@@ -353,6 +358,9 @@ class ShelfLevel(TenantMixin, TimestampMixin, Base):
     # nível sem bins: os produtos ficam direto na estrutura, cada um num endereço do nível, lado a lado; o espaço
     # (frente útil × profundidade × vão) é o contêiner (services/direct_store.py)
     direct: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # espaço dos endereços do nível direto: "fixed" = todos com o mesmo espaço (nichos/vagas com divisória: a frente
+    # ÷ os endereços); "free" = cada SKU ocupa a faixa da frente de que precisa, lado a lado (prateleira sem divisória)
+    direct_space: Mapped[str] = mapped_column(String(10), nullable=False, default="fixed", server_default="fixed")
 
     branch: Mapped[Branch] = relationship()
     warehouse: Mapped[Optional[Warehouse]] = relationship()
@@ -910,7 +918,8 @@ class LockReason(TenantMixin, TimestampMixin, Base):
 
 class StandardMeasure(TenantMixin, TimestampMixin, Base):
     """Medida padrão da empresa (A x L x C da unidade e, se quiser, o peso): as medidas que se repetem nos SKUs. Viram
-    botões na coleta de medidas e atalhos nas medidas em lote; `uses` conta quantas vezes foi aplicada num SKU."""
+    botões na coleta de medidas e atalhos nas medidas em lote. `uses` é o contador antigo de aplicações na coleta (não é
+    mais mostrado): a coluna Usos da tela é a contagem real dos SKUs com a medida (services.standard_measures.usage)."""
 
     __tablename__ = "standard_measures"
 

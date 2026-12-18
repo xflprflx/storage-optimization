@@ -112,7 +112,7 @@ class BinSpec:
     front_w: Optional[float] = None  # largura de frente (compartimento: fração da largura da bin pai)
     cost: Optional[float] = None  # custo de uma bin (R$); None = não informado (conta como 0)
     open_top: bool = False  # aberta em cima: a carga pode passar da borda
-    over_cm: Optional[float] = None  # máximo acima da borda (cm); None = até o vão do nível
+    over_cm: Optional[float] = None  # máximo acima da borda (cm); None = para na borda (palete fechado: até o vão)
     unit_h: Optional[float] = None  # altura útil para as unidades neste nível (bin aberta); None = a da bin
     store_as: str = "units"  # o que a bin guarda: units | cases | both | pallet (unitização)
     # medidas EXTERNAS (cm): o espaço na prateleira; None = a interna (h, w, l são as internas, para o conteúdo)
@@ -293,6 +293,10 @@ class Params:
     growth: float = 0.0  # margem sobre o saldo (0.2 = +20%)
     use_geometry: bool = True
     rotation: str = "upright"  # "upright" (altura fixa) | "any" (6 orientações)
+    combine: bool = True  # orientações combinadas no encaixe; False = padrão (grade simples, uma orientação)
+    # o volume cadastrado da bin também limita, mesmo com o encaixe calculado pelas medidas. False (conteúdo físico das
+    # bins): com medidas, vale o encaixe (o que cabe de fato); o volume só limita bins sem medidas
+    volume_cap: bool = True
     enforce_weight: bool = True
     mix_skus: bool = False  # vários SKUs na mesma bin
     single_type: bool = False  # um único tipo de bin por endereço
@@ -431,20 +435,20 @@ def _orientations(p: ProductUnit, rotation: str) -> list[tuple[float, float, flo
     return list({(p.h, p.w, p.l), (p.h, p.l, p.w)})  # altura sempre na vertical
 
 
-# Bin aberta em cima: folga entre o topo da carga e o nível de cima, para pegar (cm)
-OPEN_TOP_GAP = 5.0
-
-
 def open_height(b: BinSpec, vao: Optional[float]) -> Optional[float]:
     """Altura útil de uma bin aberta em cima num nível de vão `vao` (cm): a altura da bin + o que sobe acima da borda,
-    até o vão menos a folga e até o máximo do tipo. Sem o vão, só o máximo do tipo. None = não passa da borda."""
+    até o máximo acima da borda do tipo e até o vão do nível (o topo da carga chega, no máximo, ao nível de cima; sem
+    folga escondida); sem o vão, vale só o máximo. Sem o máximo do tipo,
+    a carga para na borda — menos no palete fechado (guarda "palete"), que sobe até o vão. None = não passa da borda."""
     if not b.open_top or not b.has_dims:
         return None
-    if vao is None:
-        extra = b.over_cm or 0.0
+    room = max(0.0, vao - b.oh) if vao is not None else None  # do topo da bin (por fora) até o nível de cima
+    if b.over_cm:
+        extra = b.over_cm if room is None else min(b.over_cm, room)
+    elif b.store_as == "pallet" and room is not None:
+        extra = room
     else:
-        room = max(0.0, vao - OPEN_TOP_GAP - b.oh)  # do topo da bin (por fora) até o nível de cima
-        extra = room if b.over_cm is None else min(b.over_cm, room)
+        return None
     return b.h + extra if extra > EPS else None
 
 
@@ -457,12 +461,13 @@ def at_vao(types: dict[int, BinSpec], vao: Optional[float]) -> dict[int, BinSpec
     return out
 
 
-def _grid(p: ProductUnit, b: BinSpec, rotation: str) -> int:
-    best = 0
-    for oh, ow, ol in _orientations(p, rotation):
-        n = math.floor(b.uh / oh + EPS) * math.floor(b.w / ow + EPS) * math.floor(b.l / ol + EPS)
-        best = max(best, n)
-    return best
+def _grid(p: ProductUnit, b: BinSpec, rotation: str, combine: bool = True) -> int:
+    """Unidades que cabem pela geometria, com orientações combinadas (sobras preenchidas com peças giradas, catavento
+    na base e, com rotação "qualquer", camadas deitadas onde a altura sobra) — o mesmo cálculo do arranjo das
+    unidades (services/unit_layout.py)."""
+    from services.unit_layout import capacity as fit
+
+    return fit(b.uh, b.w, b.l, (p.h, p.w, p.l), rotation, combine)
 
 
 def unit_fits(p: ProductUnit, b: BinSpec, prm: Params) -> bool:
@@ -566,7 +571,32 @@ def capacity(p: ProductUnit, b: BinSpec, prm: Params) -> int:
         if prm.enforce_weight and cu.weight and b.max_weight:
             n = min(n, int(math.floor(b.max_weight / cu.weight + EPS)))
         return max(0, n) * pk.qty
-    return _cap_units(cu, b, prm) * pk.qty
+    n = _cap_units(cu, b, prm)
+    return n * pk.qty + (loose_units(p, b, prm, pk, n) if mixes(p, b) else 0)
+
+
+def mixes(p: ProductUnit, b: BinSpec) -> bool:
+    """Bin "unidades ou caixas" com o SKU em "Automático": caixas inteiras e, no espaço que sobra, peças soltas."""
+    return ((getattr(b, "store_as", "units") or "units") == "both" and p.pack is not None
+            and (p.pack.pref or "auto") == "auto" and p.has_dims)
+
+
+def loose_units(p: ProductUnit, b: BinSpec, prm: Params, pk: Pack, cases: int) -> int:
+    """Peças soltas no espaço que sobra com `cases` caixas inteiras: o encaixe nas sobras do arranjo das caixas,
+    limitado pelo volume (enchimento máximo) e pelo peso máximo que restam."""
+    from services.unit_layout import loose_capacity
+
+    if not (prm.use_geometry and b.has_dims):
+        return 0
+    limits = [loose_capacity(b.uh, b.w, b.l, (pk.h, pk.w, pk.l), (p.h, p.w, p.l), prm.rotation,
+                             getattr(prm, "combine", True))]
+    cu = case_unit(p, pk)
+    bv, uv = b.unit_volume_cm3, p.volume_cm3
+    if bv is not None and uv and getattr(prm, "volume_cap", True):
+        limits.append(math.floor((bv * prm.fill_limit - cases * (cu.volume_cm3 or 0.0)) / uv + EPS))
+    if prm.enforce_weight and p.weight and b.max_weight:
+        limits.append(math.floor((b.max_weight - cases * (cu.weight or 0.0)) / p.weight + EPS))
+    return max(0, min(limits))
 
 
 def _cap_units(p: ProductUnit, b: BinSpec, prm: Params) -> int:
@@ -574,10 +604,11 @@ def _cap_units(p: ProductUnit, b: BinSpec, prm: Params) -> int:
     if uv is None:
         return 0
     limits = []
-    if prm.use_geometry and b.has_dims:
-        limits.append(_grid(p, b, prm.rotation))
+    geo = prm.use_geometry and b.has_dims
+    if geo:
+        limits.append(_grid(p, b, prm.rotation, getattr(prm, "combine", True)))
     bv = b.unit_volume_cm3
-    if bv is not None:
+    if bv is not None and (getattr(prm, "volume_cap", True) or not geo):
         limits.append(math.floor(bv * prm.fill_limit / uv + EPS))
     if not limits:
         return 0  # tipo sem dimensões nem volume: não dá para calcular

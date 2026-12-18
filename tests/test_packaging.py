@@ -17,7 +17,8 @@ def test_capacity_by_store_mode():
     n_cases = _cap_units(ProductUnit("", 0, 20, 30, 20, 7.0), cases, PRM)
     assert capacity(UNIT, units, PRM) == n_units == 64
     assert capacity(UNIT, cases, PRM) == n_cases * 12 and n_cases == 4  # caixas inteiras
-    assert capacity(UNIT, both, PRM) == n_cases * 12  # caixas inteiras + o resto solto (a caixa aberta ocupa uma caixa)
+    # caixas inteiras + peças soltas no espaço que sobra (40 cm de lado: 4 caixas e uma faixa de 10 cm = 16 peças)
+    assert capacity(UNIT, both, PRM) == n_cases * 12 + 16
     no_case = ProductUnit("Q", 0, 10, 10, 10, 0.5)
     assert capacity(no_case, cases, PRM) == n_units  # sem caixa cadastrada: unidades
     only_case = ProductUnit("P", 0, 10, 10, 10, 0.5, Pack(12, 20, 30, 20, 7.0, pref="cases"))
@@ -29,7 +30,7 @@ def test_capacity_by_store_mode():
 def test_closed_pallet_uses_layers_that_fit_the_level():
     pal = BinSpec(9, "PAL", 15, 100, 120, max_weight=1000, open_top=True, store_as="pallet")
     unit = ProductUnit("P", 0, 10, 10, 10, 0.5, Pack(12, 20, 30, 20, 7.0, layer=10, layers=8))
-    assert capacity(unit, at_vao({9: pal}, 160)[9], PRM) == 10 * 7 * 12  # 155 cm úteis: 7 camadas de 20 cm
+    assert capacity(unit, at_vao({9: pal}, 150)[9], PRM) == 10 * 7 * 12  # 150 cm úteis: 7 camadas de 20 cm
     assert capacity(unit, at_vao({9: pal}, 300)[9], PRM) == 10 * 8 * 12  # todas as 8 camadas
     heavy = ProductUnit("P", 0, 10, 10, 10, 0.5, Pack(12, 20, 30, 20, 20.0, layer=10, layers=8))
     assert capacity(heavy, at_vao({9: pal}, 300)[9], PRM) == 50 * 12  # 1000 kg ÷ 20 kg = 50 caixas
@@ -52,7 +53,7 @@ def test_choice_default_first_then_alternatives_and_pallet_configs():
     ch = choose(mixed, at_vao({9: pal}, 300)[9])
     assert (ch.pack is big, ch.layer, ch.layers) == (True, 4, 5)  # a paletização mais alta que cabe
     ch = choose(mixed, at_vao({9: pal}, 120)[9])
-    assert capacity(mixed, at_vao({9: pal}, 120)[9], PRM) == 4 * 2 * 48  # 105 cm úteis: 2 camadas de 45 cm
+    assert capacity(mixed, at_vao({9: pal}, 120)[9], PRM) == 4 * 2 * 48  # 120 cm úteis: 2 camadas de 45 cm
     assert choose(mixed, other_pal).layer is None  # sem paletização para este palete: calculada
     from dataclasses import replace
 
@@ -668,3 +669,124 @@ def test_saving_the_project_keeps_the_sku_packagings(client, db, tmp_path):
     client.post(f"/optimization/site/{sp.id}/clear-items")
     db.expire_all()
     assert db.get(SiteProject, sp.id).config["sku_packs"] == {}  # sem os SKUs do arquivo, sem as embalagens deles
+
+
+def test_mixed_cases_and_loose_units():
+    """Bin "unidades ou caixas": caixas inteiras primeiro e, nas sobras, peças soltas — limitadas pelo volume
+    (enchimento) e pelo peso que restam; "sempre na caixa" não mistura."""
+    from services.unit_layout import loose_capacity, loose_layout
+
+    # bin 30 × 40 × 60, caixa 20 × 25 × 25 (2 cabem), peça de 5 cm: as sobras somam o volume que falta
+    assert loose_capacity(30, 40, 60, (20, 25, 25), (5, 5, 5)) == (30 * 40 * 60 - 2 * 20 * 25 * 25) // 125
+    boxes = loose_layout(30, 40, 60, (20, 25, 25), (5, 5, 5), limit=50)
+    assert len(boxes) == 50
+    for x, y, z, dx, dy, dz in boxes:  # nenhuma peça dentro das caixas (x < 25, z < 50, y < 20)
+        assert not (x < 25 - 1e-6 and z < 50 - 1e-6 and y < 20 - 1e-6)
+        assert x + dx <= 40 + 1e-6 and y + dy <= 30 + 1e-6 and z + dz <= 60 + 1e-6
+
+    pk = Pack(24, 20, 25, 25, 3.0)
+    unit = ProductUnit("M", 0, 5, 5, 5, 0.1, pk)
+    both = BinSpec(1, "B", 30, 40, 60, store_as="both")
+    assert capacity(unit, both, PRM) == 2 * 24 + 376
+    assert capacity(unit, BinSpec(1, "B", 30, 40, 60, store_as="cases"), PRM) == 2 * 24  # só caixas: sem soltas
+    always_case = ProductUnit("M", 0, 5, 5, 5, 0.1, Pack(24, 20, 25, 25, 3.0, pref="cases"))
+    assert capacity(always_case, both, PRM) == 2 * 24
+    # peso: 20 kg − 2 caixas de 3 kg = 14 kg ÷ 0,1 = 140 peças soltas
+    assert capacity(unit, BinSpec(1, "B", 30, 40, 60, max_weight=20, store_as="both"), PRM) == 2 * 24 + 140
+    # enchimento de 50%: 36.000 cm³ − 25.000 das caixas = 11.000 ÷ 125 = 88 peças
+    assert capacity(unit, both, Params(fill_limit=0.5)) == 2 * 24 + 88
+
+
+def test_mixed_drawing_splits_cases_and_loose():
+    """O desenho reparte o saldo: caixas inteiras, o resto solto nas sobras; o resto que não cabe solto vai numa
+    caixa aberta enquanto houver lugar para caixa."""
+    from services.packing import arrange
+
+    def draw(q):
+        a = arrange("B", (30, 40, 60), [("S", q, (20, 25, 25), 0, "caixa de 24 un.", {"unit": (5, 5, 5), "k": 24})])
+        cases = a.items[0]
+        loose = a.items[1] if len(a.items) > 1 else None
+        return cases.real, (loose.real if loose else 0), (loose.overflow if loose else 0)
+
+    assert draw(5) == (0, 5, 0)  # menos que uma caixa: nenhuma caixa, só peças soltas
+    assert draw(48) == (2, 0, 0)
+    assert draw(30) == (1, 6, 0)
+    assert draw(400) == (2, 352, 0)
+    assert draw(2000) == (2, 376, 2000 - 48 - 376)
+    # sobra pequena (sem espaço para soltas): o resto vai numa caixa aberta
+    a = arrange("B", (20, 25, 50), [("S", 30, (20, 25, 25), 0, "caixa", {"unit": (5, 5, 5), "k": 24})])
+    assert [i.real for i in a.items] == [2] and not a.items[0].overflow
+
+
+def test_missing_qty_reason_refill_and_list(client, db):
+    """Embalagem salva sem quantidade e sem como calcular: o motivo aparece (salvar, lista, filtro). Quando as medidas
+    que faltavam chegam (coleta de medidas, cadastro do produto ou do modelo), a quantidade é calculada sozinha."""
+    from models import Branch, PackagingModel, Product, ProductPackaging
+    from services.packaging import check, qty_problem
+
+    br = Branch(code="PKQ", name="Q", unitization="cases")
+    m = PackagingModel(code="PKQ-CX", name="Caixa", height=Decimal(20), width=Decimal(30), length=Decimal(20))
+    m2 = PackagingModel(code="PKQ-SEM", name="Sem medidas")
+    a = Product(sku="PKQ-A", name="Sem medidas")
+    b = Product(sku="PKQ-B", name="Grande", height=Decimal(50), width=Decimal(50), length=Decimal(50))
+    c = Product(sku="PKQ-C", name="Modelo sem medidas", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    ka, kb, kc = (ProductPackaging(model=mm, name=mm.code, inner_qty=None) for mm in (m, m, m2))
+    a.packagings.append(ka)
+    b.packagings.append(kb)
+    c.packagings.append(kc)
+    ka.branches.append(br)
+    db.add_all([br, m, m2, a, b, c])
+    db.commit()
+    assert qty_problem(ka, a) == "o produto não tem altura, largura e comprimento"
+    assert "não cabe no modelo PKQ-CX" in qty_problem(kb, b)
+    assert "PKQ-SEM" in qty_problem(kc, c)
+    assert any("quantidade não calculada" in w for w in check(ka, a))
+
+    r = client.get("/packagings?noqty=1&q=PKQ-")
+    assert r.status_code == 200
+    assert "PKQ-A" in r.text and "o produto não tem altura, largura e comprimento" in r.text
+
+    # coleta de medidas grava as medidas do produto: a quantidade da embalagem é calculada
+    r = client.post("/products/measures/walk/set", json={"product_id": a.id, "vals": {"height": 10, "width": 10, "length": 10}})
+    assert r.status_code == 200
+    db.expire_all()
+    assert db.get(ProductPackaging, ka.id).inner_qty == 12
+    assert '<td class="mono">PKQ-A</td>' not in client.get("/packagings?noqty=1&q=PKQ-").text  # já tem quantidade
+
+    # o modelo ganha medidas: as embalagens dele que estavam sem quantidade são calculadas
+    r = client.post(f"/packaging-models/{m2.id}/edit", data={"code": "PKQ-SEM", "name": "Agora com medidas",
+                                                               "height": "20", "width": "20", "length": "20"},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    assert db.get(ProductPackaging, kc.id).inner_qty == 8
+    assert db.get(ProductPackaging, kb.id).inner_qty is None  # a peça continua não cabendo
+
+
+def test_drawing_says_why_loose_units(db):
+    """O desenho diz por que um SKU com embalagem ficou em unidades soltas, com o modo e as embalagens da filial."""
+    from models import BinType, Branch, PackagingModel, Product, ProductPackaging
+    from routers.packing import Arranger
+
+    br = Branch(code="PKW", name="W", unitization="off")
+    bu = BinType(code="PKW-U", name="U", height=Decimal(40), width=Decimal(40), length=Decimal(40))
+    bb = BinType(code="PKW-B", name="B", height=Decimal(40), width=Decimal(40), length=Decimal(40), store_as="both")
+    m = PackagingModel(code="PKW-CX", name="Caixa", height=Decimal(20), width=Decimal(30), length=Decimal(20))
+    pr = Product(sku="PKW-P", name="P", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    k = ProductPackaging(model=m, name="PKW-CX", inner_qty=None)
+    pr.packagings.append(k)
+    db.add_all([br, bu, bb, m, pr])
+    db.commit()
+    text = lambda bt: Arranger(db).view(bt.id, [("PKW-P", 30)], branch=br.id)["texts"]["PKW-P"]  # noqa: E731
+    assert "o tipo de bin guarda só unidades soltas" in text(bu)
+    assert "a unitização da filial está desligada" in text(bb)
+    br.unitization = "cases"
+    db.commit()
+    assert "nenhuma embalagem do SKU está habilitada na filial" in text(bb)
+    k.branches.append(br)
+    db.commit()
+    assert "a embalagem PKW-CX está sem quantidade" in text(bb)
+    k.inner_qty = 12
+    db.commit()
+    t = text(bb)
+    assert "unidades soltas:" not in t and "× pkw-cx de 12 un." in t  # caixas (e peças soltas nas sobras)

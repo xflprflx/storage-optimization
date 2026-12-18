@@ -39,43 +39,99 @@ def parent_info(bt, seq: Optional[int] = None) -> Optional[dict]:
             "slot": slot + 1, "n": ((seq or 1) - 1) // k + 1, "label": bt.fraction_label, "code": p.code}
 
 
-def _item(bt, p, sku: str, q, res=0, mode: str = "off") -> tuple:
+def _item(bt, p, sku: str, q, res=0, mode: str = "off", branch=None) -> tuple:
     """Item do desenho: unidades soltas ou, quando a bin guarda caixas/palete e a unitização está ligada, as
     embalagens escolhidas para a bin (medidas da embalagem e a quantidade em embalagens, arredondada para cima)."""
     import math
 
-    from services.bin_optimizer import BinSpec, choose
-    from services.packaging import unit_of
+    from services.bin_optimizer import BinSpec, choose, mixes
+    from services.packaging import ANY, loose_reason, unit_of
+
+    branch = ANY if branch is None else branch  # filial do endereço: as embalagens habilitadas nela
 
     if p is None or None in (p.height, p.width, p.length):
         return (sku, q, None, res)
     d = (_f(p.height), _f(p.width), _f(p.length))
     if bt is not None and (bt.store_as or "units") != "units" and mode != "off":
-        u = unit_of(p, 0, mode)
-        ch = choose(u, BinSpec(bt.id, bt.code, _f(bt.height), _f(bt.width), _f(bt.length), store_as=bt.store_as,
-                               unit_h=(_f(bt.height) + _f(bt.over_cm)) if bt.open_top and bt.over_cm else None))
+        u = unit_of(p, 0, mode, branch)
+        spec = BinSpec(bt.id, bt.code, _f(bt.height), _f(bt.width), _f(bt.length), store_as=bt.store_as,
+                       unit_h=(_f(bt.height) + _f(bt.over_cm)) if bt.open_top and bt.over_cm else None)
+        ch = choose(u, spec)
         if ch.how in ("cases", "pallet"):
             k = ch.pack.qty
             cq = lambda v: math.ceil(float(v or 0) / k - 1e-9)  # noqa: E731
             label = (ch.pack.name or _("caixas")).lower()
+            if ch.how == "cases" and mixes(u, spec):  # caixas inteiras + peças soltas nas sobras: em unidades
+                return (sku, q, (ch.pack.h, ch.pack.w, ch.pack.l), res, _("{name} de {k} un.", name=label, k=k),
+                        {"unit": d, "k": k})
             return (sku, cq(q), (ch.pack.h, ch.pack.w, ch.pack.l), cq(res), _("{name} de {k} un.", name=label, k=k))
+        if u.pack is not None and ch.how == "units":
+            return (sku, q, d, res, "", None, _("em unidades soltas: a embalagem {name} não cabe na bin",
+                                                   name=u.pack.name or _("caixa")))
+    why = loose_reason(p, bt.store_as if bt is not None else "units", mode, branch) if bt is not None else None
+    if why:
+        return (sku, q, d, res, "", None, _("em unidades soltas: {why}", why=why))
     return (sku, q, d, res)
 
 
-def _unit_mode(db: Session) -> str:
-    """Modo de unitização do desenho sem endereço: o mais amplo entre as filiais."""
-    from services.packaging import scope_mode
+def _unit_mode(db: Session, branch=None) -> str:
+    """Modo de unitização do desenho: o da filial do endereço ou, sem endereço, o mais amplo entre as filiais."""
+    from services.packaging import branch_mode, scope_mode
 
-    return scope_mode(db, None)
+    return branch_mode(db, branch) if branch else scope_mode(db, None)
 
 
-def _arrange_bt(bt, data, rotation, seq=None):
+NO_VAO = object()  # o nível da bin não é conhecido (desenho avulso)
+
+
+def _top(bt, vao) -> Optional[float]:
+    """Altura útil de uma bin aberta em cima no nível de vão `vao`: a mesma conta da capacidade do conteúdo
+    (bin_optimizer.open_height: até o vão menos a folga e até o máximo do tipo; sem os dois, a borda)."""
+    from services.bin_optimizer import BinSpec, open_height
+    from services.bin_type_service import outer_kw
+
+    b = BinSpec(bt.id, bt.code, _f(bt.height), _f(bt.width), _f(bt.length), open_top=True, over_cm=_f(bt.over_cm),
+                store_as=bt.store_as or "units", **outer_kw(bt))
+    return open_height(b, vao) or _f(bt.height)
+
+
+def _arrange_bt(bt, data, rotation, seq=None, combine: bool = True, vao=NO_VAO):
     bdims = (_f(bt.height), _f(bt.width), _f(bt.length)) if bt and None not in (bt.height, bt.width, bt.length) else None
-    # bin aberta em cima: a carga pode passar da borda (até o máximo do tipo; sem ele, o quanto precisar)
-    top = (_f(bt.height) + _f(bt.over_cm)) if bt is not None and bt.open_top and bt.over_cm and bdims else None
-    arr = arrange(bt.code if bt else "?", bdims, data, rotation, open_top=bool(bt is not None and bt.open_top), top=top)
+    # bin aberta em cima: a carga só passa da borda com o máximo acima da borda do tipo — até ele e, com o nível
+    # conhecido (`vao`), até o vão (a mesma altura da capacidade do conteúdo). Sem o máximo, para na borda; o palete
+    # fechado sobe até o vão (nível desconhecido: o quanto precisar)
+    top, free = None, False
+    if bt is not None and bt.open_top and bdims:
+        if bt.over_cm or vao is not NO_VAO:
+            top = _top(bt, None if vao is NO_VAO else vao)
+        elif (bt.store_as or "units") == "pallet":
+            free = True
+    arr = arrange(bt.code if bt else "?", bdims, data, rotation, open_top=free or (top is not None and top > _f(bt.height)), top=top,
+                  combine=combine)
     arr.parent = parent_info(bt, seq)
     return arr
+
+
+def full_items(bt, items: list, products: dict, mode: str, branch=None, vao=NO_VAO) -> list:
+    """Lotação máxima: as quantidades que enchem a bin (a mesma capacidade da conta do conteúdo — encaixe, vão do nível,
+    peso máximo, caixas e peças soltas). Um SKU: a capacidade dele; vários: todos sobem na mesma proporção até a bin
+    ficar em 100%. SKU sem capacidade conhecida fica como está; a reserva do plano sai."""
+    import math
+
+    from services.bin_content_service import _caps
+    from services.packaging import ANY
+
+    if bt is None:
+        return items
+    ctx = (mode, ANY if branch is None else branch, None if vao is NO_VAO else vao)
+    caps = []
+    for sku, q, *_r in items:
+        p = products.get(sku)
+        caps.append(_caps(p, bt, None, ctx) if p is not None else None)
+    fill = sum(float(it[1]) / c for it, c in zip(items, caps) if c)
+    if not fill:
+        return items
+    return [(it[0], math.floor(float(it[1]) / fill + 1e-9) if c else it[1]) for it, c in zip(items, caps)]
 
 
 def _tok(item) -> str:
@@ -96,48 +152,117 @@ def _parse_tok(tok: str):
         return None
 
 
+def space_type(space: tuple, code: str = "") -> BinType:
+    """O espaço de um nível direto na estrutura (largura da faixa da frente, profundidade, vão), em cm, no papel de
+    bin para o desenho do arranjo: fechada em cima (a altura já é o vão) e guarda unidades ou caixas, como no
+    planejamento do direto (direct_store). Não é gravado."""
+    from decimal import Decimal
+
+    w, l, h = (Decimal(str(round(float(v), 4))) for v in space)
+    return BinType(id=0, code=code or _("Direto na estrutura"), name="", height=h, width=w, length=l,
+                   store_as="both", open_top=False)
+
+
+def _space_q(request: Request) -> Optional[tuple]:
+    """Parâmetro `space` da URL ("largura,profundidade,vão"): o desenho de um nível direto na estrutura."""
+    try:
+        v = tuple(float(x) for x in (request.query_params.get("space") or "").split(","))
+    except ValueError:
+        return None
+    return v if len(v) == 3 and all(x > 0 for x in v) else None
+
+
 def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]], rotation: str = "upright",
-                    seq: Optional[int] = None):
-    """items = [(SKU, qtd)] -> BinArrangement (dimensões vindas do cadastro)."""
-    bt = db.get(BinType, bin_type_id)
+                    seq: Optional[int] = None, combine: bool = True, vao=NO_VAO, branch: Optional[int] = None,
+                    full: bool = False, space: Optional[tuple] = None):
+    """items = [(SKU, qtd)] -> BinArrangement (dimensões vindas do cadastro, ou do espaço do nível direto)."""
+    bt = space_type(space) if space else db.get(BinType, bin_type_id)
     if bt is None:
         return None
     skus = [i[0] for i in items]
     prods = {p.sku: p for p in db.scalars(select(Product).where(Product.sku.in_(skus)))} if skus else {}
     data = []
-    mode = _unit_mode(db)
+    mode = _unit_mode(db, branch)
+    if full:  # lotação máxima
+        items = full_items(bt, items, prods, mode, branch, vao)
     for sku, q, *res in items:
-        data.append(_item(bt, prods.get(sku), sku, q, res[0] if res else 0, mode))
-    return _arrange_bt(bt, data, rotation, seq)
+        data.append(_item(bt, prods.get(sku), sku, q, res[0] if res else 0, mode, branch))
+    return _arrange_bt(bt, data, rotation, seq, combine, vao)
+
+
+def _vao_q(request: Request):
+    """Parâmetro `vao` da URL: ausente = nível desconhecido; vazio = nível sem vão (a carga para na borda)."""
+    if "vao" not in request.query_params:
+        return NO_VAO
+    try:
+        return float(request.query_params["vao"].replace(",", "."))
+    except ValueError:
+        return None
 
 
 @router.get("/3d")
-def view_3d(request: Request, bt: int = 0, rot: str = "upright", title: str = "", db: Session = Depends(get_db)):
+def view_3d(request: Request, bt: int = 0, rot: str = "upright", title: str = "", mix: str = "1",
+            db: Session = Depends(get_db)):
     items = []
     for raw in request.query_params.getlist("i"):
         t = _parse_tok(raw)
         if t:
             items.append(t)
     m = re.search(r"#(\d+)", title or "")
-    arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None)
+    arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None,
+                          mix != "0", _vao_q(request), to_int(request.query_params.get("br")),
+                          request.query_params.get("full") == "1", _space_q(request))
     if arr is None:
         return render(request, "packing/view3d.html", status_code=404, arr=None, data="null", title=title, svg="")
     return render(request, "packing/view3d.html", arr=arr, data=json.dumps(arr.as_json()).replace("<", "\\u003c"), title=title,
-                  svg=svg_mini(arr, 160), rot=rot)
+                  svg=svg_mini(arr, 160), rot=rot, mix=mix, full=request.query_params.get("full") == "1")
+
+
+@router.get("/data")
+def arrangement_data(request: Request, bt: int = 0, rot: str = "upright", title: str = "", mix: str = "1",
+                     db: Session = Depends(get_db)):
+    """O arranjo de /packing/3d em JSON (para desenhar o 3D dentro de outra tela)."""
+    from fastapi.responses import JSONResponse
+
+    items = [t for t in map(_parse_tok, request.query_params.getlist("i")) if t]
+    m = re.search(r"#(\d+)", title or "")
+    arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None,
+                          mix != "0", _vao_q(request), to_int(request.query_params.get("br")),
+                          request.query_params.get("full") == "1", _space_q(request))
+    if arr is None or not arr.dims:
+        return JSONResponse({"error": _("Tipo de bin sem dimensões.")}, status_code=404)
+    size = to_int(request.query_params.get("size"))
+    # o desenho 2D e os textos vão junto: quem troca para a lotação máxima redesenha sem recarregar a página
+    return {**arr.as_json(), "svg": svg_mini(arr, min(size or 130, 400)), "texts": _texts(arr)}
+
+
+def _texts(arr) -> dict:
+    """Texto de cada SKU no desenho (caixas + peças soltas do mesmo SKU: os dois juntos)."""
+    out: dict = {}
+    for i in arr.items:
+        out[i.sku] = f"{out[i.sku]} + {i.text}" if i.sku in out else i.text
+    return out
 
 
 class Arranger:
     """Calcula arranjos em lote para uma tela (carrega tipos e produtos uma vez)."""
 
-    def __init__(self, db: Session, rotation: str = "upright"):
+    def __init__(self, db: Session, rotation: str = "upright", combine: bool = True):
         from urllib.parse import urlencode
 
         self._urlencode = urlencode
         self.db = db
         self.rotation = "any" if rotation == "any" else "upright"
+        self.combine = bool(combine)  # orientações combinadas; False = padrão (grade simples)
         self.types = {t.id: t for t in db.scalars(select(BinType))}
         self.products: dict[str, Product] = {}
         self.unit_mode = _unit_mode(db)  # quem souber a filial do escopo pode trocar (restringir)
+        self._modes: dict = {}
+
+    def _mode(self, branch: int) -> str:
+        if branch not in self._modes:
+            self._modes[branch] = _unit_mode(self.db, branch)
+        return self._modes[branch]
 
     def _load(self, skus):
         missing = [s for s in skus if s not in self.products]
@@ -146,24 +271,34 @@ class Arranger:
                 self.products[p.sku] = p
 
     def view(self, type_id: int, items: list[tuple[str, float]], title: str = "", size: int = 46,
-             seq: Optional[int] = None) -> dict:
-        """{'svg', 'url', 'texts': {sku: texto}, 'overflow': bool}"""
+             seq: Optional[int] = None, vao=NO_VAO, branch: Optional[int] = None, full: bool = False,
+             space: Optional[tuple] = None) -> dict:
+        """{'svg', 'url', 'texts': {sku: texto}, 'overflow': bool, 'above': cm acima da borda (bin aberta) | None,
+        'over_max': máximo acima da borda do tipo}. `space` (largura, profundidade, vão): o espaço de um nível direto
+        na estrutura no lugar do tipo de bin."""
         self._load([i[0] for i in items])
-        bt = self.types.get(type_id)
+        bt = space_type(space) if space else self.types.get(type_id)
         data = []
-        for sku, q, *res in items:
-            data.append(_item(bt, self.products.get(sku), sku, q, res[0] if res else 0, self.unit_mode))
-        arr = _arrange_bt(bt, data, self.rotation, seq)
-        q = [("bt", type_id), ("rot", self.rotation), ("title", title)] + [("i", _tok(i)) for i in items]
+        mode = self._mode(branch) if branch else self.unit_mode
+        shown = full_items(bt, items, self.products, mode, branch, vao) if full else items
+        for sku, q, *res in shown:
+            data.append(_item(bt, self.products.get(sku), sku, q, res[0] if res else 0, mode, branch))
+        arr = _arrange_bt(bt, data, self.rotation, seq, self.combine, vao)
+        q = [("bt", 0 if space else type_id), ("rot", self.rotation), ("title", title)] \
+            + ([("space", ",".join(f"{float(v):g}" for v in space))] if space else []) + ([] if self.combine else [("mix", "0")]) \
+            + ([] if vao is NO_VAO else [("vao", "" if vao is None else f"{vao:g}")]) + ([("br", branch)] if branch else []) + ([("full", "1")] if full else []) \
+            + [("i", _tok(i)) for i in items]
         return {"svg": svg_mini(arr, size) if arr.ok else "", "url": "/packing/3d?" + self._urlencode(q),
-                "texts": {i.sku: i.text for i in arr.items}, "overflow": any(i.overflow for i in arr.items), "ok": arr.ok}
+                "texts": _texts(arr), "overflow": any(i.overflow for i in arr.items), "ok": arr.ok,
+                "above": round(arr.load_h - float(bt.height), 1) if arr.load_h and bt is not None and bt.height else None,
+                "over_max": _f(bt.over_cm) if bt is not None else None}
 
 
-def case_url(title: str, rotation: str, bins: list[tuple]) -> str:
+def case_url(title: str, rotation: str, bins: list[tuple], combine: bool = True) -> str:
     """bins = [(lado 'before'|'after', tipo, rótulo, [(SKU, qtd)])] -> URL da tela de detalhe do caso."""
     from urllib.parse import urlencode
 
-    q = [("title", title), ("rot", "any" if rotation == "any" else "upright")]
+    q = [("title", title), ("rot", "any" if rotation == "any" else "upright")] + ([] if combine else [("mix", "0")])
     for side, t, label, items in bins:
         q.append(("b", f"{side}|{t}|{label}|" + ";".join(_tok(i) for i in items)))
     return "/packing/case?" + urlencode(q)
@@ -177,7 +312,7 @@ def bin_card(arranger: "Arranger", type_id: int, label: str, items: list, seq: O
     data = []
     for sku, q, *res in items:
         data.append(_item(bt, arranger.products.get(sku), sku, q, res[0] if res else 0, arranger.unit_mode))
-    arr = _arrange_bt(bt, data, arranger.rotation, seq)
+    arr = _arrange_bt(bt, data, arranger.rotation, seq, arranger.combine)
     return {"label": label, "arr": arr, "svg": svg_mini(arr, 150) if arr.ok and (items or arr.parent) else "",
             "json": json.dumps(arr.as_json()) if arr.dims else "null", "empty": not items}
 
@@ -189,9 +324,9 @@ def section(sid: str, label: str, icon: str, bins: Optional[list], note: str = "
 
 
 @router.get("/case")
-def view_case(request: Request, title: str = "", rot: str = "upright", db: Session = Depends(get_db)):
+def view_case(request: Request, title: str = "", rot: str = "upright", mix: str = "1", db: Session = Depends(get_db)):
     """Detalhe de um caso a partir das bins na URL (antes e depois), cada uma em 2D e 3D."""
-    arranger = Arranger(db, rot)
+    arranger = Arranger(db, rot, mix != "0")
     sides = {"before": [], "after": []}
     for raw in request.query_params.getlist("b"):
         parts = raw.split("|", 3)

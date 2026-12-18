@@ -182,6 +182,10 @@ def _add_missing_columns(conn) -> None:
         conn.execute(text("ALTER TABLE shelf_levels ADD COLUMN height_cm BIGINT"))
     if "shelf_levels" in tables and "direct" not in {c["name"] for c in insp.get_columns("shelf_levels")}:
         conn.execute(text("ALTER TABLE shelf_levels ADD COLUMN direct BOOLEAN NOT NULL DEFAULT FALSE"))
+    if "shelf_levels" in tables and "direct_space" not in {c["name"] for c in insp.get_columns("shelf_levels")}:
+        conn.execute(text("ALTER TABLE shelf_levels ADD COLUMN direct_space VARCHAR(10) NOT NULL DEFAULT 'fixed'"))
+    if "storage_locations" in tables and "arranged_sig" not in {c["name"] for c in insp.get_columns("storage_locations")}:
+        conn.execute(text("ALTER TABLE storage_locations ADD COLUMN arranged_sig VARCHAR(16)"))
     pcols = {c["name"] for c in insp.get_columns("products")} if "products" in tables else set()
     # min/max level ficavam no produto (versões anteriores; agora na política de estoque por filial): a coluna é
     # criada em bancos bem antigos só para a migração de políticas encontrar o formato esperado
@@ -271,6 +275,8 @@ def _add_missing_columns(conn) -> None:
     for col in ("in_height", "in_width", "in_length"):  # medidas internas do modelo de embalagem
         if pmcols and col not in pmcols:
             conn.execute(text(f"ALTER TABLE packaging_models ADD COLUMN {col} BIGINT"))
+    if "user_companies" in tables and "branch_ids" not in {c["name"] for c in insp.get_columns("user_companies")}:
+        conn.execute(text("ALTER TABLE user_companies ADD COLUMN branch_ids JSON"))  # permissão por filial
     if "products" in tables and "material_type" not in {c["name"] for c in insp.get_columns("products")}:
         conn.execute(text("ALTER TABLE products ADD COLUMN material_type VARCHAR(60) NOT NULL DEFAULT ''"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_products_material_type ON products (material_type)"))

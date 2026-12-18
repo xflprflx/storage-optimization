@@ -113,6 +113,10 @@
           <button class="btn btn-sm btn-outline-secondary" id="pDup" title="{{ _("Duplicar") }}"><i class="bi bi-copy"></i></button>
           <button class="btn btn-sm btn-outline-danger" id="pDel" title="{{ _("Apagar (Del)") }}"><i class="bi bi-trash"></i></button>
         </div>
+        <div class="col-12 mt-1"><label class="form-label mb-0" for="pPos" title="{{ _("Em que ponta de cada nível fica a posição 01 no 3D") }}">{{ _("Posições no nível") }}</label>
+          <select class="form-select form-select-sm" id="pPos"><option value="">{{ _("Como as estantes (automático)") }}</option>
+            <option value="l">{{ _("Da esquerda para a direita (visto do corredor)") }}</option>
+            <option value="r">{{ _("Da direita para a esquerda (visto do corredor)") }}</option></select></div>
         <div class="col-12 text-muted mt-1" id="pInfo"></div>
         <div class="col-12 mt-2 pt-1 border-top fw-semibold">{{ _("Estantes (módulos) desta fileira") }}</div>
         <div class="col-12 text-muted">{{ _("Clique nas estantes (aqui ou no desenho, com Ctrl/⌘) para marcar e separe-as numa fileira nova, que você arrasta, gira (R) e posiciona onde quiser — por exemplo, uma cabeceira perpendicular na ponta de duas ruas costas com costas.") }}</div>
@@ -621,6 +625,7 @@
     const eq = c ? c.rows.map(id => (byId(id) || {}).equip).find(v => v) : r.equip;  // o corredor tem um equipamento
     $('pEquip').value = eq || r.equip || '';
     $('pBoth').checked = !!r.both;
+    $('pPos').value = r.pos || '';
     const w = (INFO.warn || []).find(t => t.startsWith(r.aisle + ' '));
     $('pBothInfo').innerHTML = r.both ? (w ? `<span class="text-danger">${esc(w)}</span>` : _t('Cada bin é pega pelo corredor do seu lado: as da frente pela face laranja cheia, as do fundo pela tracejada.')) : '';
   }
@@ -659,6 +664,12 @@
     draw(); props(); changed();
   });
   const nextId = () => Math.max(0, ...D.rows.map(r => r.id || 0)) + 1;
+  $('pPos').addEventListener('change', () => {
+    if (!sel || sel.kind !== 'row') return;
+    const r = D.rows[sel.i], v = $('pPos').value;
+    if (v) r.pos = v; else delete r.pos;
+    draw(); props(); changed();
+  });
   $('pBoth').addEventListener('change', () => {
     if (!sel || sel.kind !== 'row') return;
     const r = D.rows[sel.i];
@@ -680,7 +691,7 @@
     if (!sel || sel.kind !== 'row' || !pick.size) return;
     const r = D.rows[sel.i], G = rowGeom(r), h = r.orient === 'h';
     const at = (off) => h ? { x: r.x + off, y: r.y } : { x: r.x, y: r.y + off };
-    const base = { aisle: r.aisle, side: r.side, orient: r.orient, rev: false, face: r.face, depth: r.depth, bay_w: r.bay_w, flow: r.flow || '', ...(r.equip ? { equip: r.equip } : {}) };
+    const base = { aisle: r.aisle, side: r.side, orient: r.orient, rev: false, face: r.face, depth: r.depth, bay_w: r.bay_w, flow: r.flow || '', ...(r.equip ? { equip: r.equip } : {}), ...(r.pos ? { pos: r.pos } : {}) };
     // trechos contínuos das estantes que ficam (o 1º continua sendo esta fileira; os outros viram fileiras no mesmo lugar)
     const runs = [];
     let cur = null;

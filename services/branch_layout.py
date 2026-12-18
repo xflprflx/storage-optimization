@@ -9,6 +9,8 @@ todos). Cada fileira guarda:
     x, y    canto da fileira na planta (cm; X ao longo do comprimento, Y ao longo da largura, a partir de cima)
     orient  "h" (estantes lado a lado ao longo de X) ou "v" (ao longo de Y)
     rev     a numeração começa na outra ponta
+    pos     ordem das posições (bins) em cada nível: "" = segue a numeração das estantes (01 na ponta onde começa a
+            1ª estante), "l" = da esquerda para a direita e "r" = da direita para a esquerda, visto do corredor
     face    lado do corredor de acesso: "+" (Y/X maior) ou "-" (Y/X menor)
     depth   profundidade da fileira (cm); bay_w = frente de cada estante sem estrutura cadastrada (cm)
     id      identificador estável da fileira (para o vizinho de frente)
@@ -154,6 +156,21 @@ def bays_json(bays: dict[str, list[Bay]]) -> dict:
             for a, bs in bays.items()}
 
 
+POS_ORDERS = ("l", "r")  # posições no nível: da esquerda / da direita, visto do corredor ("" = como as estantes)
+
+
+def positions_desc(row: dict) -> bool:
+    """A posição 01 do nível fica na ponta de X/Y maior? Automático: como as estantes (numeração invertida = sim).
+    Visto do corredor (planta com Y para baixo): na fileira horizontal com o corredor em Y maior, a esquerda é X
+    menor; com o corredor em Y menor, X maior. Na vertical: corredor em X maior, a esquerda é Y maior; em X menor,
+    Y menor."""
+    pos = row.get("pos")
+    if pos in POS_ORDERS:
+        left_is_low = (row.get("orient") != "v") == (row.get("face") != "-")
+        return (pos == "l") != left_is_low
+    return bool(row.get("rev"))
+
+
 def row_bays(row: dict, bays: dict[str, list[Bay]]) -> list[Bay]:
     from services.app_settings import canon
 
@@ -264,6 +281,7 @@ def clean(data: dict) -> dict:
         rows.append({"id": r["_id"], "pair": pair, "flow": r.get("flow") if r.get("flow") in ("+", "-") else "",
                      **({"equip": r["equip"]} if r.get("equip") in EQUIP_LABELS else {}),
                      **({"both": True} if r.get("both") else {}),
+                     **({"pos": r["pos"]} if r.get("pos") in POS_ORDERS else {}),
                      **({"bays": bl} if bl else {}),
                      "aisle": str(r["aisle"]).strip().upper()[:20],
                      "side": r.get("side") if r.get("side") in SIDES else "all",
@@ -1142,6 +1160,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         wgold = node is not None and dist(ref, node) <= wlim + 1e-6
         row = d["rows"][p.row]
         front_x = row["orient"] == "h"
+        desc = positions_desc(row)  # posição 01 na ponta de X/Y maior
         out_mods.append({"x": round(p.x, 1), "y": round(p.y, 1), "w": round(p.w, 1), "d": round(p.d, 1),
                          "h": round(lv["h"], 1), "s": sid, "code": f"{b.aisle}-{b.bay}", "fx": front_x, "cap": False,
                          "ff": row.get("face") == "+",
@@ -1186,7 +1205,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
 
         def rect(cur, across, bw, bd):  # (x, y, largura em x, profundidade em y) na planta; across = a partir da frente
             acr = (depth - across - bd) if row["face"] == "+" else across  # frente da bin no lado do corredor
-            return (p.x + cur, p.y + acr, bw, bd) if front_x else (p.x + acr, p.y + cur, bd, bw)
+            al = (front - cur - bw) if desc else cur  # ordem das posições (ver positions_desc)
+            return (p.x + al, p.y + acr, bw, bd) if front_x else (p.x + acr, p.y + al, bd, bw)
 
         def put(n, r, tid, q, spill, sl_id=None):
             t = types.get(tid)

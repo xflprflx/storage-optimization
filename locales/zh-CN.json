@@ -1228,7 +1228,7 @@
 "Como a área aparece na planta. A referência presa à área acompanha o nome.": "区域在平面图上的显示名称。绑定到该区域的参考点随名称变化。",
 "Como as caixas deste modelo aparecem no 3D do arranjo e da planta: automático (pelo nome: fardo, saco, display, caixa plástica, tambor…), desenho simples, um modelo da biblioteca (desenhado com as medidas do cadastro) ou o código colado de uma IA. Só muda o desenho; os cálculos usam as medidas.": "此型号的箱子在摆放和平面图 3D 中的外观：自动（按名称：捆包、袋、展示盒、塑料箱、桶…）、简单绘图、库中的模型（按登记的尺寸绘制）或粘贴的 AI 代码。只改变绘图；计算使用尺寸。",
 "Como as estantes (automático)": "与货架相同（自动）",
-"Como as estruturas deste tipo aparecem no 3D: automático (pelo nome), desenho simples, um modelo da biblioteca ou o código colado de uma IA. O desenho se ajusta às medidas e aos níveis de cada estrutura; os cálculos não mudam.": "该类型结构在 3D 中的样子：自动（按名称）、简单绘制、库中的模型或从 AI 粘贴的代码。绘制会适应每个结构的尺寸和层数；计算不变。",
+"Como as estruturas deste tipo aparecem no 3D: automático (pelo nome), desenho simples, um modelo da biblioteca ou o código colado de uma IA. O desenho se ajusta às medidas e aos níveis de cada estrutura; os cálculos não mudam. No Palete no chão, o modelo é o palete na base de cada nível (camada), na altura do palete; automático ou simples = o palete de madeira padrão.": "该类型结构在 3D 中的样子：自动（按名称）、简单绘制、库中的模型或从 AI 粘贴的代码。绘制会适应每个结构的尺寸和层数；计算不变。对于地堆托盘，模型是每层（层叠）底部的托盘，按托盘高度绘制；自动或简单 = 标准木托盘。",
 "Como buscar": "如何搜索",
 "Como comparar": "比较方式",
 "Como escolher as bins: menor volume (o mesmo que maior ocupação das bins), menos bins ou menor custo.": "如何选择料箱：最小容积（等同于最高料箱占用率）、最少料箱或最低成本。",

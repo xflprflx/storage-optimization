@@ -2360,6 +2360,7 @@
 "Filial vazia": "Empty branch",
 "Filial vazia (mapeie a coluna ou informe a filial padrão)": "Empty branch (map the column or enter the default branch)",
 "Filial {b_code} não cadastrada": "Branch {b_code} not registered",
+"Filial {b} sem cerca na planta: {n} SKU(s) exigem faixa de armazenagem (temperatura, umidade, luz ou classe de risco), mas sem cerca a faixa não é verificada e eles podem ir para qualquer endereço. Desenhe as cercas na planta da filial: {v}": "Branch {b} has no fence on the plan: {n} SKU(s) require a storage range (temperature, humidity, light or hazard class), but without a fence the range is not checked and they can go to any location. Draw the fences on the branch plan: {v}",
 "Filial {code} - {name} · {filename}": "Branch {code} - {name} · {filename}",
 "Filial {code} aparece mais de uma vez: uma política por filial.": "Branch {code} appears more than once: one policy per branch.",
 "Filial {code} atualizada.": "Branch {code} updated.",

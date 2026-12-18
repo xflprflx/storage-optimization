@@ -259,6 +259,28 @@ def test_pool_and_moves_respect_the_range(client, db):
     assert (k.t_min, k.t_max) == (2, 25)
 
 
+def test_pool_warns_when_the_branch_has_no_fence(client, db):
+    """Filial sem cerca na planta e SKU com faixa exigida: o otimizador avisa que a faixa não é verificada; com uma
+    cerca desenhada, o aviso some."""
+    from models import StockItem, StorageLocation
+    from services.pool_optimizer import PoolParams
+    from services.pool_service import _run_pool
+
+    br, _bt, locs, prods, data = _site(db, "CLN")
+    db.add(StockItem(location_id=locs[("05", "1")], product_id=prods["cold"].id, quantity=Decimal(10)))
+    db.commit()
+    ids = [lid for lid, in db.query(StorageLocation.id).filter_by(branch_id=br.id)]
+    *_r, notes = _run_pool(db, ids, PoolParams())
+    warn = [n for n in notes if "sem cerca na planta" in n]
+    assert len(warn) == 1 and "CLN-cold" in warn[0] and warn[0].startswith("Filial CLN ")
+    html = client.get(f"/optimization/pool?branch_id={br.id}&warehouse_id=none&run=1").text
+    assert "sem cerca na planta" in html
+    _set_fences(db, br, [{"kind": "fence", "name": "Salão", "x": 0, "y": 0, "w": data["L"], "d": data["W"],
+                          "t_min": 15, "t_max": 25}])
+    *_r, notes = _run_pool(db, ids, PoolParams())
+    assert not [n for n in notes if "sem cerca na planta" in n]
+
+
 def test_recompose_keeps_the_level_in_its_range(client, db):
     from services import recompose
 

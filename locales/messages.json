@@ -4816,7 +4816,7 @@
  },
  "Bins abertas em cima ({codes}): a carga passa da borda até a menor altura livre entre os níveis onde as bins do tipo estão.": {
   "src": [
-   "services/pool_service.py:280"
+   "services/pool_service.py:308"
   ]
  },
  "Bins abertas em cima: a carga passa da borda ({v}); os níveis comportam a bin + a carga.": {
@@ -6705,7 +6705,7 @@
  },
  "Com bins como recurso infinito o plano é só um dimensionamento e não pode ser aplicado.": {
   "src": [
-   "services/pool_service.py:474"
+   "services/pool_service.py:502"
   ]
  },
  "Com bins como recurso infinito o resultado é um dimensionamento (quantas bins de cada tipo seriam necessárias) e não pode ser aplicado. Use \"Bins existentes no escopo\" para gerar um plano de movimentação.": {
@@ -13557,6 +13557,11 @@
    "services/structure_importer.py:453"
   ]
  },
+ "Filial {b} sem cerca na planta: {n} SKU(s) exigem faixa de armazenagem (temperatura, umidade, luz ou classe de risco), mas sem cerca a faixa não é verificada e eles podem ir para qualquer endereço. Desenhe as cercas na planta da filial: {v}": {
+  "src": [
+   "services/pool_service.py:218"
+  ]
+ },
  "Filial {code} - {name} · {filename}": {
   "src": [
    "templates/imports/mapping_history.html:8"
@@ -18871,7 +18876,7 @@
  },
  "Nenhum SKU completo para aplicar: todos têm falta de bin ou dependem de um que tem ({why}).": {
   "src": [
-   "services/pool_service.py:484"
+   "services/pool_service.py:512"
   ]
  },
  "Nenhum SKU encontrado com esse filtro.": {
@@ -18892,7 +18897,7 @@
  "Nenhum SKU selecionado.": {
   "src": [
    "routers/optimization.py:1077",
-   "services/pool_service.py:504"
+   "services/pool_service.py:532"
   ]
  },
  "Nenhum SKU {v} — o arranjo atual já é o do plano.": {
@@ -19989,7 +19994,7 @@
  },
  "Não dá para aplicar só os completos: a mudança de forma das bins (fracionar/juntar) envolve SKUs sem bin ({skus}). Nada foi alterado.": {
   "src": [
-   "services/pool_service.py:507"
+   "services/pool_service.py:535"
   ]
  },
  "Não dá para desfazer: estante(s) com posição fixa mudariam de lugar ({list}).": {
@@ -21004,12 +21009,12 @@
  },
  "O plano está incompleto — nada foi alterado. {n} SKU(s) sem bin: {why}. Use \"Aplicar só os completos\" para aplicar o resto, ou amplie o escopo, mude o objetivo ou cadastre mais bins.": {
   "src": [
-   "services/pool_service.py:510"
+   "services/pool_service.py:538"
   ]
  },
  "O plano está incompleto — nada foi alterado. {n} SKU(s) sem espaço nos níveis direto na estrutura: {v}. Use \"Aplicar só os completos\" para aplicar o resto.": {
   "src": [
-   "services/pool_service.py:497"
+   "services/pool_service.py:525"
   ]
  },
  "O plano não tem estruturas para mostrar. Rode a otimização.": {
@@ -32791,7 +32796,7 @@
  },
  "faltam bins no escopo": {
   "src": [
-   "services/pool_service.py:410"
+   "services/pool_service.py:438"
   ]
  },
  "faltam {dlt}": {
@@ -36635,7 +36640,7 @@
  },
  "{n} SKU(s) sem endereço com a faixa de armazenagem exigida neste escopo (ficam com falta de bin): {v}": {
   "src": [
-   "services/pool_service.py:346"
+   "services/pool_service.py:374"
   ]
  },
  "{n} SKU(s) sem paletização cadastrada para o palete {code}: calculada pelas medidas.": {

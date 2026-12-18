@@ -2360,6 +2360,7 @@
 "Filial vazia": "Leere Filiale",
 "Filial vazia (mapeie a coluna ou informe a filial padrão)": "Leere Filiale (Spalte zuordnen oder Standardfiliale angeben)",
 "Filial {b_code} não cadastrada": "Filiale {b_code} nicht angelegt",
+"Filial {b} sem cerca na planta: {n} SKU(s) exigem faixa de armazenagem (temperatura, umidade, luz ou classe de risco), mas sem cerca a faixa não é verificada e eles podem ir para qualquer endereço. Desenhe as cercas na planta da filial: {v}": "Filiale {b} ohne Zaun im Grundriss: {n} SKU(s) verlangen einen Lagerbereich (Temperatur, Feuchte, Licht oder Gefahrklasse), aber ohne Zaun wird der Bereich nicht geprüft und sie können an jeden Lagerplatz kommen. Zeichnen Sie die Zäune im Grundriss der Filiale: {v}",
 "Filial {code} - {name} · {filename}": "Filiale {code} - {name} · {filename}",
 "Filial {code} aparece mais de uma vez: uma política por filial.": "Filiale {code} kommt mehrfach vor: eine Richtlinie pro Filiale.",
 "Filial {code} atualizada.": "Filiale {code} aktualisiert.",

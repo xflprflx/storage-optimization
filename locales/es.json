@@ -2360,6 +2360,7 @@
 "Filial vazia": "Sucursal vacía",
 "Filial vazia (mapeie a coluna ou informe a filial padrão)": "Sucursal vacía (asigne la columna o indique la sucursal predeterminada)",
 "Filial {b_code} não cadastrada": "Sucursal {b_code} no registrada",
+"Filial {b} sem cerca na planta: {n} SKU(s) exigem faixa de armazenagem (temperatura, umidade, luz ou classe de risco), mas sem cerca a faixa não é verificada e eles podem ir para qualquer endereço. Desenhe as cercas na planta da filial: {v}": "Sucursal {b} sin cerca en la planta: {n} SKU(s) exigen rango de almacenamiento (temperatura, humedad, luz o clase de riesgo), pero sin cerca el rango no se verifica y pueden ir a cualquier ubicación. Dibuje las cercas en la planta de la sucursal: {v}",
 "Filial {code} - {name} · {filename}": "Sucursal {code} - {name} · {filename}",
 "Filial {code} aparece mais de uma vez: uma política por filial.": "La sucursal {code} aparece más de una vez: una política por sucursal.",
 "Filial {code} atualizada.": "Sucursal {code} actualizada.",

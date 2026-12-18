@@ -2360,6 +2360,7 @@
 "Filial vazia": "分支为空",
 "Filial vazia (mapeie a coluna ou informe a filial padrão)": "分支为空（请映射该列或填写默认分支）",
 "Filial {b_code} não cadastrada": "分支 {b_code} 未登记",
+"Filial {b} sem cerca na planta: {n} SKU(s) exigem faixa de armazenagem (temperatura, umidade, luz ou classe de risco), mas sem cerca a faixa não é verificada e eles podem ir para qualquer endereço. Desenhe as cercas na planta da filial: {v}": "分支 {b} 的平面图没有围栏：{n} 个 SKU 需要存储范围（温度、湿度、避光或危险等级），但没有围栏时不会检查该范围，它们可能被放到任何库位。请在分支平面图上绘制围栏：{v}",
 "Filial {code} - {name} · {filename}": "分支 {code} - {name} · {filename}",
 "Filial {code} aparece mais de uma vez: uma política por filial.": "分支 {code} 出现多次：每个分支一条策略。",
 "Filial {code} atualizada.": "已更新分支 {code}。",

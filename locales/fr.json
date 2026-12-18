@@ -2360,6 +2360,7 @@
 "Filial vazia": "Site vide",
 "Filial vazia (mapeie a coluna ou informe a filial padrão)": "Site vide (associez la colonne ou indiquez le site par défaut)",
 "Filial {b_code} não cadastrada": "Site {b_code} non enregistré",
+"Filial {b} sem cerca na planta: {n} SKU(s) exigem faixa de armazenagem (temperatura, umidade, luz ou classe de risco), mas sem cerca a faixa não é verificada e eles podem ir para qualquer endereço. Desenhe as cercas na planta da filial: {v}": "Site {b} sans clôture sur le plan : {n} SKU(s) exigent une plage de stockage (température, humidité, lumière ou classe de risque), mais sans clôture la plage n'est pas vérifiée et ils peuvent aller dans n'importe quel emplacement. Dessinez les clôtures sur le plan du site : {v}",
 "Filial {code} - {name} · {filename}": "Site {code} - {name} · {filename}",
 "Filial {code} aparece mais de uma vez: uma política por filial.": "Le site {code} apparaît plusieurs fois : une politique par site.",
 "Filial {code} atualizada.": "Site {code} mis à jour.",

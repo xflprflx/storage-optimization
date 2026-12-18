@@ -169,6 +169,7 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
 
     notes.extend(pallet_notes([d.unit for grp in groups.values() for d in grp["demands"].values()], types.values()))
     results: list[PoolResult] = []
+    _no_fence_notes(db, groups, notes)
     groups, direct = _split_direct(db, groups, prm, set(location_ids), notes)
     groups = _split_by_condition(db, groups)
     groups = _split_by_climate(db, groups, notes)
@@ -193,6 +194,33 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
             results.append(PoolResult([], [], [], set()))
         results[0].direct = direct
     return results, locs, types, notes
+
+
+def _no_fence_notes(db: Session, groups: dict, notes: list) -> None:
+    """Aviso: SKUs com faixa de armazenagem (temperatura, umidade, luz ou risco) num pool cuja planta não tem cerca —
+    sem cerca as faixas não valem e o otimizador pode levá-los a qualquer endereço."""
+    from models import Branch
+    from services.climate import address_climate, product_reqs
+
+    for gk, grp in groups.items():
+        dem = list(grp["demands"].values())
+        if not dem:
+            continue
+        reqs = product_reqs(db, [d.product_id for d in dem])
+        need = sorted({d.sku for d in dem if reqs.get(d.product_id) is not None})
+        if not need:
+            continue
+        lids = {b.location_id for b in grp["bins"]} | {l for d in dem for l in d.current}
+        cl = address_climate(db, gk[0], gk[1], lids) if lids else None
+        if cl is not None and cl.active:
+            continue
+        br = db.get(Branch, gk[0])
+        n_ = _("Filial {b} sem cerca na planta: {n} SKU(s) exigem faixa de armazenagem (temperatura, umidade, luz ou "
+               "classe de risco), mas sem cerca a faixa não é verificada e eles podem ir para qualquer endereço. Desenhe "
+               "as cercas na planta da filial: {v}", b=br.code if br else gk[0], n=len(need),
+               v=", ".join(need[:10]) + ("…" if len(need) > 10 else "")) + "."
+        if n_ not in notes:
+            notes.append(n_)
 
 
 def _split_direct(db: Session, groups: dict, prm: PoolParams, scope: set, notes: list) -> tuple[dict, list]:

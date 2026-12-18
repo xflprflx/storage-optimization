@@ -87,11 +87,12 @@ def test_pool_plans_direct_skus_side_by_side_and_applies(client, db):
     assert not any(p.sku in dp for r in results for p in r.plans)  # e saem do pool de bins
     assert dp["DSP-any"].status == "keep" and dp["DSP-any"].width == 10.0
     placed = [p for p in dp.values() if not p.short]
-    assert sum(p.width for p in placed) <= 100.0 and len({p.dst for p in placed}) == len(placed)  # 1 endereço por SKU
-    # 3 endereços no nível: "any" fica no seu; d3 (100 un. = 50 cm) e d2 (60 un. = 30 cm) entram; d1 (40 = 20 cm) não
-    # cabe sem endereço livre
-    assert dp["DSP-d3"].width == 50.0 and dp["DSP-d2"].width == 30.0 and dp["DSP-d1"].short
-    assert "endereço livre" in dp["DSP-d1"].note
+    assert len({p.dst for p in placed}) == len(placed)  # 1 endereço por SKU
+    # 3 endereços no nível, cada um com 100 ÷ 3 = 33,3 cm: "any" fica no seu; d2 (60 un. = 30 cm) e d1 (40 = 20 cm)
+    # entram; d3 (100 un. = 50 cm) não cabe no espaço de nenhum endereço
+    assert all(p.width <= p.level_width for p in placed) and dp["DSP-any"].level_width == 33.3
+    assert dp["DSP-d2"].width == 30.0 and dp["DSP-d1"].width == 20.0 and dp["DSP-d3"].short
+    assert "não cabe no espaço de nenhum endereço" in dp["DSP-d3"].note
     html = client.get(f"/optimization/pool?branch_id={br.id}&warehouse_id=none&run=1&fill_limit=100").text
     assert "Direto na estrutura (sem bin)" in html and "DSP-d3" in html and "Sem espaço" in html
     with pytest.raises(ValueError):
@@ -99,9 +100,9 @@ def test_pool_plans_direct_skus_side_by_side_and_applies(client, db):
     apply_pool(db, ids, prm, results=results, complete_only=True)
     db.expire_all()
     where = {(si.product_id, si.location_id) for si in db.query(StockItem).filter(StockItem.location_id.in_(ids))}
-    assert (prods["d3"].id, dp["DSP-d3"].dst) in where and (prods["d2"].id, dp["DSP-d2"].dst) in where
-    assert (prods["d1"].id, locs[("1", "1")]) in where  # o sem espaço ficou onde estava
-    assert db.get(StorageLocation, dp["DSP-d3"].dst).is_occupied
+    assert (prods["d1"].id, dp["DSP-d1"].dst) in where and (prods["d2"].id, dp["DSP-d2"].dst) in where
+    assert (prods["d3"].id, locs[("4", "1")]) in where  # o sem espaço ficou onde estava
+    assert db.get(StorageLocation, dp["DSP-d2"].dst).is_occupied
 
 
 def test_product_handling_form_import_and_level_flag(client, db, tmp_path):
@@ -199,3 +200,33 @@ def test_address_optimizer_skips_direct_levels_and_direct_only_skus(client, db):
     assert "2" not in level2  # o nível direto não recebe bins de outros endereços
     apply(db, ids, prm, results=results)
     assert not db.query(LocationBin).filter(LocationBin.location_id.in_([locs[("2", p)] for p in "123"])).count()
+
+
+def test_layout_3d_draws_direct_content_in_the_slot_of_its_address(client, db):
+    """Planta 3D: nível direto com 4 endereços (frente 100 → 25 cm cada). Só o 3º tem saldo: o bloco começa a 50 cm
+    da lateral e não passa dos 25 cm do espaço dele, mesmo com volume para mais."""
+    from models import Branch, Product, ShelfLevel, StockItem, StorageLocation, StructureType
+    from services.branch_layout import auto_layout, build, clean, layout_3d, scope_bays
+    from services.structure_service import apply_structure
+
+    br = Branch(code="DSQ", name="DSQ")
+    st = StructureType(code="DSQ-E", name="E", width=Decimal(100), depth=Decimal(40), height=Decimal(60), levels=1,
+                       level_height=Decimal(50), first_level_cm=Decimal(0), level_heights=[50])
+    p = Product(sku="DSQ-P", name="p", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    db.add_all([br, st, p])
+    db.flush()
+    locs = [StorageLocation(branch_id=br.id, aisle="A", bay="01", level="1", position=str(i), compartment="",
+                            address=f"DSQ-A-01-1-{i}") for i in range(1, 5)]
+    db.add_all(locs)
+    db.flush()
+    apply_structure(db, [(br.id, None, "A", "01")], st)
+    for sl in db.query(ShelfLevel).filter_by(branch_id=br.id):
+        sl.direct = True
+    db.add(StockItem(location_id=locs[2].id, product_id=p.id, quantity=Decimal(100)))  # 100 L: 50 cm de faixa
+    db.commit()
+    bays = scope_bays(db, br.id, None)
+    raw = layout_3d(db, build(clean(auto_layout(bays)), bays, with_net=True), br.id, None)
+    boxes = [b for b in raw["bins"] if b[9] == "DSQ-A-01-1-3"]
+    assert len(boxes) == 1 and not [b for b in raw["bins"] if b[9] != "DSQ-A-01-1-3"]
+    mod = raw["modules"][boxes[0][8]]
+    assert mod["fx"] and boxes[0][0] - mod["x"] == pytest.approx(50) and boxes[0][3] == pytest.approx(25)

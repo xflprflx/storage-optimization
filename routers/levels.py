@@ -181,6 +181,12 @@ def save_capacities(form: FormData = Depends(form_data), db: Session = Depends(g
             if sl and sl.direct != on:
                 sl.direct = on
                 changed += 1
+        if name.startswith("dspace_"):  # espaço dos endereços do nível direto: fixo ou livre
+            sl = db.get(ShelfLevel, to_int(name[7:]))
+            val = raw if raw in ("fixed", "free") else "fixed"
+            if sl and (sl.direct_space or "fixed") != val:
+                sl.direct_space = val
+                changed += 1
         if name.startswith("notes_"):
             sl = db.get(ShelfLevel, to_int(name[6:]))
             if sl and sl.notes != str(raw).strip()[:200]:

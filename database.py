@@ -182,6 +182,8 @@ def _add_missing_columns(conn) -> None:
         conn.execute(text("ALTER TABLE shelf_levels ADD COLUMN height_cm BIGINT"))
     if "shelf_levels" in tables and "direct" not in {c["name"] for c in insp.get_columns("shelf_levels")}:
         conn.execute(text("ALTER TABLE shelf_levels ADD COLUMN direct BOOLEAN NOT NULL DEFAULT FALSE"))
+    if "shelf_levels" in tables and "direct_space" not in {c["name"] for c in insp.get_columns("shelf_levels")}:
+        conn.execute(text("ALTER TABLE shelf_levels ADD COLUMN direct_space VARCHAR(10) NOT NULL DEFAULT 'fixed'"))
     if "storage_locations" in tables and "arranged_sig" not in {c["name"] for c in insp.get_columns("storage_locations")}:
         conn.execute(text("ALTER TABLE storage_locations ADD COLUMN arranged_sig VARCHAR(16)"))
     pcols = {c["name"] for c in insp.get_columns("products")} if "products" in tables else set()

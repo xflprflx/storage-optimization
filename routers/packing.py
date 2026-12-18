@@ -152,11 +152,31 @@ def _parse_tok(tok: str):
         return None
 
 
+def space_type(space: tuple, code: str = "") -> BinType:
+    """O espaço de um nível direto na estrutura (largura da faixa da frente, profundidade, vão), em cm, no papel de
+    bin para o desenho do arranjo: fechada em cima (a altura já é o vão) e guarda unidades ou caixas, como no
+    planejamento do direto (direct_store). Não é gravado."""
+    from decimal import Decimal
+
+    w, l, h = (Decimal(str(round(float(v), 4))) for v in space)
+    return BinType(id=0, code=code or _("Direto na estrutura"), name="", height=h, width=w, length=l,
+                   store_as="both", open_top=False)
+
+
+def _space_q(request: Request) -> Optional[tuple]:
+    """Parâmetro `space` da URL ("largura,profundidade,vão"): o desenho de um nível direto na estrutura."""
+    try:
+        v = tuple(float(x) for x in (request.query_params.get("space") or "").split(","))
+    except ValueError:
+        return None
+    return v if len(v) == 3 and all(x > 0 for x in v) else None
+
+
 def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]], rotation: str = "upright",
                     seq: Optional[int] = None, combine: bool = True, vao=NO_VAO, branch: Optional[int] = None,
-                    full: bool = False):
-    """items = [(SKU, qtd)] -> BinArrangement (dimensões vindas do cadastro)."""
-    bt = db.get(BinType, bin_type_id)
+                    full: bool = False, space: Optional[tuple] = None):
+    """items = [(SKU, qtd)] -> BinArrangement (dimensões vindas do cadastro, ou do espaço do nível direto)."""
+    bt = space_type(space) if space else db.get(BinType, bin_type_id)
     if bt is None:
         return None
     skus = [i[0] for i in items]
@@ -191,7 +211,7 @@ def view_3d(request: Request, bt: int = 0, rot: str = "upright", title: str = ""
     m = re.search(r"#(\d+)", title or "")
     arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None,
                           mix != "0", _vao_q(request), to_int(request.query_params.get("br")),
-                          request.query_params.get("full") == "1")
+                          request.query_params.get("full") == "1", _space_q(request))
     if arr is None:
         return render(request, "packing/view3d.html", status_code=404, arr=None, data="null", title=title, svg="")
     return render(request, "packing/view3d.html", arr=arr, data=json.dumps(arr.as_json()).replace("<", "\\u003c"), title=title,
@@ -208,7 +228,7 @@ def arrangement_data(request: Request, bt: int = 0, rot: str = "upright", title:
     m = re.search(r"#(\d+)", title or "")
     arr = bin_arrangement(db, to_int(bt) or 0, items, "any" if rot == "any" else "upright", int(m.group(1)) if m else None,
                           mix != "0", _vao_q(request), to_int(request.query_params.get("br")),
-                          request.query_params.get("full") == "1")
+                          request.query_params.get("full") == "1", _space_q(request))
     if arr is None or not arr.dims:
         return JSONResponse({"error": _("Tipo de bin sem dimensões.")}, status_code=404)
     size = to_int(request.query_params.get("size"))
@@ -251,18 +271,21 @@ class Arranger:
                 self.products[p.sku] = p
 
     def view(self, type_id: int, items: list[tuple[str, float]], title: str = "", size: int = 46,
-             seq: Optional[int] = None, vao=NO_VAO, branch: Optional[int] = None, full: bool = False) -> dict:
+             seq: Optional[int] = None, vao=NO_VAO, branch: Optional[int] = None, full: bool = False,
+             space: Optional[tuple] = None) -> dict:
         """{'svg', 'url', 'texts': {sku: texto}, 'overflow': bool, 'above': cm acima da borda (bin aberta) | None,
-        'over_max': máximo acima da borda do tipo}"""
+        'over_max': máximo acima da borda do tipo}. `space` (largura, profundidade, vão): o espaço de um nível direto
+        na estrutura no lugar do tipo de bin."""
         self._load([i[0] for i in items])
-        bt = self.types.get(type_id)
+        bt = space_type(space) if space else self.types.get(type_id)
         data = []
         mode = self._mode(branch) if branch else self.unit_mode
         shown = full_items(bt, items, self.products, mode, branch, vao) if full else items
         for sku, q, *res in shown:
             data.append(_item(bt, self.products.get(sku), sku, q, res[0] if res else 0, mode, branch))
         arr = _arrange_bt(bt, data, self.rotation, seq, self.combine, vao)
-        q = [("bt", type_id), ("rot", self.rotation), ("title", title)] + ([] if self.combine else [("mix", "0")]) \
+        q = [("bt", 0 if space else type_id), ("rot", self.rotation), ("title", title)] \
+            + ([("space", ",".join(f"{float(v):g}" for v in space))] if space else []) + ([] if self.combine else [("mix", "0")]) \
             + ([] if vao is NO_VAO else [("vao", "" if vao is None else f"{vao:g}")]) + ([("br", branch)] if branch else []) + ([("full", "1")] if full else []) \
             + [("i", _tok(i)) for i in items]
         return {"svg": svg_mini(arr, size) if arr.ok else "", "url": "/packing/3d?" + self._urlencode(q),

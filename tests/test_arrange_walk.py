@@ -95,3 +95,54 @@ def test_walk_bins_have_3d_data(client, walk):
     d = client.get(url).json()
     assert d["w"] == 30 and d["l"] == 40 and len(d["items"][0]["boxes"]) == 3
     assert client.get("/packing/data?bt=999999&i=X:1").status_code == 404
+
+
+def test_walk_includes_direct_levels(client, db):
+    """Nível direto na estrutura (sem bin): entra na lista com a faixa da frente que o saldo ocupa (frente 100,
+    profundidade 30, vão 25; 20 peças de 10 cm = 2 de altura × 3 de fundo por coluna → 4 colunas = 40 cm), o desenho
+    nesse espaço, e "arranjado" vale enquanto o saldo não mudar."""
+    from models import Branch, Product, ShelfLevel, StockItem, StorageLocation, StructureType
+    from services.arrange_walk import walk_items
+    from services.structure_service import apply_structure
+
+    br = Branch(code="AWD", name="Direto")
+    st = StructureType(code="AWD-E", name="E", width=Decimal(100), depth=Decimal(30), height=Decimal(60), levels=2,
+                       level_height=Decimal(25), first_level_cm=Decimal(0), level_heights=[25, 25])
+    p = Product(sku="AWD-P", name="Peça", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    db.add_all([br, st, p])
+    db.flush()
+    loc = StorageLocation(branch_id=br.id, aisle="A", bay="01", level="1", position="1", compartment="",
+                          address="A-01-1-1")
+    db.add(loc)
+    db.flush()
+    apply_structure(db, [(br.id, None, "A", "01")], st)
+    for sl in db.query(ShelfLevel).filter_by(branch_id=br.id):
+        sl.direct = True
+    si = StockItem(location_id=loc.id, product_id=p.id, quantity=Decimal(20))
+    db.add(si)
+    db.commit()
+
+    items, total = walk_items(db, [loc.id])
+    assert total == 1
+    b = items[0]["bins"][0]
+    assert b["direct"] and not b["over"] and [(i["sku"], i["qty"]) for i in b["items"]] == [("AWD-P", 20.0)]
+    assert "40 cm de 100 cm" in b["level"] and b["svg"].startswith("<svg")
+    d = client.get(b["url"].replace("/packing/3d?", "/packing/data?")).json()
+    assert (d["w"], d["l"], d["h"]) == (40, 30, 25) and len(d["items"][0]["boxes"]) == 20
+    assert client.get(b["url"]).status_code == 200
+
+    # arranjado: sai dos pendentes; desfazer volta; saldo mudou: volta a pendente
+    r = client.post("/locations/arrange-walk/set", json={"location_id": loc.id, "sig": items[0]["sig"]})
+    assert r.status_code == 200, r.text
+    prev = r.json()["prev"]
+    db.expire_all()
+    assert walk_items(db, [loc.id])[1] == 0 and walk_items(db, [loc.id], "all")[0][0]["checked"]
+    client.post("/locations/arrange-walk/set", json={"location_id": loc.id, "restore": prev})
+    db.expire_all()
+    assert walk_items(db, [loc.id])[1] == 1
+    client.post("/locations/arrange-walk/set", json={"location_id": loc.id, "sig": items[0]["sig"]})
+    db.expire_all()
+    db.get(StockItem, si.id).quantity = Decimal(200)  # não cabe mais no nível
+    db.commit()
+    it = walk_items(db, [loc.id], "issues")[0]
+    assert len(it) == 1 and it[0]["issues"] and not it[0]["checked"] and "100 cm de 100 cm" in it[0]["bins"][0]["level"]

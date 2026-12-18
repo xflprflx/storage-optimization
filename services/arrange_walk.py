@@ -3,6 +3,10 @@ Ajuste do arranjo nas bins (como a coleta de medidas): a pessoa percorre os ende
 definiu para cada bin (SKUs, quantidades e o desenho do arranjo das unidades) e arruma fisicamente. Ao marcar
 "arranjado", o conteúdo do endereço passa a ser informado (conferido): fica como está quando o sistema recalcular
 sozinho, enquanto continuar coerente com o saldo.
+
+Endereços de nível direto na estrutura (sem bin) também entram: o espaço do nível faz o papel da bin, como no
+planejamento do direto (direct_store) — a faixa da frente de que o saldo precisa × a profundidade da estrutura × o
+vão do nível. "Arranjado" ali guarda a assinatura do saldo no endereço (vale enquanto o saldo não mudar).
 """
 from __future__ import annotations
 
@@ -58,6 +62,17 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     if status == "pending":
         cand = [lid for lid in cand if any(c.presumed for c in contents.get(lid, []))
                 or (lid not in contents and lid in stock)]
+    direct = _direct_spaces(db, ids - with_bins)  # endereço de nível direto -> nível (DLevel)
+    for ch in _chunks(direct):
+        for lid, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
+                                      .where(StockItem.location_id.in_(ch), StockItem.quantity > 0)):
+            stock.setdefault(lid, {})[pid] = q
+    dsig = {lid: signature((0, 0, p, q) for p, q in stock[lid].items()) for lid in direct if lid in stock}
+    arranged = {}
+    for ch in _chunks(dsig):
+        arranged.update(dict(db.execute(select(StorageLocation.id, StorageLocation.arranged_sig)
+                                        .where(StorageLocation.id.in_(ch))).all()))
+    cand += [lid for lid in dsig if status != "pending" or arranged.get(lid) != dsig[lid]]
     locs = {l.id: l for ch in _chunks(cand) for l in db.scalars(select(StorageLocation).where(StorageLocation.id.in_(ch)))}
     branches = dict(db.execute(select(Branch.id, Branch.code)).all())
     order = sorted(locs.values(), key=lambda l: (branches.get(l.branch_id, ""), natural_key(l.aisle or ""),
@@ -76,6 +91,15 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     out = []
     total = 0
     for loc in order:
+        if loc.id in dsig:  # nível direto na estrutura
+            d = _direct_item(loc, direct[loc.id], stock[loc.id], products, arranger, dsig[loc.id],
+                             arranged.get(loc.id) == dsig[loc.id], branches)
+            if status == "issues" and not d["issues"]:
+                continue
+            total += 1
+            if len(out) < WALK_LIMIT:
+                out.append(d)
+            continue
         cs = contents.get(loc.id, [])
         by_bin: dict[tuple, list[BinContent]] = {}
         inside: dict[int, Decimal] = {}
@@ -130,9 +154,78 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     return out, total
 
 
+def _direct_spaces(db: Session, location_ids) -> dict:
+    """Endereço (dos `location_ids`) de um nível direto na estrutura -> o nível (DLevel: frente, profundidade, vão)."""
+    from models import ShelfLevel
+    from services.direct_store import direct_levels
+
+    ids = set(location_ids)
+    if not ids or db.scalar(select(ShelfLevel.id).where(ShelfLevel.direct.is_(True)).limit(1)) is None:
+        return {}
+    scopes = set()
+    for ch in _chunks(ids):
+        scopes |= set(db.execute(select(StorageLocation.branch_id, StorageLocation.warehouse_id)
+                                 .where(StorageLocation.id.in_(ch))).all())
+    out = {}
+    for b, w in scopes:
+        for lv in direct_levels(db, b, w, ids)[0]:
+            for lid, _a in lv.locs:
+                out[lid] = lv
+    return out
+
+
+def _direct_item(loc, lv, stock: dict, products: dict, arranger, sig: str, checked: bool, branches: dict) -> dict:
+    """O endereço de nível direto como um "cartão de bin": a faixa da frente que o saldo ocupa (a soma das faixas de
+    cada SKU, com o mesmo cálculo do planejamento do direto) × a profundidade × o vão, com o desenho do arranjo."""
+    from services.app_settings import arr_options
+    from services.bin_optimizer import Params
+    from services.direct_store import lane_width
+    from services.packaging import unit_of
+
+    rot, comb, _o = arr_options()
+    prm = Params(fill_limit=1.0, rotation=rot, combine=comb, volume_cap=False)
+    mode = arranger._mode(loc.branch_id)
+    rows = sorted(stock.items(), key=lambda kv: products[kv[0]].sku)
+    band, fits = 0.0, True
+    for pid, q in rows:
+        u = unit_of(products[pid], 0, mode, loc.branch_id)
+        w = lane_width(u, float(q), lv, prm) if u.has_dims else None
+        if w is None:
+            fits = False
+        else:
+            band += w
+    over = not fits or band > lv.width + 1e-6
+    band = min(band, lv.width) if fits and band > 0 else lv.width
+    items = [{"sku": products[p].sku, "name": products[p].name or "", "qty": float(q), "text": "", "limit": None}
+             for p, q in rows]
+    tag = _("Direto na estrutura")
+    pack = arranger.view(0, [(i["sku"], i["qty"]) for i in items], f"{loc.address} · {tag}", 130,
+                         branch=loc.branch_id, space=(band, lv.depth, lv.height))
+    for i in items:
+        i["text"] = pack["texts"].get(i["sku"], "")
+    b = {"tag": tag, "direct": True, "type_id": 0, "seq": None, "fill": None,
+         "level": _("faixa de {w} cm de {total} cm da frente · {d} cm de profundidade · vão {h} cm",
+                    w=f"{band:g}", total=f"{lv.width:g}", d=f"{lv.depth:g}", h=f"{lv.height:g}"),
+         "over": over or bool(pack["overflow"]), "items": items, "svg": pack["svg"], "url": pack["url"],
+         "above": None, "over_max": None}
+    return {"id": loc.id, "address": loc.address, "branch": branches.get(loc.branch_id, ""), "bins": [b],
+            "excess": [], "issues": b["over"], "checked": checked, "sig": sig}
+
+
 def confirm(db: Session, location_id: int, sig: str) -> tuple[Optional[list], Optional[str]]:
-    """Marca o conteúdo do endereço como conferido (informado). Retorna (estado anterior para desfazer, erro)."""
+    """Marca o conteúdo do endereço como conferido (informado). Retorna (estado anterior para desfazer, erro).
+    Endereço sem conteúdo de bin (nível direto na estrutura): guarda a assinatura do saldo."""
     cs = list(db.scalars(select(BinContent).where(BinContent.location_id == location_id, BinContent.quantity > 0)))
+    if not cs:
+        stock = db.execute(select(StockItem.product_id, StockItem.quantity)
+                           .where(StockItem.location_id == location_id, StockItem.quantity > 0)).all()
+        if not stock or signature((0, 0, p, q) for p, q in stock) != sig:
+            return None, _("O conteúdo deste endereço mudou desde que a lista foi aberta. Atualize a lista.")
+        loc = db.get(StorageLocation, location_id)
+        prev = {"direct": loc.arranged_sig}
+        loc.arranged_sig = sig
+        db.commit()
+        return prev, None
     if signature((c.bin_type_id, c.seq, c.product_id, c.quantity) for c in cs) != sig:
         return None, _("O conteúdo deste endereço mudou desde que a lista foi aberta. Atualize a lista.")
     prev = [[c.id, bool(c.presumed)] for c in cs]
@@ -144,6 +237,12 @@ def confirm(db: Session, location_id: int, sig: str) -> tuple[Optional[list], Op
 
 def restore(db: Session, location_id: int, prev: list) -> None:
     """Desfaz o "arranjado": volta cada linha de conteúdo ao estado anterior (calculado ou informado)."""
+    if isinstance(prev, dict):  # nível direto na estrutura
+        loc = db.get(StorageLocation, location_id)
+        if loc is not None:
+            loc.arranged_sig = prev.get("direct")
+            db.commit()
+        return
     flags = {int(i): bool(p) for i, p in prev or []}
     for c in db.scalars(select(BinContent).where(BinContent.location_id == location_id)):
         if c.id in flags:

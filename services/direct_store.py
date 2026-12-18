@@ -1,13 +1,13 @@
 """Armazenagem direto na estrutura (sem bin).
 
 Um nível marcado "direto na estrutura" (ShelfLevel.direct) não tem bins: os produtos ficam soltos na prateleira,
-cada SKU num endereço do nível, lado a lado. Para o motor, o espaço do nível faz o papel da bin:
+cada SKU num endereço do nível, lado a lado. Cada endereço tem o MESMO espaço (nicho/vaga), que faz o papel da bin:
 
-    largura = frente útil da estrutura · profundidade = a da estrutura · altura = o vão do nível
+    largura = frente útil da estrutura ÷ endereços do nível · profundidade = a da estrutura · altura = o vão do nível
 
-Cada SKU ocupa a FAIXA da frente de que precisa (largura mínima em que a quantidade cabe, com o mesmo cálculo de
-encaixe das bins — unidades ou caixas, empilhando até o vão, com o enchimento máximo) e os SKUs do nível somam no
-máximo a frente útil. Acondicionamento do produto (Product.handling):
+O SKU cabe no endereço quando a faixa da frente de que precisa (largura mínima em que a quantidade cabe, com o mesmo
+cálculo de encaixe das bins — unidades ou caixas, empilhando até o vão, com o enchimento máximo) não passa da largura
+do endereço. Acondicionamento do produto (Product.handling):
 
     "direct"  só direto na estrutura: vai para os níveis diretos
     "any"     bin ou direto: vai para bins, mas o que já está num nível direto fica nesse tipo de nível
@@ -42,6 +42,11 @@ class DLevel:
     def label(self) -> str:
         return join_parts(self.key[2:])
 
+    @property
+    def slot(self) -> float:
+        """Largura (cm) do espaço de cada endereço: a frente dividida igualmente entre os endereços do nível."""
+        return self.width / max(1, len(self.locs))
+
 
 @dataclass
 class DirectPlan:
@@ -53,7 +58,7 @@ class DirectPlan:
     dst: Optional[int] = None  # endereço planejado (None = sem espaço)
     dst_address: str = ""
     level: str = ""
-    level_width: Optional[float] = None
+    level_width: Optional[float] = None  # largura do espaço do endereço (frente do nível ÷ endereços)
     note: str = ""
 
     @property
@@ -167,12 +172,12 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
     """Distribui os SKUs nos níveis diretos. `demands` = SkuDemand (unidade + quantidade + saldo de hoje);
     `blocked` = endereço de nível direto ocupado por produto que não entra no plano -> largura que ele ocupa;
     `allowed(sku_demand, location_id)` = o endereço serve (condição / faixa de armazenagem).
-    1º os SKUs que já estão num nível direto e cabem ali ficam onde estão; depois os demais, dos mais largos para os
-    mais estreitos, no nível em que sobra menos frente (melhor encaixe), no 1º endereço livre."""
+    Cada endereço tem o espaço `lv.slot` e guarda um SKU. 1º os SKUs que já estão num nível direto e cabem no espaço do
+    endereço ficam onde estão; depois os demais, dos mais largos para os mais estreitos, no nível em que sobra menos
+    largura no endereço (melhor encaixe), no 1º endereço livre."""
     allowed = allowed or (lambda _d, _l: True)
     by_loc = {lid: lv for lv in levels for lid, _a in lv.locs}
     addr = {lid: a for lv in levels for lid, a in lv.locs}
-    used_w = {lv.sl_id: sum(blocked.get(lid, 0.0) for lid, _a in lv.locs) for lv in levels}
     taken = {lid for lid in blocked if lid in by_loc}
     plans = {d.sku: DirectPlan(d.sku, d.product_id, float(d.qty), dict(d.current)) for d in demands}
     widths: dict[tuple, Optional[float]] = {}
@@ -185,9 +190,11 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
 
     def put(d, lv, lid, w) -> None:
         p = plans[d.sku]
-        p.dst, p.dst_address, p.level, p.width, p.level_width = lid, addr[lid], lv.label, w, lv.width
-        used_w[lv.sl_id] += w
+        p.dst, p.dst_address, p.level, p.width, p.level_width = lid, addr[lid], lv.label, w, round(lv.slot, 1)
         taken.add(lid)
+
+    def fits(w, lv) -> bool:
+        return w is not None and w <= lv.slot + EPS
 
     rest = []
     for d in demands:  # quem já está num nível direto e cabe ali, fica
@@ -196,7 +203,7 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
         for _q, l in here[:1]:
             lv = by_loc[l]
             w = width(d, lv)
-            if w is not None and used_w[lv.sl_id] + w <= lv.width + EPS and allowed(d, l):
+            if fits(w, lv) and allowed(d, l):
                 put(d, lv, l, w)
                 done = True
         if not done:
@@ -211,9 +218,9 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
             if not free:
                 continue
             w = width(d, lv)
-            if w is None or used_w[lv.sl_id] + w > lv.width + EPS:
+            if not fits(w, lv):
                 continue
-            key = (lv.width - used_w[lv.sl_id] - w, order[lv.sl_id])
+            key = (lv.slot - w, order[lv.sl_id])
             if best is None or key < best[0]:
                 best = (key, lv, free[0], w)
         if best is not None:
@@ -222,16 +229,16 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
         p = plans[d.sku]
         if not levels:
             p.note = _("nenhum nível direto na estrutura no escopo")
-        elif all(width(d, lv) is None for lv in levels):
-            p.note = _("não cabe no espaço de nenhum nível direto (frente × profundidade × vão)")
+        elif not any(fits(width(d, lv), lv) for lv in levels):
+            p.note = _("não cabe no espaço de nenhum endereço de nível direto (frente do endereço × profundidade × vão)")
         else:
-            p.note = _("sem espaço livre nos níveis diretos (frente ocupada ou sem endereço livre)")
+            p.note = _("sem endereço livre nos níveis diretos em que ele cabe")
     return [plans[d.sku] for d in demands]
 
 
 def blocked_widths(db: Session, levels: list[DLevel], skip_pids: set, params) -> dict[int, float]:
-    """Endereços dos níveis diretos com produto que fica fora do plano: a largura que ocupam (o nível todo se o
-    produto não tem medidas)."""
+    """Endereços dos níveis diretos com produto que fica fora do plano (ficam ocupados): a largura que ocupam (o
+    nível todo se o produto não tem medidas)."""
     from models import Product, StockItem
     from services.bin_optimizer import ProductUnit
 

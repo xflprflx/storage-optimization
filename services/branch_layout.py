@@ -1246,25 +1246,33 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         for r, tid, q, sl in loose:
             if first is not None:
                 put(first, r, tid, q, True, sl)
-        # níveis direto na estrutura: o produto solto, um bloco por endereço na faixa da frente que ocupa
-        # (volume ÷ profundidade × vão), lado a lado depois das bins do nível
-        for r in sorted(rows_here, key=lambda r: (natural_key(r.level or ""), natural_key(r.position or ""))):
-            if r.is_generic or not r.level or bins_of.get(r.id) or not vol_of.get(r.id):
+        # níveis direto na estrutura: cada endereço do nível tem o mesmo espaço (a frente que sobra das bins ÷ os
+        # endereços do nível, na ordem das posições); o produto solto é um bloco no espaço do seu endereço, da
+        # largura que ocupa (volume ÷ profundidade × vão), até a largura do espaço
+        d_rows: dict[int, list] = {}
+        for r in sorted(rows_here, key=lambda r: (natural_key(r.level or ""), natural_key(r.position or ""), r.address)):
+            if r.is_generic or not r.level or bins_of.get(r.id):
                 continue
             n = lv["index"].get(level_id(r.level))
-            if n is None or (ckey[0], ckey[1], level_id(r.level)) not in sh["direct"]:
-                continue
+            if n is not None and (ckey[0], ckey[1], level_id(r.level)) in sh["direct"]:
+                d_rows.setdefault(n, []).append(r)
+        for n, rs in d_rows.items():
+            start = state[n][0]
+            slot = max(1.0, front - start) / len(rs)
+            state[n][0] = start + slot * len(rs)
             x_ = lv_of[n]
             lh = max(1.0, x_["h"] - 2.0)
-            lane = max(1.0, min(front - state[n][0], vol_of[r.id] * 1000.0 / (depth * lh))) if depth > 0 else 1.0
-            cur = state[n][0]
-            state[n][0] = cur + lane
-            bx, by, bwx, bdy = rect(cur, 0.0, lane, depth)
-            sku = sku_of.get(r.id, ("", ""))[0]
-            out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + 2.0, 1), round(bwx, 1), round(bdy, 1),
-                             round(lh, 1), tidx[DIRECT], None, mi, r.address, sku, x_["gold"], abc.get(sku, ""), wgold])
-            bin_seq.append(None)
-            n_direct += 1
+            for k, r in enumerate(rs):
+                if not vol_of.get(r.id):
+                    continue
+                lane = max(1.0, min(slot, vol_of[r.id] * 1000.0 / (depth * lh))) if depth > 0 else 1.0
+                bx, by, bwx, bdy = rect(start + k * slot, 0.0, lane, depth)
+                sku = sku_of.get(r.id, ("", ""))[0]
+                out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + 2.0, 1), round(bwx, 1), round(bdy, 1),
+                                 round(lh, 1), tidx[DIRECT], None, mi, r.address, sku, x_["gold"], abc.get(sku, ""),
+                                 wgold])
+                bin_seq.append(None)
+                n_direct += 1
     g.back_addrs = back
     out_types = []
     shell_set = set(shells)

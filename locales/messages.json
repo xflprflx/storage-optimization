@@ -54,7 +54,7 @@
  },
  " Atenção: ainda não há endereços na estante {aisle}-{bay}.": {
   "src": [
-   "routers/levels.py:279"
+   "routers/levels.py:285"
   ]
  },
  " Desenhe a planta da filial para medir pelos corredores reais e ver as rotas.": {
@@ -272,7 +272,7 @@
  " ímp.": {
   "src": [
    "services/branch_layout.py:762",
-   "services/branch_layout.py:1301",
+   "services/branch_layout.py:1316",
    "services/branch_layout.py:564"
   ]
  },
@@ -628,7 +628,7 @@
  },
  "({v} emprest.)": {
   "src": [
-   "templates/levels/index.html:202"
+   "templates/levels/index.html:205"
   ],
   "html": true
  },
@@ -680,7 +680,7 @@
  },
  ", 1º nível a {fl} cm do piso nessas estantes": {
   "src": [
-   "routers/levels.py:380"
+   "routers/levels.py:386"
   ]
  },
  ", com o mínimo de movimentação) ou ficam <b>fora de bin</b> no mesmo endereço (órfãos, para tratar à mão).": {
@@ -711,7 +711,7 @@
  },
  ", {n} criados": {
   "src": [
-   "routers/levels.py:379",
+   "routers/levels.py:385",
    "services/map_edit.py:785"
   ]
  },
@@ -789,13 +789,13 @@
  },
  "07 e 7 passam a ser o mesmo local em qualquer parte do endereço. Os códigos gravados não mudam.": {
   "src": [
-   "services/field_help.py:751"
+   "services/field_help.py:752"
   ],
   "help": true
  },
  "1 folha (a frente inteira, gira na dobradiça) ou 2 folhas (metade da frente cada, giram nas pontas). O raio de abertura é a largura da folha.": {
   "src": [
-   "services/field_help.py:619"
+   "services/field_help.py:620"
   ],
   "help": true
  },
@@ -1111,7 +1111,7 @@
  },
  "90° (um quarto de círculo na frente) ou 180° (meio círculo): a área que precisa ficar livre no corredor.": {
   "src": [
-   "services/field_help.py:621"
+   "services/field_help.py:622"
   ],
   "help": true
  },
@@ -1855,7 +1855,7 @@
   "src": [
    "routers/layout.py:574",
    "routers/layout.py:737",
-   "routers/levels.py:477",
+   "routers/levels.py:483",
    "routers/site.py:481"
   ]
  },
@@ -1967,7 +1967,7 @@
  },
  "A cor da peça no desenho 3D (#rrggbb). Ao colar o código da IA, as cores que ela identificou na foto entram aqui; ajuste se precisar. Vazio = a cor do modelo. Nos modelos da biblioteca, a armação usa a cor da 1ª peça por módulo e o que se repete por nível, a da 1ª peça por nível.": {
   "src": [
-   "services/field_help.py:626"
+   "services/field_help.py:627"
   ],
   "help": true
  },
@@ -2109,7 +2109,7 @@
  "A filial onde você vai percorrer os endereços. A lista traz só os SKUs com saldo ou endereço padrão nela, na ordem dos endereços.": {
   "src": [
    "services/field_help.py:144",
-   "services/field_help.py:676"
+   "services/field_help.py:677"
   ],
   "help": true
  },
@@ -2177,7 +2177,7 @@
  },
  "A nova medida também vira uma medida padrão da empresa: um botão para os próximos SKUs, em todos os aparelhos.": {
   "src": [
-   "services/field_help.py:683"
+   "services/field_help.py:684"
   ],
   "help": true
  },
@@ -2211,7 +2211,7 @@
  },
  "A peça da composição (Cadastros → Peças de estrutura). A mesma peça pode estar em vários tipos: na recomposição, as peças liberadas de uma estrutura servem para montar outra.": {
   "src": [
-   "services/field_help.py:623"
+   "services/field_help.py:624"
   ],
   "help": true
  },
@@ -2279,8 +2279,8 @@
    "routers/layout.py:640",
    "routers/layout.py:868",
    "routers/layout.py:841",
-   "routers/levels.py:495",
-   "routers/levels.py:511",
+   "routers/levels.py:501",
+   "routers/levels.py:517",
    "services/proposals.py:101"
   ]
  },
@@ -2474,7 +2474,7 @@
  },
  "Aberta em cima": {
   "src": [
-   "services/field_help.py:655",
+   "services/field_help.py:656",
    "services/onboarding.py:71"
   ],
   "help": true,
@@ -2513,7 +2513,7 @@
  },
  "Abertura máxima": {
   "src": [
-   "services/field_help.py:621",
+   "services/field_help.py:622",
    "templates/structure_kinds/form.html:60"
   ],
   "help": true
@@ -2536,7 +2536,7 @@
  },
  "Abre o seletor de cor do navegador e preenche a cor da peça ao lado.": {
   "src": [
-   "services/field_help.py:627"
+   "services/field_help.py:628"
   ],
   "help": true
  },
@@ -2751,7 +2751,7 @@
  },
  "Agrupa produtos parecidos (ex.: fixação, elétrico), para filtros e para o posicionamento.": {
   "src": [
-   "services/field_help.py:701"
+   "services/field_help.py:702"
   ],
   "help": true
  },
@@ -2974,7 +2974,7 @@
  },
  "Altura da bin por fora. Precisa caber no vão do nível, com a folga para tirá-la. Vazio = a interna.": {
   "src": [
-   "services/field_help.py:648"
+   "services/field_help.py:649"
   ],
   "help": true
  },
@@ -2997,13 +2997,13 @@
  },
  "Altura da longarina ou da prateleira: o que fica entre o vão útil de um nível e a base do de cima, na planta, no 3D e na recomposição. Vazio = 0 (os níveis encostados). Nada é repartido: o que sobrar da altura fica acima do último nível. Não dá para salvar uma espessura que faça alguma estrutura do tipo passar da altura total.": {
   "src": [
-   "services/field_help.py:629"
+   "services/field_help.py:630"
   ],
   "help": true
  },
  "Altura da unidade (cm)": {
   "src": [
-   "services/field_help.py:702"
+   "services/field_help.py:703"
   ],
   "help": true
  },
@@ -3014,13 +3014,13 @@
  },
  "Altura de cada nível (cm)": {
   "src": [
-   "services/field_help.py:600"
+   "services/field_help.py:601"
   ],
   "help": true
  },
  "Altura de uma unidade do produto.": {
   "src": [
-   "services/field_help.py:702"
+   "services/field_help.py:703"
   ],
   "help": true
  },
@@ -3034,7 +3034,7 @@
   "src": [
    "services/field_help.py:240",
    "services/field_help.py:561",
-   "services/field_help.py:598",
+   "services/field_help.py:599",
    "services/site_import.py:333",
    "services/site_import.py:1250",
    "services/structure_importer.py:298"
@@ -3044,7 +3044,7 @@
  },
  "Altura do 1º nível inválida.": {
   "src": [
-   "routers/levels.py:373"
+   "routers/levels.py:379"
   ]
  },
  "Altura do 1º nível nessas estantes (cm), quando foram montadas diferente da estrutura — vazio = a da estrutura": {
@@ -3054,7 +3054,7 @@
  },
  "Altura do 1º nível não pode ser negativa.": {
   "src": [
-   "routers/levels.py:375",
+   "routers/levels.py:381",
    "services/map_edit.py:771"
   ]
  },
@@ -3065,22 +3065,22 @@
  },
  "Altura do vão de {height} cm definida em {n} nível(is).": {
   "src": [
-   "routers/levels.py:247"
+   "routers/levels.py:253"
   ]
  },
  "Altura do vão deve estar entre 0 e 5000 cm.": {
   "src": [
-   "routers/levels.py:216"
+   "routers/levels.py:222"
   ]
  },
  "Altura do vão inválida.": {
   "src": [
-   "routers/levels.py:214"
+   "routers/levels.py:220"
   ]
  },
  "Altura do vão removida de {n} nível(is).": {
   "src": [
-   "routers/levels.py:248"
+   "routers/levels.py:254"
   ]
  },
  "Altura dos níveis: de baixo para cima, cada uma maior que a de baixo.": {
@@ -3098,7 +3098,7 @@
  },
  "Altura externa (cm)": {
   "src": [
-   "services/field_help.py:648",
+   "services/field_help.py:649",
    "services/master_importer.py:69"
   ],
   "help": true,
@@ -3125,7 +3125,7 @@
  },
  "Altura interna (cm)": {
   "src": [
-   "services/field_help.py:645",
+   "services/field_help.py:646",
    "services/master_importer.py:645",
    "services/site_import.py:359",
    "services/site_import.py:1257"
@@ -3140,7 +3140,7 @@
  },
  "Altura livre de cada nível. Vale para os níveis sem vão próprio.": {
   "src": [
-   "services/field_help.py:597"
+   "services/field_help.py:598"
   ],
   "help": true
  },
@@ -3169,7 +3169,7 @@
  },
  "Altura onde termina a faixa mais fácil de pegar (tipicamente 75 a 150 cm).": {
   "src": [
-   "services/field_help.py:604"
+   "services/field_help.py:605"
   ],
   "help": true
  },
@@ -3186,7 +3186,7 @@
  },
  "Altura total (cm)": {
   "src": [
-   "services/field_help.py:595",
+   "services/field_help.py:596",
    "services/site_import.py:329"
   ],
   "help": true,
@@ -3204,13 +3204,13 @@
  },
  "Altura útil por dentro da bin: o que cabe de conteúdo.": {
   "src": [
-   "services/field_help.py:645"
+   "services/field_help.py:646"
   ],
   "help": true
  },
  "Altura, a partir do piso, onde começa a faixa mais fácil de pegar.": {
   "src": [
-   "services/field_help.py:603"
+   "services/field_help.py:604"
   ],
   "help": true
  },
@@ -3222,13 +3222,13 @@
  },
  "Altura, largura e comprimento da unidade do produto. Na coleta, cada medida padrão vira um botão.": {
   "src": [
-   "services/field_help.py:678"
+   "services/field_help.py:679"
   ],
   "help": true
  },
  "Altura, largura e comprimento da unidade do produto. Obrigatórios.": {
   "src": [
-   "services/field_help.py:670"
+   "services/field_help.py:671"
   ],
   "help": true
  },
@@ -3245,7 +3245,7 @@
  },
  "Ambiente, refrigerado, congelado ou controlado (seguro). A estrutura só recebe produtos com a mesma condição (cadastro do produto): no projeto de filial nova, no Pool e nas trocas da posição pela saída. Na recomposição, só troca por estrutura da mesma condição.": {
   "src": [
-   "services/field_help.py:617"
+   "services/field_help.py:618"
   ],
   "help": true
  },
@@ -3257,7 +3257,7 @@
  },
  "Ambiente, refrigerado, congelado ou controlado. O produto só vai para estruturas do tipo com a mesma condição (projeto de filial nova, Pool e trocas da posição pela saída).": {
   "src": [
-   "services/field_help.py:693"
+   "services/field_help.py:694"
   ],
   "help": true
  },
@@ -3408,7 +3408,7 @@
  },
  "Apaga o mínimo, o máximo e o endereço padrão do produto nesta filial.": {
   "src": [
-   "services/field_help.py:710"
+   "services/field_help.py:711"
   ],
   "help": true
  },
@@ -3499,8 +3499,8 @@
  },
  "Apelido": {
   "src": [
-   "services/field_help.py:672",
-   "services/field_help.py:680",
+   "services/field_help.py:673",
+   "services/field_help.py:681",
    "templates/products/measures_walk.html:70",
    "templates/standard_measures/list.html:16"
   ],
@@ -3688,7 +3688,7 @@
  },
  "Aplicar para todos os itens que usam": {
   "src": [
-   "services/field_help.py:674"
+   "services/field_help.py:675"
   ],
   "help": true
  },
@@ -3770,7 +3770,7 @@
  },
  "Armazena em": {
   "src": [
-   "services/field_help.py:653",
+   "services/field_help.py:654",
    "templates/bin_types/form.html:112"
   ],
   "help": true
@@ -3846,7 +3846,7 @@
  },
  "Armazém da filial a que a tela se refere; vazio ou \"sem armazém\" = endereços sem armazém.": {
   "src": [
-   "services/field_help.py:765"
+   "services/field_help.py:766"
   ],
   "help": true
  },
@@ -3887,7 +3887,7 @@
  },
  "Armazém dos níveis mostrados.": {
   "src": [
-   "services/field_help.py:573"
+   "services/field_help.py:574"
   ],
   "help": true
  },
@@ -3979,7 +3979,7 @@
  },
  "Armazéns da filial": {
   "src": [
-   "services/field_help.py:741"
+   "services/field_help.py:742"
   ],
   "help": true
  },
@@ -3996,14 +3996,14 @@
  },
  "Armazéns que esta filial usa. Um armazém pode servir a mais de uma filial.": {
   "src": [
-   "services/field_help.py:741"
+   "services/field_help.py:742"
   ],
   "help": true
  },
  "Arquivo": {
   "src": [
    "services/field_help.py:451",
-   "services/field_help.py:770",
+   "services/field_help.py:771",
    "services/onboarding.py:125"
   ],
   "help": true,
@@ -4044,7 +4044,7 @@
  },
  "Arquivo enviado para o sistema.": {
   "src": [
-   "services/field_help.py:770"
+   "services/field_help.py:771"
   ],
   "help": true
  },
@@ -4294,7 +4294,7 @@
  },
  "As medidas e o peso deste SKU são copiados para os produtos marcados.": {
   "src": [
-   "services/field_help.py:715"
+   "services/field_help.py:716"
   ],
   "help": true
  },
@@ -4364,7 +4364,7 @@
  },
  "Atenção: 1º nível a {fl} cm + vãos ({sum} cm) passam da altura da estrutura ({float} cm).": {
   "src": [
-   "routers/levels.py:384"
+   "routers/levels.py:390"
   ]
  },
  "Atenção: o padrão voltou para {a}, porque o produto tem saldo lá e não no destino.": {
@@ -4380,7 +4380,7 @@
  },
  "Atenção: {extra_levels} nível(is) além dos {levels} da estrutura.": {
   "src": [
-   "routers/levels.py:386",
+   "routers/levels.py:392",
    "services/map_edit.py:788"
   ]
  },
@@ -4684,7 +4684,7 @@
  },
  "Base do 1º nível a partir do piso; 0 = no chão.": {
   "src": [
-   "services/field_help.py:598"
+   "services/field_help.py:599"
   ],
   "help": true
  },
@@ -4753,7 +4753,7 @@
  },
  "Bin pai": {
   "src": [
-   "services/field_help.py:658",
+   "services/field_help.py:659",
    "services/master_importer.py:77",
    "templates/bin_types/form.html:34"
   ],
@@ -5133,10 +5133,10 @@
   "src": [
    "services/field_help.py:153",
    "services/field_help.py:354",
-   "services/field_help.py:609",
-   "services/field_help.py:635",
-   "services/field_help.py:641",
-   "services/field_help.py:665"
+   "services/field_help.py:610",
+   "services/field_help.py:636",
+   "services/field_help.py:642",
+   "services/field_help.py:666"
   ],
   "help": true
  },
@@ -5190,7 +5190,7 @@
   "src": [
    "routers/layout.py:577",
    "routers/layout.py:740",
-   "routers/levels.py:480",
+   "routers/levels.py:486",
    "routers/site.py:484"
   ]
  },
@@ -5216,7 +5216,7 @@
  "Buscar em": {
   "src": [
    "services/field_help.py:151",
-   "services/field_help.py:711"
+   "services/field_help.py:712"
   ],
   "help": true
  },
@@ -6113,12 +6113,12 @@
  },
  "Capacidades calculadas pela frente × profundidade do módulo e pela altura das bins; elas se atualizam sozinhas quando a estrutura, o vão ou os tipos de bin mudam.": {
   "src": [
-   "routers/levels.py:381"
+   "routers/levels.py:387"
   ]
  },
  "Capacidades do nível {code} removidas (o nível continua existindo pelos seus endereços).": {
   "src": [
-   "routers/levels.py:306",
+   "routers/levels.py:312",
    "services/map_edit.py:586"
   ]
  },
@@ -6130,25 +6130,25 @@
  },
  "Caractere entre a estante e o nível no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.": {
   "src": [
-   "services/field_help.py:753"
+   "services/field_help.py:754"
   ],
   "help": true
  },
  "Caractere entre a posição e o compartimento no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.": {
   "src": [
-   "services/field_help.py:755"
+   "services/field_help.py:756"
   ],
   "help": true
  },
  "Caractere entre o corredor e a estante no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.": {
   "src": [
-   "services/field_help.py:752"
+   "services/field_help.py:753"
   ],
   "help": true
  },
  "Caractere entre o nível e a posição no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.": {
   "src": [
-   "services/field_help.py:754"
+   "services/field_help.py:755"
   ],
   "help": true
  },
@@ -6186,7 +6186,7 @@
  },
  "Carga máxima por nível (kg)": {
   "src": [
-   "services/field_help.py:601"
+   "services/field_help.py:602"
   ],
   "help": true
  },
@@ -6397,7 +6397,7 @@
  },
  "Classe de risco": {
   "src": [
-   "services/field_help.py:698",
+   "services/field_help.py:699",
    "services/product_importer.py:74",
    "templates/products/form.html:93"
   ],
@@ -6406,7 +6406,7 @@
  },
  "Classe de risco do produto (ex.: 3 = inflamável). O produto só fica conforme em cercas de condição que permitem esta classe. Vazio = produto comum.": {
   "src": [
-   "services/field_help.py:698"
+   "services/field_help.py:699"
   ],
   "help": true
  },
@@ -6809,7 +6809,7 @@
    "services/field_help.py:69",
    "services/field_help.py:101",
    "services/field_help.py:404",
-   "services/field_help.py:580"
+   "services/field_help.py:581"
   ],
   "help": true
  },
@@ -6936,7 +6936,7 @@
  },
  "Como a estrutura aparece no 3D: automático (pelo tipo e pelo nome: porta-palete, estante, cantilever, flow rack, câmara fria), desenho simples, um modelo da biblioteca (com longarinas e prateleiras em cada nível) ou o código colado de uma IA. Só muda o desenho; os cálculos usam as medidas.": {
   "src": [
-   "services/field_help.py:606"
+   "services/field_help.py:607"
   ],
   "help": true
  },
@@ -6954,7 +6954,7 @@
  },
  "Como as estruturas deste tipo aparecem no 3D: automático (pelo nome), desenho simples, um modelo da biblioteca ou o código colado de uma IA. O desenho se ajusta às medidas e aos níveis de cada estrutura; os cálculos não mudam.": {
   "src": [
-   "services/field_help.py:632"
+   "services/field_help.py:633"
   ],
   "help": true
  },
@@ -6967,7 +6967,7 @@
  "Como comparar": {
   "src": [
    "services/field_help.py:152",
-   "services/field_help.py:712",
+   "services/field_help.py:713",
    "templates/packagings/walk.html:36",
    "templates/products/list.html:20",
    "templates/products/measures.html:37",
@@ -7019,13 +7019,13 @@
  },
  "Como o tipo aparece no 3D: automático (pelo nome: palete, caixa plástica, gaiola…), desenho simples, um modelo da biblioteca (desenhado com as medidas do cadastro) ou o código colado de uma IA. Só muda o desenho; os cálculos usam as medidas.": {
   "src": [
-   "services/field_help.py:662"
+   "services/field_help.py:663"
   ],
   "help": true
  },
  "Como o tipo aparece nos modelos de estrutura (ex.: Porta-palete seletivo, Estante leve).": {
   "src": [
-   "services/field_help.py:613"
+   "services/field_help.py:614"
   ],
   "help": true
  },
@@ -7213,7 +7213,7 @@
  },
  "Comprimento da bin por fora, da frente para o fundo: quantas cabem na profundidade do nível e o desenho no 3D. Vazio = a interna.": {
   "src": [
-   "services/field_help.py:650"
+   "services/field_help.py:651"
   ],
   "help": true
  },
@@ -7231,7 +7231,7 @@
  },
  "Comprimento da unidade (cm)": {
   "src": [
-   "services/field_help.py:704"
+   "services/field_help.py:705"
   ],
   "help": true
  },
@@ -7249,7 +7249,7 @@
  },
  "Comprimento de uma unidade do produto.": {
   "src": [
-   "services/field_help.py:704"
+   "services/field_help.py:705"
   ],
   "help": true
  },
@@ -7294,7 +7294,7 @@
  },
  "Comprimento externo (cm)": {
   "src": [
-   "services/field_help.py:650",
+   "services/field_help.py:651",
    "services/master_importer.py:71"
   ],
   "help": true,
@@ -7310,7 +7310,7 @@
  },
  "Comprimento interno (cm)": {
   "src": [
-   "services/field_help.py:647",
+   "services/field_help.py:648",
    "services/master_importer.py:647",
    "services/site_import.py:360",
    "services/site_import.py:1258"
@@ -7326,7 +7326,7 @@
  },
  "Comprimento útil por dentro da bin, no lado que vai para o fundo da estante.": {
   "src": [
-   "services/field_help.py:647"
+   "services/field_help.py:648"
   ],
   "help": true
  },
@@ -7354,8 +7354,8 @@
  },
  "Condição de armazenagem": {
   "src": [
-   "services/field_help.py:617",
-   "services/field_help.py:693",
+   "services/field_help.py:618",
+   "services/field_help.py:694",
    "services/onboarding.py:301",
    "services/onboarding.py:93",
    "services/site_import.py:334",
@@ -7637,7 +7637,7 @@
  "Contém, começa com, termina com ou igual.": {
   "src": [
    "services/field_help.py:152",
-   "services/field_help.py:712"
+   "services/field_help.py:713"
   ],
   "help": true
  },
@@ -7684,7 +7684,7 @@
  },
  "Copiar as medidas do SKU": {
   "src": [
-   "services/field_help.py:715"
+   "services/field_help.py:716"
   ],
   "help": true
  },
@@ -7738,7 +7738,7 @@
  },
  "Cor no 3D": {
   "src": [
-   "services/field_help.py:626",
+   "services/field_help.py:627",
    "templates/structure_kinds/form.html:73"
   ],
   "help": true
@@ -8003,7 +8003,7 @@
  },
  "Cotas completas por fora da planta (em volta) ou por dentro (tamanho de cada zona e distância até as paredes).": {
   "src": [
-   "services/field_help.py:759"
+   "services/field_help.py:760"
   ],
   "help": true
  },
@@ -8272,7 +8272,7 @@
  },
  "Custo por bin (R$)": {
   "src": [
-   "services/field_help.py:657",
+   "services/field_help.py:658",
    "services/master_importer.py:74",
    "services/site_import.py:340",
    "services/site_import.py:1265",
@@ -8289,7 +8289,7 @@
  },
  "Custo por módulo (R$)": {
   "src": [
-   "services/field_help.py:602",
+   "services/field_help.py:603",
    "services/site_import.py:330",
    "services/site_import.py:1249",
    "services/structure_importer.py:300",
@@ -8301,7 +8301,7 @@
  "Custo por peça": {
   "src": [
    "routers/structure_kinds.py:47",
-   "services/field_help.py:639"
+   "services/field_help.py:640"
   ],
   "help": true
  },
@@ -8349,14 +8349,14 @@
  },
  "Câmera (caminhada 3D)": {
   "src": [
-   "services/field_help.py:587",
+   "services/field_help.py:588",
    "templates/settings.html:65"
   ],
   "help": true
  },
  "Câmera inicial da caminhada 3D: seguir o separador, primeira pessoa, de cima ou livre. Na tela 3D dá para mudar na hora.": {
   "src": [
-   "services/field_help.py:587"
+   "services/field_help.py:588"
   ],
   "help": true
  },
@@ -8427,9 +8427,9 @@
  },
  "Código da aparência": {
   "src": [
-   "services/field_help.py:607",
-   "services/field_help.py:633",
-   "services/field_help.py:663"
+   "services/field_help.py:608",
+   "services/field_help.py:634",
+   "services/field_help.py:664"
   ],
   "help": true
  },
@@ -8446,7 +8446,7 @@
  },
  "Código da filial": {
   "src": [
-   "services/field_help.py:738",
+   "services/field_help.py:739",
    "services/master_importer.py:37",
    "services/onboarding.py:53"
   ],
@@ -8472,7 +8472,7 @@
  },
  "Código da peça": {
   "src": [
-   "services/field_help.py:637",
+   "services/field_help.py:638",
    "services/structure_importer.py:62"
   ],
   "help": true,
@@ -8507,7 +8507,7 @@
  "Código do armazém": {
   "src": [
    "services/field_help.py:334",
-   "services/field_help.py:743",
+   "services/field_help.py:744",
    "services/master_importer.py:59",
    "services/onboarding.py:61"
   ],
@@ -8524,7 +8524,7 @@
  },
  "Código do modelo": {
   "src": [
-   "services/field_help.py:589"
+   "services/field_help.py:590"
   ],
   "help": true
  },
@@ -8560,7 +8560,7 @@
  },
  "Código do tipo de bin": {
   "src": [
-   "services/field_help.py:643",
+   "services/field_help.py:644",
    "services/onboarding.py:66"
   ],
   "help": true,
@@ -8612,7 +8612,7 @@
  },
  "Código único do produto no catálogo, o mesmo em todas as filiais.": {
   "src": [
-   "services/field_help.py:699"
+   "services/field_help.py:700"
   ],
   "help": true
  },
@@ -8649,7 +8649,7 @@
  },
  "Códigos com no máximo 20 caracteres.": {
   "src": [
-   "routers/levels.py:270",
+   "routers/levels.py:276",
    "services/map_edit.py:846"
   ]
  },
@@ -8683,7 +8683,7 @@
  },
  "Da frente ao fundo do nível.": {
   "src": [
-   "services/field_help.py:594",
+   "services/field_help.py:595",
    "templates/structures/form.html:42"
   ],
   "help": true
@@ -8750,7 +8750,7 @@
  },
  "De baixo para cima, ex.: 60; 40; 35. Entre um nível e o de cima entra a espessura do nível do tipo; a sobra da altura fica acima do último nível. Ou informe a altura de cada nível a partir do piso: um é calculado do outro.": {
   "src": [
-   "services/field_help.py:599"
+   "services/field_help.py:600"
   ],
   "help": true
  },
@@ -9031,7 +9031,7 @@
  },
  "Descrição da peça (ex.: Longarina 2,70 m).": {
   "src": [
-   "services/field_help.py:638"
+   "services/field_help.py:639"
   ],
   "help": true
  },
@@ -9043,19 +9043,19 @@
  },
  "Descrição do produto, como aparece nas listas e nos relatórios.": {
   "src": [
-   "services/field_help.py:700"
+   "services/field_help.py:701"
   ],
   "help": true
  },
  "Descrição que aparece nas telas (ex.: Estante leve 100 × 60, 5 níveis).": {
   "src": [
-   "services/field_help.py:590"
+   "services/field_help.py:591"
   ],
   "help": true
  },
  "Descrição que aparece nas telas.": {
   "src": [
-   "services/field_help.py:644"
+   "services/field_help.py:645"
   ],
   "help": true
  },
@@ -9254,7 +9254,7 @@
  },
  "Desligada (padrão): as otimizações da filial ignoram as embalagens e os paletes fechados — tudo em unidades soltas. Só caixas: usa as embalagens, sem palete fechado. Caixas e paletes: usa tudo. A rodada pode restringir, nunca ligar.": {
   "src": [
-   "services/field_help.py:740"
+   "services/field_help.py:741"
   ],
   "help": true
  },
@@ -9297,7 +9297,7 @@
  },
  "Desmarcado (padrão): só os SKUs sem altura, largura ou comprimento. Marcado: todos os do filtro, para conferir ou corrigir.": {
   "src": [
-   "services/field_help.py:677"
+   "services/field_help.py:678"
   ],
   "help": true
  },
@@ -9566,8 +9566,8 @@
  "Direto na estrutura": {
   "src": [
    "routers/packing.py:162",
-   "services/arrange_walk.py:206",
-   "services/branch_layout.py:1288",
+   "services/arrange_walk.py:209",
+   "services/branch_layout.py:1303",
    "services/field_help.py:570"
   ],
   "help": true
@@ -9727,7 +9727,7 @@
  },
  "Distância entre os furos do montante, onde a longarina encaixa (ex.: 5 cm). Na recomposição, a base de cada nível fica num múltiplo dela. Vazio = qualquer altura.": {
   "src": [
-   "services/field_help.py:628"
+   "services/field_help.py:629"
   ],
   "help": true
  },
@@ -9792,7 +9792,7 @@
  },
  "Divisões na largura": {
   "src": [
-   "services/field_help.py:659",
+   "services/field_help.py:660",
    "services/master_importer.py:78"
   ],
   "help": true,
@@ -9800,7 +9800,7 @@
  },
  "Divisões no comprimento": {
   "src": [
-   "services/field_help.py:660",
+   "services/field_help.py:661",
    "services/master_importer.py:80"
   ],
   "help": true,
@@ -9824,13 +9824,13 @@
  },
  "Do piso ao topo. Precisa caber no pé-direito útil do imóvel.": {
   "src": [
-   "services/field_help.py:595"
+   "services/field_help.py:596"
   ],
   "help": true
  },
  "Dobradiça": {
   "src": [
-   "services/field_help.py:620"
+   "services/field_help.py:621"
   ],
   "help": true
  },
@@ -10140,19 +10140,19 @@
  "Em qual campo procurar: SKU, nome, material ou endereço.": {
   "src": [
    "services/field_help.py:151",
-   "services/field_help.py:711"
+   "services/field_help.py:712"
   ],
   "help": true
  },
  "Em quantas partes a bin pai é dividida na largura.": {
   "src": [
-   "services/field_help.py:659"
+   "services/field_help.py:660"
   ],
   "help": true
  },
  "Em quantas partes a bin pai é dividida no comprimento.": {
   "src": [
-   "services/field_help.py:660"
+   "services/field_help.py:661"
   ],
   "help": true
  },
@@ -10606,15 +10606,15 @@
    "routers/products.py:179",
    "services/action_plan.py:196",
    "services/field_help.py:507",
-   "services/field_help.py:726",
-   "services/field_help.py:731"
+   "services/field_help.py:727",
+   "services/field_help.py:732"
   ],
   "lazy": true,
   "help": true
  },
  "Endereço (da mesma filial e armazém) que recebe o saldo; ele soma ao saldo que já estiver lá.": {
   "src": [
-   "services/field_help.py:722"
+   "services/field_help.py:723"
   ],
   "help": true
  },
@@ -10680,7 +10680,7 @@
  "Endereço de destino": {
   "src": [
    "services/field_help.py:524",
-   "services/field_help.py:722"
+   "services/field_help.py:723"
   ],
   "help": true
  },
@@ -10696,7 +10696,7 @@
  },
  "Endereço físico onde esta quantidade do produto está guardada.": {
   "src": [
-   "services/field_help.py:731"
+   "services/field_help.py:732"
   ],
   "help": true
  },
@@ -10752,7 +10752,7 @@
  },
  "Endereço onde o produto normalmente fica nesta filial.": {
   "src": [
-   "services/field_help.py:707"
+   "services/field_help.py:708"
   ],
   "help": true
  },
@@ -10764,7 +10764,7 @@
  "Endereço padrão": {
   "src": [
    "services/field_help.py:522",
-   "services/field_help.py:707",
+   "services/field_help.py:708",
    "services/product_importer.py:52",
    "templates/products/detail.html:38",
    "templates/products/form.html:109",
@@ -11159,7 +11159,7 @@
  },
  "Equipamento padrão dos corredores": {
   "src": [
-   "services/field_help.py:586",
+   "services/field_help.py:587",
    "templates/settings.html:83"
   ],
   "help": true
@@ -11261,7 +11261,7 @@
  },
  "Escolha a filial.": {
   "src": [
-   "routers/levels.py:429",
+   "routers/levels.py:435",
    "routers/occupancy.py:72",
    "routers/occupancy.py:92",
    "routers/optimization.py:1434"
@@ -11304,7 +11304,7 @@
  },
  "Escolha o modelo de estrutura.": {
   "src": [
-   "routers/levels.py:364",
+   "routers/levels.py:370",
    "services/map_edit.py:762",
    "templates/layout/index.html:820"
   ],
@@ -11386,7 +11386,7 @@
  },
  "Escolher a cor": {
   "src": [
-   "services/field_help.py:627",
+   "services/field_help.py:628",
    "templates/structure_kinds/form.html:82"
   ],
   "help": true
@@ -11398,7 +11398,7 @@
  },
  "Esconde os registros com quantidade zero (atribuições sem saldo).": {
   "src": [
-   "services/field_help.py:727"
+   "services/field_help.py:728"
   ],
   "help": true
  },
@@ -11453,6 +11453,17 @@
    "services/bin_optimizer.py:695"
   ]
  },
+ "Espaço dos endereços (direto na estrutura)": {
+  "src": [
+   "services/field_help.py:571"
+  ],
+  "help": true
+ },
+ "Espaço dos endereços do nível direto: fixo (nichos/vagas do mesmo tamanho) ou livre (cada SKU ocupa a faixa da frente de que precisa)": {
+  "src": [
+   "templates/levels/index.html:200"
+  ]
+ },
  "Espaço entre o topo da bin e o nível de cima, para conseguir tirá-la.": {
   "src": [
    "services/field_help.py:315"
@@ -11478,7 +11489,7 @@
  },
  "Espaço livre entre as colunas, onde as bins ficam lado a lado. As colunas ficam por fora: a planta e o 3D reservam a largura delas (a das laterais do desenho 3D do tipo; vizinhos que compartilham a lateral dividem uma).": {
   "src": [
-   "services/field_help.py:593"
+   "services/field_help.py:594"
   ],
   "help": true
  },
@@ -11523,7 +11534,7 @@
  },
  "Espera máx. para completar o lote (min)": {
   "src": [
-   "services/field_help.py:580",
+   "services/field_help.py:581",
    "templates/settings.html:50"
   ],
   "help": true
@@ -11566,7 +11577,7 @@
  },
  "Espessura da divisória (cm)": {
   "src": [
-   "services/field_help.py:661",
+   "services/field_help.py:662",
    "services/master_importer.py:79"
   ],
   "help": true,
@@ -11574,7 +11585,7 @@
  },
  "Espessura de cada divisória entre os compartimentos, a mesma nos dois sentidos. Com as dimensões automáticas, cada compartimento fica com (largura da bin pai − divisórias) ÷ colunas e (comprimento − divisórias) ÷ fileiras: é esse espaço que conta para quantas unidades ou caixas cabem. Não muda o espaço da bin pai na prateleira. Vazio = sem espessura.": {
   "src": [
-   "services/field_help.py:661"
+   "services/field_help.py:662"
   ],
   "help": true
  },
@@ -11587,7 +11598,7 @@
   "src": [
    "routers/structure_kinds.py:151",
    "routers/structure_kinds.py:157",
-   "services/field_help.py:629"
+   "services/field_help.py:630"
   ],
   "help": true
  },
@@ -11745,7 +11756,7 @@
  },
  "Estante sem estrutura cadastrada": {
   "src": [
-   "services/branch_layout.py:1129"
+   "services/branch_layout.py:1132"
   ]
  },
  "Estante {bay}": {
@@ -11790,7 +11801,7 @@
  },
  "Estante, porta-palete, palete no chão… O palete no chão é desenhado sem montantes, em camadas.": {
   "src": [
-   "services/field_help.py:591"
+   "services/field_help.py:592"
   ],
   "help": true
  },
@@ -12538,7 +12549,7 @@
  },
  "Excluir nível reservado": {
   "src": [
-   "templates/levels/index.html:218"
+   "templates/levels/index.html:221"
   ]
  },
  "Excluir o armazém ": {
@@ -12581,7 +12592,7 @@
  },
  "Excluir o nível reservado {code}?": {
   "src": [
-   "templates/levels/index.html:236"
+   "templates/levels/index.html:239"
   ]
  },
  "Excluir o nível {n}? Dá para desfazer.": {
@@ -12686,7 +12697,7 @@
  },
  "Excluir também os relacionados": {
   "src": [
-   "services/field_help.py:756"
+   "services/field_help.py:757"
   ],
   "help": true
  },
@@ -13093,7 +13104,7 @@
  },
  "Ferramenta da planta": {
   "src": [
-   "services/field_help.py:761"
+   "services/field_help.py:762"
   ],
   "help": true
  },
@@ -13291,7 +13302,7 @@
  },
  "Filiais do armazém": {
   "src": [
-   "services/field_help.py:745"
+   "services/field_help.py:746"
   ],
   "help": true
  },
@@ -13345,7 +13356,7 @@
  },
  "Filiais que usam este armazém.": {
   "src": [
-   "services/field_help.py:745"
+   "services/field_help.py:746"
   ],
   "help": true
  },
@@ -13406,7 +13417,7 @@
  },
  "Filial a que a tela se refere.": {
   "src": [
-   "services/field_help.py:764"
+   "services/field_help.py:765"
   ],
   "help": true
  },
@@ -13436,7 +13447,7 @@
  },
  "Filial da política": {
   "src": [
-   "services/field_help.py:706"
+   "services/field_help.py:707"
   ],
   "help": true
  },
@@ -13465,13 +13476,13 @@
  },
  "Filial dos níveis mostrados.": {
   "src": [
-   "services/field_help.py:572"
+   "services/field_help.py:573"
   ],
   "help": true
  },
  "Filial em que este mínimo, máximo e endereço padrão valem.": {
   "src": [
-   "services/field_help.py:706"
+   "services/field_help.py:707"
   ],
   "help": true
  },
@@ -13640,13 +13651,13 @@
  },
  "Filtra pelo modelo de embalagem que o produto usa (em qualquer nível: caixa, master…), pelos produtos com alguma embalagem ou pelos sem nenhuma.": {
   "src": [
-   "services/field_help.py:768"
+   "services/field_help.py:769"
   ],
   "help": true
  },
  "Filtra pelo tipo de material do produto.": {
   "src": [
-   "services/field_help.py:767"
+   "services/field_help.py:768"
   ],
   "help": true
  },
@@ -13681,7 +13692,7 @@
  "Filtrar a tabela": {
   "src": [
    "services/field_help.py:348",
-   "services/field_help.py:771"
+   "services/field_help.py:772"
   ],
   "help": true
  },
@@ -13699,7 +13710,7 @@
  },
  "Filtrar medidas": {
   "src": [
-   "services/field_help.py:681",
+   "services/field_help.py:682",
    "templates/products/measures_walk.html:63"
   ],
   "help": true
@@ -13781,6 +13792,7 @@
  },
  "Fixo": {
   "src": [
+   "templates/levels/index.html:201",
    "templates/locations/batch.html:42"
   ]
  },
@@ -13829,7 +13841,7 @@
  },
  "Folga acima da bin inválida.": {
   "src": [
-   "routers/levels.py:369",
+   "routers/levels.py:375",
    "services/map_edit.py:769"
   ]
  },
@@ -13868,7 +13880,7 @@
  },
  "Folhas": {
   "src": [
-   "services/field_help.py:619",
+   "services/field_help.py:620",
    "templates/structure_kinds/form.html:56"
   ],
   "help": true
@@ -13916,7 +13928,7 @@
   "src": [
    "services/field_help.py:310",
    "services/field_help.py:402",
-   "services/field_help.py:583",
+   "services/field_help.py:584",
    "templates/settings.html:47",
    "templates/site/project.html:478"
   ],
@@ -13924,7 +13936,7 @@
  },
  "Fora da zona de ouro (s por peça)": {
   "src": [
-   "services/field_help.py:588",
+   "services/field_help.py:589",
    "templates/settings.html:48"
   ],
   "help": true
@@ -13992,7 +14004,7 @@
  },
  "Fornecedor, medida, código do fabricante…": {
   "src": [
-   "services/field_help.py:640",
+   "services/field_help.py:641",
    "templates/structure_kinds/piece_form.html:33"
   ],
   "help": true
@@ -14069,7 +14081,7 @@
  },
  "Frente (largura útil, cm)": {
   "src": [
-   "services/field_help.py:593"
+   "services/field_help.py:594"
   ],
   "help": true
  },
@@ -14492,7 +14504,7 @@
  },
  "Guardar como medida padrão": {
   "src": [
-   "services/field_help.py:683"
+   "services/field_help.py:684"
   ],
   "help": true
  },
@@ -14816,31 +14828,31 @@
  },
  "Identificador curto e único (ex.: CX-P).": {
   "src": [
-   "services/field_help.py:643"
+   "services/field_help.py:644"
   ],
   "help": true
  },
  "Identificador curto e único (ex.: LONG-270).": {
   "src": [
-   "services/field_help.py:637"
+   "services/field_help.py:638"
   ],
   "help": true
  },
  "Identificador curto e único da filial (ex.: 01).": {
   "src": [
-   "services/field_help.py:738"
+   "services/field_help.py:739"
   ],
   "help": true
  },
  "Identificador curto e único do armazém (ex.: CD1).": {
   "src": [
-   "services/field_help.py:743"
+   "services/field_help.py:744"
   ],
   "help": true
  },
  "Identificador curto e único do modelo de estrutura (ex.: EST-100).": {
   "src": [
-   "services/field_help.py:589"
+   "services/field_help.py:590"
   ],
   "help": true
  },
@@ -15118,7 +15130,7 @@
  },
  "Inclui na lista os SKUs que já têm medidas.": {
   "src": [
-   "services/field_help.py:684"
+   "services/field_help.py:685"
   ],
   "help": true
  },
@@ -15229,7 +15241,7 @@
  },
  "Informe corredor, estante e nível.": {
   "src": [
-   "routers/levels.py:268"
+   "routers/levels.py:274"
   ]
  },
  "Informe código (até 30 caracteres) e nome da filial nova.": {
@@ -15287,7 +15299,7 @@
  },
  "Informe um tipo de bin com a quantidade e/ou a altura do vão.": {
   "src": [
-   "routers/levels.py:222"
+   "routers/levels.py:228"
   ]
  },
  "Iniciar": {
@@ -15583,7 +15595,7 @@
  },
  "Lado da dobradiça da folha única, olhando a estrutura de frente (do corredor).": {
   "src": [
-   "services/field_help.py:620"
+   "services/field_help.py:621"
   ],
   "help": true
  },
@@ -15696,7 +15708,7 @@
  },
  "Largura da bin por fora, ao longo da frente: quantas cabem lado a lado no nível e o desenho no 3D. Vazio = a interna.": {
   "src": [
-   "services/field_help.py:649"
+   "services/field_help.py:650"
   ],
   "help": true
  },
@@ -15716,7 +15728,7 @@
   "src": [
    "routers/structure_kinds.py:152",
    "routers/structure_kinds.py:158",
-   "services/field_help.py:630"
+   "services/field_help.py:631"
   ],
   "help": true
  },
@@ -15729,7 +15741,7 @@
  },
  "Largura da unidade (cm)": {
   "src": [
-   "services/field_help.py:703"
+   "services/field_help.py:704"
   ],
   "help": true
  },
@@ -15785,7 +15797,7 @@
  },
  "Largura de uma unidade do produto.": {
   "src": [
-   "services/field_help.py:703"
+   "services/field_help.py:704"
   ],
   "help": true
  },
@@ -15804,7 +15816,7 @@
  },
  "Largura do montante ou da coluna, medida de frente. Fica por fora da frente útil de cada estrutura: a planta reserva esse espaço (com \"vizinhos compartilham a lateral\", uma coluna entre dois módulos) e o 3D desenha a coluna com essa largura. Vazio = a das laterais do desenho 3D do tipo.": {
   "src": [
-   "services/field_help.py:630"
+   "services/field_help.py:631"
   ],
   "help": true
  },
@@ -15864,7 +15876,7 @@
  },
  "Largura externa (cm)": {
   "src": [
-   "services/field_help.py:649",
+   "services/field_help.py:650",
    "services/master_importer.py:70"
   ],
   "help": true,
@@ -15880,7 +15892,7 @@
  },
  "Largura interna (cm)": {
   "src": [
-   "services/field_help.py:646",
+   "services/field_help.py:647",
    "services/master_importer.py:646",
    "services/site_import.py:360",
    "services/site_import.py:1257"
@@ -15901,7 +15913,7 @@
  },
  "Largura mínima do corredor (cm)": {
   "src": [
-   "services/field_help.py:585"
+   "services/field_help.py:586"
   ],
   "help": true
  },
@@ -15923,7 +15935,7 @@
  },
  "Largura útil por dentro da bin, no lado que fica ao longo da frente da estante.": {
   "src": [
-   "services/field_help.py:646"
+   "services/field_help.py:647"
   ],
   "help": true
  },
@@ -16143,7 +16155,7 @@
  },
  "Ligado: módulos encostados do mesmo tipo e da mesma profundidade usam uma lateral só entre eles (colunas, quadro de montantes) — um módulo sozinho usa 2 laterais, cada vizinho só mais 1 (N módulos seguidos = N + 1). Marque as peças da lateral como \"por lateral\" na composição. A recomposição das estruturas e o rearranjo da planta contam as laterais pelas estantes vizinhas (pela planta desenhada; sem ela, pela numeração).": {
   "src": [
-   "services/field_help.py:614"
+   "services/field_help.py:615"
   ],
   "help": true
  },
@@ -16200,12 +16212,12 @@
  },
  "Limite de {code} removido de {n} nível(is) (nas estantes com estrutura vale a capacidade calculada).": {
   "src": [
-   "routers/levels.py:236"
+   "routers/levels.py:242"
   ]
  },
  "Limite de {max_bins}× {code} definido em {n} nível(is).": {
   "src": [
-   "routers/levels.py:235"
+   "routers/levels.py:241"
   ]
  },
  "Limite manual (calculado: {c})": {
@@ -16226,12 +16238,12 @@
  },
  "Limites e vão do nível {code} removidos: vale a capacidade calculada pela estrutura da estante.": {
   "src": [
-   "routers/levels.py:303"
+   "routers/levels.py:309"
   ]
  },
  "Limites manuais removidos.": {
   "src": [
-   "routers/levels.py:382"
+   "routers/levels.py:388"
   ]
  },
  "Limites por SKU removidos.": {
@@ -16340,7 +16352,7 @@
  },
  "Linhas por página": {
   "src": [
-   "services/field_help.py:687",
+   "services/field_help.py:688",
    "templates/products/measures.html:43"
   ],
   "help": true
@@ -16408,7 +16420,8 @@
    "templates/_macros.html:85",
    "templates/layout/index.html:524",
    "templates/layout/index.html:570",
-   "templates/layout/index.html:678"
+   "templates/layout/index.html:678",
+   "templates/levels/index.html:202"
   ],
   "js": true
  },
@@ -16592,7 +16605,7 @@
  },
  "Maior temperatura (°C) que o produto aceita. O endereço é conforme quando a cerca de condição garante uma faixa que termina nesta temperatura ou abaixo. Vazio = sem exigência.": {
   "src": [
-   "services/field_help.py:695"
+   "services/field_help.py:696"
   ],
   "help": true
  },
@@ -16687,20 +16700,20 @@
  },
  "Marca a linha para a ação em massa.": {
   "src": [
-   "services/field_help.py:773"
+   "services/field_help.py:774"
   ],
   "help": true
  },
  "Marca todas as linhas da página.": {
   "src": [
    "services/field_help.py:447",
-   "services/field_help.py:772"
+   "services/field_help.py:773"
   ],
   "help": true
  },
  "Marca todos os SKUs da página.": {
   "src": [
-   "services/field_help.py:692"
+   "services/field_help.py:693"
   ],
   "help": true
  },
@@ -16712,13 +16725,13 @@
  },
  "Marca todos os produtos da página.": {
   "src": [
-   "services/field_help.py:718"
+   "services/field_help.py:719"
   ],
   "help": true
  },
  "Marca todos os registros da página.": {
   "src": [
-   "services/field_help.py:735"
+   "services/field_help.py:736"
   ],
   "help": true
  },
@@ -16742,13 +16755,13 @@
  },
  "Marcado, o peso do SKU também fica vazio. Desmarcado, só altura, largura e comprimento são removidos.": {
   "src": [
-   "services/field_help.py:682"
+   "services/field_help.py:683"
   ],
   "help": true
  },
  "Marcado: as medidas valem para todos os SKUs do filtro, de todas as páginas, e não só para as linhas marcadas.": {
   "src": [
-   "services/field_help.py:690"
+   "services/field_help.py:691"
   ],
   "help": true
  },
@@ -16784,7 +16797,7 @@
  },
  "Marcado: o produto só fica conforme em cercas de condição marcadas como protegidas da luz.": {
   "src": [
-   "services/field_help.py:697"
+   "services/field_help.py:698"
   ],
   "help": true
  },
@@ -16804,10 +16817,10 @@
   "src": [
    "services/field_help.py:355",
    "services/field_help.py:514",
-   "services/field_help.py:692",
-   "services/field_help.py:718",
-   "services/field_help.py:735",
-   "services/field_help.py:772"
+   "services/field_help.py:693",
+   "services/field_help.py:719",
+   "services/field_help.py:736",
+   "services/field_help.py:773"
   ],
   "help": true
  },
@@ -16920,7 +16933,7 @@
  },
  "Marque as estantes a recompor.": {
   "src": [
-   "routers/levels.py:515"
+   "routers/levels.py:521"
   ]
  },
  "Marque as filiais que usam este armazém. Ele passa a aparecer nos filtros de escopo dessas filiais.": {
@@ -16966,7 +16979,7 @@
  },
  "Marque os SKUs que vão receber as medidas do formulário. Tocar na linha também marca.": {
   "src": [
-   "services/field_help.py:691"
+   "services/field_help.py:692"
   ],
   "help": true
  },
@@ -16998,13 +17011,13 @@
  },
  "Marque os produtos para alterar medidas em massa ou excluir.": {
   "src": [
-   "services/field_help.py:717"
+   "services/field_help.py:718"
   ],
   "help": true
  },
  "Marque os registros de saldo para excluir.": {
   "src": [
-   "services/field_help.py:734"
+   "services/field_help.py:735"
   ],
   "help": true
  },
@@ -17122,7 +17135,7 @@
  },
  "Medida (cm)": {
   "src": [
-   "services/field_help.py:678"
+   "services/field_help.py:679"
   ],
   "help": true
  },
@@ -17133,7 +17146,7 @@
  },
  "Medida a aplicar (cm)": {
   "src": [
-   "services/field_help.py:688"
+   "services/field_help.py:689"
   ],
   "help": true
  },
@@ -17146,7 +17159,7 @@
  },
  "Medida da unidade (cm)": {
   "src": [
-   "services/field_help.py:670"
+   "services/field_help.py:671"
   ],
   "help": true
  },
@@ -17296,7 +17309,7 @@
  },
  "Medidas na planta": {
   "src": [
-   "services/field_help.py:760"
+   "services/field_help.py:761"
   ],
   "help": true
  },
@@ -17423,7 +17436,7 @@
  },
  "Menor temperatura (°C) que o produto aceita. O endereço é conforme quando a cerca de condição da planta garante uma faixa que começa nesta temperatura ou acima. Vazio = sem exigência.": {
   "src": [
-   "services/field_help.py:694"
+   "services/field_help.py:695"
   ],
   "help": true
  },
@@ -17636,9 +17649,9 @@
  },
  "Modelo 3D": {
   "src": [
-   "services/field_help.py:606",
-   "services/field_help.py:632",
-   "services/field_help.py:662",
+   "services/field_help.py:607",
+   "services/field_help.py:633",
+   "services/field_help.py:663",
    "services/structure_importer.py:139",
    "templates/_look.html:8",
    "templates/structure_kinds/list.html:29"
@@ -17780,13 +17793,13 @@
  },
  "Modelo removido de {n} estante(s). Vão e capacidades dos níveis foram mantidos (as capacidades passam a ser limites manuais).": {
   "src": [
-   "routers/levels.py:361",
+   "routers/levels.py:367",
    "services/map_edit.py:758"
   ]
  },
  "Modelo {code} aplicado a {bays} estante(s) ({levels} níveis": {
   "src": [
-   "routers/levels.py:378",
+   "routers/levels.py:384",
    "services/map_edit.py:784"
   ]
  },
@@ -18075,20 +18088,20 @@
  },
  "Mostra só as linhas que combinam com o texto.": {
   "src": [
-   "services/field_help.py:769"
+   "services/field_help.py:770"
   ],
   "help": true
  },
  "Mostra só as linhas que contêm o texto digitado.": {
   "src": [
    "services/field_help.py:348",
-   "services/field_help.py:771"
+   "services/field_help.py:772"
   ],
   "help": true
  },
  "Mostra só as medidas padrão cujo apelido ou A × L × C contém o texto. \"Todas\" e \"Nenhuma\" valem para as que o filtro mostra.": {
   "src": [
-   "services/field_help.py:681"
+   "services/field_help.py:682"
   ],
   "help": true
  },
@@ -18100,13 +18113,13 @@
  },
  "Mostra só os SKUs sem alguma medida ou peso, sem nenhuma medida, ou com todas preenchidas.": {
   "src": [
-   "services/field_help.py:686"
+   "services/field_help.py:687"
   ],
   "help": true
  },
  "Mostra só os armazéns ligados a esta filial.": {
   "src": [
-   "services/field_help.py:746"
+   "services/field_help.py:747"
   ],
   "help": true
  },
@@ -18129,7 +18142,7 @@
  },
  "Mostra só os produtos deste tipo de material.": {
   "src": [
-   "services/field_help.py:714"
+   "services/field_help.py:715"
   ],
   "help": true
  },
@@ -18147,25 +18160,25 @@
  },
  "Mostra só os saldos de produtos deste tipo de material.": {
   "src": [
-   "services/field_help.py:729"
+   "services/field_help.py:730"
   ],
   "help": true
  },
  "Mostra só os saldos de um armazém.": {
   "src": [
-   "services/field_help.py:733"
+   "services/field_help.py:734"
   ],
   "help": true
  },
  "Mostra só os saldos de uma filial.": {
   "src": [
-   "services/field_help.py:732"
+   "services/field_help.py:733"
   ],
   "help": true
  },
  "Mostra só os saldos sem endereço de uma filial.": {
   "src": [
-   "services/field_help.py:724"
+   "services/field_help.py:725"
   ],
   "help": true
  },
@@ -18263,8 +18276,8 @@
  },
  "Mostrar também os que já têm medidas": {
   "src": [
-   "services/field_help.py:677",
-   "services/field_help.py:684",
+   "services/field_help.py:678",
+   "services/field_help.py:685",
    "templates/products/measures_walk.html:43"
   ],
   "help": true
@@ -18478,7 +18491,7 @@
  },
  "Máximo (max level)": {
   "src": [
-   "services/field_help.py:709"
+   "services/field_help.py:710"
   ],
   "help": true
  },
@@ -18494,7 +18507,7 @@
  },
  "Máximo acima da borda (cm)": {
   "src": [
-   "services/field_help.py:656",
+   "services/field_help.py:657",
    "services/master_importer.py:76",
    "services/site_import.py:341",
    "services/site_import.py:1265",
@@ -18581,7 +18594,7 @@
  },
  "Mínimo (min level)": {
   "src": [
-   "services/field_help.py:708"
+   "services/field_help.py:709"
   ],
   "help": true
  },
@@ -18639,7 +18652,7 @@
  },
  "Módulos por equipamento": {
   "src": [
-   "services/field_help.py:615",
+   "services/field_help.py:616",
    "services/site_import.py:337",
    "services/structure_importer.py:129",
    "templates/structure_kinds/form.html:33"
@@ -19019,12 +19032,12 @@
  },
  "Nenhum nível corresponde às condições.": {
   "src": [
-   "routers/levels.py:230"
+   "routers/levels.py:236"
   ]
  },
  "Nenhum nível encontrado.": {
   "src": [
-   "templates/levels/index.html:222"
+   "templates/levels/index.html:225"
   ]
  },
  "Nenhum nível tem a altura de pega dentro da faixa.": {
@@ -19274,8 +19287,8 @@
  },
  "Nenhuma estante corresponde às condições.": {
   "src": [
-   "routers/levels.py:325",
-   "routers/levels.py:356"
+   "routers/levels.py:331",
+   "routers/levels.py:362"
   ]
  },
  "Nenhuma estante deste corredor/lado nos endereços.": {
@@ -19508,25 +19521,25 @@
  },
  "Nome completo da filial, como aparece nas listas e nos filtros.": {
   "src": [
-   "services/field_help.py:739"
+   "services/field_help.py:740"
   ],
   "help": true
  },
  "Nome completo do armazém, como aparece nas listas e nos filtros.": {
   "src": [
-   "services/field_help.py:744"
+   "services/field_help.py:745"
   ],
   "help": true
  },
  "Nome curto da medida padrão (ex.: Caixa P), que aparece no botão da coleta. Vazio = automático (M1, M2…). Não pode repetir o de outra medida.": {
   "src": [
-   "services/field_help.py:680"
+   "services/field_help.py:681"
   ],
   "help": true
  },
  "Nome curto e único da medida (ex.: Caixa P, Fardo 12). É o que aparece nos botões da coleta de medidas e nos atalhos das medidas em lote. Obrigatório.": {
   "src": [
-   "services/field_help.py:672"
+   "services/field_help.py:673"
   ],
   "help": true
  },
@@ -19545,7 +19558,7 @@
  },
  "Nome da filial": {
   "src": [
-   "services/field_help.py:739"
+   "services/field_help.py:740"
   ],
   "help": true
  },
@@ -19574,7 +19587,7 @@
  },
  "Nome da peça": {
   "src": [
-   "services/field_help.py:638"
+   "services/field_help.py:639"
   ],
   "help": true
  },
@@ -19611,7 +19624,7 @@
  "Nome do armazém": {
   "src": [
    "services/field_help.py:335",
-   "services/field_help.py:744",
+   "services/field_help.py:745",
    "templates/site/project.html:542"
   ],
   "help": true
@@ -19624,7 +19637,7 @@
  },
  "Nome do modelo": {
   "src": [
-   "services/field_help.py:590"
+   "services/field_help.py:591"
   ],
   "help": true
  },
@@ -19655,7 +19668,7 @@
  },
  "Nome do produto": {
   "src": [
-   "services/field_help.py:700"
+   "services/field_help.py:701"
   ],
   "help": true
  },
@@ -19675,7 +19688,7 @@
  },
  "Nome do tipo": {
   "src": [
-   "services/field_help.py:613",
+   "services/field_help.py:614",
    "services/onboarding.py:89"
   ],
   "help": true,
@@ -19688,7 +19701,7 @@
  },
  "Nome do tipo de bin": {
   "src": [
-   "services/field_help.py:644"
+   "services/field_help.py:645"
   ],
   "help": true
  },
@@ -19731,7 +19744,7 @@
  },
  "Nos produtos marcados ou em todos os produtos do filtro.": {
   "src": [
-   "services/field_help.py:716"
+   "services/field_help.py:717"
   ],
   "help": true
  },
@@ -19887,7 +19900,7 @@
  },
  "Numérica: 2, 3, 10. Alfabética: 10, 2, 3. A ordem física dos níveis é sempre numérica.": {
   "src": [
-   "services/field_help.py:750"
+   "services/field_help.py:751"
   ],
   "help": true
  },
@@ -20114,7 +20127,7 @@
  },
  "Não há recomposição para desfazer.": {
   "src": [
-   "routers/levels.py:530"
+   "routers/levels.py:536"
   ]
  },
  "Não permitir": {
@@ -20420,7 +20433,7 @@
  },
  "Nível não encontrado.": {
   "src": [
-   "routers/levels.py:287",
+   "routers/levels.py:293",
    "services/map_edit.py:531",
    "services/map_edit.py:567"
   ]
@@ -20444,7 +20457,7 @@
  },
  "Nível reservado {code} excluído.": {
   "src": [
-   "routers/levels.py:307"
+   "routers/levels.py:313"
   ]
  },
  "Nível sem bins: os produtos ficam direto na estrutura, lado a lado": {
@@ -20452,7 +20465,7 @@
    "templates/levels/index.html:173"
   ]
  },
- "Nível sem bins: os produtos ficam soltos na prateleira, um endereço do nível por SKU, lado a lado. Na otimização, o espaço do nível (frente útil × profundidade da estrutura × vão) faz o papel da bin: cada SKU ocupa a largura de que precisa e empilha até o vão. Recebe os produtos com acondicionamento \"Só direto na estrutura\" e mantém os \"Em bin ou direto\" que já estão nele.": {
+ "Nível sem bins: os produtos ficam soltos na prateleira, um endereço do nível por SKU, lado a lado. Na otimização, o espaço do endereço (largura × profundidade da estrutura × vão) faz o papel da bin e o SKU empilha até o vão; a largura depende do espaço escolhido logo abaixo (fixo ou livre). Recebe os produtos com acondicionamento \"Só direto na estrutura\" e mantém os \"Em bin ou direto\" que já estão nele.": {
   "src": [
    "services/field_help.py:570"
   ],
@@ -20476,7 +20489,7 @@
  },
  "Nível {aisle}-{bay}-{level} cadastrado.": {
   "src": [
-   "routers/levels.py:277"
+   "routers/levels.py:283"
   ]
  },
  "Nível {code} acima da capacidade: {parts} = {v}% (cabem {caps}).": {
@@ -20529,7 +20542,7 @@
  },
  "Número de níveis": {
   "src": [
-   "services/field_help.py:596"
+   "services/field_help.py:597"
   ],
   "help": true
  },
@@ -20571,19 +20584,19 @@
  },
  "O JSON que um chat de IA (Claude, Gemini, ChatGPT…) devolve a partir de uma foto, com o prompt do botão Copiar prompt. Descreve peças simples (caixas e cilindros) em proporção das medidas; o app só lê a descrição, nunca executa código. A prévia mostra o resultado.": {
   "src": [
-   "services/field_help.py:663"
+   "services/field_help.py:664"
   ],
   "help": true
  },
  "O JSON que um chat de IA (Claude, Gemini, ChatGPT…) devolve a partir de uma foto, com o prompt do botão Copiar prompt. Peças com each_level se repetem em cada nível. O app só lê a descrição, nunca executa código.": {
   "src": [
-   "services/field_help.py:633"
+   "services/field_help.py:634"
   ],
   "help": true
  },
  "O JSON que um chat de IA (Claude, Gemini, ChatGPT…) devolve a partir de uma foto, com o prompt do botão Copiar prompt. Peças com each_level se repetem em cada nível. O app só lê a descrição, nunca executa código. A prévia mostra o resultado.": {
   "src": [
-   "services/field_help.py:607"
+   "services/field_help.py:608"
   ],
   "help": true
  },
@@ -20657,8 +20670,8 @@
  },
  "O conteúdo deste endereço mudou desde que a lista foi aberta. Atualize a lista.": {
   "src": [
-   "services/arrange_walk.py:236",
-   "services/arrange_walk.py:229"
+   "services/arrange_walk.py:247",
+   "services/arrange_walk.py:240"
   ]
  },
  "O conteúdo passa da capacidade da bin ({fmt}%).": {
@@ -20913,7 +20926,7 @@
  },
  "O nível {code} guarda bins de outros endereços ({n_bins} linha(s)). Mova-as antes de excluir.": {
   "src": [
-   "routers/levels.py:290",
+   "routers/levels.py:296",
    "services/map_edit.py:570"
   ]
  },
@@ -21231,7 +21244,7 @@
  },
  "O sistema monta, para cada estante com estrutura, as opções de reespaçar os níveis e de trocar a estrutura, e escolhe com o otimizador o maior ganho de espaço dentro das peças. Leva alguns segundos.": {
   "src": [
-   "routers/levels.py:448"
+   "routers/levels.py:454"
   ]
  },
  "O sistema responde a três perguntas do estoque: quais bins usar em cada endereço, onde guardar cada produto e quanto o separador anda para montar os pedidos. Avance pelos botões ou pelas setas do teclado; Esc fecha.": {
@@ -21285,19 +21298,19 @@
  },
  "O texto que o botão Copiar prompt leva para o chat de IA, já com as medidas do formulário. Aparece aqui quando o navegador não deixa copiar sozinho: selecione e copie.": {
   "src": [
-   "services/field_help.py:664"
+   "services/field_help.py:665"
   ],
   "help": true
  },
  "O texto que o botão Copiar prompt leva para o chat de IA, já com as medidas e o nº de níveis do formulário. Aparece aqui quando o navegador não deixa copiar sozinho: selecione e copie.": {
   "src": [
-   "services/field_help.py:608"
+   "services/field_help.py:609"
   ],
   "help": true
  },
  "O texto que o botão Copiar prompt leva para o chat de IA. Aparece aqui quando o navegador não deixa copiar sozinho: selecione e copie.": {
   "src": [
-   "services/field_help.py:634"
+   "services/field_help.py:635"
   ],
   "help": true
  },
@@ -21314,7 +21327,7 @@
  },
  "O tipo de estrutura cadastrado (Cadastros → Tipos de estrutura): diz de que peças a estrutura é feita (por módulo e por nível), a furação e a aparência no 3D. Um tipo marcado como paletes no piso é desenhado sem montantes, em camadas.": {
   "src": [
-   "services/field_help.py:592"
+   "services/field_help.py:593"
   ],
   "help": true
  },
@@ -21401,7 +21414,7 @@
  },
  "Observação do nível": {
   "src": [
-   "services/field_help.py:571"
+   "services/field_help.py:572"
   ],
   "help": true
  },
@@ -21410,16 +21423,16 @@
    "services/action_plan.py:197",
    "services/field_help.py:171",
    "services/field_help.py:542",
-   "services/field_help.py:605",
-   "services/field_help.py:631",
-   "services/field_help.py:640"
+   "services/field_help.py:606",
+   "services/field_help.py:632",
+   "services/field_help.py:641"
   ],
   "help": true,
   "lazy": true
  },
  "Obstáculo": {
   "src": [
-   "services/branch_layout.py:1376",
+   "services/branch_layout.py:1391",
    "services/branch_layout.py:281",
    "templates/layout/plan.html:63",
    "templates/layout/plan.html:599",
@@ -21515,7 +21528,7 @@
  },
  "Ocultar as medidas, mostrar só o tamanho do imóvel ou as cotas completas ao longo da planta.": {
   "src": [
-   "services/field_help.py:760"
+   "services/field_help.py:761"
   ],
   "help": true
  },
@@ -21748,7 +21761,7 @@
   "src": [
    "services/field_help.py:157",
    "services/field_help.py:512",
-   "services/field_help.py:716"
+   "services/field_help.py:717"
   ],
   "help": true
  },
@@ -21813,7 +21826,7 @@
  },
  "Opcional. Na recomposição das estruturas, as peças a comprar entram no custo por este valor.": {
   "src": [
-   "services/field_help.py:639"
+   "services/field_help.py:640"
   ],
   "help": true
  },
@@ -21899,7 +21912,7 @@
  },
  "Ordenação dos números": {
   "src": [
-   "services/field_help.py:750",
+   "services/field_help.py:751",
    "templates/settings.html:8"
   ],
   "help": true
@@ -21944,7 +21957,7 @@
  },
  "Os SKUs que estavam com a medida anterior. Marque os que recebem a nova medida (o do cabeçalho marca ou desmarca todos); os desmarcados continuam como estavam.": {
   "src": [
-   "services/field_help.py:673"
+   "services/field_help.py:674"
   ],
   "help": true
  },
@@ -22057,7 +22070,7 @@
  },
  "Os registros ligados aos itens (endereços, saldos, níveis…) saem junto. Sem isso, itens com relacionados ficam de fora.": {
   "src": [
-   "services/field_help.py:756"
+   "services/field_help.py:757"
   ],
   "help": true
  },
@@ -22172,7 +22185,7 @@
  },
  "Ou informe a base de cada nível medida do piso, de baixo para cima (ex.: 6; 30; 54). Vira o 1º nível e os vãos: vão = distância até o nível de cima − espessura do nível do tipo.": {
   "src": [
-   "services/field_help.py:600"
+   "services/field_help.py:601"
   ],
   "help": true
  },
@@ -22207,37 +22220,37 @@
  },
  "Padrão da simulação de separação: velocidade média do separador. Cada tela de simulação pode mudar na hora.": {
   "src": [
-   "services/field_help.py:578"
+   "services/field_help.py:579"
   ],
   "help": true
  },
  "Padrão da simulação em lote: quantos pedidos o separador leva no mesmo trajeto (2 a 20). Cada tela de simulação pode mudar.": {
   "src": [
-   "services/field_help.py:579"
+   "services/field_help.py:580"
   ],
   "help": true
  },
  "Padrão da simulação: tempo a mais por item pego fora da zona de ouro da pega.": {
   "src": [
-   "services/field_help.py:583"
+   "services/field_help.py:584"
   ],
   "help": true
  },
  "Padrão da simulação: tempo a mais por peça pega fora da zona de ouro da pega.": {
   "src": [
-   "services/field_help.py:588"
+   "services/field_help.py:589"
   ],
   "help": true
  },
  "Padrão da simulação: tempo fixo em cada parada (chegar, localizar, conferir).": {
   "src": [
-   "services/field_help.py:581"
+   "services/field_help.py:582"
   ],
   "help": true
  },
  "Padrão da simulação: tempo para pegar cada peça.": {
   "src": [
-   "services/field_help.py:582"
+   "services/field_help.py:583"
   ],
   "help": true
  },
@@ -22326,7 +22339,7 @@
  },
  "Palete, bandeja ou caixa sem tampa: a carga pode passar da altura da bin até o máximo acima da borda (vazio = para na borda; o palete fechado sobe até o vão). Nas filiais, limitado também ao vão do nível; no Pool, a menor entre os níveis onde as bins do tipo estão; no projeto de filial nova, até o máximo informado (o nível precisa comportar a bin + esse máximo).": {
   "src": [
-   "services/field_help.py:655"
+   "services/field_help.py:656"
   ],
   "help": true
  },
@@ -22345,7 +22358,7 @@
  },
  "Paletes no piso": {
   "src": [
-   "services/field_help.py:616"
+   "services/field_help.py:617"
   ],
   "help": true
  },
@@ -22419,7 +22432,7 @@
  },
  "Para equipamentos com várias portas ou seções, em que cada seção é uma estante (ex.: freezer de 3 portas = 3; as estantes R.01, R.02 e R.03 são as portas). No 3D, os módulos vizinhos deste tipo, na mesma profundidade, formam um equipamento a cada N, na ordem dos códigos das estantes (o que sobra forma um equipamento menor): a lateral entre as seções é uma só, e cada equipamento tem as suas laterais de fora. No código da aparência, a seção é desenhada em cada módulo, com a largura dele (os módulos podem ter larguras diferentes: são modelos de estrutura diferentes do mesmo tipo); as peças com \"each_unit\": true (base, tampo, pés, painel) são desenhadas uma vez sobre o equipamento inteiro. Vazio = cada módulo é uma estrutura. Só muda o desenho: capacidade, porta e simulador continuam por estante.": {
   "src": [
-   "services/field_help.py:615"
+   "services/field_help.py:616"
   ],
   "help": true
  },
@@ -22448,7 +22461,7 @@
  },
  "Para frações (compartimentos): a bin inteira que foi dividida.": {
   "src": [
-   "services/field_help.py:658"
+   "services/field_help.py:659"
   ],
   "help": true
  },
@@ -22642,7 +22655,7 @@
   "src": [
    "routers/structure_kinds.py:150",
    "routers/structure_kinds.py:157",
-   "services/field_help.py:628"
+   "services/field_help.py:629"
   ],
   "help": true
  },
@@ -22769,7 +22782,7 @@
   "src": [
    "services/field_help.py:61",
    "services/field_help.py:403",
-   "services/field_help.py:579",
+   "services/field_help.py:580",
    "templates/optimization/page.html:270",
    "templates/settings.html:49",
    "templates/site/view3d.html:198"
@@ -22936,7 +22949,7 @@
  },
  "Permitir fracionar a bin pai na otimização": {
   "src": [
-   "services/field_help.py:654"
+   "services/field_help.py:655"
   ],
   "help": true
  },
@@ -22986,7 +22999,7 @@
  },
  "Peso (kg), opcional": {
   "src": [
-   "services/field_help.py:679"
+   "services/field_help.py:680"
   ],
   "help": true
  },
@@ -22999,7 +23012,7 @@
  },
  "Peso a aplicar (kg)": {
   "src": [
-   "services/field_help.py:689"
+   "services/field_help.py:690"
   ],
   "help": true
  },
@@ -23064,25 +23077,25 @@
  },
  "Peso da unidade (kg)": {
   "src": [
-   "services/field_help.py:705"
+   "services/field_help.py:706"
   ],
   "help": true
  },
  "Peso da unidade (kg), opcional": {
   "src": [
-   "services/field_help.py:671"
+   "services/field_help.py:672"
   ],
   "help": true
  },
  "Peso da unidade. Vazio = o peso atual do SKU não muda.": {
   "src": [
-   "services/field_help.py:679"
+   "services/field_help.py:680"
   ],
   "help": true
  },
  "Peso de uma unidade do produto.": {
   "src": [
-   "services/field_help.py:705"
+   "services/field_help.py:706"
   ],
   "help": true
  },
@@ -23101,7 +23114,7 @@
  },
  "Peso máximo (kg)": {
   "src": [
-   "services/field_help.py:651",
+   "services/field_help.py:652",
    "services/master_importer.py:72",
    "templates/bin_types/form.html:93"
   ],
@@ -23116,13 +23129,13 @@
  },
  "Peso máximo que a bin suporta.": {
   "src": [
-   "services/field_help.py:651"
+   "services/field_help.py:652"
   ],
   "help": true
  },
  "Peso máximo que cada nível suporta.": {
   "src": [
-   "services/field_help.py:601"
+   "services/field_help.py:602"
   ],
   "help": true
  },
@@ -23158,7 +23171,7 @@
  },
  "Peça": {
   "src": [
-   "services/field_help.py:623",
+   "services/field_help.py:624",
    "templates/levels/recompose.html:52",
    "templates/structure_kinds/form.html:72"
   ],
@@ -23441,7 +23454,7 @@
  },
  "Plano de obra e movimentação · recomposição · {scope}": {
   "src": [
-   "routers/levels.py:499"
+   "routers/levels.py:505"
   ]
  },
  "Plano de obra e movimentação · {label} · {scope}": {
@@ -23691,7 +23704,7 @@
  },
  "Por": {
   "src": [
-   "services/field_help.py:625",
+   "services/field_help.py:626",
    "templates/structure_kinds/form.html:72"
   ],
   "help": true
@@ -23792,7 +23805,7 @@
  },
  "Por módulo: peças de cada módulo que não mudam com o número de níveis (bases, travamentos). Por lateral: o que fica de cada lado do módulo (colunas, quadro de montantes) — um módulo tem 2 laterais e, com \"vizinhos compartilham a lateral\", o vizinho só mais 1. Por nível: longarinas, prateleiras, braços, pistas (uma estrutura de N níveis usa N vezes).": {
   "src": [
-   "services/field_help.py:625"
+   "services/field_help.py:626"
   ],
   "help": true
  },
@@ -23934,7 +23947,7 @@
  },
  "Posição das cotas": {
   "src": [
-   "services/field_help.py:759"
+   "services/field_help.py:760"
   ],
   "help": true
  },
@@ -24149,7 +24162,7 @@
  },
  "Procura pelo código do endereço onde o saldo está.": {
   "src": [
-   "services/field_help.py:726"
+   "services/field_help.py:727"
   ],
   "help": true
  },
@@ -24161,49 +24174,49 @@
  },
  "Procura pelo código ou nome da filial.": {
   "src": [
-   "services/field_help.py:742"
+   "services/field_help.py:743"
   ],
   "help": true
  },
  "Procura pelo código ou nome da peça.": {
   "src": [
-   "services/field_help.py:641"
+   "services/field_help.py:642"
   ],
   "help": true
  },
  "Procura pelo código ou nome do armazém.": {
   "src": [
-   "services/field_help.py:747"
+   "services/field_help.py:748"
   ],
   "help": true
  },
  "Procura pelo código ou nome do tipo de bin.": {
   "src": [
-   "services/field_help.py:665"
+   "services/field_help.py:666"
   ],
   "help": true
  },
  "Procura pelo código, nome ou tipo da estrutura.": {
   "src": [
-   "services/field_help.py:609"
+   "services/field_help.py:610"
   ],
   "help": true
  },
  "Procura pelo nome do tipo.": {
   "src": [
-   "services/field_help.py:635"
+   "services/field_help.py:636"
   ],
   "help": true
  },
  "Procura por produto. Aceita 10*, *10, =10.": {
   "src": [
-   "services/field_help.py:766"
+   "services/field_help.py:767"
   ],
   "help": true
  },
  "Procura produtos. Aceita 10*, *10, =10 e \"frase inteira\".": {
   "src": [
-   "services/field_help.py:713"
+   "services/field_help.py:714"
   ],
   "help": true
  },
@@ -24225,7 +24238,7 @@
  },
  "Produto a que o saldo pertence. Aceita 10*, *10 e =10 na busca.": {
   "src": [
-   "services/field_help.py:728"
+   "services/field_help.py:729"
   ],
   "help": true
  },
@@ -24369,7 +24382,7 @@
  },
  "Profundidade (cm)": {
   "src": [
-   "services/field_help.py:594",
+   "services/field_help.py:595",
    "services/site_import.py:328",
    "services/site_import.py:1248",
    "services/site_report.py:332",
@@ -24504,9 +24517,9 @@
  },
  "Prompt para a IA": {
   "src": [
-   "services/field_help.py:608",
-   "services/field_help.py:634",
-   "services/field_help.py:664"
+   "services/field_help.py:609",
+   "services/field_help.py:635",
+   "services/field_help.py:665"
   ],
   "help": true
  },
@@ -24658,7 +24671,7 @@
  },
  "Proteger da luz": {
   "src": [
-   "services/field_help.py:697",
+   "services/field_help.py:698",
    "templates/products/form.html:99"
   ],
   "help": true
@@ -25029,7 +25042,7 @@
  },
  "Quantas peças o tipo usa por módulo ou por nível (ex.: 2 longarinas por nível).": {
   "src": [
-   "services/field_help.py:624"
+   "services/field_help.py:625"
   ],
   "help": true
  },
@@ -25094,7 +25107,7 @@
  },
  "Quantidade a endereçar": {
   "src": [
-   "services/field_help.py:723"
+   "services/field_help.py:724"
   ],
   "help": true
  },
@@ -25158,7 +25171,7 @@
  },
  "Quantidade de bins inválida.": {
   "src": [
-   "routers/levels.py:224"
+   "routers/levels.py:230"
   ]
  },
  "Quantidade de bins inválida: {raw}": {
@@ -25230,7 +25243,7 @@
  },
  "Quantidade máxima do produto na filial.": {
   "src": [
-   "services/field_help.py:709"
+   "services/field_help.py:710"
   ],
   "help": true
  },
@@ -25246,7 +25259,7 @@
  },
  "Quantidade mínima do produto na filial.": {
   "src": [
-   "services/field_help.py:708"
+   "services/field_help.py:709"
   ],
   "help": true
  },
@@ -25297,7 +25310,7 @@
  },
  "Quanto a carga pode subir acima da borda da bin (estabilidade, segurança), limitado ao vão do nível (o topo da carga chega, no máximo, ao nível de cima). Vazio = a carga para na borda (no palete fechado, sobe até o vão do nível). O Ajuste do arranjo avisa as bins com carga acima da borda.": {
   "src": [
-   "services/field_help.py:656"
+   "services/field_help.py:657"
   ],
   "help": true
  },
@@ -25315,7 +25328,7 @@
  },
  "Quanto deste saldo vai para o endereço. Vazio = tudo; o que sobrar continua na lista.": {
   "src": [
-   "services/field_help.py:723"
+   "services/field_help.py:724"
   ],
   "help": true
  },
@@ -25359,7 +25372,7 @@
  },
  "Quantos SKUs aparecem na tabela de cada vez.": {
   "src": [
-   "services/field_help.py:687"
+   "services/field_help.py:688"
   ],
   "help": true
  },
@@ -25399,7 +25412,7 @@
  },
  "Quantos níveis (andares) o módulo tem.": {
   "src": [
-   "services/field_help.py:596"
+   "services/field_help.py:597"
   ],
   "help": true
  },
@@ -25524,12 +25537,12 @@
  },
  "Recomposição aplicada em {bays} estante(s): {created} nível(is) criado(s), {removed} removido(s). Use Desfazer a última recomposição para voltar.": {
   "src": [
-   "routers/levels.py:518"
+   "routers/levels.py:524"
   ]
  },
  "Recomposição das estruturas": {
   "src": [
-   "routers/levels.py:445",
+   "routers/levels.py:451",
    "services/onboarding.py:145",
    "templates/levels/index.html:20",
    "templates/levels/recompose.html:2",
@@ -25540,7 +25553,7 @@
  },
  "Recomposição desfeita: {n} estante(s) voltaram à estrutura, aos vãos e às capacidades de antes.": {
   "src": [
-   "routers/levels.py:532"
+   "routers/levels.py:538"
   ]
  },
  "Recomposição na variação: {label}": {
@@ -25763,7 +25776,7 @@
  },
  "Remover a política": {
   "src": [
-   "services/field_help.py:710"
+   "services/field_help.py:711"
   ],
   "help": true
  },
@@ -25780,7 +25793,7 @@
  },
  "Remover as capacidades do nível {code}?": {
   "src": [
-   "templates/levels/index.html:236"
+   "templates/levels/index.html:239"
   ]
  },
  "Remover bins de endereços vazios": {
@@ -25791,7 +25804,7 @@
  },
  "Remover capacidades": {
   "src": [
-   "templates/levels/index.html:218"
+   "templates/levels/index.html:221"
   ]
  },
  "Remover este tipo dos endereços": {
@@ -25869,7 +25882,7 @@
  },
  "Remover também o peso": {
   "src": [
-   "services/field_help.py:682",
+   "services/field_help.py:683",
    "templates/products/measures_walk.html:109"
   ],
   "help": true
@@ -26225,7 +26238,7 @@
  },
  "SKU": {
   "src": [
-   "services/field_help.py:699",
+   "services/field_help.py:700",
    "services/master_importer.py:737",
    "services/occupancy_plan.py:249"
   ],
@@ -26278,8 +26291,8 @@
    "services/field_help.py:301",
    "services/field_help.py:390",
    "services/field_help.py:508",
-   "services/field_help.py:728",
-   "services/field_help.py:766"
+   "services/field_help.py:729",
+   "services/field_help.py:767"
   ],
   "help": true
  },
@@ -26415,7 +26428,7 @@
  },
  "SKUs que recebem a medida": {
   "src": [
-   "services/field_help.py:673"
+   "services/field_help.py:674"
   ],
   "help": true
  },
@@ -26534,7 +26547,7 @@
  },
  "Saldo físico do produto neste endereço.": {
   "src": [
-   "services/field_help.py:730"
+   "services/field_help.py:731"
   ],
   "help": true
  },
@@ -26654,7 +26667,7 @@
  },
  "Salvar alterações": {
   "src": [
-   "templates/levels/index.html:231"
+   "templates/levels/index.html:234"
   ]
  },
  "Salvar como novo modelo": {
@@ -26813,7 +26826,7 @@
  },
  "Segundos somados no simulador de trajeto a cada porta aberta: uma vez por pedido (mesmo com vários itens na estante) ou, no lote, uma vez por trajeto.": {
   "src": [
-   "services/field_help.py:622"
+   "services/field_help.py:623"
   ],
   "help": true
  },
@@ -26824,13 +26837,13 @@
  },
  "Selecionar SKU": {
   "src": [
-   "services/field_help.py:691"
+   "services/field_help.py:692"
   ],
   "help": true
  },
  "Selecionar e mover o que já existe ou desenhar com o mouse uma zona, um obstáculo ou um setor.": {
   "src": [
-   "services/field_help.py:761"
+   "services/field_help.py:762"
   ],
   "help": true
  },
@@ -26844,7 +26857,7 @@
   "src": [
    "services/field_help.py:446",
    "services/field_help.py:466",
-   "services/field_help.py:773"
+   "services/field_help.py:774"
   ],
   "help": true
  },
@@ -26856,7 +26869,7 @@
  },
  "Selecionar produto": {
   "src": [
-   "services/field_help.py:717"
+   "services/field_help.py:718"
   ],
   "help": true
  },
@@ -26868,7 +26881,7 @@
  },
  "Selecionar saldo": {
   "src": [
-   "services/field_help.py:734"
+   "services/field_help.py:735"
   ],
   "help": true
  },
@@ -26902,9 +26915,9 @@
  },
  "Selecione a filial.": {
   "src": [
-   "routers/levels.py:218",
-   "routers/levels.py:319",
-   "routers/levels.py:350",
+   "routers/levels.py:224",
+   "routers/levels.py:325",
+   "routers/levels.py:356",
    "routers/locations.py:533"
   ]
  },
@@ -27087,7 +27100,7 @@
  },
  "Sem estrutura": {
   "src": [
-   "services/branch_layout.py:1129"
+   "services/branch_layout.py:1132"
   ]
  },
  "Sem faixa (fora das cercas)": {
@@ -27281,7 +27294,7 @@
  },
  "Sem porta, de giro (abre para o corredor e precisa de espaço) ou de correr (não ocupa o corredor). A de giro é conferida na planta (bate em fileira, obstáculo, parede ou referência?), no projeto de filial nova (corredor da folha + 80 cm) e nas propostas de rearranjo e recomposição.": {
   "src": [
-   "services/field_help.py:618"
+   "services/field_help.py:619"
   ],
   "help": true
  },
@@ -27451,25 +27464,25 @@
  },
  "Separador corredor → estante": {
   "src": [
-   "services/field_help.py:752"
+   "services/field_help.py:753"
   ],
   "help": true
  },
  "Separador estante → nível": {
   "src": [
-   "services/field_help.py:753"
+   "services/field_help.py:754"
   ],
   "help": true
  },
  "Separador nível → posição": {
   "src": [
-   "services/field_help.py:754"
+   "services/field_help.py:755"
   ],
   "help": true
  },
  "Separador posição → compartimento": {
   "src": [
-   "services/field_help.py:755"
+   "services/field_help.py:756"
   ],
   "help": true
  },
@@ -27676,7 +27689,7 @@
  },
  "Sim: os SKUs que estavam com a medida anterior (mesma A × L × C e, se a medida tem peso, o mesmo peso) recebem a nova, e a distribuição nas bins deles é recalculada. Não: muda só a medida padrão.": {
   "src": [
-   "services/field_help.py:674"
+   "services/field_help.py:675"
   ],
   "help": true
  },
@@ -27859,7 +27872,7 @@
  },
  "Situação das medidas": {
   "src": [
-   "services/field_help.py:686",
+   "services/field_help.py:687",
    "templates/products/measures.html:41"
   ],
   "help": true
@@ -28164,7 +28177,7 @@
  },
  "Só com saldo": {
   "src": [
-   "services/field_help.py:727"
+   "services/field_help.py:728"
   ],
   "help": true
  },
@@ -28284,7 +28297,7 @@
  },
  "Só para compartimentos. Com bins existentes (Por endereço e Pool), a bin pai pode virar compartimentos deste tipo (coloca-se a divisória) e os compartimentos de uma mesma bin pai podem voltar a ser a bin pai inteira (tira-se a divisória). A otimização tenta deixar as irmãs na mesma bin pai, sem piorar a caminhada nem a zona de ouro da pega. Desmarcado, nada muda de forma.": {
   "src": [
-   "services/field_help.py:654"
+   "services/field_help.py:655"
   ],
   "help": true
  },
@@ -28343,6 +28356,12 @@
   "src": [
    "templates/stock/move.html:45"
   ]
+ },
+ "Só vale para nível direto na estrutura. Fixo: todo endereço do nível tem o mesmo espaço, a frente útil dividida igualmente entre os endereços (nichos ou vagas com divisória); o SKU só vai para um endereço em que caiba. Livre: prateleira sem divisória, cada SKU ocupa a faixa da frente de que precisa, lado a lado, e as faixas do nível somam no máximo a frente útil.": {
+  "src": [
+   "services/field_help.py:571"
+  ],
+  "help": true
  },
  "Só é possível colocar nas bins produtos que têm saldo neste endereço.": {
   "src": [
@@ -28459,7 +28478,7 @@
  "Temperatura máxima": {
   "src": [
    "routers/products.py:90",
-   "services/field_help.py:695",
+   "services/field_help.py:696",
    "templates/products/form.html:85"
   ],
   "help": true
@@ -28473,7 +28492,7 @@
  "Temperatura mínima": {
   "src": [
    "routers/products.py:89",
-   "services/field_help.py:694",
+   "services/field_help.py:695",
    "templates/products/form.html:85"
   ],
   "help": true
@@ -28716,7 +28735,7 @@
  },
  "Tempo para abrir e fechar": {
   "src": [
-   "services/field_help.py:622"
+   "services/field_help.py:623"
   ],
   "help": true
  },
@@ -28780,7 +28799,7 @@
   "src": [
    "services/field_help.py:92",
    "services/field_help.py:103",
-   "services/field_help.py:581",
+   "services/field_help.py:582",
    "templates/settings.html:45",
    "templates/site/view3d.html:190"
   ],
@@ -28790,7 +28809,7 @@
   "src": [
    "services/field_help.py:93",
    "services/field_help.py:104",
-   "services/field_help.py:582",
+   "services/field_help.py:583",
    "templates/settings.html:46",
    "templates/site/view3d.html:192"
   ],
@@ -28874,19 +28893,19 @@
  },
  "Texto livre sobre a estrutura.": {
   "src": [
-   "services/field_help.py:605"
+   "services/field_help.py:606"
   ],
   "help": true
  },
  "Texto livre sobre o nível (ex.: reservado para itens pesados). Só para consulta.": {
   "src": [
-   "services/field_help.py:571"
+   "services/field_help.py:572"
   ],
   "help": true
  },
  "Texto livre sobre o tipo.": {
   "src": [
-   "services/field_help.py:631"
+   "services/field_help.py:632"
   ],
   "help": true
  },
@@ -28898,8 +28917,8 @@
  },
  "Tipo": {
   "src": [
-   "services/field_help.py:591",
    "services/field_help.py:592",
+   "services/field_help.py:593",
    "services/site_import.py:328",
    "services/site_import.py:1248",
    "templates/layout/index.html:733",
@@ -28911,7 +28930,7 @@
  },
  "Tipo blocado: paletes direto no piso, empilhados por nível, sem montantes nem longarinas. O 3D desenha os paletes em camadas.": {
   "src": [
-   "services/field_help.py:616"
+   "services/field_help.py:617"
   ],
   "help": true
  },
@@ -28983,7 +29002,7 @@
  },
  "Tipo de bin inválido.": {
   "src": [
-   "routers/levels.py:220",
+   "routers/levels.py:226",
    "services/bin_service.py:70"
   ]
  },
@@ -29048,7 +29067,7 @@
   "src": [
    "routers/optimization.py:1121",
    "services/field_help.py:303",
-   "services/field_help.py:768",
+   "services/field_help.py:769",
    "templates/optimization/index.html:75",
    "templates/optimization/page.html:95",
    "templates/optimization/pool.html:55"
@@ -29119,7 +29138,7 @@
  },
  "Tipo de porta": {
   "src": [
-   "services/field_help.py:618",
+   "services/field_help.py:619",
    "templates/structure_kinds/form.html:54"
   ],
   "help": true
@@ -29407,7 +29426,7 @@
  },
  "Todos do filtro": {
   "src": [
-   "services/field_help.py:690"
+   "services/field_help.py:691"
   ],
   "help": true
  },
@@ -29594,7 +29613,7 @@
  },
  "Travas salvas: {n} estante(s) alterada(s).": {
   "src": [
-   "routers/levels.py:339",
+   "routers/levels.py:345",
    "services/map_edit.py:821"
   ]
  },
@@ -29923,7 +29942,7 @@
  "Umidade máxima": {
   "src": [
    "routers/products.py:93",
-   "services/field_help.py:696",
+   "services/field_help.py:697",
    "templates/products/form.html:85"
   ],
   "help": true
@@ -29942,7 +29961,7 @@
  },
  "Umidade relativa máxima (%) que o produto aceita. A cerca de condição tem de garantir umidade até este valor. Vazio = sem exigência.": {
   "src": [
-   "services/field_help.py:696"
+   "services/field_help.py:697"
   ],
   "help": true
  },
@@ -30098,7 +30117,7 @@
  },
  "Unitização na filial": {
   "src": [
-   "services/field_help.py:740"
+   "services/field_help.py:741"
   ],
   "help": true
  },
@@ -30116,7 +30135,7 @@
  },
  "Unitização: unidades soltas (o arranjo das unidades), caixas do produto (conta caixas inteiras × unidades por caixa), unidades ou caixas (caixas inteiras e, no espaço que sobra ao lado e em cima delas, peças soltas; o resto que não cabe solto vai numa caixa aberta, no lugar de uma inteira) ou palete fechado (caixas por camada × as camadas que cabem na altura e no peso). Produto sem caixa cadastrada fica em unidades.": {
   "src": [
-   "services/field_help.py:653"
+   "services/field_help.py:654"
   ],
   "help": true
  },
@@ -30170,13 +30189,13 @@
  },
  "Usado no objetivo de menor custo do projeto de filial nova.": {
   "src": [
-   "services/field_help.py:602"
+   "services/field_help.py:603"
   ],
   "help": true
  },
  "Usado nos objetivos de menor custo.": {
   "src": [
-   "services/field_help.py:657"
+   "services/field_help.py:658"
   ],
   "help": true
  },
@@ -30371,7 +30390,7 @@
  },
  "Vale para os corredores sem equipamento escolhido na planta (editor da planta, painel da fileira).": {
   "src": [
-   "services/field_help.py:586"
+   "services/field_help.py:587"
   ],
   "help": true
  },
@@ -30392,13 +30411,13 @@
  },
  "Vale para todos os SKUs marcados. Vazio = a medida atual de cada SKU não muda.": {
   "src": [
-   "services/field_help.py:688"
+   "services/field_help.py:689"
   ],
   "help": true
  },
  "Vale para todos os SKUs marcados. Vazio = o peso atual de cada SKU não muda.": {
   "src": [
-   "services/field_help.py:689"
+   "services/field_help.py:690"
   ],
   "help": true
  },
@@ -30506,7 +30525,7 @@
  },
  "Vazio: ao aplicar esta medida num SKU, o peso dele não muda.": {
   "src": [
-   "services/field_help.py:671"
+   "services/field_help.py:672"
   ],
   "help": true
  },
@@ -30525,7 +30544,7 @@
   "src": [
    "services/field_help.py:309",
    "services/field_help.py:401",
-   "services/field_help.py:578",
+   "services/field_help.py:579",
    "templates/settings.html:44",
    "templates/site/project.html:476"
   ],
@@ -30558,14 +30577,14 @@
  },
  "Velocidade do vídeo (caminhada 3D)": {
   "src": [
-   "services/field_help.py:584",
+   "services/field_help.py:585",
    "templates/settings.html:58"
   ],
   "help": true
  },
  "Velocidade inicial da animação e do vídeo gravado na caminhada 3D (tempo real a 50×). Na tela 3D dá para mudar na hora.": {
   "src": [
-   "services/field_help.py:584"
+   "services/field_help.py:585"
   ],
   "help": true
  },
@@ -30719,7 +30738,7 @@
  },
  "Vizinhos compartilham a lateral": {
   "src": [
-   "services/field_help.py:614"
+   "services/field_help.py:615"
   ],
   "help": true
  },
@@ -30759,7 +30778,7 @@
  "Voltar": {
   "src": [
    "routers/layout.py:712",
-   "routers/levels.py:447",
+   "routers/levels.py:453",
    "templates/bin_types/form.html:9",
    "templates/branches/form.html:7",
    "templates/companies/form.html:6",
@@ -30847,7 +30866,7 @@
  },
  "Volume (litros)": {
   "src": [
-   "services/field_help.py:652",
+   "services/field_help.py:653",
    "templates/bin_types/form.html:98"
   ],
   "help": true
@@ -30894,7 +30913,7 @@
  },
  "Volume útil; vazio = calculado pelas medidas.": {
   "src": [
-   "services/field_help.py:652"
+   "services/field_help.py:653"
   ],
   "help": true
  },
@@ -30920,7 +30939,7 @@
  },
  "Vão de cada nível (cm)": {
   "src": [
-   "services/field_help.py:599"
+   "services/field_help.py:600"
   ],
   "help": true
  },
@@ -30988,7 +31007,7 @@
  },
  "Vão mínimo entre as fileiras que se olham para este equipamento passar e trabalhar. A proposta de rearranjo estreita os corredores mais largos que isso e alarga os mais estreitos (de 40 a 600 cm).": {
   "src": [
-   "services/field_help.py:585"
+   "services/field_help.py:586"
   ],
   "help": true
  },
@@ -31029,7 +31048,7 @@
  },
  "Vão útil por nível (cm)": {
   "src": [
-   "services/field_help.py:597"
+   "services/field_help.py:598"
   ],
   "help": true
  },
@@ -31181,7 +31200,7 @@
  },
  "Zeros à esquerda não diferenciam": {
   "src": [
-   "services/field_help.py:751"
+   "services/field_help.py:752"
   ],
   "help": true
  },
@@ -31301,7 +31320,7 @@
  },
  "Zona de ouro: fim (cm)": {
   "src": [
-   "services/field_help.py:604"
+   "services/field_help.py:605"
   ],
   "help": true
  },
@@ -31313,7 +31332,7 @@
  },
  "Zona de ouro: início (cm)": {
   "src": [
-   "services/field_help.py:603"
+   "services/field_help.py:604"
   ],
   "help": true
  },
@@ -32264,7 +32283,7 @@
  },
  "de endereços de outros níveis": {
   "src": [
-   "templates/levels/index.html:202"
+   "templates/levels/index.html:205"
   ]
  },
  "de frente para {get}": {
@@ -32623,7 +32642,12 @@
  },
  "espaço do endereço: {w} cm de frente ({total} cm ÷ {n} endereços do nível) · {d} cm de profundidade · vão {h} cm": {
   "src": [
-   "services/arrange_walk.py:212"
+   "services/arrange_walk.py:223"
+  ]
+ },
+ "espaço livre: faixa de {w} cm de {total} cm da frente · {d} cm de profundidade · vão {h} cm": {
+  "src": [
+   "services/arrange_walk.py:220"
   ]
  },
  "espaço para ~{n} a mais": {
@@ -32758,7 +32782,7 @@
   "src": [
    "services/branch_layout.py:234",
    "services/branch_layout.py:296",
-   "services/branch_layout.py:1381",
+   "services/branch_layout.py:1396",
    "services/plan_ai.py:333",
    "templates/layout/plan.html:861",
    "static/field_help.js:170"
@@ -33545,7 +33569,7 @@
  },
  "nenhum nível direto na estrutura no escopo": {
   "src": [
-   "services/direct_store.py:231"
+   "services/direct_store.py:244"
   ]
  },
  "nenhuma": {
@@ -33663,7 +33687,7 @@
  },
  "não cabe no espaço de nenhum endereço de nível direto (frente do endereço × profundidade × vão)": {
   "src": [
-   "services/direct_store.py:233"
+   "services/direct_store.py:246"
   ]
  },
  "não cabe: a estante fixa {bay} teria de andar{why}": {
@@ -34788,7 +34812,7 @@
  "sem armazém": {
   "src": [
    "routers/layout.py:84",
-   "routers/levels.py:416"
+   "routers/levels.py:422"
   ]
  },
  "sem bin": {
@@ -34812,7 +34836,7 @@
  },
  "sem capacidade": {
   "src": [
-   "templates/levels/index.html:208"
+   "templates/levels/index.html:211"
   ]
  },
  "sem capacidade cadastrada": {
@@ -34855,14 +34879,14 @@
   ],
   "js": true
  },
- "sem endereço livre nos níveis diretos em que ele cabe": {
-  "src": [
-   "services/direct_store.py:235"
-  ]
- },
  "sem espaço": {
   "src": [
    "templates/site/project.html:708"
+  ]
+ },
+ "sem espaço livre nos níveis diretos em que ele cabe (frente ocupada ou sem endereço livre)": {
+  "src": [
+   "services/direct_store.py:248"
   ]
  },
  "sem faixa": {
@@ -35211,7 +35235,7 @@
  },
  "tipo sem capacidade": {
   "src": [
-   "templates/levels/index.html:208"
+   "templates/levels/index.html:211"
   ]
  },
  "tipo(s)": {
@@ -35781,12 +35805,12 @@
  },
  "{changed} alteração(ões) salva(s). {adj}": {
   "src": [
-   "routers/levels.py:199"
+   "routers/levels.py:205"
   ]
  },
  "{changed} alteração(ões) salva(s). {adj} Ignorados: ": {
   "src": [
-   "routers/levels.py:198"
+   "routers/levels.py:204"
   ]
  },
  "{code} (ainda tem endereços)": {
@@ -36242,7 +36266,7 @@
  },
  "{lent} bin(s) deste nível estão em outro nível": {
   "src": [
-   "templates/levels/index.html:204"
+   "templates/levels/index.html:207"
   ],
   "html": true
  },
@@ -36668,8 +36692,8 @@
  },
  "{n} capacidade(s) acima do que a estrutura comporta: vale a calculada.": {
   "src": [
-   "routers/levels.py:195",
-   "routers/levels.py:241"
+   "routers/levels.py:201",
+   "routers/levels.py:247"
   ]
  },
  "{n} cerca(s) desenhada(s) na planta": {
@@ -36825,8 +36849,8 @@
  },
  "{n} estante(s) destravada(s).": {
   "src": [
-   "routers/levels.py:330",
-   "routers/levels.py:338",
+   "routers/levels.py:336",
+   "routers/levels.py:344",
    "services/map_edit.py:820"
   ]
  },
@@ -36996,7 +37020,7 @@
  },
  "{n} nível(is) direto(s) sem estrutura ou sem vão cadastrado (ficam de fora): {v}": {
   "src": [
-   "services/direct_store.py:140"
+   "services/direct_store.py:146"
   ]
  },
  "{n} nível(is) do modelo sem endereço ficaram reservados, para ajustar no mapa do estoque.": {
@@ -37432,7 +37456,7 @@
  },
  "{total} nível(is)": {
   "src": [
-   "templates/levels/index.html:229"
+   "templates/levels/index.html:232"
   ],
   "html": true
  },
@@ -37765,7 +37789,7 @@
  },
  "· página {page_no}/{pages}": {
   "src": [
-   "templates/levels/index.html:229",
+   "templates/levels/index.html:232",
    "templates/optimization/index.html:200",
    "templates/optimization/page.html:681"
   ],

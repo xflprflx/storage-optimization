@@ -1,13 +1,14 @@
 """Armazenagem direto na estrutura (sem bin).
 
 Um nível marcado "direto na estrutura" (ShelfLevel.direct) não tem bins: os produtos ficam soltos na prateleira,
-cada SKU num endereço do nível, lado a lado. Cada endereço tem o MESMO espaço (nicho/vaga), que faz o papel da bin:
+cada SKU num endereço do nível, lado a lado. A faixa da frente de que o SKU precisa é a largura mínima em que a
+quantidade cabe (o mesmo cálculo de encaixe das bins — unidades ou caixas, empilhando até o vão, com o enchimento
+máximo), na profundidade da estrutura e no vão do nível. O espaço dos endereços depende do nível (ShelfLevel.direct_space):
 
-    largura = frente útil da estrutura ÷ endereços do nível · profundidade = a da estrutura · altura = o vão do nível
-
-O SKU cabe no endereço quando a faixa da frente de que precisa (largura mínima em que a quantidade cabe, com o mesmo
-cálculo de encaixe das bins — unidades ou caixas, empilhando até o vão, com o enchimento máximo) não passa da largura
-do endereço. Acondicionamento do produto (Product.handling):
+    "fixed"  espaço fixo (nichos/vagas com divisória): todo endereço tem a frente útil ÷ os endereços do nível; o SKU
+             cabe quando a faixa dele não passa dessa largura
+    "free"   espaço livre (prateleira sem divisória): cada SKU ocupa a faixa de que precisa e as faixas do nível somam
+             no máximo a frente útil Acondicionamento do produto (Product.handling):
 
     "direct"  só direto na estrutura: vai para os níveis diretos
     "any"     bin ou direto: vai para bins, mas o que já está num nível direto fica nesse tipo de nível
@@ -37,6 +38,8 @@ class DLevel:
     depth: float
     height: float
     locs: list = field(default_factory=list)  # [(location_id, endereço)]
+    free: bool = False  # espaço livre (faixas de largura variável); False = espaço fixo por endereço
+    n_locs: int = 0  # endereços do nível (todos, mesmo fora do escopo): divide a frente no espaço fixo
 
     @property
     def label(self) -> str:
@@ -44,8 +47,9 @@ class DLevel:
 
     @property
     def slot(self) -> float:
-        """Largura (cm) do espaço de cada endereço: a frente dividida igualmente entre os endereços do nível."""
-        return self.width / max(1, len(self.locs))
+        """Largura (cm) do espaço de cada endereço: no espaço fixo, a frente dividida igualmente entre os endereços do
+        nível; no livre, a frente toda (o limite de uma faixa)."""
+        return self.width if self.free else self.width / max(1, self.n_locs or len(self.locs))
 
 
 @dataclass
@@ -110,7 +114,7 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
     L = StorageLocation
     for lid, a, b, lv, pos, addr, gen in db.execute(scope_filter(select(L.id, L.aisle, L.bay, L.level, L.position, L.address,
                                                                         L.is_generic), branch_id, warehouse_id)):
-        if gen or (scope_ids is not None and lid not in scope_ids):
+        if gen:
             continue
         locs.setdefault((canon(a), canon(b), canon(lv or "")), []).append((pos or "", addr, lid))
     from services.layout_service import natural_key
@@ -119,7 +123,8 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
     for sl in sls:
         k = (canon(sl.aisle), canon(sl.bay))
         st = structs.get(k)
-        lst = sorted(locs.get(k + (canon(sl.level),), []), key=lambda r: (natural_key(r[0]), r[1]))
+        every = locs.get(k + (canon(sl.level),), [])
+        lst = sorted((r for r in every if scope_ids is None or r[2] in scope_ids), key=lambda r: (natural_key(r[0]), r[1]))
         if not lst:
             continue
         if st is None or not st.width or not st.depth:
@@ -135,7 +140,8 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
             no_struct.append(join_parts((sl.aisle, sl.bay, sl.level)))
             continue
         out.append(DLevel((branch_id, warehouse_id, sl.aisle, sl.bay, sl.level), sl.id, float(st.width),
-                          float(st.depth), float(h), [(lid, addr) for _p, addr, lid in lst]))
+                          float(st.depth), float(h), [(lid, addr) for _p, addr, lid in lst],
+                          free=(sl.direct_space or "fixed") == "free", n_locs=len(every)))
     if no_struct:
         notes.append(_("{n} nível(is) direto(s) sem estrutura ou sem vão cadastrado (ficam de fora): {v}",
                        n=len(no_struct), v=", ".join(no_struct[:8]) + ("…" if len(no_struct) > 8 else "")) + ".")
@@ -172,12 +178,14 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
     """Distribui os SKUs nos níveis diretos. `demands` = SkuDemand (unidade + quantidade + saldo de hoje);
     `blocked` = endereço de nível direto ocupado por produto que não entra no plano -> largura que ele ocupa;
     `allowed(sku_demand, location_id)` = o endereço serve (condição / faixa de armazenagem).
-    Cada endereço tem o espaço `lv.slot` e guarda um SKU. 1º os SKUs que já estão num nível direto e cabem no espaço do
-    endereço ficam onde estão; depois os demais, dos mais largos para os mais estreitos, no nível em que sobra menos
-    largura no endereço (melhor encaixe), no 1º endereço livre."""
+    Cada endereço guarda um SKU. Espaço fixo: o SKU cabe no endereço quando a faixa dele não passa de `lv.slot`; livre:
+    quando a faixa cabe no que sobra da frente do nível. 1º os SKUs que já estão num nível direto e cabem ali ficam onde
+    estão; depois os demais, dos mais largos para os mais estreitos, onde sobra menos largura (melhor encaixe), no 1º
+    endereço livre."""
     allowed = allowed or (lambda _d, _l: True)
     by_loc = {lid: lv for lv in levels for lid, _a in lv.locs}
     addr = {lid: a for lv in levels for lid, a in lv.locs}
+    used_w = {lv.sl_id: sum(blocked.get(lid, 0.0) for lid, _a in lv.locs) for lv in levels}  # espaço livre
     taken = {lid for lid in blocked if lid in by_loc}
     plans = {d.sku: DirectPlan(d.sku, d.product_id, float(d.qty), dict(d.current)) for d in demands}
     widths: dict[tuple, Optional[float]] = {}
@@ -191,10 +199,15 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
     def put(d, lv, lid, w) -> None:
         p = plans[d.sku]
         p.dst, p.dst_address, p.level, p.width, p.level_width = lid, addr[lid], lv.label, w, round(lv.slot, 1)
+        used_w[lv.sl_id] += w
         taken.add(lid)
 
-    def fits(w, lv) -> bool:
-        return w is not None and w <= lv.slot + EPS
+    def room(lv) -> float:
+        """Largura que um SKU ainda pode ocupar: o espaço do endereço (fixo) ou o que sobra da frente (livre)."""
+        return lv.width - used_w[lv.sl_id] if lv.free else lv.slot
+
+    def fits(w, lv, now: bool = True) -> bool:
+        return w is not None and w <= (room(lv) if now else lv.slot) + EPS
 
     rest = []
     for d in demands:  # quem já está num nível direto e cabe ali, fica
@@ -220,7 +233,7 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
             w = width(d, lv)
             if not fits(w, lv):
                 continue
-            key = (lv.slot - w, order[lv.sl_id])
+            key = (room(lv) - w, order[lv.sl_id])
             if best is None or key < best[0]:
                 best = (key, lv, free[0], w)
         if best is not None:
@@ -229,10 +242,10 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
         p = plans[d.sku]
         if not levels:
             p.note = _("nenhum nível direto na estrutura no escopo")
-        elif not any(fits(width(d, lv), lv) for lv in levels):
+        elif not any(fits(width(d, lv), lv, now=False) for lv in levels):
             p.note = _("não cabe no espaço de nenhum endereço de nível direto (frente do endereço × profundidade × vão)")
         else:
-            p.note = _("sem endereço livre nos níveis diretos em que ele cabe")
+            p.note = _("sem espaço livre nos níveis diretos em que ele cabe (frente ocupada ou sem endereço livre)")
     return [plans[d.sku] for d in demands]
 
 

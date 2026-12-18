@@ -358,6 +358,9 @@ class ShelfLevel(TenantMixin, TimestampMixin, Base):
     # nível sem bins: os produtos ficam direto na estrutura, cada um num endereço do nível, lado a lado; o espaço
     # (frente útil × profundidade × vão) é o contêiner (services/direct_store.py)
     direct: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    # espaço dos endereços do nível direto: "fixed" = todos com o mesmo espaço (nichos/vagas com divisória: a frente
+    # ÷ os endereços); "free" = cada SKU ocupa a faixa da frente de que precisa, lado a lado (prateleira sem divisória)
+    direct_space: Mapped[str] = mapped_column(String(10), nullable=False, default="fixed", server_default="fixed")
 
     branch: Mapped[Branch] = relationship()
     warehouse: Mapped[Optional[Warehouse]] = relationship()

@@ -169,3 +169,31 @@ def test_direct_space_is_the_same_for_every_address_of_the_level(db):
         arr = bin_arrangement(db, 0, [("AWN-P", q)], "any", space=(38.8, 32.5, 27.5))
         assert arr.ok and arr.dims and not any(i.overflow for i in arr.items)
         assert sum(len(i.boxes) for i in arr.items) == q
+
+
+def test_walk_direct_free_space_shows_the_lane(client, db):
+    """Espaço livre: o cartão mostra a faixa de que o saldo precisa (40 cm de 100), sem % de ocupação."""
+    from models import Branch, Product, ShelfLevel, StockItem, StorageLocation, StructureType
+    from services.arrange_walk import walk_items
+    from services.structure_service import apply_structure
+
+    br = Branch(code="AWF", name="Livre")
+    st = StructureType(code="AWF-E", name="E", width=Decimal(100), depth=Decimal(30), height=Decimal(60), levels=2,
+                       level_height=Decimal(25), first_level_cm=Decimal(0), level_heights=[25, 25])
+    p = Product(sku="AWF-P", name="Peça", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    db.add_all([br, st, p])
+    db.flush()
+    locs = [StorageLocation(branch_id=br.id, aisle="A", bay="01", level="1", position=str(i), compartment="",
+                            address=f"AWF-1-{i}") for i in (1, 2)]
+    db.add_all(locs)
+    db.flush()
+    apply_structure(db, [(br.id, None, "A", "01")], st)
+    for sl in db.query(ShelfLevel).filter_by(branch_id=br.id):
+        sl.direct, sl.direct_space = True, "free"
+    db.add(StockItem(location_id=locs[0].id, product_id=p.id, quantity=Decimal(20)))
+    db.commit()
+    (it,), _n = walk_items(db, [locs[0].id])
+    b = it["bins"][0]
+    assert b["fill"] is None and not b["over"] and "faixa de 40 cm de 100 cm" in b["level"]
+    d = client.get(b["url"].replace("/packing/3d?", "/packing/data?")).json()
+    assert d["w"] == 40 and len(d["items"][0]["boxes"]) == 20

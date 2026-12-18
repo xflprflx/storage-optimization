@@ -188,8 +188,8 @@ def _direct_item(loc, lv, stock: dict, products: dict, arranger, sig: str, check
     prm = Params(fill_limit=1.0, rotation=rot, combine=comb, volume_cap=False)
     mode = arranger._mode(loc.branch_id)
     rows = sorted(stock.items(), key=lambda kv: products[kv[0]].sku)
-    n = max(1, len(lv.locs))
-    space = lv.width / n  # todos os endereços do nível com o mesmo espaço
+    n = max(1, lv.n_locs or len(lv.locs))
+    space = lv.slot  # espaço fixo: todos os endereços do nível com o mesmo espaço; livre: a frente toda
     need, known, too_big = 0.0, True, False
     for pid, q in rows:
         u = unit_of(products[pid], 0, mode, loc.branch_id)
@@ -200,18 +200,29 @@ def _direct_item(loc, lv, stock: dict, products: dict, arranger, sig: str, check
         else:
             need += w
     over = too_big or (known and need > space + 1e-6)
-    fill = round(need / space * 100, 1) if known and space > 0 else None
+    fill = round(need / space * 100, 1) if known and space > 0 and not lv.free else None
+    draw = space
+    if lv.free and known and need > 0:  # espaço livre: o desenho na faixa de que o saldo precisa
+        draw = min(need, lv.width)
     items = [{"sku": products[p].sku, "name": products[p].name or "", "qty": float(q), "text": "", "limit": None}
              for p, q in rows]
     tag = _("Direto na estrutura")
-    pack = arranger.view(0, [(i["sku"], i["qty"]) for i in items], f"{loc.address} · {tag}", 130,
-                         branch=loc.branch_id, space=(round(space, 1), lv.depth, lv.height))
+    view = [(i["sku"], i["qty"]) for i in items]
+    pack = arranger.view(0, view, f"{loc.address} · {tag}", 130, branch=loc.branch_id,
+                         space=(round(draw, 1), lv.depth, lv.height))
+    if pack["overflow"] and draw < space:  # a faixa mínima da capacidade não serve ao desenho: na frente toda
+        draw = space
+        pack = arranger.view(0, view, f"{loc.address} · {tag}", 130, branch=loc.branch_id,
+                             space=(round(draw, 1), lv.depth, lv.height))
     for i in items:
         i["text"] = pack["texts"].get(i["sku"], "")
     b = {"tag": tag, "direct": True, "type_id": 0, "seq": None, "fill": fill,
-         "level": _("espaço do endereço: {w} cm de frente ({total} cm ÷ {n} endereços do nível) · {d} cm de "
-                    "profundidade · vão {h} cm", w=f"{round(space, 1):g}", total=f"{lv.width:g}", n=n,
-                    d=f"{lv.depth:g}", h=f"{lv.height:g}"),
+         "level": (_("espaço livre: faixa de {w} cm de {total} cm da frente · {d} cm de profundidade · vão {h} cm",
+                      w=f"{round(need, 1):g}" if known else "?", total=f"{lv.width:g}", d=f"{lv.depth:g}",
+                      h=f"{lv.height:g}") if lv.free else
+                   _("espaço do endereço: {w} cm de frente ({total} cm ÷ {n} endereços do nível) · {d} cm de "
+                     "profundidade · vão {h} cm", w=f"{round(space, 1):g}", total=f"{lv.width:g}", n=n,
+                     d=f"{lv.depth:g}", h=f"{lv.height:g}")),
          "over": over or bool(pack["overflow"]), "items": items, "svg": pack["svg"], "url": pack["url"],
          "above": None, "over_max": None}
     return {"id": loc.id, "address": loc.address, "branch": branches.get(loc.branch_id, ""), "bins": [b],

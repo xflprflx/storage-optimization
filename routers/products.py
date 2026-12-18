@@ -13,6 +13,8 @@ from database import get_db
 from models import Product, StockItem, StorageLocation
 from routers.common import (
     SEARCH_MODES,
+    address_terms_filter,
+    has_address_terms,
     FormErrors,
     apply_sort,
     f_dec,
@@ -372,6 +374,7 @@ def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, fi
     elif not include_filled:
         stmt = stmt.where(or_(*[or_(c.is_(None), c == 0) for c in (Product.height, Product.width, Product.length)]))
     products = list(db.scalars(stmt.order_by(Product.sku)))
+    by_address = has_address_terms(q, field or None)
     places: dict[int, list[tuple]] = {}
     ids = [p.id for p in products]
     for i in range(0, len(ids), 900):
@@ -387,6 +390,9 @@ def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, fi
         if branch_id:
             st = st.where(StorageLocation.branch_id == branch_id)
             pol = pol.where(StorageLocation.branch_id == branch_id)
+        if by_address:  # a busca é por endereço: só os endereços que casam com ela (não outro onde o SKU também está)
+            st = address_terms_filter(st, q, StorageLocation.address, mode, only=field or None)
+            pol = address_terms_filter(pol, q, StorageLocation.address, mode, only=field or None)
         for pid, addr, code in db.execute(pol):
             places.setdefault(pid, []).append((0, 0, addr, code))  # endereço padrão primeiro
         for pid, addr, code, qty in db.execute(st):
@@ -394,8 +400,8 @@ def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, fi
     items = []
     for p in products:
         pl = sorted(places.get(p.id, []))
-        if branch_id and not pl:
-            continue  # o SKU não está nesta filial
+        if (branch_id or by_address) and not pl:
+            continue  # o SKU não está nesta filial (ou não num endereço da busca)
         seen, addrs = set(), []
         for _o, _q, addr, code in pl:
             if (code, addr) not in seen:

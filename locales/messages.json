@@ -2614,7 +2614,7 @@
  },
  "Acima de 100%: o que não cabe fica acima da borda (ou fora da bin).": {
   "src": [
-   "templates/locations/arrange_walk.html:144"
+   "templates/locations/arrange_walk.html:145"
   ],
   "js": true
  },
@@ -2815,12 +2815,12 @@
  },
  "Ajustar conteúdo": {
   "src": [
-   "templates/locations/arrange_walk.html:88"
+   "templates/locations/arrange_walk.html:89"
   ]
  },
  "Ajustar conteúdo (abre o endereço em outra aba)": {
   "src": [
-   "templates/locations/arrange_walk.html:88"
+   "templates/locations/arrange_walk.html:89"
   ]
  },
  "Ajustar saldo": {
@@ -3313,7 +3313,7 @@
  "Anterior": {
   "src": [
    "templates/base.html:614",
-   "templates/locations/arrange_walk.html:87",
+   "templates/locations/arrange_walk.html:88",
    "templates/packagings/walk.html:131",
    "templates/products/measures_walk.html:136",
    "static/onboarding.js:73"
@@ -3334,7 +3334,7 @@
   "src": [
    "routers/optimization.py:749",
    "routers/optimization.py:797",
-   "routers/packing.py:316"
+   "routers/packing.py:339"
   ]
  },
  "Antes × depois": {
@@ -3402,7 +3402,7 @@
  },
  "Ao tocar em <b>Arranjado</b>, o conteúdo do endereço fica <b>conferido</b>: o sistema não redistribui mais sozinho enquanto ele continuar coerente com o saldo. Se o físico não couber como o sistema definiu, use <b>Ajustar conteúdo</b> e informe o que ficou em cada bin.": {
   "src": [
-   "templates/locations/arrange_walk.html:60"
+   "templates/locations/arrange_walk.html:61"
   ],
   "html": true
  },
@@ -4071,7 +4071,7 @@
  },
  "Arranjado": {
   "src": [
-   "templates/locations/arrange_walk.html:90"
+   "templates/locations/arrange_walk.html:91"
   ]
  },
  "Arranjo": {
@@ -4468,7 +4468,7 @@
  },
  "Atualizar a lista": {
   "src": [
-   "templates/locations/arrange_walk.html:104",
+   "templates/locations/arrange_walk.html:105",
    "templates/packagings/walk.html:146",
    "templates/products/measures_walk.html:152"
   ]
@@ -6164,7 +6164,7 @@
  },
  "Carga acima da borda: sobe {cm} cm acima da borda da bin, porque o tipo {code} permite até {max} cm (Máximo acima da borda, no cadastro do tipo de bin).": {
   "src": [
-   "templates/locations/arrange_walk.html:146"
+   "templates/locations/arrange_walk.html:147"
   ],
   "js": true
  },
@@ -6205,7 +6205,7 @@
  },
  "Carregando o 3D…": {
   "src": [
-   "templates/locations/arrange_walk.html:152"
+   "templates/locations/arrange_walk.html:153"
   ],
   "js": true
  },
@@ -6389,7 +6389,7 @@
  },
  "Cima": {
   "src": [
-   "templates/locations/arrange_walk.html:150",
+   "templates/locations/arrange_walk.html:151",
    "templates/packing/case.html:62",
    "templates/packing/view3d.html:28"
   ],
@@ -8932,7 +8932,7 @@
  },
  "Depois (sugestão)": {
   "src": [
-   "routers/packing.py:318"
+   "routers/packing.py:341"
   ]
  },
  "Depois / valor": {
@@ -9173,7 +9173,13 @@
  },
  "Desenho na lotação máxima (a bin cheia), não no saldo de hoje.": {
   "src": [
-   "templates/locations/arrange_walk.html:147"
+   "templates/locations/arrange_walk.html:148"
+  ],
+  "js": true
+ },
+ "Desenho na lotação máxima da faixa da frente, não no saldo de hoje.": {
+  "src": [
+   "templates/locations/arrange_walk.html:148"
   ],
   "js": true
  },
@@ -9204,8 +9210,8 @@
  },
  "Desfazer último": {
   "src": [
-   "templates/locations/arrange_walk.html:91",
-   "templates/locations/arrange_walk.html:102",
+   "templates/locations/arrange_walk.html:92",
+   "templates/locations/arrange_walk.html:103",
    "templates/packagings/walk.html:133",
    "templates/packagings/walk.html:144",
    "templates/products/measures_walk.html:139",
@@ -9220,7 +9226,7 @@
  },
  "Desfeito: {address} voltou a não arranjado.": {
   "src": [
-   "templates/locations/arrange_walk.html:238"
+   "templates/locations/arrange_walk.html:239"
   ],
   "js": true
  },
@@ -9559,6 +9565,8 @@
  },
  "Direto na estrutura": {
   "src": [
+   "routers/packing.py:162",
+   "services/arrange_walk.py:201",
    "services/branch_layout.py:1280",
    "services/field_help.py:570"
   ],
@@ -10928,6 +10936,12 @@
    "templates/imports/result.html:34"
   ],
   "lazy": true
+ },
+ "Endereços de nível <b>direto na estrutura</b> (sem bin) também entram: o desenho mostra a <b>faixa da frente</b> que o saldo ocupa, na profundidade da estrutura e no vão do nível.": {
+  "src": [
+   "templates/locations/arrange_walk.html:60"
+  ],
+  "html": true
  },
  "Endereços dessas estantes usam a caminhada estimada pelo endereço.": {
   "src": [
@@ -13575,7 +13589,7 @@
  },
  "Filial {v}": {
   "src": [
-   "templates/locations/arrange_walk.html:165",
+   "templates/locations/arrange_walk.html:166",
    "templates/packagings/walk.html:225",
    "templates/products/measures_walk.html:261"
   ],
@@ -13749,7 +13763,7 @@
  },
  "Fim da lista": {
   "src": [
-   "templates/locations/arrange_walk.html:99",
+   "templates/locations/arrange_walk.html:100",
    "templates/packagings/walk.html:141",
    "templates/products/measures_walk.html:147"
   ]
@@ -13917,7 +13931,7 @@
  },
  "Fora das bins (excedente)": {
   "src": [
-   "templates/locations/arrange_walk.html:170"
+   "templates/locations/arrange_walk.html:171"
   ],
   "js": true
  },
@@ -14030,7 +14044,7 @@
  },
  "Frente": {
   "src": [
-   "templates/locations/arrange_walk.html:151",
+   "templates/locations/arrange_walk.html:152",
    "templates/packing/case.html:62",
    "templates/packing/view3d.html:29",
    "templates/site/view3d.html:117",
@@ -15278,7 +15292,7 @@
  },
  "Iniciar": {
   "src": [
-   "templates/locations/arrange_walk.html:63"
+   "templates/locations/arrange_walk.html:64"
   ]
  },
  "Iniciar / pausar (barra de espaço)": {
@@ -16451,7 +16465,7 @@
  },
  "Lotação máxima": {
   "src": [
-   "templates/locations/arrange_walk.html:81",
+   "templates/locations/arrange_walk.html:82",
    "templates/packing/view3d.html:13"
   ]
  },
@@ -19212,7 +19226,7 @@
  },
  "Nenhuma bin.": {
   "src": [
-   "routers/packing.py:297",
+   "routers/packing.py:320",
    "templates/_macros.html:91",
    "templates/optimization/page.html:668",
    "templates/optimization/pool.html:175",
@@ -19929,7 +19943,7 @@
  },
  "Não cabe nas bins do endereço: deixe separado, como excedente.": {
   "src": [
-   "templates/locations/arrange_walk.html:172"
+   "templates/locations/arrange_walk.html:173"
   ],
   "js": true
  },
@@ -19942,6 +19956,12 @@
   "src": [
    "templates/levels/index.html:190"
   ]
+ },
+ "Não cabe no espaço do nível (frente × profundidade × vão): o que não cabe fica de fora.": {
+  "src": [
+   "templates/locations/arrange_walk.html:145"
+  ],
+  "js": true
  },
  "Não cabem {n} estante(s) ({p} endereço(s)): saem da planta e o que está nelas precisa de outro lugar — os SKUs delas ficam fora da medição do trajeto.": {
   "src": [
@@ -19988,7 +20008,7 @@
  },
  "Não foi possível carregar o 3D.": {
   "src": [
-   "templates/locations/arrange_walk.html:199"
+   "templates/locations/arrange_walk.html:200"
   ],
   "js": true
  },
@@ -20018,7 +20038,7 @@
  },
  "Não foi possível gravar.": {
   "src": [
-   "templates/locations/arrange_walk.html:211",
+   "templates/locations/arrange_walk.html:212",
    "templates/packagings/walk.html:166",
    "templates/products/measures_walk.html:177",
    "templates/products/measures_walk.html:295"
@@ -20637,7 +20657,8 @@
  },
  "O conteúdo deste endereço mudou desde que a lista foi aberta. Atualize a lista.": {
   "src": [
-   "services/arrange_walk.py:137"
+   "services/arrange_walk.py:230",
+   "services/arrange_walk.py:223"
   ]
  },
  "O conteúdo passa da capacidade da bin ({fmt}%).": {
@@ -20952,7 +20973,7 @@
  },
  "O peso limita: {cap} un. nesta bin (máx. {kg} kg); pelo encaixe caberiam {geo}.": {
   "src": [
-   "templates/locations/arrange_walk.html:141",
+   "templates/locations/arrange_walk.html:142",
    "templates/site/view3d.html:940"
   ],
   "js": true
@@ -22521,7 +22542,7 @@
  },
  "Parar": {
   "src": [
-   "templates/locations/arrange_walk.html:72",
+   "templates/locations/arrange_walk.html:73",
    "templates/packagings/walk.html:107",
    "templates/products/measures_walk.html:93"
   ]
@@ -24738,7 +24759,7 @@
  },
  "Pular": {
   "src": [
-   "templates/locations/arrange_walk.html:89",
+   "templates/locations/arrange_walk.html:90",
    "templates/packagings/walk.html:132",
    "templates/products/measures_walk.html:138"
   ]
@@ -25079,13 +25100,13 @@
  },
  "Quantidade atual": {
   "src": [
-   "templates/locations/arrange_walk.html:80",
+   "templates/locations/arrange_walk.html:81",
    "templates/packing/view3d.html:12"
   ]
  },
  "Quantidade atual: o saldo de hoje. Lotação máxima: a bin cheia, com a capacidade da conta (encaixe, vão do nível, peso, caixas e peças soltas); com vários SKUs, todos sobem na mesma proporção.": {
   "src": [
-   "templates/locations/arrange_walk.html:79",
+   "templates/locations/arrange_walk.html:80",
    "templates/packing/view3d.html:11"
   ]
  },
@@ -28983,7 +29004,7 @@
  },
  "Tipo de bin sem dimensões.": {
   "src": [
-   "routers/packing.py:213"
+   "routers/packing.py:233"
   ]
  },
  "Tipo de bin {code} atualizado. {adj}": {
@@ -30439,7 +30460,7 @@
  },
  "Vazia.": {
   "src": [
-   "templates/locations/arrange_walk.html:142",
+   "templates/locations/arrange_walk.html:143",
    "templates/site/view3d.html:940"
   ],
   "js": true
@@ -30591,7 +30612,7 @@
  },
  "Ver o arranjo em 3D (outra aba)": {
   "src": [
-   "templates/locations/arrange_walk.html:154"
+   "templates/locations/arrange_walk.html:155"
   ],
   "js": true
  },
@@ -30753,7 +30774,7 @@
  },
  "Voltar ao início da lista": {
   "src": [
-   "templates/locations/arrange_walk.html:103",
+   "templates/locations/arrange_walk.html:104",
    "templates/packagings/walk.html:145",
    "templates/products/measures_walk.html:151"
   ]
@@ -31573,7 +31594,7 @@
  },
  "acima de 100% ou saldo fora": {
   "src": [
-   "templates/locations/arrange_walk.html:168"
+   "templates/locations/arrange_walk.html:169"
   ],
   "js": true
  },
@@ -31719,7 +31740,7 @@
  },
  "arranjado": {
   "src": [
-   "templates/locations/arrange_walk.html:167"
+   "templates/locations/arrange_walk.html:168"
   ],
   "js": true
  },
@@ -32738,6 +32759,11 @@
    "static/field_help.js:170"
   ],
   "js": true
+ },
+ "faixa de {w} cm de {total} cm da frente · {d} cm de profundidade · vão {h} cm": {
+  "src": [
+   "services/arrange_walk.py:207"
+  ]
  },
  "faltam bins no escopo": {
   "src": [
@@ -35373,8 +35399,8 @@
  },
  "un.": {
   "src": [
-   "templates/locations/arrange_walk.html:139",
-   "templates/locations/arrange_walk.html:171",
+   "templates/locations/arrange_walk.html:140",
+   "templates/locations/arrange_walk.html:172",
    "templates/locations/delete.html:19",
    "templates/optimization/index.html:240",
    "templates/stock/move.html:24"
@@ -35638,7 +35664,7 @@
  },
  "{address} arranjado.": {
   "src": [
-   "templates/locations/arrange_walk.html:227"
+   "templates/locations/arrange_walk.html:228"
   ],
   "js": true
  },
@@ -35888,7 +35914,7 @@
  },
  "{done} endereço(s) arranjado(s) · {skipped} pulado(s)": {
   "src": [
-   "templates/locations/arrange_walk.html:204"
+   "templates/locations/arrange_walk.html:205"
   ],
   "js": true
  },

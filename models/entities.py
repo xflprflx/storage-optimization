@@ -162,6 +162,9 @@ class StorageLocation(TenantMixin, TimestampMixin, Base):
     # endereço GENÉRICO: não usa o próprio nível — as bins ficam no nível escolhido em cada linha ou ocupam os níveis
     # da estante de baixo para cima (o código pode ter qualquer granularidade)
     is_generic: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # nível direto na estrutura (sem bin): assinatura do saldo quando a pessoa marcou "arranjado" no ajuste do arranjo
+    # (vale enquanto o saldo do endereço continuar o mesmo)
+    arranged_sig: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
 
     branch: Mapped[Branch] = relationship(back_populates="locations")
     warehouse: Mapped[Optional[Warehouse]] = relationship(back_populates="locations")

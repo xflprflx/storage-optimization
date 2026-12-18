@@ -57,7 +57,7 @@
   </div>
   <div class="card mb-3"><div class="card-body small">
     <p class="mb-1">{{ _h("Em cada endereço, arrume as bins como o sistema definiu: <b>quais SKUs</b> vão em cada bin, <b>quantas unidades</b> e <b>como empilhar</b> (o desenho; toque nele para ver em 3D).") }}</p>
-    <p class="mb-1">{{ _h("Endereços de nível <b>direto na estrutura</b> (sem bin) também entram: o desenho mostra a <b>faixa da frente</b> que o saldo ocupa, na profundidade da estrutura e no vão do nível.") }}</p>
+    <p class="mb-1">{{ _h("Endereços de nível <b>direto na estrutura</b> (sem bin) também entram: o desenho mostra o <b>espaço do endereço</b>: a frente do nível dividida igualmente entre os endereços dele, na profundidade da estrutura e no vão do nível.") }}</p>
     <p class="mb-0">{{ _h("Ao tocar em <b>Arranjado</b>, o conteúdo do endereço fica <b>conferido</b>: o sistema não redistribui mais sozinho enquanto ele continuar coerente com o saldo. Se o físico não couber como o sistema definiu, use <b>Ajustar conteúdo</b> e informe o que ficou em cada bin.") }}</p>
   </div></div>
   <div class="nk-walk-bar bg-body py-2">
@@ -142,10 +142,10 @@ import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
         ${i.limit ? `<div class="small fw-semibold text-warning-emphasis"><i class="bi bi-speedometer"></i> ${esc(_t('O peso limita: {cap} un. nesta bin (máx. {kg} kg); pelo encaixe caberiam {geo}.', { cap: i.limit.cap, kg: i.limit.kg == null ? '—' : nkNum(i.limit.kg, 0, 2), geo: i.limit.geo }))}</div>` : ''}`).join('')
       : `<div class="text-muted">${esc(_t('Vazia.'))}</div>`;
     const fill = b.fill == null ? '' : `<span class="badge ${b.over ? 'text-bg-light text-danger' : 'text-bg-secondary'} ms-auto">${esc(nkNum(b.fill, 0, 0))}%</span>`;
-    const warn = b.over ? `<div class="alert alert-danger py-1 px-2 my-2 small fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> ${esc(b.direct ? _t('Não cabe no espaço do nível (frente × profundidade × vão): o que não cabe fica de fora.') : _t('Acima de 100%: o que não cabe fica acima da borda (ou fora da bin).'))}</div>` : '';
+    const warn = b.over ? `<div class="alert alert-danger py-1 px-2 my-2 small fw-semibold"><i class="bi bi-exclamation-triangle-fill"></i> ${esc(b.direct ? _t('Não cabe no espaço do endereço (frente × profundidade × vão): o que não cabe fica de fora.') : _t('Acima de 100%: o que não cabe fica acima da borda (ou fora da bin).'))}</div>` : '';
     // bin aberta em cima: a carga passa da borda porque o tipo tem "Máximo acima da borda" (sem ele, para na borda)
     const above = b.above > 0 ? `<div class="alert alert-warning py-1 px-2 my-2 small fw-semibold"><i class="bi bi-arrow-bar-up"></i> ${esc(_t('Carga acima da borda: sobe {cm} cm acima da borda da bin, porque o tipo {code} permite até {max} cm (Máximo acima da borda, no cadastro do tipo de bin).', { cm: nkNum(b.above, 0, 1), code: b.tag.replace(/ #\d+$/, ''), max: nkNum(b.over_max, 0, 1) }))}</div>` : '';
-    const draw = b.url ? `${full ? `<div class="small fw-semibold text-primary mt-2"><i class="bi bi-arrows-angle-expand"></i> ${esc(b.direct ? _t('Desenho na lotação máxima da faixa da frente, não no saldo de hoje.') : _t('Desenho na lotação máxima (a bin cheia), não no saldo de hoje.'))}</div>` : ''}
+    const draw = b.url ? `${full ? `<div class="small fw-semibold text-primary mt-2"><i class="bi bi-arrows-angle-expand"></i> ${esc(b.direct ? _t('Desenho na lotação máxima do espaço do endereço, não no saldo de hoje.') : _t('Desenho na lotação máxima (a bin cheia), não no saldo de hoje.'))}</div>` : ''}
       <div class="nk-3d mt-2" data-src="${esc(withFull(b.url.replace('/packing/3d?', '/packing/data?')))}">
         <div class="nk-views btn-group btn-group-sm"><button type="button" class="btn btn-light border" data-view="iso">3D</button>
           <button type="button" class="btn btn-light border" data-view="top">${esc(_t('Cima'))}</button>

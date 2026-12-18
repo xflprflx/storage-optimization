@@ -9177,7 +9177,7 @@
   ],
   "js": true
  },
- "Desenho na lotação máxima da faixa da frente, não no saldo de hoje.": {
+ "Desenho na lotação máxima do espaço do endereço, não no saldo de hoje.": {
   "src": [
    "templates/locations/arrange_walk.html:148"
   ],
@@ -9566,7 +9566,7 @@
  "Direto na estrutura": {
   "src": [
    "routers/packing.py:162",
-   "services/arrange_walk.py:201",
+   "services/arrange_walk.py:206",
    "services/branch_layout.py:1280",
    "services/field_help.py:570"
   ],
@@ -10937,7 +10937,7 @@
   ],
   "lazy": true
  },
- "Endereços de nível <b>direto na estrutura</b> (sem bin) também entram: o desenho mostra a <b>faixa da frente</b> que o saldo ocupa, na profundidade da estrutura e no vão do nível.": {
+ "Endereços de nível <b>direto na estrutura</b> (sem bin) também entram: o desenho mostra o <b>espaço do endereço</b>: a frente do nível dividida igualmente entre os endereços dele, na profundidade da estrutura e no vão do nível.": {
   "src": [
    "templates/locations/arrange_walk.html:60"
   ],
@@ -19957,7 +19957,7 @@
    "templates/levels/index.html:190"
   ]
  },
- "Não cabe no espaço do nível (frente × profundidade × vão): o que não cabe fica de fora.": {
+ "Não cabe no espaço do endereço (frente × profundidade × vão): o que não cabe fica de fora.": {
   "src": [
    "templates/locations/arrange_walk.html:145"
   ],
@@ -20657,8 +20657,8 @@
  },
  "O conteúdo deste endereço mudou desde que a lista foi aberta. Atualize a lista.": {
   "src": [
-   "services/arrange_walk.py:230",
-   "services/arrange_walk.py:223"
+   "services/arrange_walk.py:236",
+   "services/arrange_walk.py:229"
   ]
  },
  "O conteúdo passa da capacidade da bin ({fmt}%).": {
@@ -32621,6 +32621,11 @@
   ],
   "js": true
  },
+ "espaço do endereço: {w} cm de frente ({total} cm ÷ {n} endereços do nível) · {d} cm de profundidade · vão {h} cm": {
+  "src": [
+   "services/arrange_walk.py:212"
+  ]
+ },
  "espaço para ~{n} a mais": {
   "src": [
    "templates/layout/_rotate.html:5"
@@ -32759,11 +32764,6 @@
    "static/field_help.js:170"
   ],
   "js": true
- },
- "faixa de {w} cm de {total} cm da frente · {d} cm de profundidade · vão {h} cm": {
-  "src": [
-   "services/arrange_walk.py:207"
-  ]
  },
  "faltam bins no escopo": {
   "src": [

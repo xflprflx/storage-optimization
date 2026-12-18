@@ -98,9 +98,9 @@ def test_walk_bins_have_3d_data(client, walk):
 
 
 def test_walk_includes_direct_levels(client, db):
-    """Nível direto na estrutura (sem bin): entra na lista com a faixa da frente que o saldo ocupa (frente 100,
-    profundidade 30, vão 25; 20 peças de 10 cm = 2 de altura × 3 de fundo por coluna → 4 colunas = 40 cm), o desenho
-    nesse espaço, e "arranjado" vale enquanto o saldo não mudar."""
+    """Nível direto na estrutura (sem bin): entra na lista com o espaço do endereço (frente 100 ÷ 2 endereços = 50,
+    profundidade 30, vão 25) e a ocupação (20 peças de 10 cm = 2 de altura × 3 de fundo por coluna → 4 colunas = 40 cm
+    de 50 = 80%), o desenho nesse espaço, e "arranjado" vale enquanto o saldo não mudar."""
     from models import Branch, Product, ShelfLevel, StockItem, StorageLocation, StructureType
     from services.arrange_walk import walk_items
     from services.structure_service import apply_structure
@@ -113,7 +113,9 @@ def test_walk_includes_direct_levels(client, db):
     db.flush()
     loc = StorageLocation(branch_id=br.id, aisle="A", bay="01", level="1", position="1", compartment="",
                           address="A-01-1-1")
-    db.add(loc)
+    loc2 = StorageLocation(branch_id=br.id, aisle="A", bay="01", level="1", position="2", compartment="",
+                           address="A-01-1-2")
+    db.add_all([loc, loc2])
     db.flush()
     apply_structure(db, [(br.id, None, "A", "01")], st)
     for sl in db.query(ShelfLevel).filter_by(branch_id=br.id):
@@ -126,9 +128,9 @@ def test_walk_includes_direct_levels(client, db):
     assert total == 1
     b = items[0]["bins"][0]
     assert b["direct"] and not b["over"] and [(i["sku"], i["qty"]) for i in b["items"]] == [("AWD-P", 20.0)]
-    assert "40 cm de 100 cm" in b["level"] and b["svg"].startswith("<svg")
+    assert b["fill"] == 80 and "50 cm de frente (100 cm ÷ 2" in b["level"] and b["svg"].startswith("<svg")
     d = client.get(b["url"].replace("/packing/3d?", "/packing/data?")).json()
-    assert (d["w"], d["l"], d["h"]) == (40, 30, 25) and len(d["items"][0]["boxes"]) == 20
+    assert (d["w"], d["l"], d["h"]) == (50, 30, 25) and len(d["items"][0]["boxes"]) == 20
     assert client.get(b["url"]).status_code == 200
 
     # arranjado: sai dos pendentes; desfazer volta; saldo mudou: volta a pendente
@@ -142,7 +144,28 @@ def test_walk_includes_direct_levels(client, db):
     assert walk_items(db, [loc.id])[1] == 1
     client.post("/locations/arrange-walk/set", json={"location_id": loc.id, "sig": items[0]["sig"]})
     db.expire_all()
-    db.get(StockItem, si.id).quantity = Decimal(200)  # não cabe mais no nível
+    db.get(StockItem, si.id).quantity = Decimal(30)  # 5 colunas = 50 cm: enche o espaço
+    db.commit()
+    assert walk_items(db, [loc.id], "all")[0][0]["bins"][0]["fill"] == 100
+    db.get(StockItem, si.id).quantity = Decimal(36)  # 6 colunas = 60 cm: passa do espaço do endereço
+    db.commit()
+    assert walk_items(db, [loc.id], "all")[0][0]["bins"][0]["fill"] == 120
+    db.get(StockItem, si.id).quantity = Decimal(200)  # não cabe nem no nível todo
     db.commit()
     it = walk_items(db, [loc.id], "issues")[0]
-    assert len(it) == 1 and it[0]["issues"] and not it[0]["checked"] and "100 cm de 100 cm" in it[0]["bins"][0]["level"]
+    assert len(it) == 1 and it[0]["issues"] and not it[0]["checked"] and it[0]["bins"][0]["over"]
+
+
+
+def test_direct_space_is_the_same_for_every_address_of_the_level(db):
+    """Nicho (frente 388, 32,5 de fundo, vão 27,5, 10 endereços): todo endereço tem 38,8 cm, com 1 ou 6 peças, e o
+    desenho põe tudo dentro (antes, com rotação livre, 1 peça pedia uma faixa de 6 cm e o desenho saía vazio)."""
+    from models import Product
+    from routers.packing import bin_arrangement
+
+    db.add(Product(sku="AWN-P", name="x", height=Decimal("5.9"), width=Decimal("20.8"), length=Decimal("31.9")))
+    db.commit()
+    for q in (1, 6):
+        arr = bin_arrangement(db, 0, [("AWN-P", q)], "any", space=(38.8, 32.5, 27.5))
+        assert arr.ok and arr.dims and not any(i.overflow for i in arr.items)
+        assert sum(len(i.boxes) for i in arr.items) == q

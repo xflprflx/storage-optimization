@@ -4,9 +4,9 @@ definiu para cada bin (SKUs, quantidades e o desenho do arranjo das unidades) e 
 "arranjado", o conteúdo do endereço passa a ser informado (conferido): fica como está quando o sistema recalcular
 sozinho, enquanto continuar coerente com o saldo.
 
-Endereços de nível direto na estrutura (sem bin) também entram: o espaço do nível faz o papel da bin, como no
-planejamento do direto (direct_store) — a faixa da frente de que o saldo precisa × a profundidade da estrutura × o
-vão do nível. "Arranjado" ali guarda a assinatura do saldo no endereço (vale enquanto o saldo não mudar).
+Endereços de nível direto na estrutura (sem bin) também entram: o espaço do endereço faz o papel da bin — a frente
+do nível dividida igualmente entre os endereços dele (cada endereço é um nicho/vaga do mesmo tamanho) × a
+profundidade da estrutura × o vão do nível. "Arranjado" ali guarda a assinatura do saldo no endereço (vale enquanto o saldo não mudar).
 """
 from __future__ import annotations
 
@@ -168,15 +168,17 @@ def _direct_spaces(db: Session, location_ids) -> dict:
                                  .where(StorageLocation.id.in_(ch))).all())
     out = {}
     for b, w in scopes:
-        for lv in direct_levels(db, b, w, ids)[0]:
+        for lv in direct_levels(db, b, w)[0]:  # o nível com todos os endereços dele (o espaço de cada um)
             for lid, _a in lv.locs:
-                out[lid] = lv
+                if lid in ids:
+                    out[lid] = lv
     return out
 
 
 def _direct_item(loc, lv, stock: dict, products: dict, arranger, sig: str, checked: bool, branches: dict) -> dict:
-    """O endereço de nível direto como um "cartão de bin": a faixa da frente que o saldo ocupa (a soma das faixas de
-    cada SKU, com o mesmo cálculo do planejamento do direto) × a profundidade × o vão, com o desenho do arranjo."""
+    """O endereço de nível direto como um "cartão de bin": o espaço do endereço (a frente do nível ÷ os endereços do
+    nível) × a profundidade × o vão, com o desenho do arranjo. Ocupação = a faixa de que o saldo precisa (a soma das
+    faixas de cada SKU, o mesmo cálculo do planejamento do direto) ÷ a largura do espaço."""
     from services.app_settings import arr_options
     from services.bin_optimizer import Params
     from services.direct_store import lane_width
@@ -186,26 +188,30 @@ def _direct_item(loc, lv, stock: dict, products: dict, arranger, sig: str, check
     prm = Params(fill_limit=1.0, rotation=rot, combine=comb, volume_cap=False)
     mode = arranger._mode(loc.branch_id)
     rows = sorted(stock.items(), key=lambda kv: products[kv[0]].sku)
-    band, fits = 0.0, True
+    n = max(1, len(lv.locs))
+    space = lv.width / n  # todos os endereços do nível com o mesmo espaço
+    need, known, too_big = 0.0, True, False
     for pid, q in rows:
         u = unit_of(products[pid], 0, mode, loc.branch_id)
         w = lane_width(u, float(q), lv, prm) if u.has_dims else None
         if w is None:
-            fits = False
+            known = False  # sem medidas: ocupação desconhecida; com medidas: não cabe nem na frente toda do nível
+            too_big = too_big or u.has_dims
         else:
-            band += w
-    over = not fits or band > lv.width + 1e-6
-    band = min(band, lv.width) if fits and band > 0 else lv.width
+            need += w
+    over = too_big or (known and need > space + 1e-6)
+    fill = round(need / space * 100, 1) if known and space > 0 else None
     items = [{"sku": products[p].sku, "name": products[p].name or "", "qty": float(q), "text": "", "limit": None}
              for p, q in rows]
     tag = _("Direto na estrutura")
     pack = arranger.view(0, [(i["sku"], i["qty"]) for i in items], f"{loc.address} · {tag}", 130,
-                         branch=loc.branch_id, space=(band, lv.depth, lv.height))
+                         branch=loc.branch_id, space=(round(space, 1), lv.depth, lv.height))
     for i in items:
         i["text"] = pack["texts"].get(i["sku"], "")
-    b = {"tag": tag, "direct": True, "type_id": 0, "seq": None, "fill": None,
-         "level": _("faixa de {w} cm de {total} cm da frente · {d} cm de profundidade · vão {h} cm",
-                    w=f"{band:g}", total=f"{lv.width:g}", d=f"{lv.depth:g}", h=f"{lv.height:g}"),
+    b = {"tag": tag, "direct": True, "type_id": 0, "seq": None, "fill": fill,
+         "level": _("espaço do endereço: {w} cm de frente ({total} cm ÷ {n} endereços do nível) · {d} cm de "
+                    "profundidade · vão {h} cm", w=f"{round(space, 1):g}", total=f"{lv.width:g}", n=n,
+                    d=f"{lv.depth:g}", h=f"{lv.height:g}"),
          "over": over or bool(pack["overflow"]), "items": items, "svg": pack["svg"], "url": pack["url"],
          "above": None, "over_max": None}
     return {"id": loc.id, "address": loc.address, "branch": branches.get(loc.branch_id, ""), "bins": [b],

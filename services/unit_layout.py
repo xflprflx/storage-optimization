@@ -357,9 +357,9 @@ def _cuts(D: float, sizes: set) -> list[float]:
 
 
 @lru_cache(maxsize=20_000)
-def _mix_plan(H: float, W: float, L: float, case: tuple, unit: tuple, k: int, rotation: str, combine: bool) -> tuple:
-    """(caixas, peças soltas, região das caixas (altura, largura, comprimento) no canto da bin, espaços das soltas).
-    Bin "unidades ou caixas": o arranjo que guarda mais peças no total (caixas × k + soltas). Testa a bin cheia de
+def _mix_cands(H: float, W: float, L: float, case: tuple, unit: tuple, k: int, rotation: str, combine: bool) -> tuple:
+    """[(peças, caixas, peças soltas, região das caixas (altura, largura, comprimento) no canto da bin, espaços das
+    soltas)] — as divisões candidatas da bin. Bin "unidades ou caixas": o arranjo que guarda mais peças no total (caixas × k + soltas). Testa a bin cheia de
     caixas (com as soltas nas sobras), menos camadas de caixas (soltas em cima) e a região das caixas cortada na
     largura ou no comprimento (soltas ao lado, na altura inteira). Empate: mais caixas. Caixa com folga (ver
     `_tight`): sempre o máximo de caixas, e a divisão só escolhe onde ficam as soltas."""
@@ -393,8 +393,23 @@ def _mix_plan(H: float, W: float, L: float, case: tuple, unit: tuple, k: int, ro
     if not _tight(case, unit, k):  # caixa com folga (berço, enchimento): abrir não vale; o máximo de caixas primeiro
         most = max(c[1] for c in cands)
         cands = [c for c in cands if c[1] == most]
-    best = max(cands, key=lambda c: (c[0], c[1]))
-    return best[1:]
+    return tuple(cands)
+
+
+def _pick(cands: tuple, k: int, want: int | None) -> tuple:
+    """A divisão a usar. Sem `want` (capacidade): a que guarda mais peças; empate, mais caixas. Com `want` (o saldo a
+    desenhar): a que guarda as `want` peças com mais caixas inteiras — 7 peças em cintas de 5 = 1 cinta + 2 soltas,
+    não 7 soltas, mesmo que a bin cheia guarde mais só com peças soltas."""
+    if want is None:
+        return max(cands, key=lambda c: (c[0], c[1]))
+
+    def score(c):
+        _t, cs, lo = c[0], c[1], c[2]
+        full = min(want // k, cs)
+        rest = want - full * k
+        fits = rest <= lo or full < cs  # o resto vai solto ou numa caixa aberta
+        return (fits, full, rest <= lo, c[0])
+    return max(cands, key=score)
 
 
 TIGHT = 0.95  # caixa "justa": as peças ocupam ao menos 95% dela (peças cintadas, filmadas, sem enchimento)
@@ -408,12 +423,14 @@ def _tight(case: tuple, unit: tuple, k: int) -> bool:
 
 
 def mix_plan(H: float, W: float, L: float, case: tuple, unit: tuple, k: int, rotation: str = "upright",
-             combine: bool = True) -> tuple:
-    """(caixas, peças soltas, região das caixas (altura, largura, comprimento), espaços das soltas) — ver `_mix_plan`."""
+             combine: bool = True, want: int | None = None) -> tuple:
+    """(caixas, peças soltas, região das caixas (altura, largura, comprimento), espaços das soltas) — ver
+    `_mix_cands` e `_pick` (`want` = o saldo a desenhar, em peças)."""
     if not all(case) or not all(unit) or not (H and W and L) or not k:
         return (0, 0, (0.0, 0.0, 0.0), ())
-    return _mix_plan(_k(H), _k(W), _k(L), tuple(_k(v) for v in case), tuple(_k(v) for v in unit), int(k), rotation,
-                     bool(combine))
+    cands = _mix_cands(_k(H), _k(W), _k(L), tuple(_k(v) for v in case), tuple(_k(v) for v in unit), int(k), rotation,
+                       bool(combine))
+    return _pick(cands, int(k), None if want is None else max(int(want), 0))[1:]
 
 
 def mix_loose_layout(spaces: tuple, unit: tuple, rotation: str = "upright", limit: int | None = None,

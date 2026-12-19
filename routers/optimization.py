@@ -161,7 +161,8 @@ def _scope_ids(db: Session, filters: dict) -> list[int]:
 STATUS_CLS = {"melhoria": "primary", "corrigir": "danger", "liberar": "info", "ok": "success",
               "inviavel": "warning", "sem_dados": "secondary", "sem_saldo": "light", "realocar": "warning",
               "orfao": "dark", "direto": "warning"}
-POOL_STATUS = {"mover": (N_("Mover"), "primary"), "sem_bin": (N_("Sem bin"), "danger"), "dimensionado": (N_("Dimensionado"), "info"),
+POOL_STATUS = {"mover": (N_("Mover"), "primary"), "sem_bin": (N_("Sem bin"), "danger"),
+               "espera": (N_("Parte na área de espera"), "warning"), "dimensionado": (N_("Dimensionado"), "info"),
                "realocado": (N_("Desalojado e realocado"), "warning"), "manter": (N_("Fica onde está"), "success")}
 
 
@@ -418,7 +419,7 @@ def _save_run(db: Session, request: Request, kind: str, filters: dict, kpis: lis
 def _common_ctx(db: Session, mode: str, filters: dict, raw: dict, errors: list, objectives: dict, unlimited: bool) -> dict:
     from services.pool_optimizer import POOL_CRITERIA
 
-    return {"mode": mode, "criteria": POOL_CRITERIA if mode == "pool" else CRITERIA, "crit_labels": CRIT_LABELS, "solvers": [], "bin_sources": BIN_SOURCES,
+    return {"mode": mode, "criteria": POOL_CRITERIA if mode == "pool" else CRITERIA, "crit_labels": CRIT_LABELS, "solvers": [], "bin_sources": BIN_SOURCES, "short_options": SHORT_OPTIONS,
             "orphan_modes": ORPHAN_MODES, "orphans": [], "displaced": 0, "filters": filters, "params": raw, "errors": errors, "objectives": objectives, "bases": BASES,
             "bins_modes": BINS_MODES, "unlimited": unlimited, "results": None,
             "base_url": "/optimization" if mode == "address" else "/optimization/pool", **_lookups(db),
@@ -564,12 +565,56 @@ def _pool_reshape_view(results, types) -> list:
     agg: dict[tuple, dict] = {}
     for r in results:
         for op in r.reshape or []:
+            if op["kind"] not in ("split", "join"):
+                continue  # bins a mais por falta de bin: ver _pool_rescue_view
             s = agg.setdefault((op["parent"], op["child"]), {"parent_code": code(op["parent"]), "child_code": code(op["child"]),
                                                              "k": op["k"], "split": 0, "join": 0, "empty": 0, "where": []})
             s[op["kind"]] += 1
             lbl = op["address"] + (_(" (nível {level})", level=op["level"]) if op["level"] else "")
             s["where"].append((op["kind"], lbl))
     return list(agg.values())
+
+
+def _extra_bins(results, types) -> dict:
+    """Bins a mais por falta de bin: {"move": n, "add": n, "by_type": {código: n novas}}."""
+    out = {"move": 0, "add": 0, "by_type": {}}
+    for r in results:
+        for op in r.reshape or []:
+            if op["kind"] in ("move", "add"):
+                out[op["kind"]] += 1
+                if op["kind"] == "add":
+                    c = types[op["child"]].code if op["child"] in types else str(op["child"])
+                    out["by_type"][c] = out["by_type"].get(c, 0) + 1
+    out["types_txt"] = ", ".join(f"{n}× {c}" for c, n in sorted(out["by_type"].items()))
+    return out
+
+
+def _pool_rescue_view(results, staging: str) -> list:
+    """SKUs que estavam sem bin e o que o sistema fez por eles (alternativas escolhidas na rodada): [(sku, [textos])]."""
+    out = []
+    for r in results:
+        for p in r.plans:
+            if not p.rescue:
+                continue
+            txt = []
+            for x in p.rescue:
+                lvl = _(" (nível {level})", level=x["level"]) if x.get("level") else ""
+                if x["kind"] == "fill":
+                    txt.append(_("bins cheias até 100%"))
+                elif x["kind"] == "split":
+                    txt.append(_("dividido em {n} endereços", n=x["n"]))
+                elif x["kind"] == "move":
+                    txt.append(_("{n}× {type} vazia(s) trazida(s) de {src} para {dst}{lvl}, junto às bins dele",
+                                 n=x["n"], type=x["type"], src=", ".join(x["from"][:4]) + ("…" if len(x["from"]) > 4 else ""),
+                                 dst=x["to"], lvl=lvl))
+                elif x["kind"] == "add":
+                    txt.append(_("{n}× {type} nova(s) em {dst}{lvl}, junto às bins dele (a providenciar)",
+                                 n=x["n"], type=x["type"], dst=x["to"], lvl=lvl)
+                               + (_(" — espaço do nível não cadastrado: confira") if x.get("unknown_room") else ""))
+                elif x["kind"] == "staging":
+                    txt.append(_("{n} un. ficam fora de bin, na {staging}", n=fmt_num(x["units"]), staging=staging))
+            out.append((p.sku, txt, p.shortage > p.staged))
+    return sorted(out)
 
 
 def _solver_txt(infos: list, prm) -> str:
@@ -665,10 +710,17 @@ def _no_run(url: str) -> str:
 # Otimização cega aos endereços (pool de bins)
 # --------------------------------------------------------------------------- #
 POOL_KEYS = ENGINE_KEYS + ("focus", "staging", "split", "bins_mode", "basis", "objective", "fill_limit", "growth", "geometry", "rotation", "weight", "mix",
-             "single_type", "max_bins")
+             "single_type", "max_bins", "short_fill", "short_split", "short_reuse", "short_add", "short_staging")
 BINS_MODES = {"existing": N_("Bins existentes no escopo"), "unlimited": N_("Bins como recurso infinito")}
 POOL_DEFAULTS = {**ENGINE_DEFAULTS, "focus": "1", "staging": N_("ÁREA DE ESPERA"), "split": "", "bins_mode": "existing", "basis": "stock", "objective": "min_bins", "fill_limit": "85", "growth": "0", "geometry": "1",
-                 "rotation": "upright", "weight": "1", "mix": "", "single_type": "", "max_bins": ""}
+                 "rotation": "upright", "weight": "1", "mix": "", "single_type": "", "max_bins": "",
+                 "short_fill": "", "short_split": "", "short_reuse": "", "short_add": "", "short_staging": ""}
+# quando faltar bin para um SKU: o que o sistema pode fazer só para ele (services/pool_rescue)
+SHORT_OPTIONS = {"short_fill": N_("Encher as bins até 100% (passa do enchimento máximo)"),
+                 "short_split": N_("Dividir o SKU entre endereços"),
+                 "short_reuse": N_("Trazer bins vazias de outros endereços do escopo"),
+                 "short_add": N_("Acrescentar bins novas no endereço (no espaço livre do nível)"),
+                 "short_staging": N_("Deixar o que ainda sobrar fora de bin, na área de espera")}
 POOL_PER_PAGE = 200
 
 
@@ -880,6 +932,8 @@ def parse_pool_params(src: Mapping):
     prm.bin_source = "any" if raw.get("bin_source") == "any" else "free"
     prm.orphans = "leave" if raw.get("orphans") == "leave" else "relocate"
     prm.unitization = raw.get("unitization") if raw.get("unitization") in ("branch", "off", "cases", "full") else "branch"
+    for k in SHORT_OPTIONS:
+        setattr(prm, k, on(k))
     if prm.unlimited and prm.objective == "min_moves":
         prm.objective = "min_bins"  # sem bins físicas não há movimentação a minimizar
     basis = raw["basis"] if raw["basis"] in BASES else "stock"
@@ -907,7 +961,8 @@ def pool_row(p, types: dict, unlimited: bool) -> dict:
     wid = lambda bs: sum((types[b.type_id].fw or 0) for b in bs if b.type_id in types)  # noqa: E731
     units = p.unit_vol * sum(p.current.values()) / 1000.0
     vb, va = vol(before.values()), vol(after.values())
-    status = ("sem_bin" if p.shortage else "dimensionado" if unlimited else
+    status = ("espera" if p.shortage and p.staged >= p.shortage else "sem_bin" if p.shortage else
+              "dimensionado" if unlimited else
               ("realocado" if p.secondary and p.moves else "mover" if p.moves else "manter"))
     return {"sku": p.sku, "plan": p, "status": status, "qty": p.needed,
             "bins_before": len(before), "bins_after": len(after), "bins_delta": len(after) - len(before),
@@ -1059,12 +1114,14 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                            orphans=[(sku, locs[l][0] if l in locs else "—", b.tag if b is not None else "—", q)
                                     for r in results for sku, l, b, q in (r.orphans or [])],
                            splits=_pool_reshape_view(results, types),
+                           rescue=_pool_rescue_view(results, _staging(raw)),
+                           extra_bins=_extra_bins(results, types),
                            displaced=sum(len(r.displaced or {}) for r in results),
                            focus_info=({k: sum((r.focus or {}).get(k, 0) for r in results)
                                         for k in ("skus", "locked_bins", "free_bins", "fixed_skus")}
                                        if any(r.focus for r in results) else None), types=types, notes=notes, freed_addr=freed_addr, shortage=shortage, tot=tot,
                            direct=[dp for r in results for dp in (r.direct or [])],
-                           n_applicable=0 if prm.unlimited else (sum(1 for m in rows_all if m["status"] == "mover")
+                           n_applicable=0 if prm.unlimited else (sum(1 for m in rows_all if m["status"] in ("mover", "espera"))
                                                                  + sum(1 for r in results for dp in (r.direct or [])
                                                                        if dp.status == "move")),
                            can_apply=not prm.unlimited)
@@ -1200,7 +1257,8 @@ def _pool_params_desc(db, raw) -> list[tuple[str, str]]:
             (_("Bins que podem ser usadas"), BIN_SOURCES.get(raw.get("bin_source") or "free", "")),
             (_("Itens desalojados"), ORPHAN_MODES.get(raw.get("orphans") or "relocate", "") if raw.get("bin_source") == "any" else "—"),
             (_("Mesmo SKU em mais de um endereço"), _yes(raw.get("split"))), (_("Um tipo por SKU"), _yes(raw.get("single_type"))),
-            (_("Máx. bins por SKU"), raw.get("max_bins") or "—"), (_("Área de espera"), _staging(raw))]
+            (_("Máx. bins por SKU"), raw.get("max_bins") or "—"), (_("Área de espera"), _staging(raw)),
+            (_("Quando faltar bin"), "; ".join(_(v) for k, v in SHORT_OPTIONS.items() if raw.get(k)) or "—")]
 
 
 def _build_plan(db: Session, qp, mode: str):

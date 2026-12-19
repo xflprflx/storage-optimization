@@ -328,7 +328,11 @@
         <div class="row g-2 mb-1"><div class="col-6"><label class="form-label mb-0">{{ _("Máx. bins por SKU") }}</label><input class="form-control form-control-sm text-end" name="max_bins" value="{{ params.max_bins }}" inputmode="numeric"></div></div>
         <div class="fw-semibold mt-2 mb-1">{{ _("Endereços") }}</div>
         {{ switch('split', _('Permitir o mesmo SKU em mais de um endereço')) }}
-        <div class="text-muted mt-2"><i class="bi bi-info-circle"></i> {{ _("Capacidade dos níveis, largura/altura máximas e \"remover bins de vazios\" não se aplicam ao pool: as bins não mudam de lugar nem de tipo.") }}</div>
+        <div class="fw-semibold mt-2 mb-1">{{ _("Quando faltar bin, o sistema pode:") }}</div>
+        <div class="text-muted mb-1">{{ _("Só para os SKUs que ficariam sem bin, nesta ordem (os outros SKUs não mudam):") }}</div>
+        {% for k, lbl in short_options.items() %}{{ switch(k, _(lbl)) }}{% endfor %}
+        <div class="text-muted mt-1">{{ _h("As bins a mais ficam no endereço do SKU, no mesmo nível e junto às bins dele, só se couberem no espaço livre do nível (<a href=\"/levels\" target=\"_blank\">capacidade dos níveis</a>).") }}</div>
+        <div class="text-muted mt-2"><i class="bi bi-info-circle"></i> {{ _("Largura/altura máximas e \"remover bins de vazios\" não se aplicam ao pool: as bins não mudam de lugar nem de tipo, salvo as alternativas acima.") }}</div>
         {% else %}
         <div class="row g-2 mb-1">
           <div class="col-4"><label class="form-label mb-0">{{ _("Máx. bins") }}</label><input class="form-control form-control-sm text-end" name="max_bins" value="{{ params.max_bins }}" inputmode="numeric" title="{{ _("por endereço") }}"></div>
@@ -654,9 +658,13 @@
     {% if unlimited and POOL %}<div class="alert alert-info py-2 small"><i class="bi bi-infinity"></i> {{ _h("<b>Recurso infinito:</b> a quantidade de bins não é restrição — resultado de dimensionamento (quantas bins de cada tipo seriam necessárias). Bins novas não têm endereço: não pode ser aplicado.") }}</div>{% endif %}
     {% if POOL %}
       {% if tot.no_dims %}<div class="alert alert-secondary py-2 small">{{ _h("<b>{no_dims} SKU(s) sem dimensões</b> ficam onde estão e as bins dos seus endereços não entram no pool: {v}", no_dims=(tot.no_dims|length), v=(tot.no_dims[:15]|join(', '))) }}{% if tot.no_dims|length > 15 %}…{% endif %}</div>{% endif %}
+      {% if rescue %}<div class="alert alert-info py-2 small"><i class="bi bi-life-preserver"></i> {{ _h("<b>Alternativas para falta de bin</b> — o que o sistema fez pelos {n} SKU(s) que ficariam sem bin:", n=rescue|length) }}
+        {% if extra_bins.add or extra_bins.move %}<div class="mt-1">{% if extra_bins.add %}{{ _h("Bins novas a providenciar: <b>{v}</b>.", v=extra_bins.types_txt) }} {% endif %}{% if extra_bins.move %}{{ _h("Bins vazias trazidas de outros endereços: <b>{n}</b>.", n=extra_bins.move) }}{% endif %}</div>{% endif %}
+        <ul class="mb-0 mt-1">{% for sku, txt, still in rescue[:50] %}<li><span class="mono">{{ sku }}</span>: {{ txt|join('; ') }}{% if still %} <span class="text-danger">{{ _("— ainda falta bin") }}</span>{% endif %}</li>{% endfor %}</ul>
+        {% if rescue|length > 50 %}…{% endif %}</div>{% endif %}
       {% if shortage %}<div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle"></i>
         {% if unlimited %}{{ _("Alguns SKUs não cabem em nenhum tipo de bin permitido (situação \"Sem bin\").") }}
-        {% else %}{{ _("Faltam bins para alguns SKUs (situação \"Sem bin\"): eles não podem ser aplicados. Use \"Aplicar só os completos\" para aplicar o resto (ficam de fora os sem bin e os que dependem deles), ou amplie o escopo, mude o objetivo, cadastre mais bins ou simule com \"Recurso infinito\".") }}{% if n_blocked %} {{ _h("Ficariam de fora: {n} SKU(s).", n=n_blocked) }}{% endif %}{% endif %}</div>{% endif %}
+        {% else %}{{ _("Faltam bins para alguns SKUs (situação \"Sem bin\"): eles não podem ser aplicados. Use \"Aplicar só os completos\" para aplicar o resto (ficam de fora os sem bin e os que dependem deles), ligue as alternativas em \"Quando faltar bin\", ou amplie o escopo, mude o objetivo, cadastre mais bins ou simule com \"Recurso infinito\".") }}{% if n_blocked %} {{ _h("Ficariam de fora: {n} SKU(s).", n=n_blocked) }}{% endif %}{% endif %}</div>{% endif %}
     {% endif %}
 
     {# ---- bins por tipo (mesmo quadro nos dois modos) ---- #}
@@ -723,7 +731,7 @@
             {% if POOL %}
             {% for m in rows %}{% set p = m.plan %}
               <tr>
-                <td><input type="checkbox" class="form-check-input opt-check" name="ids" value="{{ p.sku }}" {% if not can_apply or m.status != 'mover' %}disabled{% endif %}></td>
+                <td><input type="checkbox" class="form-check-input opt-check" name="ids" value="{{ p.sku }}" {% if not can_apply or m.status not in ('mover', 'espera') %}disabled{% endif %}></td>
                 <td class="mono fw-semibold text-nowrap">{{ p.sku }}</td>
                 <td><span class="badge text-bg-{{ chip_cls.get(m.status, 'secondary') }}">{{ chip_lbl.get(m.status, m.status) }}</span>
                   {% if p.note %}<div class="text-danger" style="font-size:.72rem">{{ p.note }}</div>{% endif %}

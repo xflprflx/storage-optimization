@@ -34,7 +34,7 @@
  },
  " + {gh} de reserva": {
   "src": [
-   "services/packing.py:430"
+   "services/packing.py:453"
   ]
  },
  " / filial de referência": {
@@ -5868,7 +5868,7 @@
  },
  "Camada {n}: {cnt} un. de {sku}": {
   "src": [
-   "services/packing.py:429"
+   "services/packing.py:452"
   ]
  },
  "Camada: cercas": {
@@ -32656,7 +32656,7 @@
  },
  "borda da bin: a carga passa {v} cm acima": {
   "src": [
-   "services/packing.py:374"
+   "services/packing.py:397"
   ]
  },
  "cabe pelas": {
@@ -34864,7 +34864,7 @@
  },
  "outro compartimento {label} da {code}": {
   "src": [
-   "services/packing.py:385"
+   "services/packing.py:408"
   ]
  },
  "outro tipo": {

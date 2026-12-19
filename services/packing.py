@@ -296,18 +296,44 @@ def _single(it: ItemArrangement, H: float, W: float, L: float, rotation: str, co
     it.boxes = list(lay["boxes"][:it.placed])  # já limitadas a `want`
 
 
+def _from_slots(it: ItemArrangement, slots: list, want: int) -> None:
+    """Preenche `it` com as primeiras `want` posições de `slots` (as posições da bin cheia, de baixo para cima)."""
+    if not slots:  # nenhuma caixa: a bin guarda mais só com peças soltas
+        it.oriented, it.vertical = tuple(it.dims), DIM_NAMES[0]
+        return
+    x, y, z, dx, dy, dz = slots[0]
+    it.oriented = (dy, dx, dz)
+    it.vertical = next((DIM_NAMES[i] for i, v in enumerate(it.dims) if v is not None and abs(float(v) - dy) < 1e-3),
+                       DIM_NAMES[0])
+    it.mixed = len({b[3:] for b in slots}) > 1
+    ys = sorted({round(b[1], 3) for b in slots})
+    it.ny = len(ys)
+    bottom = [b for b in slots if round(b[1], 3) == ys[0]]
+    if it.mixed:
+        it.nx, it.nz = len(bottom), 1
+    else:
+        it.nx, it.nz = len({round(b[0], 3) for b in bottom}), len({round(b[2], 3) for b in bottom})
+    it.per_bin = len(slots)
+    it.placed = min(want, it.per_bin)
+    it.real = min(it.qty, it.placed)
+    it.region = (0.0, max(b[2] + b[5] for b in slots))
+    it.boxes = list(slots[:it.placed])
+
+
 def _single_mix(it: ItemArrangement, H: float, W: float, L: float, rotation: str, combine: bool = True):
     """Um SKU sozinho numa bin "unidades ou caixas": a divisão da bin entre caixas e peças soltas que guarda mais peças
     (`unit_layout.mix_plan`: a região das caixas no canto da bin e as soltas no espaço que fica livre ao lado e em
     cima delas). Caixas inteiras primeiro; se as peças que sobram não cabem soltas e ainda há lugar para caixa, vão
     numa caixa aberta (ocupa o lugar de uma inteira). `it` passa a ser o das caixas; devolve o das peças soltas (None
     sem peças soltas)."""
-    from services.unit_layout import mix_loose_layout, mix_plan
+    from services.unit_layout import mix_slots
 
     k, unit = it.mix["k"], tuple(it.mix["unit"])
     real_q, want = it.qty, it.qty + it.reserved  # em peças
-    # a divisão da bin que guarda o saldo (com a reserva) com mais caixas inteiras
-    cc, lc, region, spaces = mix_plan(H, W, L, it.dims, unit, k, rotation, combine, want=want)
+    # a divisão da bin que guarda o saldo (com a reserva) com mais caixas inteiras; peças enfileiradas de k em k no
+    # mesmo sentido (cinta, filme) já contam como caixa
+    case_slots, loose_slots = mix_slots(H, W, L, it.dims, unit, k, rotation, combine, want=want)
+    cc, lc = len(case_slots), len(loose_slots)
 
     def split(n: int) -> tuple:  # (caixas, peças soltas, peças que não cabem)
         full = min(n // k, cc)
@@ -323,10 +349,7 @@ def _single_mix(it: ItemArrangement, H: float, W: float, L: float, rotation: str
     r_cases, r_loose = min(r_cases, cases), min(r_loose, loose)
     it.qty, it.reserved = r_cases, cases - r_cases
     it.pack_k, it.pieces = k, min(real_q - r_loose, r_cases * k)  # peças nas caixas (a aberta conta só as que tem)
-    if cc:
-        _single(it, *region, rotation, combine)  # as caixas só na região delas
-    else:  # nenhuma caixa: a bin guarda mais só com peças soltas
-        it.oriented, it.vertical = tuple(it.dims), DIM_NAMES[0]
+    _from_slots(it, case_slots, cases)
     it.overflow = 0
     it.unit = f"{r_cases} × {it.unit}" if it.unit else it.unit
     if not (loose or over):
@@ -334,7 +357,7 @@ def _single_mix(it: ItemArrangement, H: float, W: float, L: float, rotation: str
     li = ItemArrangement(it.sku, r_loose, unit, color=PALETTE[(PALETTE.index(it.color) + 1) % len(PALETTE)]
                          if it.color in PALETTE else PALETTE[1], reserved=loose - r_loose, loose=True)
     li.oriented, li.vertical = unit, DIM_NAMES[0]
-    li.boxes = mix_loose_layout(spaces, unit, rotation, limit=loose, combine=combine)
+    li.boxes = list(loose_slots[:loose])
     li.placed = len(li.boxes)
     li.per_bin = lc  # quantas cabem soltas nas sobras
     li.real = min(r_loose, li.placed)

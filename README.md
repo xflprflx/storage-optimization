@@ -323,6 +323,24 @@ bin e os que dependem deles — os que iriam para uma bin de onde um SKU sem bin
 a mensagem diz quem ficou de fora. Se a mudança de forma das bins (fracionar/juntar compartimentos) envolver um SKU
 sem bin, nada é gravado.
 
+**Quando faltar bin, o sistema pode** (Pool, bins existentes; tudo desligado por padrão, `services/pool_rescue.py`):
+o usuário escolhe o que o sistema pode fazer, só pelos SKUs que ficariam sem bin — os outros SKUs ficam como o plano
+decidiu. As alternativas são tentadas nesta ordem:
+1. **Encher as bins até 100%**: o SKU pode passar do enchimento máximo da rodada.
+2. **Dividir o SKU entre endereços**, mesmo com "mesmo SKU em mais de um endereço" desligado.
+3. **Bins a mais no endereço do SKU**: **trazer bins vazias** de outros endereços do escopo (não precisa comprar) e/ou
+   **acrescentar bins novas** (a providenciar). As bins a mais ficam no endereço onde o SKU já tem bins no plano (ou
+   onde ele está hoje), no mesmo nível e junto às bins dele, e do mesmo tipo das bins do endereço quando dá. Só entram
+   se couberem no espaço livre do nível (capacidade cadastrada ou calculada, a mesma da otimização por endereço); se o
+   nível não tem capacidade, a tela avisa para conferir. Se o endereço do SKU não tem espaço, vale outro endereço do
+   escopo com espaço, e o SKU vai inteiro para lá. Bin a mais que o SKU acabou não usando é desfeita.
+4. **Área de espera**: o que ainda sobrar fica fora de bin e o plano pode ser aplicado (situação "Parte na área de
+   espera"). O saldo continua no endereço, fora de bin, e o plano de ação manda levar essas unidades para a área de espera.
+
+O resultado lista o que foi feito por SKU e quantas bins novas providenciar; o plano de ação tem os passos "Trazer bin",
+"Acrescentar bin" (antes das movimentações) e "Para a espera". O Aplicar grava as bins nos endereços (LocationBin) e o
+Desfazer da aplicação volta tudo.
+
 **Desempenho do motor de pesquisa operacional (Por endereço):** para montar as opções de cada endereço, o motor
 simula o endereço sobre o uso dos níveis da filial; essa simulação usa uma cópia que só duplica os níveis que o
 endereço mexe (antes, a filial inteira era copiada a cada endereço — numa filial de 3.200 endereços, 73 dos 93 s da

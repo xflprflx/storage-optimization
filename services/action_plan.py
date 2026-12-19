@@ -340,6 +340,21 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
             plan.warnings.append(_("{len} item(ns) ficam órfãos (fora de bin) para liberar bins aos itens filtrados.", len=len(orphans)))
         ops = [op for r in results for op in (r.reshape or [])]
         lvl = lambda op: op["address"] + (_(" (nível {level})", level=op["level"]) if op["level"] else "")  # noqa: E731
+        # bins a mais por falta de bin (services/pool_rescue): antes de guardar nelas, junto às bins do SKU
+        extra: dict[tuple, list] = {}
+        for op in [o for o in ops if o["kind"] in ("move", "add")]:
+            extra.setdefault((op["kind"], lvl(op), op["child"], op.get("sku", "")), []).append(op)
+        for (kind, where, t, sku), lst in sorted(extra.items(), key=lambda kv: (kv[0][0] != "move", _addr_key(kv[0][1]))):
+            n += 1
+            if kind == "move":
+                src = ", ".join(f"{addr(b.location_id)} · {b.tag}" for op in lst for b in op["removed"])
+                plan.steps.append(Step(n, _("Preparar"), _("Trazer bin"), src,
+                                       _("Levar {k}× {type} vazia(s) para {dst}, ao lado das bins de {sku}", k=len(lst),
+                                         type=code(t), dst=where, sku=sku), where, f"{len(lst)}× {code(t)}", "move"))
+            else:
+                plan.steps.append(Step(n, _("Preparar"), _("Acrescentar bin"), where,
+                                       _("Colocar {k}× {type} nova(s) ao lado das bins de {sku}", k=len(lst), type=code(t),
+                                         sku=sku), "", f"{len(lst)}× {code(t)}", "add"))
         for op in [o for o in ops if o["kind"] == "split"]:  # a divisória antes de guardar nos compartimentos
             n += 1
             plan.steps.append(Step(n, _("Preparar"), _("Fracionar"), lvl(op),
@@ -383,6 +398,22 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
             plan.steps.append(Step(n, _("Finalizar"), _("Juntar"), lvl(op),
                                    _("Tirar a divisória: {k}× {child} (vazios) voltam a ser 1× {parent}", parent=code(op["parent"]),
                                      k=op["k"], child=code(op["child"])), "", f"{op['k']}× {code(op['child'])}", "change"))
+        # área de espera (opção para falta de bin): o que não coube em bin sai do endereço onde ficou
+        for p in sorted((p for p in plans if p.staged), key=lambda p: p.sku):
+            left = dict(p.current)
+            for mv in p.moves:
+                if mv.src_loc != mv.dst_loc:
+                    left[mv.src_loc] = left.get(mv.src_loc, 0) - mv.qty
+                    left[mv.dst_loc] = left.get(mv.dst_loc, 0) + mv.qty
+            phys = p.physical_after
+            for b, _m in {b.id: (b, _m) for b, _m in p.allocations}.values():
+                left[b.location_id] = left.get(b.location_id, 0) - phys.get(b.id, 0)
+            for l, q in sorted(left.items(), key=lambda kv: _addr_key(addr(kv[0]))):
+                if q > 1e-9:
+                    n += 1
+                    plan.steps.append(Step(n, _("Sem bin"), _("Para a espera"), addr(l),
+                                           _("Levar {fmt} un. de {sku} que não couberam em bin para {staging}", fmt=_fmt(q),
+                                             sku=p.sku, staging=staging), staging, f"{_fmt(q)} un.", "move"))
         transfers = all_moves
         # endereços que ficam vazios
         freed = []
@@ -417,7 +448,11 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
     if no_dims:
         plan.warnings.append(_("{len} SKU(s) sem dimensões ficaram fora do plano: {v}", len=len(no_dims), v=', '.join(no_dims[:15]))
                              + ("…" if len(no_dims) > 15 else ""))
-    short = [p for p in plans if p.shortage]
+    staged = [p for p in plans if p.staged]
+    if staged:
+        plan.warnings.append(_("{len} SKU(s) deixam o que não coube em bin na {staging}: ", len=len(staged), staging=staging)
+                             + ", ".join(f"{p.sku} ({p.staged} un.)" for p in staged[:10]) + ("…" if len(staged) > 10 else ""))
+    short = [p for p in plans if p.shortage > p.staged]
     if short:
         plan.warnings.append(_("{len} SKU(s) sem bin: ", len=len(short)) + ", ".join(f"{p.sku} ({p.shortage} un.)" for p in short[:10])
                              + ("…" if len(short) > 10 else ""))

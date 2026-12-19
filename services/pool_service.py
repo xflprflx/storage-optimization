@@ -150,6 +150,43 @@ def load_pool(db: Session, location_ids: list[int], basis: str = "stock", focus:
     return groups, locs, notes
 
 
+def load_room(db: Session, location_ids: list[int], types: dict, bins: list) -> dict:
+    """Espaço dos níveis, para acrescentar bins a um endereço (alternativas para falta de bin, services/pool_rescue):
+    {"slot": {endereço: chave do nível}, "ledger": LevelLedger, "addr": {endereço: código}}. A chave do nível é a da
+    otimização por endereço: (filial, armazém, corredor, estante, nível)."""
+    from services.bin_optimizer import LevelLedger, LevelSlot
+    from services.level_service import usage_for
+    from services.optimization_service import derive_caps
+    from services.structure_service import recalc_capacities
+
+    slot: dict[int, tuple] = {}
+    addr: dict[int, str] = {}
+    for ch in _chunks(location_ids):
+        for lid, a, b, w, aisle, bay, level in db.execute(
+                select(StorageLocation.id, StorageLocation.address, StorageLocation.branch_id,
+                       StorageLocation.warehouse_id, StorageLocation.aisle, StorageLocation.bay, StorageLocation.level)
+                .where(StorageLocation.id.in_(ch))):
+            addr[lid] = a
+            if bay and level:
+                slot[lid] = (b, w, aisle, bay, level)
+    keys = set(slot.values())
+    for b in bins:  # bins guardadas em outro nível da mesma estante
+        if b.level and b.location_id in slot:
+            keys.add(slot[b.location_id][:4] + (b.level,))
+    if not keys:
+        return {"slot": slot, "ledger": None, "addr": addr}
+    recalc_capacities(db, {k[:4] for k in keys})  # capacidade calculada em dia (como na otimização por endereço)
+    usage = usage_for(db, keys)
+    slots = {}
+    for k, u in usage.items():
+        if u.structured:  # estrutura: o tipo sem capacidade não cabe no nível
+            caps = dict(u.capacity)
+        else:
+            caps = derive_caps(dict(u.capacity), types or {}, u.height)[0] if u.capacity else {}
+        slots[k] = LevelSlot(k, "-".join(str(x) for x in k[2:]), caps or None, u.height)
+    return {"slot": slot, "ledger": LevelLedger(slots, {k: dict(u.used) for k, u in usage.items()}), "addr": addr}
+
+
 def run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str = "stock", focus: Optional[set] = None):
     from services.or_engine import cached
 
@@ -170,6 +207,8 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
     notes.extend(pallet_notes([d.unit for grp in groups.values() for d in grp["demands"].values()], types.values()))
     results: list[PoolResult] = []
     _no_fence_notes(db, groups, notes)
+    if (prm.short_add or prm.short_reuse) and not prm.unlimited:
+        prm.room = load_room(db, location_ids, types, [b for grp in groups.values() for b in grp["bins"]])
     groups, direct = _split_direct(db, groups, prm, set(location_ids), notes)
     groups = _split_by_condition(db, groups)
     groups = _split_by_climate(db, groups, notes)
@@ -418,7 +457,7 @@ def pool_blocked(results) -> tuple[set, dict]:
                     continue
                 if plans[o].physical_after.get(b.id, 0) < q - 1e-9:
                     rev.setdefault(o, set()).add(s_)
-    blocked: dict = {s_: ("short", None) for s_, p in plans.items() if p.shortage}
+    blocked: dict = {s_: ("short", None) for s_, p in plans.items() if p.shortage > getattr(p, "staged", 0)}
     stack = list(blocked)
     while stack:
         o = stack.pop()
@@ -450,37 +489,48 @@ def _reshape_bins(db: Session, results) -> set:
         ops = r.reshape or []
         if not ops:
             continue
-        for op in ops:
-            lid = op["location_id"]
-            rows = list(db.scalars(select(LocationBin).where(LocationBin.location_id == lid)))
-            sl_code = {}
-            if any(x.shelf_level_id for x in rows):
-                sl_code = dict(db.execute(select(ShelfLevel.id, ShelfLevel.level)
-                                          .where(ShelfLevel.id.in_({x.shelf_level_id for x in rows if x.shelf_level_id}))).all())
-            lv = op["level"] or ""
-            same = [x for x in rows if (sl_code.get(x.shelf_level_id, "") if x.shelf_level_id else "") == lv]
-            sid = next((x.shelf_level_id for x in same), None)
+        cache: dict[tuple, list] = {}  # (endereço, nível) -> linhas de LocationBin desse nível do endereço
+        loaded: set = set()
 
-            def row_of(t):
-                x = next((x for x in same if x.bin_type_id == t), None)
-                if x is None:
-                    x = LocationBin(location_id=lid, bin_type_id=t, quantity=0, shelf_level_id=sid)
-                    db.add(x)
-                    same.append(x)
-                return x
+        def rows_at(lid, lv):
+            if lid not in loaded:
+                loaded.add(lid)
+                rows = list(db.scalars(select(LocationBin).where(LocationBin.location_id == lid)))
+                sl_code = {}
+                if any(x.shelf_level_id for x in rows):
+                    sl_code = dict(db.execute(select(ShelfLevel.id, ShelfLevel.level).where(
+                        ShelfLevel.id.in_({x.shelf_level_id for x in rows if x.shelf_level_id}))).all())
+                for x in rows:
+                    k = (lid, sl_code.get(x.shelf_level_id, "") if x.shelf_level_id else "")
+                    cache.setdefault(k, []).append(x)
+            return cache.setdefault((lid, lv), [])
+
+        def row_of(lid, lv, t):
+            same = rows_at(lid, lv)
+            x = next((x for x in same if x.bin_type_id == t), None)
+            if x is None:
+                sid = next((x.shelf_level_id for x in same), None)
+                x = LocationBin(location_id=lid, bin_type_id=t, quantity=0, shelf_level_id=sid)
+                db.add(x)
+                same.append(x)
+            return x
+        for op in ops:
+            # bins trazidas de outro endereço (alternativas para falta de bin) saem do endereço delas
             for b in op["removed"]:
-                x = row_of(b.type_id)
+                x = row_of(b.location_id, b.level or "", b.type_id)
                 x.quantity = max(0, (x.quantity or 0) - 1)
+                touched.add(b.location_id)
             for c in op["created"]:
-                x = row_of(c.type_id)
+                x = row_of(op["location_id"], op["level"] or "", c.type_id)
                 x.quantity = (x.quantity or 0) + 1
+            touched.add(op["location_id"])
+        for same in cache.values():
             for x in same:
                 if not x.quantity:
                     if x in db.new:
                         db.expunge(x)
                     else:
                         db.delete(x)
-            touched.add(lid)
         renumber([b for b in r.bins if b.location_id in touched])
     db.flush()
     return touched
@@ -530,13 +580,14 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     d_apply = [dp for dp in d_apply if not dp.short]
     if not applied and not d_apply:
         raise ValueError(_("Nenhum SKU selecionado."))
-    short = sorted(p.sku for r in results for p in r.plans if p.sku in applied and p.shortage)
+    short = sorted(p.sku for r in results for p in r.plans if p.sku in applied and p.shortage > p.staged)
     if short and complete_only:  # só pela mudança de forma das bins (fracionar/juntar), que vale para o plano todo
         raise ValueError(_("Não dá para aplicar só os completos: a mudança de forma das bins (fracionar/juntar) envolve "
                            "SKUs sem bin ({skus}). Nada foi alterado.", skus=", ".join(short[:8])))
     if short:
         raise ValueError(_("O plano está incompleto — nada foi alterado. {n} SKU(s) sem bin: {why}. Use \"Aplicar só os "
-                           "completos\" para aplicar o resto, ou amplie o escopo, mude o objetivo ou cadastre mais bins.",
+                           "completos\" para aplicar o resto, ligue as alternativas em \"Quando faltar bin\", ou amplie o escopo, mude o "
+                           "objetivo ou cadastre mais bins.",
                            n=len(short), why=short_reasons(results, short)))
     pid_of = {p.sku: p.product_id for r in results for p in r.plans}
     orphan_keys = {(sku, b.id) for r in results for sku, _l, b, _q in (r.orphans or []) if b is not None}
@@ -551,6 +602,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     changed, touched_locs, touched_prods = 0, set(), set()
     applied_entries: dict[int, list] = {}  # endereço -> [(tipo, nº, produto, qtd)] dos SKUs aplicados
     affected: set[int] = set()
+    staged_locs: set[int] = set()  # endereços com unidades fora de bin por irem para a área de espera
     pool_bins: dict[int, list] = {}
     for r in results:
         for b in r.bins:
@@ -560,6 +612,9 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
             if plan.sku not in applied:
                 continue
             planned = plan.planned
+            if plan.staged:  # o que não coube fica fora de bin (área de espera): as bins do endereço são regravadas
+                affected |= set(plan.current)
+                staged_locs |= set(plan.current)
             if not planned:
                 continue
             cur = {l: q for l, q in plan.current.items()}
@@ -586,7 +641,17 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                     applied_entries.setdefault(b.location_id, []).append(
                         (b.type_id, b.seq, plan.product_id, Decimal(str(round(q, 4)))))
             rest = total - sum(new.values())
-            if rest > 1e-9:  # não deveria ocorrer (o plano cobre o saldo): fica no 1º endereço planejado
+            if rest > 1e-9 and plan.staged:
+                # área de espera: o que não foi para bin continua no saldo do endereço de onde não saiu (fora de bin);
+                # o plano de ação manda levar para a área de espera
+                after = dict(cur)
+                for mv in plan.moves:
+                    if mv.src_loc != mv.dst_loc:
+                        after[mv.src_loc] = after.get(mv.src_loc, 0) - mv.qty
+                        after[mv.dst_loc] = after.get(mv.dst_loc, 0) + mv.qty
+                new = {l: q for l, q in after.items() if q > 1e-9}
+                staged_locs |= set(new)
+            elif rest > 1e-9:  # não deveria ocorrer (o plano cobre o saldo): fica no 1º endereço planejado
                 l0 = plan.allocations[0][0].location_id
                 new[l0] = new.get(l0, 0) + rest
             if plan.moves:
@@ -632,7 +697,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                 if sku not in applied and sku in pid_of and (sku, b.id) not in orphan_keys:
                     entries.append((b.type_id, b.seq, pid_of[sku], Decimal(str(round(q, 4)))))
         # órfãos (opção "deixar fora de bin"): o saldo continua no endereço, sem bin
-        err = set_contents(db, l, entries, allow_loose=bool(orphan_keys))
+        err = set_contents(db, l, entries, allow_loose=bool(orphan_keys) or l in staged_locs)
         if err:
             refresh_contents(db, [l], force=True)
     db.commit()

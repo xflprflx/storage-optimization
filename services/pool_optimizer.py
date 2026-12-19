@@ -120,6 +120,18 @@ class PoolParams:
     # bins existentes: compartimento -> (bin pai, k) dos tipos com "permitir fracionar a bin pai" (services/pool_family)
     splits: Optional[dict] = None
     unitization: str = "branch"  # unitização da rodada: "branch" | "off" | "cases" (só restringe a da filial)
+    # quando faltar bin para um SKU (bins existentes), o que o sistema pode fazer só para ele (services/pool_rescue):
+    short_fill: bool = False  # encher as bins até 100% (ignora o enchimento máximo)
+    short_split: bool = False  # dividir o SKU entre endereços
+    short_reuse: bool = False  # trazer bins vazias de outros endereços do escopo para o endereço do SKU
+    short_add: bool = False  # acrescentar bins novas no endereço do SKU (no espaço livre do nível)
+    short_staging: bool = False  # o que ainda sobrar fica fora de bin, na área de espera (o plano pode ser aplicado)
+    # espaço dos níveis para acrescentar bins: {"slot": {endereço: chave do nível}, "ledger": LevelLedger}
+    room: Optional[dict] = field(default=None, repr=False, compare=False)
+
+    @property
+    def rescue_on(self) -> bool:
+        return self.short_fill or self.short_split or self.short_reuse or self.short_add or self.short_staging
 
     @property
     def unlimited(self) -> bool:
@@ -144,6 +156,8 @@ class SkuPlan:
     spread: bool = True  # divide o saldo físico entre as bins planejadas (False: mínimo de movimentações)
     unit_vol: float = 0.0  # cm³ por unidade
     secondary: bool = False  # produto desalojado e realocado (fora do foco)
+    rescue: list = field(default_factory=list)  # alternativas usadas por faltar bin (services/pool_rescue)
+    staged: int = 0  # unidades que ficam fora de bin, na área de espera (opção do usuário)
     _moves: Optional[list] = None
     _phys: Optional[dict] = None
 
@@ -264,7 +278,8 @@ class PoolResult:
 
     @property
     def shortage(self) -> bool:
-        return any(p.shortage for p in self.plans) or any(dp.short for dp in self.direct)
+        """Falta que impede aplicar o plano (a que vai para a área de espera, por opção do usuário, não impede)."""
+        return any(p.shortage > p.staged for p in self.plans) or any(dp.short for dp in self.direct)
 
     @property
     def freed_bins(self) -> int:
@@ -290,6 +305,10 @@ def optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int
         from services.pool_family import reshape
 
         res = reshape(res, bins, demands, types, prm, reserved_locations, no_dims, secondary, _solve_pool)
+    if prm.rescue_on and not prm.unlimited and any(p.shortage for p in res.plans):
+        from services.pool_rescue import rescue
+
+        res = rescue(res, demands, types, prm, reserved_locations, no_dims)
     return res
 
 

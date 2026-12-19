@@ -34,7 +34,7 @@
  },
  " + {gh} de reserva": {
   "src": [
-   "services/packing.py:426"
+   "services/packing.py:429"
   ]
  },
  " / filial de referência": {
@@ -122,7 +122,7 @@
  },
  " e é rearranjado com o que sobra.": {
   "src": [
-   "services/bin_optimizer.py:1454"
+   "services/bin_optimizer.py:1473"
   ]
  },
  " em serpentina": {
@@ -147,7 +147,7 @@
  },
  " no nível estimada pela largura (não cadastrada).": {
   "src": [
-   "services/bin_optimizer.py:1077"
+   "services/bin_optimizer.py:1096"
   ]
  },
  " níveis em uso": {
@@ -157,7 +157,7 @@
  },
  " para os itens filtrados.": {
   "src": [
-   "services/bin_optimizer.py:1383"
+   "services/bin_optimizer.py:1402"
   ]
  },
  " s por item fora da zona de ouro": {
@@ -1138,7 +1138,7 @@
  },
  "; ficam fora de bin: ": {
   "src": [
-   "services/bin_optimizer.py:1413"
+   "services/bin_optimizer.py:1432"
   ]
  },
  "; fileira ao longo da largura": {
@@ -1160,7 +1160,7 @@
  },
  "; os itens cabem nas bins que ficam.": {
   "src": [
-   "services/bin_optimizer.py:1455"
+   "services/bin_optimizer.py:1474"
   ]
  },
  "; {neg} quantidade(s) negativa(s) ignorada(s) — marque a conversão para valor absoluto.": {
@@ -2893,7 +2893,7 @@
  },
  "Algum SKU não cabe (geometria/peso) em nenhum tipo de bin permitido.": {
   "src": [
-   "services/bin_optimizer.py:979"
+   "services/bin_optimizer.py:998"
   ]
  },
  "Alguns SKUs não cabem em nenhum tipo de bin permitido (situação \"Sem bin\").": {
@@ -5868,7 +5868,7 @@
  },
  "Camada {n}: {cnt} un. de {sku}": {
   "src": [
-   "services/packing.py:425"
+   "services/packing.py:428"
   ]
  },
  "Camada: cercas": {
@@ -6178,7 +6178,7 @@
  },
  "Capacidade de ": {
   "src": [
-   "services/bin_optimizer.py:1077"
+   "services/bin_optimizer.py:1096"
   ]
  },
  "Capacidade de outro tipo de bin no nível (limite manual), vão do nível (cm) e observação.": {
@@ -6400,8 +6400,8 @@
  },
  "Cede {k}× {code} para os itens filtrados": {
   "src": [
-   "services/bin_optimizer.py:1453",
-   "services/bin_optimizer.py:1412"
+   "services/bin_optimizer.py:1472",
+   "services/bin_optimizer.py:1431"
   ]
  },
  "Cega aos endereços (pool de bins)": {
@@ -7559,7 +7559,7 @@
  },
  "Configuração atual viola as restrições escolhidas.": {
   "src": [
-   "services/bin_optimizer.py:1112"
+   "services/bin_optimizer.py:1131"
   ]
  },
  "Configuração dos níveis e etiquetagem": {
@@ -11057,7 +11057,7 @@
  },
  "Endereço sem saldo e sem produto atrelado.": {
   "src": [
-   "services/bin_optimizer.py:937"
+   "services/bin_optimizer.py:956"
   ]
  },
  "Endereço vazio": {
@@ -11738,7 +11738,7 @@
  },
  "Espaço atual desconhecido (sem bins dimensionadas): restrição de espaço ignorada.": {
   "src": [
-   "services/bin_optimizer.py:695"
+   "services/bin_optimizer.py:714"
   ]
  },
  "Espaço dos endereços (direto na estrutura)": {
@@ -12325,7 +12325,7 @@
  },
  "Estrutura sobe para acomodar a bin (vão): ": {
   "src": [
-   "services/bin_optimizer.py:1091"
+   "services/bin_optimizer.py:1110"
   ]
  },
  "Estrutura {code}": {
@@ -13338,7 +13338,7 @@
  },
  "Faltam bins no escopo para corrigir (bins existentes) — simule com recurso infinito.": {
   "src": [
-   "services/bin_optimizer.py:1229"
+   "services/bin_optimizer.py:1248"
   ]
  },
  "Faltam bins no escopo para este SKU.": {
@@ -14962,9 +14962,9 @@
  },
  "Haveria melhoria, mas faltam bins desse tipo no escopo (bins existentes).": {
   "src": [
-   "services/bin_optimizer.py:1227",
-   "services/bin_optimizer.py:1231",
-   "services/bin_optimizer.py:1195"
+   "services/bin_optimizer.py:1246",
+   "services/bin_optimizer.py:1250",
+   "services/bin_optimizer.py:1214"
   ]
  },
  "Heurística": {
@@ -17787,7 +17787,7 @@
  },
  "Menor custo de bins": {
   "src": [
-   "services/bin_optimizer.py:645",
+   "services/bin_optimizer.py:664",
    "services/site_planner.py:44"
   ],
   "lazy": true
@@ -17819,7 +17819,7 @@
  },
  "Menor largura de frente": {
   "src": [
-   "services/bin_optimizer.py:644"
+   "services/bin_optimizer.py:663"
   ],
   "lazy": true
  },
@@ -17857,7 +17857,7 @@
  "Menos bins": {
   "src": [
    "services/bin_optimizer.py:35",
-   "services/bin_optimizer.py:644",
+   "services/bin_optimizer.py:663",
    "services/pool_optimizer.py:27",
    "services/site_planner.py:45"
   ],
@@ -17889,7 +17889,7 @@
  },
  "Menos volume de bins": {
   "src": [
-   "services/bin_optimizer.py:644"
+   "services/bin_optimizer.py:663"
   ],
   "lazy": true
  },
@@ -17930,7 +17930,7 @@
  },
  "Mesmas bins, redistribuídas entre os níveis.": {
   "src": [
-   "services/bin_optimizer.py:1099"
+   "services/bin_optimizer.py:1118"
   ]
  },
  "Mesmo SKU e endereço em mais de uma linha: somar as linhas ou valer a última.": {
@@ -19042,7 +19042,7 @@
  },
  "Mínimo de mudanças / movimentações": {
   "src": [
-   "services/bin_optimizer.py:645"
+   "services/bin_optimizer.py:664"
   ],
   "lazy": true
  },
@@ -19614,7 +19614,7 @@
  },
  "Nenhum tipo de bin permitido.": {
   "src": [
-   "services/bin_optimizer.py:949"
+   "services/bin_optimizer.py:968"
   ]
  },
  "Nenhum usuário ainda.": {
@@ -19701,7 +19701,7 @@
  },
  "Nenhuma combinação respeita as restrições": {
   "src": [
-   "services/bin_optimizer.py:1056"
+   "services/bin_optimizer.py:1075"
   ]
  },
  "Nenhuma embalagem cadastrada: o produto fica em unidades soltas.": {
@@ -20806,7 +20806,7 @@
  },
  "Nível atual acima da capacidade.": {
   "src": [
-   "services/bin_optimizer.py:1051"
+   "services/bin_optimizer.py:1070"
   ]
  },
  "Nível das bins": {
@@ -20924,7 +20924,7 @@
  },
  "Nível sem capacidade cadastrada: não dá para garantir que as bins cabem (cadastre em Capacidade dos níveis).": {
   "src": [
-   "services/bin_optimizer.py:963"
+   "services/bin_optimizer.py:982"
   ]
  },
  "Nível sem endereço próprio: só recebe bins de outros níveis da estante.": {
@@ -26875,7 +26875,7 @@
  },
  "SKU sem dimensões: ": {
   "src": [
-   "services/bin_optimizer.py:945"
+   "services/bin_optimizer.py:964"
   ]
  },
  "SKU sem medidas: fica de fora.": {
@@ -26896,7 +26896,7 @@
  },
  "SKU {sku} não cabe em nenhum tipo de bin permitido.": {
   "src": [
-   "services/bin_optimizer.py:987"
+   "services/bin_optimizer.py:1006"
   ]
  },
  "SKU {sku} não cadastrado": {
@@ -27926,7 +27926,7 @@
  },
  "Sem saldo: cede ": {
   "src": [
-   "services/bin_optimizer.py:1382"
+   "services/bin_optimizer.py:1401"
   ]
  },
  "Sem saldo: liberar bins": {
@@ -28634,7 +28634,7 @@
  },
  "Sugestão ajustada às bins existentes no escopo.": {
   "src": [
-   "services/bin_optimizer.py:1233"
+   "services/bin_optimizer.py:1252"
   ]
  },
  "Sugestão de redução da demanda": {
@@ -30789,7 +30789,7 @@
  },
  "Usa nível(is) extra(s) da estante: ": {
   "src": [
-   "services/bin_optimizer.py:1082"
+   "services/bin_optimizer.py:1101"
   ]
  },
  "Usada no objetivo \"Menor tempo\" e no indicador \"Tempo estimado por saída\" do resultado.": {
@@ -32357,7 +32357,7 @@
  },
  "altura {a} cm > {b} cm": {
   "src": [
-   "services/bin_optimizer.py:718"
+   "services/bin_optimizer.py:737"
   ]
  },
  "altura {a}–{b} m": {
@@ -32656,7 +32656,7 @@
  },
  "borda da bin: a carga passa {v} cm acima": {
   "src": [
-   "services/packing.py:370"
+   "services/packing.py:373"
   ]
  },
  "cabe pelas": {
@@ -33883,7 +33883,7 @@
  },
  "largura {a} cm > {b} cm": {
   "src": [
-   "services/bin_optimizer.py:716"
+   "services/bin_optimizer.py:735"
   ]
  },
  "letra por corredor ou por rua": {
@@ -34053,7 +34053,7 @@
  },
  "mais de um tipo de bin": {
   "src": [
-   "services/bin_optimizer.py:708"
+   "services/bin_optimizer.py:727"
   ]
  },
  "mais de {MAX}": {
@@ -34367,7 +34367,7 @@
  },
  "não cabe na capacidade do(s) nível(is)": {
   "src": [
-   "services/bin_optimizer.py:1032"
+   "services/bin_optimizer.py:1051"
   ]
  },
  "não cabe nesta bin com a rotação permitida": {
@@ -34864,7 +34864,7 @@
  },
  "outro compartimento {label} da {code}": {
   "src": [
-   "services/packing.py:381"
+   "services/packing.py:384"
   ]
  },
  "outro tipo": {
@@ -35942,7 +35942,7 @@
  },
  "tipo de bin sem dimensões (não dá para checar o espaço)": {
   "src": [
-   "services/bin_optimizer.py:713"
+   "services/bin_optimizer.py:732"
   ]
  },
  "tipo sem capacidade": {
@@ -35963,7 +35963,7 @@
  },
  "tipos de bin diferentes no mesmo nível": {
   "src": [
-   "services/bin_optimizer.py:1037"
+   "services/bin_optimizer.py:1056"
   ]
  },
  "tipos de bin permitidos": {
@@ -36182,7 +36182,7 @@
  },
  "usa tipo de bin não permitido": {
   "src": [
-   "services/bin_optimizer.py:706"
+   "services/bin_optimizer.py:725"
   ]
  },
  "usa {n}": {

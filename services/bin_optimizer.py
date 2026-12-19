@@ -572,7 +572,22 @@ def capacity(p: ProductUnit, b: BinSpec, prm: Params) -> int:
             n = min(n, int(math.floor(b.max_weight / cu.weight + EPS)))
         return max(0, n) * pk.qty
     n = _cap_units(cu, b, prm)
-    return n * pk.qty + (loose_units(p, b, prm, pk, n) if mixes(p, b) else 0)
+    if not mixes(p, b):
+        return n * pk.qty
+    plan = _mix(p, b, prm, pk)
+    if plan is not None:  # a divisão da bin entre caixas e peças soltas que guarda mais peças
+        n = min(n, plan[0])
+    return n * pk.qty + loose_units(p, b, prm, pk, n, plan)
+
+
+def _mix(p: ProductUnit, b: BinSpec, prm: Params, pk: Pack):
+    """O arranjo misto da bin (services/unit_layout.mix_plan), quando a conta usa a geometria."""
+    from services.unit_layout import mix_plan
+
+    if not (prm.use_geometry and b.has_dims):
+        return None
+    return mix_plan(b.uh, b.w, b.l, (pk.h, pk.w, pk.l), (p.h, p.w, p.l), pk.qty, prm.rotation,
+                    getattr(prm, "combine", True))
 
 
 def mixes(p: ProductUnit, b: BinSpec) -> bool:
@@ -581,15 +596,19 @@ def mixes(p: ProductUnit, b: BinSpec) -> bool:
             and (p.pack.pref or "auto") == "auto" and p.has_dims)
 
 
-def loose_units(p: ProductUnit, b: BinSpec, prm: Params, pk: Pack, cases: int) -> int:
-    """Peças soltas no espaço que sobra com `cases` caixas inteiras: o encaixe nas sobras do arranjo das caixas,
-    limitado pelo volume (enchimento máximo) e pelo peso máximo que restam."""
+def loose_units(p: ProductUnit, b: BinSpec, prm: Params, pk: Pack, cases: int, plan=None) -> int:
+    """Peças soltas no espaço que sobra com `cases` caixas inteiras: o encaixe nas sobras do arranjo misto (`plan`,
+    de `_mix`; sem ele, as sobras do arranjo com o máximo de caixas), limitado pelo volume (enchimento máximo) e pelo
+    peso máximo que restam."""
     from services.unit_layout import loose_capacity
 
     if not (prm.use_geometry and b.has_dims):
         return 0
-    limits = [loose_capacity(b.uh, b.w, b.l, (pk.h, pk.w, pk.l), (p.h, p.w, p.l), prm.rotation,
-                             getattr(prm, "combine", True))]
+    if plan is not None:
+        limits = [plan[1]]
+    else:
+        limits = [loose_capacity(b.uh, b.w, b.l, (pk.h, pk.w, pk.l), (p.h, p.w, p.l), prm.rotation,
+                                 getattr(prm, "combine", True))]
     cu = case_unit(p, pk)
     bv, uv = b.unit_volume_cm3, p.volume_cm3
     if bv is not None and uv and getattr(prm, "volume_cap", True):

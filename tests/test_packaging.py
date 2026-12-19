@@ -718,6 +718,38 @@ def test_mixed_drawing_splits_cases_and_loose():
     assert [i.real for i in a.items] == [2] and not a.items[0].overflow
 
 
+def test_mixed_strapped_pack_never_holds_less_than_loose():
+    """Cinta de 5 peças (a embalagem é só as peças juntas): a bin "unidades ou caixas" divide o espaço entre cintas e
+    peças soltas e nunca guarda menos que só com peças soltas (antes: 28 cintas = 140, contra 156 soltas)."""
+    from services.packing import arrange
+    from services.unit_layout import capacity as fit, mix_plan
+
+    case, piece = (5, 10.5, 16), (5, 2.1, 16)
+    assert fit(22, 28, 48, case) == 28 and fit(22, 28, 48, piece) == 156  # o caso relatado
+    cs, lo, region, spaces = mix_plan(22, 28, 48, case, piece, 5)
+    assert cs * 5 + lo >= 156 and cs > 0
+    for H, W, L in ((22, 28, 48), (20, 24, 61), (30, 40, 60), (21, 34, 37), (25, 33, 41)):
+        for rot in ("upright", "any"):
+            cs, lo, _r, _s = mix_plan(H, W, L, case, piece, 5, rot)
+            assert cs * 5 + lo >= max(fit(H, W, L, piece, rot), fit(H, W, L, case, rot) * 5)
+
+    pk = Pack(5, 5, 10.5, 16)
+    unit = ProductUnit("C", 0, 5, 2.1, 16, None, pk)
+    assert capacity(unit, BinSpec(1, "B", 22, 28, 48, store_as="both"), PRM) >= 156
+    assert capacity(unit, BinSpec(1, "B", 22, 28, 48, store_as="cases"), PRM) == 140  # só caixas: como antes
+
+    # o desenho na lotação máxima: cintas na região delas e as soltas ao lado, sem sobrepor
+    a = arrange("B", (22, 28, 48), [("C", 156, case, 0, "cinta de 5 un.", {"unit": piece, "k": 5}, "", 5, 156)])
+    cases, loose = a.items
+    assert cases.units + loose.units == 156 and loose.overflow == 0
+    boxes = cases.boxes + loose.boxes
+    for i, (x, y, z, dx, dy, dz) in enumerate(boxes):
+        assert x + dx <= 28 + 1e-6 and y + dy <= 22 + 1e-6 and z + dz <= 48 + 1e-6
+        for (x2, y2, z2, dx2, dy2, dz2) in boxes[i + 1:]:
+            assert not (x < x2 + dx2 - 1e-6 and x2 < x + dx - 1e-6 and y < y2 + dy2 - 1e-6 and y2 < y + dy - 1e-6
+                        and z < z2 + dz2 - 1e-6 and z2 < z + dz - 1e-6)
+
+
 def test_drawing_counts_units_in_packages():
     """Desenho em embalagens: além das embalagens, a quantidade e a capacidade em unidades (peças)."""
     from services.packing import arrange

@@ -294,3 +294,99 @@ def test_recompose_keeps_the_level_in_its_range(client, db):
                           "t_min": 15, "t_max": 25, "z_from": 45}])
     res = recompose.propose(db, br.id, None, time_s=5)
     assert base["changes"] and res["clim_blocked"] > 0 and len(res["changes"]) < len(base["changes"])
+
+
+# --------------------------------------------------------------------------- cerca com faixa ajustável
+def test_adjustable_range_rules():
+    from services.climate import overlap, setpoint
+
+    fixed, adj = Range(2.0, 8.0), Range(2.0, 8.0, adj=True)
+    inside, partial, apart = Req(5.0, 7.0), Req(0.0, 5.0), Req(15.0, 25.0)
+    assert not fits(fixed, inside) and fits(fixed, Req(2.0, 8.0))  # fixa: o local garante 2 a 8, o produto exige 5 a 7
+    assert fits(adj, inside) and fits(adj, partial) and not fits(adj, apart)
+    ok, why = check(adj, apart)
+    assert ok is False and "faixa de ajuste" in why[0]
+    assert not fits(adj, Req(5.0, 7.0, 60.0))  # a umidade continua valendo
+    assert setpoint(adj, [inside, partial]) == (5.0, 5.0) and setpoint(adj, [inside, Req(0.0, 3.0)]) is None
+    assert setpoint(adj, [None, Req(None, None, 50.0)]) == (2.0, 8.0) and overlap((None, 4.0), (2.0, None)) == (2.0, 4.0)
+    assert clean_fence({"t_min": 2, "t_max": 8, "adj": 1})["adj"] is True and "ajustável" in adj.text()
+    f = fences_of({"areas": [{"kind": "fence", "name": "F", "x": 0, "y": 0, "w": 1, "d": 1, "t_min": 2, "t_max": 8, "adj": True}]})
+    assert f[0].rng.adj
+
+
+def _pool_case(db, code, fence, prod_ranges, cond=""):
+    """Câmara (estantes 01 e 02) com a cerca dada; produtos com as faixas dadas, hoje no salão (estante 05)."""
+    from models import Product, StockItem, StorageLocation
+    from services.pool_optimizer import PoolParams
+    from services.pool_service import _run_pool
+
+    br, _bt, locs, _prods, _data = _site(db, code)
+    _set_fences(db, br, [{"kind": "fence", "name": "Câmara", **_fence_bays(db, br, {"01", "02"}), **fence}])
+    for i, (t0, t1) in enumerate(prod_ranges):
+        p = Product(sku=f"{code}-P{i}", name="p", height=Decimal(5), width=Decimal(5), length=Decimal(5),
+                    weight=Decimal("0.1"), temp_min=Decimal(t0), temp_max=Decimal(t1), storage_condition=cond)
+        db.add(p)
+        db.flush()
+        db.add(StockItem(location_id=locs[("05", str(i + 1))], product_id=p.id, quantity=Decimal(10)))
+    db.commit()
+    ids = [lid for lid, in db.query(StorageLocation.id).filter_by(branch_id=br.id)]
+    results, _l, _t, notes = _run_pool(db, ids, PoolParams())
+    plans = {p.sku: p for r in results for p in r.plans}
+    return plans, notes
+
+
+def test_pool_exact_match_and_reason(client, db):
+    """Faixa do produto igual à da cerca: vai para a cerca. Faixa mais estreita numa cerca fixa: falta de bin, com o
+    motivo no aviso."""
+    plans, notes = _pool_case(db, "CLX", {"t_min": 2, "t_max": 8}, [(2, 8), (5, 7)])
+    assert plans["CLX-P0"].allocations and not plans["CLX-P0"].shortage
+    assert plans["CLX-P1"].shortage and not plans["CLX-P1"].allocations
+    msg = next(n for n in notes if "faixa de armazenagem exigida" in n)
+    assert "CLX-P1 (exige a partir de 5" in msg and "CLX-P0" not in msg
+
+
+def test_pool_adjustable_fence(client, db):
+    """Cerca ajustável 2 a 8 °C: entra o SKU de 5 a 7 °C e o plano diz em que faixa manter a cerca; um SKU de 0 a 3 °C
+    não fica junto (sem sobreposição) e fica com falta, com o motivo."""
+    plans, notes = _pool_case(db, "CLJ", {"t_min": 2, "t_max": 8, "adj": True}, [(5, 7), (0, 3)])
+    assert plans["CLJ-P0"].allocations and not plans["CLJ-P0"].shortage
+    assert plans["CLJ-P1"].shortage and not plans["CLJ-P1"].allocations
+    assert any("Câmara" in n and "manter a temperatura na faixa 5,0 a 7,0 °C" in n for n in notes), notes
+    assert any("CLJ-P1 (a cerca ajustável já ficou" in n for n in notes), notes
+
+
+def test_pool_condition_without_structure_is_not_a_range_problem(client, db):
+    """Produto "Refrigerado" sem estrutura refrigerada: o aviso fala da condição, não da faixa (que bate)."""
+    plans, notes = _pool_case(db, "CLC", {"t_min": 2, "t_max": 8}, [(2, 8)], cond="refrigerado")
+    assert plans["CLC-P0"].shortage
+    assert not [n for n in notes if "faixa de armazenagem exigida" in n], notes
+    assert any("condição de armazenagem Refrigerado" in n and "CLC-P0" in n for n in notes), notes
+
+
+def test_conformity_setpoint_of_adjustable_fence(client, db):
+    from models import Product, StockItem
+    from services.climate import conformity
+
+    br, _bt, locs, _prods, _data = _site(db, "CLT")
+    _set_fences(db, br, [{"kind": "fence", "name": "Câmara", **_fence_bays(db, br, {"01", "02"}), "t_min": 2,
+                          "t_max": 8, "adj": True}])
+    ps = []
+    for i, (t0, t1) in enumerate([(5, 7), (4, 6)]):
+        p = Product(sku=f"CLT-P{i}", name="p", height=Decimal(5), width=Decimal(5), length=Decimal(5),
+                    weight=Decimal("0.1"), temp_min=Decimal(t0), temp_max=Decimal(t1))
+        db.add(p)
+        db.flush()
+        ps.append(p)
+        db.add(StockItem(location_id=locs[("01", str(i + 1))], product_id=p.id, quantity=Decimal(1)))
+    db.commit()
+    cf = conformity(db, br.id, None)
+    assert not cf["bad"] and cf["setpoints"] == [{"fences": "Câmara", "range": "2,0 a 8,0 °C", "keep": "5,0 a 6,0 °C", "ok": True}]
+    assert "5,0 a 6,0 °C" in client.get(f"/conformity?branch_id={br.id}&warehouse_id=none").text
+    p3 = Product(sku="CLT-P3", name="p", height=Decimal(5), width=Decimal(5), length=Decimal(5),
+                 weight=Decimal("0.1"), temp_min=Decimal(2), temp_max=Decimal(3))
+    db.add(p3)
+    db.flush()
+    db.add(StockItem(location_id=locs[("02", "1")], product_id=p3.id, quantity=Decimal(1)))
+    db.commit()
+    cf = conformity(db, br.id, None)
+    assert len(cf["bad"]) == 3 and not cf["setpoints"][0]["ok"]

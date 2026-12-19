@@ -210,7 +210,7 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
     if (prm.short_add or prm.short_reuse) and not prm.unlimited:
         prm.room = load_room(db, location_ids, types, [b for grp in groups.values() for b in grp["bins"]])
     groups, direct = _split_direct(db, groups, prm, set(location_ids), notes)
-    groups = _split_by_condition(db, groups)
+    groups = _split_by_condition(db, groups, notes)
     groups = _split_by_climate(db, groups, notes)
     for gk, grp in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0, kv[0][2:] if len(kv[0]) > 2 else ())):
         gtypes, open_note = _open_types(db, types, grp["bins"], prm.unlimited)
@@ -349,10 +349,10 @@ def _open_types(db: Session, types: dict, bins: list, unlimited: bool) -> tuple[
     return out, note
 
 
-def _split_by_condition(db: Session, groups: dict) -> dict:
+def _split_by_condition(db: Session, groups: dict, notes: Optional[list] = None) -> dict:
     """Condição de armazenagem: cada pool (filial + armazém) vira um pool por condição — as bins das estruturas
     refrigeradas só recebem SKUs refrigerados, e vice-versa. Sem condição cadastrada, nada muda."""
-    from services.structure_kinds import location_conditions, product_conditions
+    from services.structure_kinds import CONDITIONS, location_conditions, product_conditions
 
     loc_ids = [b.location_id for g in groups.values() for b in g["bins"]]
     pids = [d.product_id for g in groups.values() for d in g["demands"].values()] + \
@@ -371,14 +371,23 @@ def _split_by_condition(db: Session, groups: dict) -> dict:
                 sub["secondary"] = [d for d in grp["secondary"] if pcnd.get(d.product_id, "") == c]
             if sub["bins"] or sub["demands"]:
                 out[tuple(gk) + ((c,) if c else ())] = sub
+            if c and sub["demands"] and not sub["bins"] and notes is not None:
+                skus = sorted(d.sku for d in sub["demands"].values())
+                n_ = _("{n} SKU(s) com condição de armazenagem {c}, mas nenhuma bin em estrutura dessa condição neste "
+                       "escopo (ficam com falta de bin; confira a condição do produto e a do tipo de estrutura): {v}",
+                       n=len(skus), c=_(CONDITIONS.get(c, c)), v=", ".join(skus[:10]) + ("…" if len(skus) > 10 else "")) + "."
+                if n_ not in notes:
+                    notes.append(n_)
     return out
 
 
 def _split_by_climate(db: Session, groups: dict, notes: list) -> dict:
     """Faixa de armazenagem (cercas da planta): só vale quando a planta do pool tem cerca. Cada pool vira um pool por
     faixa de endereço; cada SKU vai para UMA faixa que atende a exigência dele — a dos endereços onde ele já está, se
-    servir, senão a com mais bins. SKU sem faixa compatível fica num pool sem bins (falta de bin, com aviso)."""
-    from services.climate import address_climate, fits, product_reqs
+    servir, senão a com mais bins. SKU sem faixa compatível fica num pool sem bins (falta de bin, com aviso e o motivo).
+    Cerca ajustável: o SKU entra se a faixa dele tem algo em comum com a da cerca E com a dos SKUs que já foram para
+    ela; o plano avisa em que faixa manter a cerca."""
+    from services.climate import address_climate, check, fits, overlap, product_reqs, temp_text
 
     out = {}
     for gk, grp in groups.items():
@@ -390,14 +399,28 @@ def _split_by_climate(db: Session, groups: dict, notes: list) -> dict:
         dem = list(grp["demands"].values()) + list(grp.get("secondary") or [])
         reqs = product_reqs(db, [d.product_id for d in dem])
         n_bins: dict = {}
+        names: dict = {}
         for b in grp["bins"]:
             k = cl.key(b.location_id)
             n_bins[k] = n_bins.get(k, 0) + 1
+            if k is not None and k.adj:
+                names.setdefault(k, {}).update(dict.fromkeys(cl.by_loc[b.location_id][2]))
         order = sorted(n_bins, key=lambda k: -n_bins[k])
+        sp: dict = {k: (k.t_min, k.t_max) for k in order if k is not None and k.adj}  # cerca ajustável -> faixa comum
+        used_sp: set = set()
+
+        def temp(req):
+            return (req.t_min, req.t_max) if req is not None and (req.t_min is not None or req.t_max is not None) else None
+
+        def can(k, req) -> bool:
+            if not fits(k, req):
+                return False
+            t = temp(req)
+            return not (k is not None and k.adj and t is not None and overlap(sp[k], t) is None)
 
         def pick(d):
             req = reqs.get(d.product_id)
-            ok = [k for k in order if fits(k, req)]
+            ok = [k for k in order if can(k, req)]
             if not ok:
                 return ("!", req)
             here: dict = {}
@@ -405,13 +428,38 @@ def _split_by_climate(db: Session, groups: dict, notes: list) -> dict:
                 k = cl.key(lid)
                 if k in ok:
                     here[k] = here.get(k, 0) + float(q or 0)
-            return max(here, key=lambda k: here[k]) if here else ok[0]
+            k = max(here, key=lambda k: here[k]) if here else ok[0]
+            t = temp(req)
+            if k is not None and k.adj and t is not None:
+                sp[k] = overlap(sp[k], t)
+                used_sp.add(k)
+            return k
 
-        cls = {d.product_id: pick(d) for d in dem}
-        miss = sorted({d.sku for d in grp["demands"].values() if isinstance(cls[d.product_id], tuple)})
+        # quem já está numa cerca ajustável escolhe primeiro (a faixa comum parte do que já está guardado lá)
+        first = sorted(dem, key=lambda d: not any((k := cl.key(l)) is not None and k.adj for l in d.current))
+        cls = {d.product_id: pick(d) for d in first}
+        # sem nenhuma bin no pool (ex.: condição de armazenagem sem estrutura) o motivo não é a faixa: já tem aviso próprio
+        miss = [d for d in grp["demands"].values() if isinstance(cls[d.product_id], tuple)] if order else []
         if miss:
+            def why(d):
+                req = reqs.get(d.product_id)
+                best = min(order, key=lambda k: len(check(k, req)[1]) if check(k, req)[0] is not None else 99)
+                res, w = check(best, req)
+                if res is True:  # cabia na cerca ajustável, mas a faixa dela já ficou com outros SKUs
+                    return _("a cerca ajustável já ficou em {t} para outros SKUs, sem sobreposição com a faixa dele",
+                             t=temp_text(*sp[best]))
+                return "; ".join(w) if w else _("endereço sem faixa definida")
+            skus = sorted(miss, key=lambda d: d.sku)
+            v = ", ".join(f"{d.sku} ({why(d)})" for d in skus[:10]) + ("…" if len(skus) > 10 else "")
             notes.append(_("{n} SKU(s) sem endereço com a faixa de armazenagem exigida neste escopo (ficam com falta "
-                           "de bin): {v}", n=len(miss), v=", ".join(miss[:10]) + ("…" if len(miss) > 10 else "")) + ".")
+                           "de bin): {v}", n=len(skus), v=v) + ".")
+        for k in [k for k in order if k in used_sp]:
+            lo, hi = sp[k]
+            n_ = _("Cerca ajustável {f} (ajuste possível {r}): manter a temperatura na faixa {t} para os SKUs deste plano.",
+                   f=", ".join(names.get(k, {})) or "-", r=temp_text(k.t_min, k.t_max) if k.t_min is not None or
+                   k.t_max is not None else "-", t=temp_text(lo, hi))
+            if n_ not in notes:
+                notes.append(n_)
         keys = list(dict.fromkeys(order + list(cls.values())))
         for k in keys:
             sub = dict(grp)

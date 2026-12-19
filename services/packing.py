@@ -306,7 +306,8 @@ def _single_mix(it: ItemArrangement, H: float, W: float, L: float, rotation: str
 
     k, unit = it.mix["k"], tuple(it.mix["unit"])
     real_q, want = it.qty, it.qty + it.reserved  # em peças
-    cc, lc, region, spaces = mix_plan(H, W, L, it.dims, unit, k, rotation, combine)
+    # a divisão da bin que guarda o saldo (com a reserva) com mais caixas inteiras
+    cc, lc, region, spaces = mix_plan(H, W, L, it.dims, unit, k, rotation, combine, want=want)
 
     def split(n: int) -> tuple:  # (caixas, peças soltas, peças que não cabem)
         full = min(n // k, cc)

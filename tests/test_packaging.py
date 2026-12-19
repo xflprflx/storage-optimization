@@ -750,6 +750,23 @@ def test_mixed_strapped_pack_never_holds_less_than_loose():
                         and z < z2 + dz2 - 1e-6 and z2 < z + dz - 1e-6)
 
 
+def test_mixed_small_stock_prefers_packs():
+    """Saldo pequeno numa bin que, cheia, guarda mais só com peças soltas: o desenho usa as cintas que cabem (7 peças em
+    cintas de 5 = 1 cinta + 2 soltas, não 7 soltas). A capacidade da bin cheia não muda."""
+    from services.packing import arrange
+    from services.unit_layout import mix_plan
+
+    case, piece = (5, 10.5, 16), (5, 2.1, 16)
+    assert mix_plan(10, 23, 20, case, piece, 5)[:2] == (0, 24)  # cheia: só soltas guarda mais
+    a = arrange("B", (10, 23, 20), [("C", 7, case, 0, "cinta de 5 un.", {"unit": piece, "k": 5}, "", 5, 7)])
+    cases, loose = a.items
+    assert (cases.real, cases.units, loose.real) == (1, 5, 2)
+    a = arrange("B", (10, 23, 20), [("C", 10, case, 0, "cinta", {"unit": piece, "k": 5}, "", 5, 10)])
+    assert [(i.real, i.loose) for i in a.items] == [(2, False)]  # 2 cintas, nenhuma solta
+    a = arrange("B", (10, 23, 20), [("C", 24, case, 0, "cinta", {"unit": piece, "k": 5}, "", 5, 24)])
+    assert sum(i.units for i in a.items) == 24 and not any(i.overflow for i in a.items)
+
+
 def test_drawing_counts_units_in_packages():
     """Desenho em embalagens: além das embalagens, a quantidade e a capacidade em unidades (peças)."""
     from services.packing import arrange

@@ -449,7 +449,7 @@
  },
  "(embalagem {v}×{v2}×{v3} cm, A × L × C)": {
   "src": [
-   "templates/packing/view3d.html:41"
+   "templates/packing/view3d.html:50"
   ],
   "html": true
  },
@@ -554,7 +554,7 @@
  },
  "(produto {v}×{v2}×{v3} cm, A × L × C)": {
   "src": [
-   "templates/packing/view3d.html:43"
+   "templates/packing/view3d.html:52"
   ],
   "html": true
  },
@@ -1713,20 +1713,20 @@
  },
  "<span class=\"mono fw-semibold\">{sku}</span> · {qty} embalagem(ns)": {
   "src": [
-   "templates/packing/view3d.html:40"
+   "templates/packing/view3d.html:49"
   ],
   "html": true
  },
  "<span class=\"mono fw-semibold\">{sku}</span> · {qty} embalagem(ns) · {units} un.": {
   "src": [
-   "templates/packing/view3d.html:40"
+   "templates/packing/view3d.html:49"
   ],
   "html": true
  },
  "<span class=\"mono fw-semibold\">{sku}</span> · {qty} un.": {
   "src": [
    "templates/packing/case.html:67",
-   "templates/packing/view3d.html:42"
+   "templates/packing/view3d.html:51"
   ],
   "html": true
  },
@@ -5478,7 +5478,7 @@
  },
  "Cabem {n} peça(s) soltas no espaço que sobra das embalagens.": {
   "src": [
-   "templates/packing/view3d.html:45"
+   "templates/packing/view3d.html:54"
   ],
   "html": true
  },
@@ -6166,13 +6166,13 @@
  },
  "Capacidade com orientações combinadas: {per_bin} embalagem(ns) ({units} un.) em {ny} camada(s)": {
   "src": [
-   "templates/packing/view3d.html:46"
+   "templates/packing/view3d.html:55"
   ],
   "html": true
  },
  "Capacidade com orientações combinadas: {per_bin} un. em {ny} camada(s)": {
   "src": [
-   "templates/packing/view3d.html:47"
+   "templates/packing/view3d.html:56"
   ],
   "html": true
  },
@@ -6250,13 +6250,13 @@
  },
  "Capacidade nesta orientação: {per_bin} embalagem(ns) ({units} un.) ({nx} × {nz} × {ny})": {
   "src": [
-   "templates/packing/view3d.html:48"
+   "templates/packing/view3d.html:57"
   ],
   "html": true
  },
  "Capacidade nesta orientação: {per_bin} un. ({nx} × {nz} × {ny})": {
   "src": [
-   "templates/packing/view3d.html:49"
+   "templates/packing/view3d.html:58"
   ],
   "html": true
  },
@@ -15795,7 +15795,7 @@
  },
  "Itens nesta bin": {
   "src": [
-   "templates/packing/view3d.html:36"
+   "templates/packing/view3d.html:45"
   ]
  },
  "Itens não verificados": {
@@ -18673,6 +18673,11 @@
    "templates/products/measures_walk.html:217"
   ],
   "js": true
+ },
+ "Mostrar o arranjo camada por camada: em cada camada, primeiro as embalagens e depois as peças soltas": {
+  "src": [
+   "templates/packing/view3d.html:33"
+  ]
  },
  "Mostrar paredes": {
   "src": [
@@ -23165,7 +23170,12 @@
    "services/site_report.py:322",
    "services/site_report.py:573",
    "templates/optimization/plan.html:88",
-   "templates/site/plan.html:85"
+   "templates/packing/view3d.html:33"
+  ]
+ },
+ "Passo anterior": {
+  "src": [
+   "templates/packing/view3d.html:35"
   ]
  },
  "Passo da furação": {
@@ -23182,6 +23192,12 @@
    "templates/structure_kinds/form.html:94"
   ],
   "lazy": true
+ },
+ "Passo {n} de {total}": {
+  "src": [
+   "templates/packing/view3d.html:165"
+  ],
+  "js": true
  },
  "Passos no plano: {n_steps}": {
   "src": [
@@ -25311,6 +25327,11 @@
    "static/onboarding.js:134"
   ],
   "js": true
+ },
+ "Próximo passo": {
+  "src": [
+   "templates/packing/view3d.html:37"
+  ]
  },
  "Próximo: {steps}": {
   "src": [
@@ -31316,6 +31337,11 @@
    "templates/slotting/routes.html:178"
   ]
  },
+ "Ver tudo": {
+  "src": [
+   "templates/packing/view3d.html:38"
+  ]
+ },
  "Ver {v}": {
   "src": [
    "templates/imports/result.html:8",
@@ -31355,7 +31381,7 @@
  },
  "Vista de cima e de frente": {
   "src": [
-   "templates/packing/view3d.html:55"
+   "templates/packing/view3d.html:64"
   ]
  },
  "Vista de frente (pelas docas)": {
@@ -32718,6 +32744,12 @@
    "templates/product_packagings/list.html:28"
   ]
  },
+ "camada {n}": {
+  "src": [
+   "templates/packing/view3d.html:166"
+  ],
+  "js": true
+ },
  "camada {n}: {c} un.": {
   "src": [
    "templates/packing/case.html:69"
@@ -33178,6 +33210,12 @@
   "src": [
    "templates/occupancy/plan.html:95"
   ]
+ },
+ "embalagens": {
+  "src": [
+   "templates/packing/view3d.html:167"
+  ],
+  "js": true
  },
  "embalagens diferentes por bin": {
   "src": [
@@ -35095,6 +35133,12 @@
    "templates/layout/plan.html:228"
   ]
  },
+ "peças soltas": {
+  "src": [
+   "templates/packing/view3d.html:167"
+  ],
+  "js": true
+ },
  "peças × tempo por peça (s)": {
   "src": [
    "static/field_help.js:185"
@@ -36339,7 +36383,7 @@
  "vários SKUs: divisão aproximada": {
   "src": [
    "templates/packing/case.html:74",
-   "templates/packing/view3d.html:36"
+   "templates/packing/view3d.html:45"
   ]
  },
  "vão": {
@@ -37985,7 +38029,7 @@
  },
  "{overflow} unidade(s) não cabem na bin pela geometria.": {
   "src": [
-   "templates/packing/view3d.html:50"
+   "templates/packing/view3d.html:59"
   ],
   "html": true
  },

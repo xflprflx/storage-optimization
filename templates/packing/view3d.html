@@ -29,6 +29,15 @@
         <button class="btn btn-light border" data-view="front">{{ _("Frente") }}</button>
         <button class="btn btn-light border" data-view="side">{{ _("Lado") }}</button>
       </div>
+      <div class="position-absolute bottom-0 start-0 m-2 d-flex flex-wrap gap-1 align-items-center bg-white bg-opacity-75 rounded px-1 py-1" id="steps">
+        <button class="btn btn-sm btn-light border" id="stepStart" title="{{ _("Mostrar o arranjo camada por camada: em cada camada, primeiro as embalagens e depois as peças soltas") }}"><i class="bi bi-list-ol"></i> {{ _("Passo a passo") }}</button>
+        <span class="d-none d-flex gap-1 align-items-center" id="stepCtl">
+          <button class="btn btn-sm btn-light border" id="stepPrev" aria-label="{{ _("Passo anterior") }}"><i class="bi bi-chevron-left"></i></button>
+          <span class="small text-nowrap px-1" id="stepInfo"></span>
+          <button class="btn btn-sm btn-light border" id="stepNext" aria-label="{{ _("Próximo passo") }}"><i class="bi bi-chevron-right"></i></button>
+          <button class="btn btn-sm btn-light border" id="stepAll">{{ _("Ver tudo") }}</button>
+        </span>
+      </div>
     </div></div>
   </div>
   <div class="col-lg-4">
@@ -107,25 +116,68 @@ edges.position.copy(binMesh.position); root.add(edges);
 // fundo
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshBasicMaterial({ color: 0xdde3e7, side: THREE.DoubleSide }));
 floor.rotation.x = -Math.PI / 2; floor.position.set(W / 2, -0.01, L / 2); root.add(floor);
-// unidades
+// unidades — cada peça entra em `pieces` para o passo a passo: {y, kind (0 = embalagens/unidades, 1 = soltas), show}
+const pieces = [];
+const _zero = new THREE.Matrix4().makeScale(0, 0, 0);
 for (const it of data.items) {
+  const kind = it.loose ? 1 : 0;
   const mat = new THREE.MeshLambertMaterial({ color: it.color });
   const lineMat = new THREE.LineBasicMaterial({ color: 0x1f2d33, transparent: true, opacity: 0.45 });
   const ghostMat = new THREE.LineDashedMaterial({ color: it.color, dashSize: 1, gapSize: 0.8 });
   const real = it.real !== undefined ? it.boxes.slice(0, it.real) : it.boxes;
-  if (it.look && real.length) lookMeshes(it.look, real, it.color).forEach(m => root.add(m));  // aparência da embalagem
+  if (it.look && real.length) {  // aparência da embalagem: um InstancedMesh por parte; esconder = matriz zerada
+    const meshes = lookMeshes(it.look, real, it.color);
+    meshes.forEach(m => root.add(m));
+    const orig = meshes.map(m => real.map((_b, k) => { const t = new THREE.Matrix4(); m.getMatrixAt(k, t); return t; }));
+    real.forEach((b, k) => pieces.push({ y: b[1], kind, show: v => meshes.forEach((m, j) => {
+      m.setMatrixAt(k, v ? orig[j][k] : _zero); m.instanceMatrix.needsUpdate = true; }) }));
+  }
   it.boxes.forEach(([x, y, z, dx, dy, dz], k) => {
     if (it.look && (it.real === undefined || k < it.real)) return;
     const g = new THREE.BoxGeometry(dx * 0.97, dy * 0.97, dz * 0.97);
     const pos = new THREE.Vector3(x + dx / 2, y + dy / 2, z + dz / 2);
     if (it.real !== undefined && k >= it.real) {  // espaço reservado (min/max level): só o contorno tracejado
       const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), ghostMat); e.computeLineDistances(); e.position.copy(pos); root.add(e);
+      pieces.push({ y, kind, show: v => { e.visible = v; } });
       return;
     }
     const m = new THREE.Mesh(g, mat); m.position.copy(pos); root.add(m);
     const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), lineMat); e.position.copy(pos); root.add(e);
+    pieces.push({ y, kind, show: v => { m.visible = v; e.visible = v; } });
   });
 }
+// passo a passo: um passo por camada (altura da base das peças), primeiro as embalagens e depois as peças soltas
+const stepKeys = [...new Set(pieces.map(p => `${p.y.toFixed(2)}|${p.kind}`))]
+  .map(k => { const [y, kind] = k.split('|'); return { y: +y, kind: +kind }; })
+  .sort((a, b) => a.y - b.y || a.kind - b.kind);
+const stepOf = p => stepKeys.findIndex(s => s.kind === p.kind && Math.abs(s.y - p.y) < 0.006);
+pieces.forEach(p => { p.step = stepOf(p); });
+const layerOf = y => [...new Set(stepKeys.map(s => s.y))].indexOf(y) + 1;
+const hasKinds = new Set(pieces.map(p => p.kind)).size > 1;
+let step = -1;  // -1 = tudo
+function showStep(n) {
+  step = n;
+  pieces.forEach(p => p.show(n < 0 || p.step <= n));
+  document.getElementById('stepStart').classList.toggle('d-none', n >= 0);
+  document.getElementById('stepCtl').classList.toggle('d-none', n < 0);
+  if (n < 0) return;
+  const s = stepKeys[n];
+  document.getElementById('stepInfo').textContent = _t('Passo {n} de {total}', { n: n + 1, total: stepKeys.length })
+    + ' · ' + _t('camada {n}', { n: layerOf(s.y) })
+    + (hasKinds ? ' · ' + (s.kind ? _t('peças soltas') : _t('embalagens')) : '');
+  document.getElementById('stepPrev').disabled = n === 0;
+  document.getElementById('stepNext').disabled = n === stepKeys.length - 1;
+}
+if (!stepKeys.length) document.getElementById('steps').classList.add('d-none');
+document.getElementById('stepStart').addEventListener('click', () => showStep(0));
+document.getElementById('stepPrev').addEventListener('click', () => showStep(Math.max(0, step - 1)));
+document.getElementById('stepNext').addEventListener('click', () => showStep(Math.min(stepKeys.length - 1, step + 1)));
+document.getElementById('stepAll').addEventListener('click', () => showStep(-1));
+document.addEventListener('keydown', ev => {  // setas do teclado no modo passo a passo
+  if (step < 0 || ev.target.closest?.('input, textarea, select')) return;
+  if (ev.key === 'ArrowRight') showStep(Math.min(stepKeys.length - 1, step + 1));
+  else if (ev.key === 'ArrowLeft') showStep(Math.max(0, step - 1));
+});
 // indicação da frente
 const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 0, PL / 2 + Math.max(PW, PL) * 0.08), Math.max(PW, PL) * 0.12, 0xe07a1f);
 scene.add(arrow);

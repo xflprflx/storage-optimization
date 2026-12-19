@@ -34,7 +34,7 @@
  },
  " + {gh} de reserva": {
   "src": [
-   "services/packing.py:406"
+   "services/packing.py:426"
   ]
  },
  " / filial de referência": {
@@ -192,9 +192,9 @@
  },
  " · + espaço reservado para mais {reserved} un. do plano": {
   "src": [
-   "services/packing.py:100",
-   "services/packing.py:82",
-   "services/packing.py:94"
+   "services/packing.py:114",
+   "services/packing.py:96",
+   "services/packing.py:108"
   ]
  },
  " · avenidas de {fmt} m": {
@@ -270,9 +270,9 @@
  },
  " · {overflow} un. não cabem": {
   "src": [
-   "services/packing.py:102",
-   "services/packing.py:84",
-   "services/packing.py:96"
+   "services/packing.py:116",
+   "services/packing.py:98",
+   "services/packing.py:110"
   ]
  },
  " ímp.": {
@@ -1712,6 +1712,12 @@
   "html": true
  },
  "<span class=\"mono fw-semibold\">{sku}</span> · {qty} embalagem(ns)": {
+  "src": [
+   "templates/packing/view3d.html:40"
+  ],
+  "html": true
+ },
+ "<span class=\"mono fw-semibold\">{sku}</span> · {qty} embalagem(ns) · {units} un.": {
   "src": [
    "templates/packing/view3d.html:40"
   ],
@@ -3362,7 +3368,7 @@
   "src": [
    "routers/optimization.py:829",
    "routers/optimization.py:877",
-   "routers/packing.py:412"
+   "routers/packing.py:413"
   ]
  },
  "Antes e depois": {
@@ -5862,7 +5868,7 @@
  },
  "Camada {n}: {cnt} un. de {sku}": {
   "src": [
-   "services/packing.py:405"
+   "services/packing.py:425"
   ]
  },
  "Camada: cercas": {
@@ -6158,9 +6164,15 @@
    "services/occupancy_plan.py:250"
   ]
  },
- "Capacidade com orientações combinadas: {per_bin} un. em {ny} camada(s)": {
+ "Capacidade com orientações combinadas: {per_bin} embalagem(ns) ({units} un.) em {ny} camada(s)": {
   "src": [
    "templates/packing/view3d.html:46"
+  ],
+  "html": true
+ },
+ "Capacidade com orientações combinadas: {per_bin} un. em {ny} camada(s)": {
+  "src": [
+   "templates/packing/view3d.html:47"
   ],
   "html": true
  },
@@ -6236,9 +6248,15 @@
    "services/map_edit.py:540"
   ]
  },
+ "Capacidade nesta orientação: {per_bin} embalagem(ns) ({units} un.) ({nx} × {nz} × {ny})": {
+  "src": [
+   "templates/packing/view3d.html:48"
+  ],
+  "html": true
+ },
  "Capacidade nesta orientação: {per_bin} un. ({nx} × {nz} × {ny})": {
   "src": [
-   "templates/packing/view3d.html:46"
+   "templates/packing/view3d.html:49"
   ],
   "html": true
  },
@@ -9113,7 +9131,7 @@
  },
  "Depois (sugestão)": {
   "src": [
-   "routers/packing.py:414"
+   "routers/packing.py:415"
   ]
  },
  "Depois / valor": {
@@ -9780,7 +9798,7 @@
  },
  "Direto na estrutura": {
   "src": [
-   "routers/packing.py:190",
+   "routers/packing.py:191",
    "services/arrange_walk.py:209",
    "services/branch_layout.py:1323",
    "services/field_help.py:584"
@@ -19661,7 +19679,7 @@
  },
  "Nenhuma bin.": {
   "src": [
-   "routers/packing.py:393",
+   "routers/packing.py:394",
    "templates/_macros.html:91",
    "templates/optimization/page.html:685",
    "templates/optimization/pool.html:175",
@@ -29626,7 +29644,7 @@
  },
  "Tipo de bin sem dimensões.": {
   "src": [
-   "routers/packing.py:264"
+   "routers/packing.py:265"
   ]
  },
  "Tipo de bin {code} atualizado. {adj}": {
@@ -31337,7 +31355,7 @@
  },
  "Vista de cima e de frente": {
   "src": [
-   "templates/packing/view3d.html:52"
+   "templates/packing/view3d.html:55"
   ]
  },
  "Vista de frente (pelas docas)": {
@@ -32638,7 +32656,7 @@
  },
  "borda da bin: a carga passa {v} cm acima": {
   "src": [
-   "services/packing.py:350"
+   "services/packing.py:370"
   ]
  },
  "cabe pelas": {
@@ -32677,7 +32695,7 @@
  },
  "caixa": {
   "src": [
-   "routers/packing.py:73",
+   "routers/packing.py:74",
    "services/site_3d.py:46",
    "services/site_import.py:1272"
   ]
@@ -33136,12 +33154,12 @@
  },
  "em unidades soltas: a embalagem {name} não cabe na bin": {
   "src": [
-   "routers/packing.py:72"
+   "routers/packing.py:73"
   ]
  },
  "em unidades soltas: {why}": {
   "src": [
-   "routers/packing.py:76"
+   "routers/packing.py:77"
   ]
  },
  "em vez de {factor}% — todos os SKUs reduzidos na mesma proporção.": {
@@ -34354,7 +34372,7 @@
  },
  "não cabe nesta bin com a rotação permitida": {
   "src": [
-   "services/packing.py:90"
+   "services/packing.py:104"
   ]
  },
  "não cabe no espaço de nenhum endereço de nível direto (frente do endereço × profundidade × vão)": {
@@ -34774,7 +34792,7 @@
  },
  "orientações combinadas (peças giradas nas sobras) · {per_bin} por bin · {layers_used} de {ny} camada(s)": {
   "src": [
-   "services/packing.py:92"
+   "services/packing.py:106"
   ]
  },
  "os códigos gravados <b>não mudam</b> — só a comparação. As importações já reconhecem <span class=\"mono\">07</span> = <span class=\"mono\">7</span> ao procurar um endereço.": {
@@ -34846,7 +34864,7 @@
  },
  "outro compartimento {label} da {code}": {
   "src": [
-   "services/packing.py:361"
+   "services/packing.py:381"
   ]
  },
  "outro tipo": {
@@ -35545,7 +35563,7 @@
  },
  "sem dimensões: orientação não calculada": {
   "src": [
-   "services/packing.py:87"
+   "services/packing.py:101"
   ]
  },
  "sem embalagem": {
@@ -37864,7 +37882,7 @@
  },
  "{n} un. soltas no espaço que sobra das caixas": {
   "src": [
-   "services/packing.py:80"
+   "services/packing.py:94"
   ]
  },
  "{n} unidades": {
@@ -37967,7 +37985,7 @@
  },
  "{overflow} unidade(s) não cabem na bin pela geometria.": {
   "src": [
-   "templates/packing/view3d.html:47"
+   "templates/packing/view3d.html:50"
   ],
   "html": true
  },
@@ -38256,7 +38274,7 @@
  },
  "{vertical} na vertical · base {n}×{n2} cm · {nx}×{nz} por camada · {layers_used} de {ny} camada(s)": {
   "src": [
-   "services/packing.py:98"
+   "services/packing.py:112"
   ]
  },
  "{visuals} endereço(s)": {

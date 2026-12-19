@@ -163,6 +163,7 @@
           <div class="row g-1">
             <div class="col-6"><label class="form-label mb-0" for="fTmin">{{ _("Temp. mínima (°C)") }}</label><input class="form-control form-control-sm" id="fTmin" type="number" step="0.5"></div>
             <div class="col-6"><label class="form-label mb-0" for="fTmax">{{ _("Temp. máxima (°C)") }}</label><input class="form-control form-control-sm" id="fTmax" type="number" step="0.5"></div>
+            <div class="col-12"><div class="form-check mb-1" title="{{ _("Marque se a temperatura desta cerca é ajustada conforme o produto (termostato): a faixa acima vira o limite de ajuste. O produto entra se a faixa dele tem algo em comum com a da cerca e com a dos outros produtos dela; o plano de otimização diz em que faixa manter a cerca.") }}"><input class="form-check-input" type="checkbox" id="fAdj"><label class="form-check-label" for="fAdj">{{ _("Faixa ajustável (o termostato segue o produto)") }}</label></div></div>
             <div class="col-6"><label class="form-label mb-0" for="fRh">{{ _("Umidade máx. (%)") }}</label><input class="form-control form-control-sm" id="fRh" type="number" step="1" min="0" max="100"></div>
             <div class="col-6 d-flex align-items-end"><div class="form-check mb-1"><input class="form-check-input" type="checkbox" id="fDark"><label class="form-check-label" for="fDark">{{ _("Protegido da luz") }}</label></div></div>
             <div class="col-12"><label class="form-label mb-0" for="fHaz" title="{{ _("Classes de risco que podem ficar nesta área (ex.: 3, 8). Vazio = só produtos sem classe de risco.") }}">{{ _("Classes de risco permitidas") }}</label><input class="form-control form-control-sm" id="fHaz" placeholder="{{ _("ex.: 3, 8") }}"></div>
@@ -594,7 +595,7 @@
       const fen = a.kind === 'fence';
       $('fenceProps').style.display = fen ? '' : 'none';
       if (fen) {
-        $('fTmin').value = a.t_min ?? ''; $('fTmax').value = a.t_max ?? ''; $('fRh').value = a.rh_max ?? ''; $('fDark').checked = !!a.dark;
+        $('fTmin').value = a.t_min ?? ''; $('fTmax').value = a.t_max ?? ''; $('fRh').value = a.rh_max ?? ''; $('fDark').checked = !!a.dark; $('fAdj').checked = !!a.adj;
         $('fHaz').value = (a.haz || []).join(', '); $('fZ0').value = a.z_from != null ? mv(a.z_from) : ''; $('fZ1').value = a.z_to != null ? mv(a.z_to) : '';
       }
       $('aInfo').textContent = nkU.text(fmt(a.w * a.d / 1e4, 2) + ' m²') + ' · ' + (fen ? _t('{n} estante(s) com o centro dentro da cerca', {n: fenceBays(a).length}) : D.ref.area === a.name ? _t('é a referência') : _t('só aparece na planta: não bloqueia a caminhada'));
@@ -738,6 +739,7 @@
   bind('fTmax', a => setOpt(a, 't_max', num($('fTmax').value)));
   bind('fRh', a => { const v = num($('fRh').value); setOpt(a, 'rh_max', v == null ? null : Math.min(100, Math.max(0, v))); });
   bind('fDark', a => setOpt(a, 'dark', $('fDark').checked ? true : null));
+  bind('fAdj', a => setOpt(a, 'adj', $('fAdj').checked ? true : null));
   bind('fHaz', a => { const h = [...new Set($('fHaz').value.split(/[;,\s]+/).map(x => x.trim().toUpperCase()).filter(Boolean))]; setOpt(a, 'haz', h.length ? h : null); });
   bind('fZ0', a => setOpt(a, 'z_from', num($('fZ0').value) == null ? null : cm($('fZ0').value)));
   bind('fZ1', a => setOpt(a, 'z_to', num($('fZ1').value) == null ? null : cm($('fZ1').value)));
@@ -850,6 +852,7 @@
     if (a.t_min != null && a.t_max != null) p.push(_t('{a} a {b} °C', { a: f1(a.t_min), b: f1(a.t_max) }));
     else if (a.t_min != null) p.push(_t('a partir de {a} °C', { a: f1(a.t_min) }));
     else if (a.t_max != null) p.push(_t('até {b} °C', { b: f1(a.t_max) }));
+    if (a.adj && (a.t_min != null || a.t_max != null)) p[p.length - 1] += ' ' + _t('(ajustável)');
     if (a.rh_max != null) p.push(_t('umidade até {v}%', { v: fmt(a.rh_max, 0) }));
     if (a.dark) p.push(_t('protegido da luz'));
     if ((a.haz || []).length) p.push(_t('classes de risco {c}', { c: a.haz.join(', ') }));

@@ -52,6 +52,14 @@
     <tbody>{% for f in d.climate.fences %}<tr><td>{{ f.name }}</td><td>{{ f.rng.text() }}</td>
       <td class="small text-muted">{% if f.z_from is none and f.z_to is none %}{{ _("do piso ao topo") }}{% else %}{{ _("{a} a {b} m", a=fmt_num((f.z_from or 0) / 100, 1), b=fmt_num(f.z_to / 100, 1) if f.z_to is not none else '∞') }}{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div></div>
+{% if d.setpoints %}
+<div class="card mb-3"><div class="card-header bg-white"><strong>{{ _("Cercas com faixa ajustável: temperatura a manter") }}</strong></div>
+  <div class="table-responsive"><table class="table table-sm mb-0 align-middle">
+    <thead class="small"><tr><th>{{ _("Cerca") }}</th><th>{{ _("Ajuste possível") }}</th><th>{{ _("Manter em") }}</th></tr></thead>
+    <tbody>{% for s in d.setpoints %}<tr><td>{{ s.fences }}</td><td>{{ s.range }}</td>
+      <td>{% if s.ok %}<strong>{{ s.keep or _("qualquer temperatura da faixa") }}</strong>{% else %}<span class="text-danger">{{ _("impossível: produtos com faixas sem sobreposição") }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+{% endif %}
 {% endif %}
 {% macro items_table(rows, title, cls, empty) -%}
 <div class="card mb-3"><div class="card-header bg-white d-flex justify-content-between"><strong class="{{ cls }}">{{ title }}</strong><span class="small text-muted">{{ rows|length }}</span></div>

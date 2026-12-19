@@ -1,6 +1,11 @@
 """
 Cercas de condição (faixas de temperatura, umidade, luz e classes de risco) e conformidade de armazenagem.
 
+Faixa ajustável: a cerca marcada assim não garante a faixa inteira o tempo todo; a faixa dela é o quanto o termostato
+pode ser ajustado. O produto cabe ali se a faixa dele tem algo em comum com a da cerca, e a cerca passa a ter de ser
+mantida na faixa comum a todos os produtos guardados nela ("manter entre 5 e 7 °C"). Produtos com faixas sem
+sobreposição não ficam juntos na mesma cerca ajustável.
+
 A cerca é uma área da planta da filial (`areas` com kind "fence"), desenhada com o mouse: um retângulo no piso e,
 opcionalmente, uma faixa de altura (z de/até, em cm a partir do piso). Ela guarda a condição que o LOCAL garante:
 temperatura mín./máx. (°C), umidade máx. (%), "protegido da luz" e as classes de risco permitidas.
@@ -55,11 +60,12 @@ class Range:
     rh_max: Optional[float] = None
     dark: bool = False
     haz: tuple = ()
+    adj: bool = False  # faixa ajustável: a cerca é mantida na faixa comum aos produtos guardados nela
 
     def text(self) -> str:
         parts = []
         if self.t_min is not None or self.t_max is not None:
-            parts.append(temp_text(self.t_min, self.t_max))
+            parts.append(temp_text(self.t_min, self.t_max) + (" " + _("(ajustável)") if self.adj else ""))
         if self.rh_max is not None:
             parts.append(_("umidade até {v}%", v=fmt_num(self.rh_max, 0)))
         if self.dark:
@@ -147,6 +153,8 @@ def clean_fence(a: dict) -> dict:
         out.pop("z_to")
     if a.get("dark"):
         out["dark"] = True
+    if a.get("adj"):
+        out["adj"] = True
     haz = parse_haz(a.get("haz"))
     if haz:
         out["haz"] = list(haz)
@@ -160,7 +168,7 @@ def fences_of(data: Optional[dict]) -> list[Fence]:
             continue
         out.append(Fence(a.get("name") or "", float(a["x"]), float(a["y"]), float(a["w"]), float(a["d"]),
                          Range(_f(a.get("t_min")), _f(a.get("t_max")), _f(a.get("rh_max")), bool(a.get("dark")),
-                               parse_haz(a.get("haz"))),
+                               parse_haz(a.get("haz")), bool(a.get("adj"))),
                          _f(a.get("z_from")), _f(a.get("z_to"))))
     return out
 
@@ -201,7 +209,8 @@ def combine(parts: list[tuple]) -> tuple[str, Optional[Range], tuple]:
     for r in rngs[1:]:
         haz &= set(r.haz)
     return "ok", Range(env([r.t_min for r in rngs], min), env([r.t_max for r in rngs], max),
-                       env([r.rh_max for r in rngs], max), all(r.dark for r in rngs), tuple(sorted(haz))), names
+                       env([r.rh_max for r in rngs], max), all(r.dark for r in rngs), tuple(sorted(haz)),
+                       all(r.adj for r in rngs)), names
 
 
 # --------------------------------------------------------------------------- endereços da filial
@@ -317,6 +326,27 @@ def product_reqs(db: Session, product_ids) -> dict[int, Optional[Req]]:
     return out
 
 
+def overlap(a: tuple, b: tuple) -> Optional[tuple]:
+    """Faixa comum de duas faixas de temperatura (mín., máx.; None = sem limite). None se não há sobreposição."""
+    lo = a[0] if b[0] is None else b[0] if a[0] is None else max(a[0], b[0])
+    hi = a[1] if b[1] is None else b[1] if a[1] is None else min(a[1], b[1])
+    if lo is not None and hi is not None and lo > hi + 1e-9:
+        return None
+    return lo, hi
+
+
+def setpoint(rng: Range, reqs) -> Optional[tuple]:
+    """Cerca ajustável: faixa em que ela tem de ser mantida para atender a todos os produtos (None = impossível)."""
+    cur: Optional[tuple] = (rng.t_min, rng.t_max)
+    for r in reqs:
+        if r is None or (r.t_min is None and r.t_max is None):
+            continue
+        cur = overlap(cur, (r.t_min, r.t_max))
+        if cur is None:
+            return None
+    return cur
+
+
 def check(rng: Optional[Range], req: Optional[Req]) -> tuple[Optional[bool], list[str]]:
     """(conforme?, motivos). None = não verificado (exigência num endereço sem faixa)."""
     if req is None:
@@ -324,6 +354,11 @@ def check(rng: Optional[Range], req: Optional[Req]) -> tuple[Optional[bool], lis
     if rng is None:
         return None, [_("endereço sem faixa definida")]
     why = []
+    if rng.adj and (req.t_min is not None or req.t_max is not None):  # cerca ajustável: basta ter faixa em comum
+        if overlap((rng.t_min, rng.t_max), (req.t_min, req.t_max)) is None:
+            why.append(_("exige {a}; a faixa de ajuste da cerca é {b}", a=temp_text(req.t_min, req.t_max),
+                         b=temp_text(rng.t_min, rng.t_max)))
+        req = Req(None, None, req.rh_max, req.dark, req.haz)
     if req.t_min is not None and (rng.t_min is None or rng.t_min < req.t_min - 1e-9):
         why.append(_("exige a partir de {a} °C; o local garante {b}", a=fmt_num(req.t_min, 1),
                      b=temp_text(rng.t_min, rng.t_max) if rng.t_min is not None or rng.t_max is not None else _("sem mínima")))
@@ -359,6 +394,20 @@ def conformity(db: Session, branch_id: int, warehouse_id: Optional[int], cl: Opt
                                  .join(Product, Product.id == StockItem.product_id)
                                  .where(StockItem.location_id.in_(ids[i:i + 900]), StockItem.quantity > 0)))
     reqs = product_reqs(db, [it[1] for it in items])
+    # cercas ajustáveis: a faixa em que cada uma tem de ser mantida para todos os produtos guardados nela
+    adj: dict[tuple, list] = {}
+    for lid, pid, *_r in items:
+        st = cl.by_loc.get(lid, ("none", None, ()))
+        if st[0] == "ok" and st[1].adj:
+            adj.setdefault((st[1], st[2]), []).append(pid)
+    setpoints, sp_of = [], {}
+    for (rng, names), pids in adj.items():
+        sp = setpoint(rng, [reqs.get(p) for p in pids])
+        sp_of[(rng, names)] = sp
+        setpoints.append({"fences": ", ".join(names), "range": temp_text(rng.t_min, rng.t_max)
+                          if rng.t_min is not None or rng.t_max is not None else "",
+                          "keep": temp_text(*sp) if sp is not None and (sp[0] is not None or sp[1] is not None) else "",
+                          "ok": sp is not None})
     bad, unv, ok = [], [], 0
     by_loc_conf: dict[int, str] = {}
     rank = {"bad": 3, "unv": 2, "ok": 1}
@@ -366,6 +415,9 @@ def conformity(db: Session, branch_id: int, warehouse_id: Optional[int], cl: Opt
         st = cl.by_loc.get(lid, ("none", None, ()))
         req = reqs.get(pid)
         res, why = check(st[1] if st[0] == "ok" else None, req)
+        if (res is True and req is not None and (req.t_min is not None or req.t_max is not None)
+                and st[0] == "ok" and st[1].adj and sp_of.get((st[1], st[2]), ()) is None):
+            res, why = False, [_("faixa sem sobreposição com a de outros produtos da mesma cerca ajustável")]
         row = {"loc": lid, "address": cl.addr.get(lid, ""), "aisle": cl.aisle.get(lid, ""), "sku": sku, "name": name, "qty": float(qty),
                "req": req.text() if req else "", "where": st[1].text() if st[1] else "", "why": why,
                "fences": ", ".join(st[2])}
@@ -382,7 +434,7 @@ def conformity(db: Session, branch_id: int, warehouse_id: Optional[int], cl: Opt
             by_loc_conf[lid] = c
     no_range = sorted(({"loc": lid, "address": cl.addr.get(lid, ""), "aisle": cl.aisle.get(lid, ""), "state": st[0], "fences": ", ".join(st[2])}
                        for lid, st in cl.by_loc.items() if st[0] != "ok"), key=lambda r: r["address"])
-    return {"climate": cl, "bad": bad, "unv": unv, "ok": ok, "no_range": no_range, "counts": cl.counts(),
+    return {"climate": cl, "bad": bad, "unv": unv, "ok": ok, "no_range": no_range, "counts": cl.counts(), "setpoints": setpoints,
             "by_loc_conf": by_loc_conf, "n_items": len(items)}
 
 

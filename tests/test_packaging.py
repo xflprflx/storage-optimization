@@ -718,6 +718,32 @@ def test_mixed_drawing_splits_cases_and_loose():
     assert [i.real for i in a.items] == [2] and not a.items[0].overflow
 
 
+def test_drawing_counts_units_in_packages():
+    """Desenho em embalagens: além das embalagens, a quantidade e a capacidade em unidades (peças)."""
+    from services.packing import arrange
+
+    # só caixas: 28 caixas de 5 = 140 un. (saldo cheio) e 137 un. quando a última está aberta
+    a = arrange("B", (30, 40, 60), [("S", 28, (5, 10.5, 16), 0, "cinta de 5 un.", None, "", 5, 140)])
+    it = a.items[0]
+    assert (it.qty, it.units, it.per_bin_units) == (28, 140, it.per_bin * 5)
+    assert arrange("B", (30, 40, 60), [("S", 28, (5, 10.5, 16), 0, "c", None, "", 5, 137)]).items[0].units == 137
+    assert arrange("B", (30, 40, 60), [("S", 28, (5, 10.5, 16), 0, "c", None, "", 5)]).items[0].units == 140
+    # sem embalagem: unidades = qty
+    u = arrange("B", (30, 40, 60), [("S", 7, (5, 5, 5))]).items[0]
+    assert (u.pack_k, u.units, u.per_bin_units) == (0, 7, u.per_bin)
+    # caixas + peças soltas: as caixas contam 24, as soltas 6
+    a = arrange("B", (30, 40, 60), [("S", 30, (20, 25, 25), 0, "caixa de 24 un.", {"unit": (5, 5, 5), "k": 24}, "", 24, 30)])
+    assert [(i.qty, i.units) for i in a.items] == [(1, 24), (6, 6)]
+    # caixa aberta: 2 caixas com 30 peças
+    a = arrange("B", (20, 25, 50), [("S", 30, (20, 25, 25), 0, "caixa", {"unit": (5, 5, 5), "k": 24}, "", 24, 30)])
+    assert [(i.qty, i.units) for i in a.items] == [(2, 30)]
+    # vários SKUs: só caixas, com as peças do saldo
+    a = arrange("B", (30, 40, 60), [("S", 30, (20, 25, 25), 0, "caixa", {"unit": (5, 5, 5), "k": 24}, "", 24, 30),
+                                    ("T", 3, (5, 5, 5))])
+    assert [(i.qty, i.units) for i in a.items] == [(2, 30), (3, 3)]
+    assert a.as_json()["items"][0]["units"] == 30
+
+
 def test_missing_qty_reason_refill_and_list(client, db):
     """Embalagem salva sem quantidade e sem como calcular: o motivo aparece (salvar, lista, filtro). Quando as medidas
     que faltavam chegam (coleta de medidas, cadastro do produto ou do modelo), a quantidade é calculada sozinha."""

@@ -66,8 +66,9 @@ def _item(bt, p, sku: str, q, res=0, mode: str = "off", branch=None, packs: Opti
             label = (ch.pack.name or _("caixas")).lower()
             if ch.how == "cases" and mixes(u, spec):  # caixas inteiras + peças soltas nas sobras: em unidades
                 return (sku, q, (ch.pack.h, ch.pack.w, ch.pack.l), res, _("{name} de {k} un.", name=label, k=k),
-                        {"unit": d, "k": k})
-            return (sku, cq(q), (ch.pack.h, ch.pack.w, ch.pack.l), cq(res), _("{name} de {k} un.", name=label, k=k))
+                        {"unit": d, "k": k}, "", k, q)
+            return (sku, cq(q), (ch.pack.h, ch.pack.w, ch.pack.l), cq(res), _("{name} de {k} un.", name=label, k=k),
+                    None, "", k, q)
         if u.pack is not None and ch.how == "units":
             return (sku, q, d, res, "", None, _("em unidades soltas: a embalagem {name} não cabe na bin",
                                                    name=u.pack.name or _("caixa")))

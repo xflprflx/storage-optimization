@@ -48,6 +48,20 @@ class ItemArrangement:
     loose: bool = False  # as peças soltas de um SKU guardado em caixas (desenhadas nas sobras das caixas)
     note: str = ""  # por que o SKU que tem embalagem ficou em unidades soltas (vai na frente do texto)
     look: Optional[dict] = None  # aparência 3D da embalagem (caixas do SKU; services/appearance.pack_look)
+    pack_k: int = 0  # peças por embalagem quando o desenho é das embalagens (0 = desenho em unidades)
+    pieces: Optional[int] = None  # peças guardadas nas embalagens (a última pode estar aberta); None = qty × pack_k
+
+    @property
+    def units(self) -> int:
+        """Quantidade em unidades (peças): as embalagens × peças por embalagem; em unidades, a própria `qty`."""
+        if not self.pack_k or self.loose:
+            return self.qty
+        return self.pieces if self.pieces is not None else self.qty * self.pack_k
+
+    @property
+    def per_bin_units(self) -> int:
+        """Capacidade da bin em unidades (peças): `per_bin` é contado em embalagens quando o desenho é delas."""
+        return self.per_bin * self.pack_k if self.pack_k and not self.loose else self.per_bin
 
     def layers(self) -> list[tuple[int, float, float, int, int]]:
         """[(nº da camada a partir de baixo, y, altura, unidades físicas, posições de reserva)]"""
@@ -123,7 +137,8 @@ class BinArrangement:
                 "items": [{"sku": i.sku, "qty": i.qty, "unit": i.unit, "color": i.color, "text": i.text, "boxes": i.boxes,
                            "layers": [list(x) for x in i.layers()], "real": i.real, "reserved": i.reserved,
                            "dims": i.dims, "oriented": i.oriented, "overflow": i.overflow, "mixed": i.mixed,
-                           "loose": i.loose, "look": i.look} for i in self.items]}
+                           "loose": i.loose, "look": i.look, "pack_k": i.pack_k, "units": i.units}
+                          for i in self.items]}
 
 
 def _n(v) -> str:
@@ -170,12 +185,16 @@ def arrange(bin_code: str, bin_dims: Optional[tuple], items: list[tuple], rotati
         sku, q, d = it[:3]
         res = float(it[3]) if len(it) > 3 and it[3] else 0.0
         mix = it[5] if len(it) > 5 else None
+        pack_k = int(it[7]) if len(it) > 7 and it[7] else 0
+        pieces = int(math.ceil(float(it[8]) - EPS)) if len(it) > 8 and it[8] is not None else None
         if mix and len(items) > 1:  # vários SKUs na bin: só caixas (a aberta conta como uma inteira)
             k = mix["k"]
+            pieces = int(math.ceil(float(q) - EPS))
             q, res, mix = math.ceil(float(q) / k - EPS), math.ceil(res / k - EPS), None
         out.append(ItemArrangement(sku, int(math.ceil(float(q) - EPS)), d or (None, None, None),
                                    color=PALETTE[i % len(PALETTE)], reserved=max(int(math.ceil(res - EPS)), 0),
-                                   unit=it[4] if len(it) > 4 else "", mix=mix, note=it[6] if len(it) > 6 else ""))
+                                   unit=it[4] if len(it) > 4 else "", mix=mix, note=it[6] if len(it) > 6 else "",
+                                   pack_k=pack_k, pieces=pieces))
     arr = BinArrangement(bin_code, bin_dims, out, approx=len(out) > 1)
     if not bin_dims or not all(bin_dims):
         return arr
@@ -302,6 +321,7 @@ def _single_mix(it: ItemArrangement, H: float, W: float, L: float, rotation: str
     r_cases, r_loose, _o = split(real_q)
     r_cases, r_loose = min(r_cases, cases), min(r_loose, loose)
     it.qty, it.reserved = r_cases, cases - r_cases
+    it.pack_k, it.pieces = k, min(real_q - r_loose, r_cases * k)  # peças nas caixas (a aberta conta só as que tem)
     _single(it, H, W, L, rotation, combine)
     it.overflow = 0
     it.unit = f"{r_cases} × {it.unit}" if it.unit else it.unit

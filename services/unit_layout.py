@@ -336,3 +336,94 @@ def loose_layout(H: float, W: float, L: float, case: tuple, unit: tuple, rotatio
         for x, y, z, dx, dy, dz in layout(h, w, ln, unit, rotation, limit=room, combine=combine)["boxes"]:
             out.append((round(x0 + x, 3), round(y0 + y, 3), round(z0 + z, 3), dx, dy, dz))
     return out
+
+
+# --------------------------------------------------------------------------- caixas + peças soltas: a melhor divisão
+MIX_CUTS = 40  # divisões da bin testadas em cada eixo (largura, comprimento, altura)
+
+
+def _cuts(D: float, sizes: set) -> list[float]:
+    """Medidas até D que são somas de i × a + j × b (as medidas da caixa naquele eixo): onde a região das caixas pode
+    terminar sem desperdiçar uma fração de caixa."""
+    vals = {0.0}
+    sizes = sorted(s for s in sizes if s > EPS)
+    for s in sizes:
+        for v in list(vals):
+            t = v + s
+            while t <= D + EPS and len(vals) < MIX_CUTS * 4:
+                vals.add(_k(t))
+                t += s
+    return sorted(v for v in vals if EPS < v < D - EPS)[-MIX_CUTS:]
+
+
+@lru_cache(maxsize=20_000)
+def _mix_plan(H: float, W: float, L: float, case: tuple, unit: tuple, k: int, rotation: str, combine: bool) -> tuple:
+    """(caixas, peças soltas, região das caixas (altura, largura, comprimento) no canto da bin, espaços das soltas).
+    Bin "unidades ou caixas": o arranjo que guarda mais peças no total (caixas × k + soltas). Testa a bin cheia de
+    caixas (com as soltas nas sobras), menos camadas de caixas (soltas em cima) e a região das caixas cortada na
+    largura ou no comprimento (soltas ao lado, na altura inteira). Empate: mais caixas. Caixa com folga (ver
+    `_tight`): sempre o máximo de caixas, e a divisão só escolhe onde ficam as soltas."""
+    fit = lambda h, w, ln: capacity(h, w, ln, unit, rotation, combine) if min(h, w, ln) > EPS else 0  # noqa: E731
+    cands = []
+
+    def add(h: float, w: float, ln: float, extra: tuple):
+        cs = capacity(h, w, ln, case, rotation, combine) if min(h, w, ln) > EPS else 0
+        if cs:
+            n, sp = _leftover(h, w, ln, case, unit, rotation, combine)
+        else:
+            n, sp = 0, ()
+        sp = list(sp)
+        for (x, y, z, hh, ww, ll) in extra:
+            m = fit(hh, ww, ll)
+            if m:
+                n += m
+                sp.append((x, y, z, hh, ww, ll))
+        cands.append((cs * k + n, cs, n, (h, w, ln) if cs else (0.0, 0.0, 0.0), tuple(sp)))
+
+    verts = _verticals(case, rotation)
+    add(H, W, L, ())  # caixas na bin inteira, soltas nas sobras
+    add(0.0, 0.0, 0.0, ((0.0, 0.0, 0.0, H, W, L),))  # só soltas
+    for h in _cuts(H, {v for v, _a, _b, _i in verts}):  # caixas embaixo, soltas em cima
+        add(h, W, L, ((0.0, h, 0.0, H - h, W, L),))
+    base = {s for _v, a, b, _i in verts for s in (a, b)}
+    for w in _cuts(W, base):  # caixas num lado da largura, soltas no outro
+        add(H, w, L, ((w, 0.0, 0.0, H, W - w, L),))
+    for ln in _cuts(L, base):  # caixas num lado do comprimento, soltas no outro
+        add(H, W, ln, ((0.0, 0.0, ln, H, W, L - ln),))
+    if not _tight(case, unit, k):  # caixa com folga (berço, enchimento): abrir não vale; o máximo de caixas primeiro
+        most = max(c[1] for c in cands)
+        cands = [c for c in cands if c[1] == most]
+    best = max(cands, key=lambda c: (c[0], c[1]))
+    return best[1:]
+
+
+TIGHT = 0.95  # caixa "justa": as peças ocupam ao menos 95% dela (peças cintadas, filmadas, sem enchimento)
+
+
+def _tight(case: tuple, unit: tuple, k: int) -> bool:
+    """A embalagem é só as peças juntas (cinta, filme)? Então trocar caixas por peças soltas não abre nada de verdade,
+    e o arranjo pode usar menos caixas quando isso guarda mais peças."""
+    cv, uv = case[0] * case[1] * case[2], unit[0] * unit[1] * unit[2]
+    return cv > 0 and k * uv >= TIGHT * cv - EPS
+
+
+def mix_plan(H: float, W: float, L: float, case: tuple, unit: tuple, k: int, rotation: str = "upright",
+             combine: bool = True) -> tuple:
+    """(caixas, peças soltas, região das caixas (altura, largura, comprimento), espaços das soltas) — ver `_mix_plan`."""
+    if not all(case) or not all(unit) or not (H and W and L) or not k:
+        return (0, 0, (0.0, 0.0, 0.0), ())
+    return _mix_plan(_k(H), _k(W), _k(L), tuple(_k(v) for v in case), tuple(_k(v) for v in unit), int(k), rotation,
+                     bool(combine))
+
+
+def mix_loose_layout(spaces: tuple, unit: tuple, rotation: str = "upright", limit: int | None = None,
+                     combine: bool = True) -> list:
+    """As posições das peças soltas nos espaços de um `mix_plan`: [(x, y, z, dx, dy, dz)], as `limit` primeiras."""
+    out = []
+    for x0, y0, z0, h, w, ln in spaces:
+        room = None if limit is None else limit - len(out)
+        if room is not None and room <= 0:
+            break
+        for x, y, z, dx, dy, dz in layout(h, w, ln, unit, rotation, limit=room, combine=combine)["boxes"]:
+            out.append((round(x0 + x, 3), round(y0 + y, 3), round(z0 + z, 3), dx, dy, dz))
+    return out

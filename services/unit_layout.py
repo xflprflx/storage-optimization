@@ -340,6 +340,7 @@ def loose_layout(H: float, W: float, L: float, case: tuple, unit: tuple, rotatio
 
 # --------------------------------------------------------------------------- caixas + peças soltas: a melhor divisão
 MIX_CUTS = 40  # divisões da bin testadas em cada eixo (largura, comprimento, altura)
+MIX_REGROUP = 4  # desenho: quantas das melhores divisões testar com as filas de peças soltas viradas embalagem
 
 
 def _cuts(D: float, sizes: set) -> list[float]:
@@ -400,16 +401,7 @@ def _pick(cands: tuple, k: int, want: int | None) -> tuple:
     """A divisão a usar. Sem `want` (capacidade): a que guarda mais peças; empate, mais caixas. Com `want` (o saldo a
     desenhar): a que guarda as `want` peças com mais caixas inteiras — 7 peças em cintas de 5 = 1 cinta + 2 soltas,
     não 7 soltas, mesmo que a bin cheia guarde mais só com peças soltas."""
-    if want is None:
-        return max(cands, key=lambda c: (c[0], c[1]))
-
-    def score(c):
-        _t, cs, lo = c[0], c[1], c[2]
-        full = min(want // k, cs)
-        rest = want - full * k
-        fits = rest <= lo or full < cs  # o resto vai solto ou numa caixa aberta
-        return (fits, full, rest <= lo, c[0])
-    return max(cands, key=score)
+    return max(cands, key=lambda c: _score(c, k, want))  # o resto vai solto ou numa caixa aberta
 
 
 TIGHT = 0.95  # caixa "justa": as peças ocupam ao menos 95% dela (peças cintadas, filmadas, sem enchimento)
@@ -444,3 +436,95 @@ def mix_loose_layout(spaces: tuple, unit: tuple, rotation: str = "upright", limi
         for x, y, z, dx, dy, dz in layout(h, w, ln, unit, rotation, limit=room, combine=combine)["boxes"]:
             out.append((round(x0 + x, 3), round(y0 + y, 3), round(z0 + z, 3), dx, dy, dz))
     return out
+
+
+# --------------------------------------------------------------------------- embalagem = peças enfileiradas
+def _row_dim(case: tuple, unit: tuple, k: int) -> float | None:
+    """A medida da peça que se repete `k` vezes na embalagem, quando a embalagem é só `k` peças enfileiradas (ex.:
+    cinta de 5 peças de 5 × 2,1 × 16 = 5 × 10,5 × 16 → 2,1). None quando a embalagem não tem esse formato."""
+    cs = sorted(case)
+    for i, s in enumerate(unit):
+        dims = list(unit)
+        dims[i] = s * k
+        if all(abs(a - b) <= 0.02 * max(a, b, 1.0) for a, b in zip(sorted(dims), cs)):
+            return s
+    return None
+
+
+def regroup(boxes: list, s: float, k: int) -> tuple[list, list]:
+    """(embalagens, peças soltas): as peças soltas enfileiradas de `k` em `k` no mesmo sentido (a medida `s` ao longo
+    da fila, encostadas, mesma posição nos outros dois eixos) viram uma embalagem; o resto continua solto."""
+    tol = 1e-3
+    groups: dict = {}
+    rest = []
+    for bx in boxes:
+        size = bx[3:]
+        a = next((i for i in range(3) if abs(size[i] - s) <= tol), None)
+        if a is None:
+            rest.append(bx)
+            continue
+        key = (a, tuple(round(v, 3) for v in size), tuple(round(bx[i], 3) for i in range(3) if i != a))
+        groups.setdefault(key, []).append(bx)
+    cases = []
+    for (a, size, _o), row in groups.items():
+        row.sort(key=lambda b: b[a])
+        runs, cur = [], [row[0]]
+        for bx in row[1:]:
+            if abs(bx[a] - (cur[-1][a] + s)) <= tol:
+                cur.append(bx)
+            else:
+                runs.append(cur)
+                cur = [bx]
+        runs.append(cur)
+        for run in runs:
+            n = len(run) // k * k
+            for j in range(0, n, k):
+                b0 = run[j]
+                dims = list(size)
+                dims[a] = round(s * k, 4)
+                cases.append((b0[0], b0[1], b0[2], *dims))
+            rest.extend(run[n:])
+    order = lambda b: (round(b[1], 3), round(b[2], 3), round(b[0], 3))  # noqa: E731  de baixo para cima
+    return sorted(cases, key=order), sorted(rest, key=order)
+
+
+def mix_slots(H: float, W: float, L: float, case: tuple, unit: tuple, k: int, rotation: str = "upright",
+              combine: bool = True, want: int | None = None) -> tuple[list, list]:
+    """(posições das embalagens, posições das peças soltas) da bin "unidades ou caixas" cheia, para o desenho: a divisão
+    de `mix_plan` e, quando a embalagem é só peças enfileiradas (cinta, filme), as soltas que ficam enfileiradas de
+    `k` em `k` no mesmo sentido contadas como embalagens (a mesma ocupação, mais embalagens inteiras)."""
+    if not all(case) or not all(unit) or not (H and W and L) or not k:
+        return [], []
+    Hk, Wk, Lk = _k(H), _k(W), _k(L)
+    case, unit, k = tuple(_k(v) for v in case), tuple(_k(v) for v in unit), int(k)
+    cands = _mix_cands(Hk, Wk, Lk, case, unit, k, rotation, bool(combine))
+    s = _row_dim(case, unit, k)
+    if s is None:
+        _t, _cs, _lo, region, spaces = _pick(cands, k, want)
+        cb = layout(*region, case, rotation, combine=combine)["boxes"] if min(region) > EPS else []
+        return cb, mix_loose_layout(spaces, unit, rotation, combine=combine)
+    # as divisões mais promissoras (o reagrupamento gera todas as peças: caro com peças miúdas) e a só de soltas
+    top = sorted(cands, key=lambda c: _score(c, k, want), reverse=True)[:MIX_REGROUP]
+    top += [c for c in cands if not c[1] and c not in top][:1]
+    best, best_key = None, None
+    for _t, _cs, _lo, region, spaces in top:
+        cb0 = layout(*region, case, rotation, combine=combine)["boxes"] if min(region) > EPS else []
+        # as soltas no encaixe da tela e também em grade simples (filas retas: mais filas de k viram embalagem)
+        for comb in {bool(combine), False}:
+            extra, loose = regroup(mix_loose_layout(spaces, unit, rotation, combine=comb), s, k)
+            cb = list(cb0) + extra
+            c2 = (len(cb) * k + len(loose), len(cb), len(loose))
+            key = _score(c2, k, want)
+            if best_key is None or key > best_key:
+                best, best_key = (cb, loose), key
+    return best
+
+
+def _score(c: tuple, k: int, want: int | None) -> tuple:
+    """A ordem de `_pick` para uma divisão (maior = melhor)."""
+    t, cs, lo = c[0], c[1], c[2]
+    if want is None:
+        return (t, cs)
+    full = min(want // k, cs)
+    rest = want - full * k
+    return (rest <= lo or full < cs, full, rest <= lo, t)

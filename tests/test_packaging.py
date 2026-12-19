@@ -767,6 +767,27 @@ def test_mixed_small_stock_prefers_packs():
     assert sum(i.units for i in a.items) == 24 and not any(i.overflow for i in a.items)
 
 
+def test_mixed_rows_of_k_loose_pieces_become_packs():
+    """Cinta de 5: no desenho, nenhuma fila de 5 peças soltas encostadas no mesmo sentido fica solta — vira uma cinta.
+    O total de peças da bin não muda (a mesma ocupação)."""
+    from services.packing import arrange
+    from services.unit_layout import mix_plan, mix_slots, regroup
+
+    case, piece = (5, 10.5, 16), (5, 2.1, 16)
+    for H, W, L in ((10, 23, 20), (22, 28, 48), (20, 24, 61), (30, 40, 60), (25, 33, 41)):
+        cs, lo, _r, _s = mix_plan(H, W, L, case, piece, 5)
+        cb, lb = mix_slots(H, W, L, case, piece, 5)
+        assert len(cb) * 5 + len(lb) >= cs * 5 + lo and len(cb) >= cs
+        again, _rest = regroup(lb, 2.1, 5)
+        assert again == []  # nenhuma fila de 5 sobrou solta
+        for x, y, z, dx, dy, dz in cb:  # cada cinta tem a medida da embalagem
+            assert sorted((round(dx, 3), round(dy, 3), round(dz, 3))) == [5, 10.5, 16]
+    # bin que cheia guarda mais só com peças: as filas de 5 viram cintas
+    a = arrange("B", (10, 23, 20), [("C", 24, case, 0, "cinta de 5 un.", {"unit": piece, "k": 5}, "", 5, 24)])
+    cases, loose = a.items
+    assert cases.real >= 2 and cases.units + loose.units == 24
+
+
 def test_drawing_counts_units_in_packages():
     """Desenho em embalagens: além das embalagens, a quantidade e a capacidade em unidades (peças)."""
     from services.packing import arrange

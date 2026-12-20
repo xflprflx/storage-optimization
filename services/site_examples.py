@@ -358,31 +358,59 @@ EXAMPLES.append({
     + [(*r, "Refrigerado") for r in _skus(rng, COLD, (6, 9), FLAVORS, start=5001, extras=False, scale=1.2, prefix="LC")],
     "orders": 1200,
 })
+RANGE_COLS = ["Temperatura mínima (°C)", "Temperatura máxima (°C)", "Umidade máxima (%)", "Proteger da luz (sim/não)",
+              "Classe de risco"]
+FENCE_HEAD = ["Nome", "X (m)", "Y (m)", "Comprimento em X (m)", "Largura em Y (m)", "Temperatura mínima (°C)",
+              "Temperatura máxima (°C)", "Umidade máxima (%)", "Protegido da luz (sim/não)", "Classes de risco permitidas",
+              "Faixa ajustável (sim/não)", "Altura de (m)", "Altura até (m)"]
+# faixa exigida por família de produto: (temp. mín., temp. máx., umidade máx., proteger da luz, classe de risco)
+FULL_RANGES = {"Iogurte": (4, 7, None, None, None), "Bebida láctea": (2, 8, None, None, None),
+               "Queijo": (2, 8, None, None, None), "Presunto fatiado": (2, 8, None, None, None),
+               "Manteiga": (2, 8, None, None, None), "Requeijão": (2, 8, None, None, None),
+               "Sorvete 2 L": (-30, -18, None, None, None), "Pão de queijo 1 kg": (-25, -15, None, None, None),
+               "Hambúrguer (caixa)": (-25, -15, None, None, None), "Polpa de fruta": (-25, -15, None, None, None),
+               "Fone bluetooth": (None, 30, None, "sim", None), "Carregador portátil": (10, 30, None, None, "9"),
+               "Tinta 18 L": (5, 35, None, None, None), "Argamassa 20 kg": (None, None, 70, None, None),
+               "Cimento 50 kg": (None, None, 70, None, None), "Rejunte 5 kg (caixa c/ 4)": (None, None, 70, None, None),
+               "Silicone (tubo)": (5, 30, None, None, None)}
+
+
+def _full_range(row: tuple) -> tuple:
+    """Faixa do SKU do exemplo completo pela família (o nome começa com ela); só nos SKUs FC (os de unitização, não)."""
+    if not str(row[0]).startswith("FC"):
+        return (None,) * 5
+    fam = next((f for f in sorted(FULL_RANGES, key=len, reverse=True) if str(row[1]).startswith(f)), None)
+    return FULL_RANGES.get(fam, (None,) * 5)
+
+
 # um modelo com medidas internas (paredes grossas): a caixa térmica dos congelados
 FULL_MODELS = UNIT_MODELS + [("CX-TERM", "Caixa térmica 30 × 40 × 50 (paredes de 4 cm)", 30, 40, 50, 0.8, None, None,
                               22, 32, 42)]
 EXAMPLES.append({
     "slug": "filial-completa",
     "title": N_("Filial completa: todas as funcionalidades"),
-    "description": N_("Galpão de 56 × 30 m para ver tudo junto: zonas de porta-paletes, picking (com transversal), frio e "
-                   "seguros; estrutura em modo fixo, com mínimo e máximo e desligada; estante com 1º nível e vãos "
+    "description": N_("Galpão de 62 × 30 m para ver tudo junto: zonas de porta-paletes, picking (com transversal), câmaras, "
+                   "freezers e seguros; estrutura em modo fixo, com mínimo e máximo e desligada; estante com 1º nível e vãos "
                    "diferentes por nível; câmara refrigerada (porta de giro de 2 folhas), freezer de 3 portas de correr "
                    "(um equipamento com 3 módulos) e armário de segurança; escritório e pilares como obstáculos; setores "
                    "junto às docas, no fundo e em posição fixa; endereçamento por rua em serpentina; SKUs ambiente, "
                    "refrigerados, congelados e controlados; unitização com hierarquia de embalagens, paletes e meio "
-                   "palete; pedidos de um mês com horário de liberação."),
-    "tags": ["56 × 30 m", N_("4 zonas"), N_("câmara refrigerada"), N_("freezer"), N_("armário de segurança"),
+                   "palete; pedidos de um mês com horário de liberação; SKUs com faixa de temperatura, umidade, luz e classe de risco e "
+                   "cercas de condição (salão, porta-paletes alto, câmaras com faixa ajustável, freezers e área segura) que "
+                   "entram na planta da filial criada."),
+    "tags": ["62 × 30 m", N_("5 zonas"), N_("cercas"), N_("câmara refrigerada"), N_("freezer"), N_("armário de segurança"),
              N_("vãos variáveis"), N_("setores"), N_("unitização"), "~190 SKUs", N_("pedidos")],
-    "building": {"length_m": 56, "width_m": 30, "clear_height_m": 9, "aisle_m": 1.2, "wall_gap_m": 0.3,
+    "building": {"length_m": 62, "width_m": 30, "clear_height_m": 9, "aisle_m": 1.2, "wall_gap_m": 0.3,
                  "front_reserved_m": 6, "back_reserved_m": 0, "cross_aisles": 0, "cross_aisle_m": 2,
                  "avenue_m": 2.5, "orientation": "automática", "end_caps": "sim", "cap_align": "borda",
                  "address_mode": "rua", "serpentine": "sim"},
     "zones": [("Porta-paletes", None, None, 12, None, "ao longo do comprimento", 3.2, None, "PP-270-110"),
               ("Picking", None, None, 15, None, "ao longo do comprimento", None, 1,
                "EST-100-40, EST-100-60, EST-VAR-100-50"),
-              ("Frio", None, None, 9, None, "ao longo do comprimento", 2.0, None, "CAM-120-70, FRZ-70-80"),
+              ("Câmaras", None, None, 5, None, "ao longo do comprimento", 2.0, None, "CAM-120-70"),
+              ("Freezers", None, None, 4.5, None, "ao longo do comprimento", 1.5, None, "FRZ-70-80"),
               ("Seguros", None, None, None, None, "perpendicular", 1.8, None, "ARM-90-45")],
-    "obstacles": [("Escritório", 50, 24, 6, 6), ("Pilar 1", 24, 10, 0.4, 0.4), ("Pilar 2", 24, 20, 0.4, 0.4)],
+    "obstacles": [("Escritório", 56, 24, 6, 6), ("Pilar 1", 24, 10, 0.4, 0.4), ("Pilar 2", 24, 20, 0.4, 0.4)],
     "sectors": [("Recebimento", 60, 5, "docas"), ("Expedição", 45, 5, "docas"), ("Devoluções", 15, 3, "fundo"),
                 ("Conferência", None, None, "fixa", 27, 12.5, 5, 5)],
     # modo: (Otimizar/Fixa/Não usar, qtd fixa, mín., máx.)
@@ -401,6 +429,14 @@ EXAMPLES.append({
     "sku_extra": UNIT_EXTRA,
     "sku_packs": UNIT_PACKS,
     "models": FULL_MODELS,
+    "ranges": _full_range,
+    # cercas de condição (vão para a planta da filial criada): salão, porta-paletes alto (só acima de 3 m), câmaras
+    # com faixa ajustável, freezers e a área segura (protegida da luz, classe de risco 9)
+    "fences": [("Salão", 0, 0, 62, 30, 15, 30, 70, None, None, None, None, None),
+               ("Porta-paletes alto", 6.3, 0, 12, 30, 15, 35, 70, None, None, None, 3, None),
+               ("Câmaras", 38, 0, 5.6, 30, 0, 10, 90, None, None, "sim", None, None),
+               ("Freezers", 45.5, 0, 5.1, 30, -25, -18, None, None, None, None, None, None),
+               ("Seguros", 52.5, 0, 9.5, 30, 15, 25, 60, "sim", "9", None, None, None)],
 })
 BY_SLUG = {e["slug"]: e for e in EXAMPLES}
 DEFAULT = "galpao-medio"
@@ -556,15 +592,19 @@ def write_workbook(ex: dict, path: Optional[Path] = None) -> Path:
            for code in ex["bins"]], {2: 36, 11: 22})
     skus = ex["skus"](rng)
     cond = any(len(r) > 10 for r in skus)  # condição de armazenagem (só nos exemplos com refrigerados)
+    ranges = ex.get("ranges")  # faixa de armazenagem por SKU (temperatura, umidade, luz, classe de risco)
     extra = ex.get("sku_extra")  # Guardar em, Unitização do SKU, Embalagens diferentes por bin
     pack_cols = not ex.get("sku_packs")  # com a aba Embalagens dos SKUs, as colunas de embalagem da aba SKUs ficam fora
     sheet(wb.create_sheet("SKUs"),
           ["SKU", "Produto", "Material", "Altura (cm)", "Largura (cm)", "Comprimento (cm)", "Peso (kg)", "Saldo",
-           "Min level", "Max level"] + (["Condição de armazenagem"] if cond else []) + (PACK_COLS if pack_cols else [])
-          + (EXTRA_COLS if extra else []),
-          [tuple(r[:10]) + ((tuple(r[10:11]) or (None,)) if cond else ()) + (_packaging(r) if pack_cols else ())
+           "Min level", "Max level"] + (["Condição de armazenagem"] if cond else []) + (RANGE_COLS if ranges else [])
+          + (PACK_COLS if pack_cols else []) + (EXTRA_COLS if extra else []),
+          [tuple(r[:10]) + ((tuple(r[10:11]) or (None,)) if cond else ()) + (tuple(ranges(r)) if ranges else ())
+           + (_packaging(r) if pack_cols else ())
            + (tuple(extra.get(r[0], (None, None, None))) if extra else ()) for r in skus],
           {2: 36, 11: 24})
+    if ex.get("fences"):
+        sheet(wb.create_sheet("Cercas"), FENCE_HEAD, ex["fences"], {1: 22, 10: 24, 11: 22})
     if ex.get("sku_packs"):
         sheet(wb.create_sheet("Embalagens dos SKUs"), SKU_PACK_HEAD, ex["sku_packs"], {1: 12, 2: 12, 3: 12})
     if ex.get("orders"):

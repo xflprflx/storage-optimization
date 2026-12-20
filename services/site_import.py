@@ -117,6 +117,12 @@ SKU_COLS = {
     "min": ["min", "minlevel", "nivelminimo", "estoqueminimo", "minimo"],
     "max": ["max", "maxlevel", "nivelmaximo", "estoquemaximo", "maximo"],
     "condition": ["condicao", "condicaodearmazenagem", "condicaoarmazenagem", "armazenagem", "temperatura", "condition"],
+    # faixa de armazenagem do produto (opcionais): vão para o cadastro dos produtos da filial criada
+    "t_min": ["temperaturaminima", "temperaturaminimac", "tempmin", "temperaturamin", "tmin"],
+    "t_max": ["temperaturamaxima", "temperaturamaximac", "tempmax", "temperaturamax", "tmax"],
+    "rh_max": ["umidademaxima", "umidademaximapercent", "umidademax", "rhmax"],
+    "light": ["protegerdaluz", "protegerdaluzsimnao", "protegidodaluz", "fotossensivel", "lightprotect"],
+    "haz": ["classederisco", "classerisco", "hazardclass"],
     "out": ["saida", "saidas", "saidaperiodo", "giro", "vendas", "demandadesaida", "consumo", "linhasdepedido",
             "popularidade"],
     # embalagem (opcionais): caixa e palete do produto
@@ -145,6 +151,7 @@ SKU_PACK_COLS = {
     "layer": ["caixasporcamada", "caixasporcamadalastro", "lastro"],
     "layers": ["camadas", "layers"],
 }
+RANGE_ORDER = ("t_min", "t_max", "rh_max", "light", "haz")
 PACK_ORDER = ("case_qty", "case_model", "case_h", "case_w", "case_l", "case_wt", "pallet", "pallet_layer",
               "pallet_layers", "store_pref")
 PACKAGING_COLS = {
@@ -253,6 +260,21 @@ OBSTACLE_COLS = {
     "length": ["comprimento", "comprimentoemx", "comprimentoemxm", "comprimentom", "extensaox"],
     "width": ["largura", "larguraemy", "larguraemym", "larguram", "extensaoy"],
 }
+FENCE_COLS = {
+    "name": ["nome", "cerca", "descricao"],
+    "x": ["x", "xm", "posicaox"],
+    "y": ["y", "ym", "posicaoy"],
+    "length": ["comprimento", "comprimentoemx", "comprimentoemxm", "comprimentom"],
+    "width": ["largura", "larguraemy", "larguraemym", "larguram"],
+    "t_min": ["temperaturaminima", "temperaturaminimac", "tempmin", "tmin"],
+    "t_max": ["temperaturamaxima", "temperaturamaximac", "tempmax", "tmax"],
+    "rh_max": ["umidademaxima", "umidademaximapercent", "umidademax", "rhmax"],
+    "dark": ["protegidodaluz", "protegidodaluzsimnao", "protegerdaluz", "dark"],
+    "haz": ["classesderiscopermitidas", "classesderisco", "classederisco", "haz"],
+    "adj": ["faixaajustavel", "faixaajustavelsimnao", "ajustavel", "adjustable"],
+    "z_from": ["alturade", "alturadem", "alturainicial", "zfrom"],
+    "z_to": ["alturaate", "alturaatem", "alturafinal", "zto"],
+}
 SECTOR_COLS = {
     "name": ["nome", "setor", "descricao"],
     "area": ["aream2", "areanecessaria", "aream2necessaria", "area m2", "m2", "espaco", "espaconecessario"],
@@ -273,6 +295,7 @@ SHEETS = {"building": ["imovel", "predio", "galpao"], "structures": ["estruturas
           "zones": ["zonas", "zona", "zonasdaplanta"],
           "obstacles": ["obstaculos", "obstaculo", "areasbloqueadas", "bloqueios", "areas bloqueadas"],
           "sectors": ["setores", "setor", "areasoperacionais", "recebimentoeexpedicao"],
+          "fences": ["cercas", "cerca", "cercasdecondicao", "faixasdearmazenagem"],
           "orders": ["pedidos", "historicodepedidos", "historico", "pedidosdoperiodo", "vendas", "saidas"],
           "sku_packs": ["embalagensdosskus", "embalagensdossku", "embalagensporsku", "skupackagings"],
           "packaging": ["embalagens", "modelosdeembalagem", "modelosdeembalagens", "caixaspadrao", "packaging",
@@ -303,6 +326,20 @@ def _cell(row: list[str], idx: Optional[int]) -> str:
     return row[idx].strip() if idx is not None and idx < len(row) and row[idx] is not None else ""
 
 
+def _signed(row, idx, label: str, errs: list, line: int) -> Optional[float]:
+    """Número que pode ser negativo (temperatura)."""
+    raw = _cell(row, idx).replace("°", "").replace("−", "-").strip()
+    if not raw:
+        return None
+    neg = raw.startswith("-")
+    try:
+        v = parse_decimal(raw.lstrip("-").strip())
+    except ValueError:
+        errs.append(_("linha {line}: {label} inválido ({raw}).", line=line, label=label, raw=f"{raw!r}"))
+        return None
+    return None if v is None else (-float(v) if neg else float(v))
+
+
 def _dec(row, idx, label: str, errs: list, line: int) -> Optional[float]:
     raw = _cell(row, idx)
     try:
@@ -319,10 +356,11 @@ def _dec(row, idx, label: str, errs: list, line: int) -> Optional[float]:
 BUILDING_COLS = {"field": ["campo", "parametro", "item", "descricao"], "value": ["valor", "value", "medida"]}
 SPECS = {"building": BUILDING_COLS, "structures": STRUCT_COLS, "bins": BIN_COLS, "skus": SKU_COLS,
          "zones": ZONE_COLS, "obstacles": OBSTACLE_COLS, "sectors": SECTOR_COLS, "orders": ORDER_COLS,
-         "packaging": PACKAGING_COLS, "sku_packs": SKU_PACK_COLS}
+         "packaging": PACKAGING_COLS, "sku_packs": SKU_PACK_COLS, "fences": FENCE_COLS}
 KIND_LABELS = {"building": N_("Imóvel"), "structures": N_("Estruturas"), "bins": N_("Bins"), "skus": "SKUs", "zones": N_("Zonas"),
                "obstacles": N_("Obstáculos"), "sectors": N_("Setores"), "orders": N_("Pedidos (histórico de saídas)"),
-               "packaging": N_("Embalagens (modelos de caixa)"), "sku_packs": N_("Embalagens dos SKUs")}
+               "packaging": N_("Embalagens (modelos de caixa)"), "sku_packs": N_("Embalagens dos SKUs"),
+               "fences": N_("Cercas (faixas de armazenagem)")}
 FIELD_LABELS = {
     "building": {"field": N_("Campo (nome do parâmetro)"), "value": N_("Valor")},
     "structures": {"code": N_("Código"), "name": N_("Nome"), "kind": N_("Tipo"), "width": N_("Frente (cm)"), "depth": N_("Profundidade (cm)"),
@@ -343,7 +381,9 @@ FIELD_LABELS = {
     "skus": {"sku": "SKU", "name": N_("Produto"), "material": N_("Tipo de material"), "h": N_("Altura (cm)"), "w": N_("Largura (cm)"),
              "l": N_("Comprimento (cm)"), "wt": N_("Peso unitário (kg)"), "stock": N_("Saldo"), "min": N_("Min level"),
              "max": N_("Max level"), "out": N_("Saída (linhas ou unid./período)"),
-             "condition": N_("Condição de armazenagem"), "case_qty": N_("Unidades por caixa"),
+             "condition": N_("Condição de armazenagem"), "t_min": N_("Temperatura mínima (°C)"),
+             "t_max": N_("Temperatura máxima (°C)"), "rh_max": N_("Umidade máxima (%)"),
+             "light": N_("Proteger da luz (sim/não)"), "haz": N_("Classe de risco"), "case_qty": N_("Unidades por caixa"),
              "case_model": N_("Modelo de embalagem"), "case_h": N_("Altura da caixa (cm)"),
              "case_w": N_("Largura da caixa (cm)"), "case_l": N_("Comprimento da caixa (cm)"),
              "case_wt": N_("Peso da caixa cheia (kg)"), "pallet": N_("Palete (tipo de bin)"),
@@ -368,13 +408,18 @@ FIELD_LABELS = {
     "sectors": {"name": N_("Nome"), "area": N_("Área necessária (m²)"), "min_side": N_("Lado mínimo (m)"),
                 "place": N_("Onde (automático, docas, fundo, lateral, fixa)"), "x": "X (m)", "y": "Y (m)",
                 "length": N_("Comprimento em X (m)"), "width": N_("Largura em Y (m)")},
+    "fences": {"name": N_("Nome"), "x": "X (m)", "y": "Y (m)", "length": N_("Comprimento em X (m)"),
+               "width": N_("Largura em Y (m)"), "t_min": N_("Temperatura mínima (°C)"), "t_max": N_("Temperatura máxima (°C)"),
+               "rh_max": N_("Umidade máxima (%)"), "dark": N_("Protegido da luz (sim/não)"),
+               "haz": N_("Classes de risco permitidas"), "adj": N_("Faixa ajustável (sim/não)"),
+               "z_from": N_("Altura de (m)"), "z_to": N_("Altura até (m)")},
     "orders": {"order": N_("Pedido (identificador)"), "sku": "SKU", "qty": N_("Quantidade"), "date": N_("Data"),
                "release": N_("Liberação (horário, opcional)")},
 }
 REQUIRED = {"building": ["field", "value"], "structures": ["code"], "bins": ["code"], "skus": ["sku"],
             "zones": ["orientation"], "obstacles": ["x", "y", "length", "width"],
             "sectors": ["name"], "orders": ["order", "sku", "qty"], "packaging": ["code"],
-            "sku_packs": ["sku", "model"]}
+            "sku_packs": ["sku", "model"], "fences": ["x", "y", "length", "width"]}
 
 
 YES_WORDS = {"sim", "s", "1", "x", "true", "yes", "y", "si", "oui", "ja", "是"}
@@ -408,6 +453,24 @@ def _sku_packs(rows_all: list[list[str]], cm: dict, errs: list) -> dict:
         if pal:
             r["pallets"].append([pal, int(v["layer"]) if v["layer"] else None, int(v["layers"]) if v["layers"] else None])
     return out
+
+
+def _range_cells(row, cm: dict, it: dict, errs: list, line: int) -> None:
+    """Faixa de armazenagem do produto (temperatura, umidade, luz, classe de risco): colunas opcionais da aba SKUs."""
+    for k in ("t_min", "t_max"):
+        v = _signed(row, cm.get(k), _(FIELD_LABELS["skus"][k]), errs, line)
+        if v is not None:
+            it[k] = v
+    if it.get("t_min") is not None and it.get("t_max") is not None and it["t_min"] > it["t_max"]:
+        it["t_min"], it["t_max"] = it["t_max"], it["t_min"]
+    rh = _dec(row, cm.get("rh_max"), _(FIELD_LABELS["skus"]["rh_max"]), errs, line)
+    if rh is not None:
+        it["rh_max"] = min(100.0, rh)
+    if cm.get("light") is not None and normalize_header(_cell(row, cm["light"])) in YES_WORDS:
+        it["light"] = True
+    hz = _cell(row, cm.get("haz")).strip().upper()[:20]
+    if hz:
+        it["haz"] = hz
 
 
 def _pack_cells(row: list[str], cm: dict, it: dict, errs: list, line: int) -> None:
@@ -926,6 +989,41 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
         cfg["building"]["sectors"] = secs
         msgs.append(_("Setores: {len} setor(es).", len=len(secs)))
 
+    # ---- Cercas (faixas de armazenagem): entram na planta da filial criada a partir do projeto ----
+    if "fences" in sheets:
+        hdr, *rows = sheets["fences"] if sheets["fences"] else [[]]
+        cm = cms["fences"]
+        fences = []
+        for i, row in enumerate(rows, start=2):
+            e: list[str] = []
+            pos = {k: _dec(row, cm.get(k), _(FIELD_LABELS["fences"][k]), e, i) for k in ("x", "y", "length", "width")}
+            name = _cell(row, cm.get("name"))[:60]
+            if not name and all(v is None for v in pos.values()):
+                continue
+            if e or any(v is None for v in pos.values()) or not pos["length"] or not pos["width"]:
+                errs.extend(e or [_("Cercas linha {i}: informe X, Y, comprimento e largura.", i=i)])
+                continue
+            f = {"name": name or _("Cerca {v}", v=len(fences) + 1), **pos}
+            for k in ("t_min", "t_max"):
+                v = _signed(row, cm.get(k), _(FIELD_LABELS["fences"][k]), e, i)
+                if v is not None:
+                    f[k] = v
+            for k in ("rh_max", "z_from", "z_to"):
+                v = _dec(row, cm.get(k), _(FIELD_LABELS["fences"][k]), e, i)
+                if v is not None:
+                    f[k] = v * 100 if k.startswith("z_") else v  # altura: m na planilha, cm na cerca
+            for k in ("dark", "adj"):
+                if normalize_header(_cell(row, cm.get(k))) in YES_WORDS:
+                    f[k] = True
+            if _cell(row, cm.get("haz")):
+                f["haz"] = _cell(row, cm.get("haz"))
+            if e:
+                errs.extend(f"{_('Cercas')} {x}" for x in e)
+                continue
+            fences.append(f)
+        cfg["fences"] = fences
+        msgs.append(_("Cercas: {n} cerca(s); entram na planta da filial criada a partir do projeto.", n=len(fences)))
+
     # ---- Pedidos (histórico de saídas) ----
     if "orders" in sheets:
         res = _orders(sheets["orders"], cms["orders"], bool((mapping.get("orders") or {}).get("abs")))
@@ -971,6 +1069,7 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
                     cond = condition_code(_cell(row, cm.get("condition")))
                     if cond:
                         it["condition"] = cond
+                    _range_cells(row, cm, it, e, i)
                     _pack_cells(row, cm, it, e, i)
                     if e:
                         bad += 1
@@ -1195,6 +1294,10 @@ def template_xlsx(db: Session, cfg: dict) -> bytes:
         "duas) são faixas empilhadas a partir da frente, na ordem das linhas, separadas por avenidas (largura na aba "
         "Imóvel); comprimento vazio = o que sobrar. Orientação = 'ao longo do comprimento' ou 'perpendicular'; Corredor "
         "vazio = o do imóvel; Estruturas permitidas = códigos separados por vírgula (vazio = todas). Aba vazia = sem zonas."),
+        _("Cercas (opcional): áreas com a condição que o local garante (temperatura, umidade, luz, classes de risco; "
+          "faixa ajustável = o termostato segue o produto; altura de/até em m). Não mudam o projeto: entram na planta "
+          "da filial criada a partir dele. A faixa de cada SKU vai nas colunas de temperatura, umidade, luz e classe de "
+          "risco da aba SKUs."),
         _("Obstáculos (opcional): áreas bloqueadas (escritório, pilar, sala…) em metros a partir do canto superior "
         "esquerdo da planta: X ao longo do comprimento, Y ao longo da largura. As fileiras que passariam por elas são cortadas."),
     ]:
@@ -1273,10 +1376,12 @@ def template_xlsx(db: Session, cfg: dict) -> bytes:
     sheet(wb.create_sheet("SKUs"),
           ["SKU", N_("Produto"), _("Material"), _("Altura (cm)"), _("Largura (cm)"), _("Comprimento (cm)"), _("Peso (kg)"), _("Saldo"),
            _("Min level"), _("Max level"), _("Saída (linhas ou unid./período)"), _("Condição de armazenagem"),
+           *(_(FIELD_LABELS["skus"][k]) for k in RANGE_ORDER),
            *(_(FIELD_LABELS["skus"][k]) for k in PACK_ORDER), _(FIELD_LABELS["skus"]["unitization"]),
            _(FIELD_LABELS["skus"]["mixed_packs"])],
           [(it["sku"], it.get("name"), it.get("material"), it.get("h"), it.get("w"), it.get("l"), it.get("wt"),
             it.get("stock"), it.get("min"), it.get("max"), it.get("out"), _cond_label(it.get("condition")),
+            it.get("t_min"), it.get("t_max"), it.get("rh_max"), "sim" if it.get("light") else None, it.get("haz") or None,
             *(pref_lbl.get(it.get(k), it.get(k)) if k == "store_pref" else it.get(k) for k in PACK_ORDER),
             {"never": "nunca", "branch": "conforme a filial"}.get(it.get("unitization")),
             None if it.get("mixed_packs") is None else ("sim" if it["mixed_packs"] else "não"))
@@ -1287,6 +1392,12 @@ def template_xlsx(db: Session, cfg: dict) -> bytes:
             r.get("sort"), *(pal or (None, None, None)))
            for sku, rows in (cfg.get("sku_packs") or {}).items() for r in rows
            for pal in (r.get("pallets") or [None])], {1: 14, 2: 14, 3: 22})
+    yes = lambda v: "sim" if v else None  # noqa: E731
+    sheet(wb.create_sheet(_("Cercas")), [_(FIELD_LABELS["fences"][k]) for k in FENCE_COLS],
+          [(f.get("name"), f.get("x"), f.get("y"), f.get("length"), f.get("width"), f.get("t_min"), f.get("t_max"),
+            f.get("rh_max"), yes(f.get("dark")), f.get("haz"), yes(f.get("adj")),
+            *(f[k] / 100 if f.get(k) is not None else None for k in ("z_from", "z_to")))
+           for f in cfg.get("fences") or []], {1: 22, 10: 24})
     # o projeto guarda só o resumo dos pedidos: a aba vem vazia, no formato esperado
     sheet(wb.create_sheet(_("Pedidos")), [_("Pedido"), _("Data"), "SKU", N_("Quantidade"), _("Liberação")], [],
           {1: 14, 2: 12, 5: 16})

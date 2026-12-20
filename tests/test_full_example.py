@@ -21,7 +21,7 @@ def test_full_example_imports_every_feature(db, tmp_path):
     assert not errs, errs
     bd = cfg["building"]
     assert (bd["address_mode"], bd["serpentine"], bd["cap_align"], cfg["demand"]["unitization"]) == ("row", "1", "edge", "full")
-    assert [z["name"] for z in bd["zones"]] == ["Porta-paletes", "Picking", "Frio", "Seguros"] and len(bd["obstacles"]) == 3
+    assert [z["name"] for z in bd["zones"]] == ["Porta-paletes", "Picking", "Câmaras", "Freezers", "Seguros"] and len(bd["obstacles"]) == 3
     assert {s["place"] for s in bd["sectors"]} == {"front", "back", "fixed"}
     modes = {st.code: cfg["structures"][str(st.id)] for st in db.query(StructureType).all() if str(st.id) in cfg["structures"]}
     assert modes["EST-100-40"]["mode"] == "fixed" and modes["EST-100-40"]["qty"] == "16"
@@ -72,3 +72,62 @@ def test_bins_follow_the_structures_of_the_condition():
                      dem, SiteParams(time_limit=5))
     by = {d.sku: d for d in plan.demands}
     assert set(by["FRIO-1"].bins) == {2} and not plan.shortage, (by["FRIO-1"].bins, plan.notes)
+
+
+def test_full_example_fences_go_to_the_new_branch(client, db, tmp_path):
+    """Aba Cercas e faixa dos SKUs: a filial criada a partir do projeto nasce com as cercas na planta e os produtos
+    com condição e faixa; o estoque lançado fica conforme e a câmara de faixa ajustável diz em que faixa ficar."""
+    import re
+
+    from models import Branch, Product, SiteProject, StorageLocation
+    from services.climate import conformity
+
+    cfg, msgs, errs = _load(db, tmp_path)
+    assert not errs and any("Cercas: 5 cerca(s)" in m for m in msgs), (errs, msgs)
+    assert {f["name"] for f in cfg["fences"]} == {"Salão", "Porta-paletes alto", "Câmaras", "Freezers", "Seguros"}
+    items = {it["sku"]: it for it in cfg["items"]}
+    sorv = next(it for it in items.values() if it["name"].startswith("Sorvete"))
+    assert (sorv["t_min"], sorv["t_max"], sorv["condition"]) == (-30, -18, "congelado")
+    sp = SiteProject(name="FCX projeto", config=cfg)
+    db.add(sp)
+    db.commit()
+    client.get(f"/optimization/site/{sp.id}?run=1")
+    r = client.post(f"/optimization/site/{sp.id}/create-branch", follow_redirects=False,
+                    data={"branch_code": "FCX", "branch_name": "Filial completa", "wh_code": "FCXA",
+                          "wh_name": "Armazém FCX", "link_skus": "1", "create_products": "1", "update_products": "1",
+                          "launch_stock": "1"})
+    assert r.status_code == 303 and "danger" not in r.headers["location"], r.headers["location"]
+    db.expire_all()
+    br = db.query(Branch).filter_by(code="FCX").one()
+    wid = br.warehouses[0].id
+    p = db.query(Product).filter_by(sku=sorv["sku"]).one()
+    assert (p.storage_condition, float(p.temp_min), float(p.temp_max)) == ("congelado", -30, -18)
+    cf = conformity(db, br.id, wid)
+    assert {f.name for f in cf["climate"].fences} == {"Salão", "Porta-paletes alto", "Câmaras", "Freezers", "Seguros"}
+    assert cf["n_items"] and not cf["bad"] and not cf["unv"], (cf["bad"][:3], cf["unv"][:3])
+    assert [(s["fences"], s["keep"]) for s in cf["setpoints"]] == [("Câmaras", "4,0 a 7,0 °C")]
+    # Pool na filial: nenhum SKU sem endereço da faixa exigida
+    from services.pool_optimizer import PoolParams
+    from services.pool_service import _run_pool
+
+    ids = [i for i, in db.query(StorageLocation.id).filter_by(branch_id=br.id)]
+    *_r, notes = _run_pool(db, ids, PoolParams())
+    assert not [n for n in notes if "faixa de armazenagem exigida" in n or "sem cerca" in n], notes
+    assert any("Câmaras" in n and "4,0 a 7,0 °C" in n for n in notes), notes
+    html = client.get(f"/conformity?branch_id={br.id}&warehouse_id={wid}").text
+    assert "Câmaras" in html and re.search(r"4,0 a 7,0 °C", html)
+
+
+def test_template_keeps_fences_and_ranges(db, tmp_path):
+    """O modelo baixado do projeto traz a aba Cercas e as colunas de faixa dos SKUs, e volta a ser lido igual."""
+    from services.site_import import import_file, template_xlsx
+    from services.site_service import merged
+
+    cfg, _m, _e = _load(db, tmp_path)
+    path = tmp_path / "modelo.xlsx"
+    path.write_bytes(template_xlsx(db, cfg))
+    back, _m2, errs = import_file(db, path, merged(None))
+    assert errs == ["Pedidos: a aba não tem linhas."], errs  # o projeto guarda só o resumo dos pedidos
+    assert back["fences"] == cfg["fences"]
+    keys = ("t_min", "t_max", "rh_max", "light", "haz", "condition")
+    assert [{k: it.get(k) for k in keys} for it in back["items"]] == [{k: it.get(k) for k in keys} for it in cfg["items"]]

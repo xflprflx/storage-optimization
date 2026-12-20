@@ -111,6 +111,7 @@ def merged(config: Optional[dict]) -> dict:
     out["import_mapping"] = dict(cfg.get("import_mapping") or {})  # colunas da última importação
     out["orders"] = dict(cfg.get("orders") or {})  # resumo do histórico de pedidos (popularidade e pares)
     out["sku_packs"] = dict(cfg.get("sku_packs") or {})  # aba Embalagens dos SKUs: {sku: [embalagem]}
+    out["fences"] = list(cfg.get("fences") or [])  # aba Cercas: vão para a planta da filial criada (m e °C)
     return out
 
 
@@ -936,7 +937,8 @@ DEFAULT_LOCATION_MODES = {  # o endereço padrão é da política de estoque da 
 def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: str, wh_name: str,
                   link_skus: bool = True, items: Optional[list] = None, create_products: bool = True,
                   update_products: bool = False, default_mode: str = "empty",
-                  launch_stock: bool = False, sku_packs: Optional[dict] = None) -> tuple[Branch, dict]:
+                  launch_stock: bool = False, sku_packs: Optional[dict] = None,
+                  fences: Optional[list] = None) -> tuple[Branch, dict]:
     """Cria a filial a partir do plano: armazém (opcional), estantes com a estrutura, níveis com vão e capacidade,
     endereços com as bins e, para os SKUs:
       - `create_products`: cadastra os produtos que ainda não existem (nome, material, dimensões, peso, min/max level,
@@ -945,7 +947,9 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
       - `link_skus`: atribui cada SKU ao(s) seu(s) endereço(s) por um registro de saldo (zerado ou, com `launch_stock`,
         o saldo do arquivo dividido entre os endereços do SKU na proporção do plano);
       - `default_mode`: endereço padrão do produto = 1º endereço dele na filial nova ("empty": só para quem não tem;
-        "all": todos; "none": não altera)."""
+        "all": todos; "none": não altera);
+      - `fences`: cercas de condição da planilha do projeto (aba Cercas, em m): entram na planta da filial.
+    A condição de armazenagem e a faixa (temperatura, umidade, luz, classe de risco) do SKU vão para o produto."""
     from services.bin_content_service import refresh_contents
     from services.stock_service import refresh_occupancy
 
@@ -997,7 +1001,11 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
                 "height": dec(it.get("h") if it.get("h") is not None else (d.unit.h if d else None)),
                 "width": dec(it.get("w") if it.get("w") is not None else (d.unit.w if d else None)),
                 "length": dec(it.get("l") if it.get("l") is not None else (d.unit.l if d else None)),
-                "weight": dec(it.get("wt") if it.get("wt") is not None else (d.unit.weight if d else None))}
+                "weight": dec(it.get("wt") if it.get("wt") is not None else (d.unit.weight if d else None)),
+                # condição e faixa de armazenagem (o Pool e a conformidade da filial usam)
+                "storage_condition": it.get("condition") or (d.condition if d else "") or "",
+                "temp_min": dec(it.get("t_min")), "temp_max": dec(it.get("t_max")), "rh_max": dec(it.get("rh_max")),
+                "light_protect": bool(it.get("light")), "hazard_class": (it.get("haz") or "")[:20]}
         levels = {"min_level": dec(it.get("min")), "max_level": dec(it.get("max"))}  # política da filial nova
         pr = products.get(sku)
         if pr is None:
@@ -1013,7 +1021,8 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
         elif update_products and it:
             changed = False
             src = {"name": "name", "material_type": "material", "height": "h", "width": "w", "length": "l",
-                   "weight": "wt"}
+                   "weight": "wt", "storage_condition": "condition", "temp_min": "t_min", "temp_max": "t_max",
+                   "rh_max": "rh_max", "light_protect": "light", "hazard_class": "haz"}
             for k, v in vals.items():
                 informed = it.get(src[k]) not in (None, "")  # só o que veio preenchido no arquivo
                 if informed and getattr(pr, k) != v:
@@ -1107,6 +1116,16 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
     from services.branch_layout import from_plan
 
     data = from_plan(plan)
+    if fences:
+        from services.climate import clean_fence
+
+        for f in fences:  # mesmas regras da cerca desenhada na planta (faixa, umidade, classes, altura)
+            raw = {k: f[k] for k in ("t_min", "t_max", "rh_max", "dark", "haz", "adj", "z_from", "z_to") if k in f}
+            data.setdefault("areas", []).append(
+                {"kind": "fence", "name": str(f.get("name") or "")[:60], "x": round(float(f["x"]) * 100, 1),
+                 "y": round(float(f["y"]) * 100, 1), "w": round(float(f["length"]) * 100, 1),
+                 "d": round(float(f["width"]) * 100, 1), **clean_fence(raw)})
+        stats["fences"] = len(fences)
     if data["rows"]:
         db.add(BranchLayout(branch_id=br.id, warehouse_id=wh.id if wh else None, data=data))
         stats["layout_rows"] = len(data["rows"])

@@ -253,6 +253,7 @@ def save_project(pid: int, request: Request, form: FormData = Depends(form_data)
     cfg["items"] = list((pr.config or {}).get("items") or [])  # SKUs do arquivo não vêm no formulário
     cfg["import_mapping"] = dict((pr.config or {}).get("import_mapping") or {})
     cfg["sku_packs"] = dict((pr.config or {}).get("sku_packs") or {})  # aba Embalagens dos SKUs: também não vem no formulário
+    cfg["fences"] = list((pr.config or {}).get("fences") or [])  # aba Cercas: idem
     if form.get("clear_orders") != "1":  # o histórico de pedidos vem da planilha, não do formulário
         cfg["orders"] = dict((pr.config or {}).get("orders") or {})
     old_caps = ((pr.config or {}).get("demand") or {}).get("caps") or {}
@@ -816,7 +817,8 @@ def create_branch_from_plan(pid: int, form: FormData = Depends(form_data), db: S
     br, stats = create_branch(db, plan, code, name, wh_code, wh_name, link_skus=on("link_skus"), items=items,
                               create_products=on("create_products"), update_products=on("update_products"),
                               default_mode=mode, launch_stock=on("launch_stock"),
-                              sku_packs=cfg.get("sku_packs") if items is not None else None)
+                              sku_packs=cfg.get("sku_packs") if items is not None else None,
+                              fences=cfg.get("fences"))
     from services.site_service import unit_mode
 
     br.unitization = unit_mode(cfg["demand"])  # a filial nova nasce com a unitização do projeto

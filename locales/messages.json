@@ -29,7 +29,7 @@
  },
  " ({unplaced} fora do plano, sem endereço)": {
   "src": [
-   "routers/site.py:833"
+   "routers/site.py:835"
   ]
  },
  " + {gh} de reserva": {
@@ -96,7 +96,7 @@
  },
  " e histórico de pedidos copiado do projeto": {
   "src": [
-   "routers/site.py:841"
+   "routers/site.py:843"
   ]
  },
  " e mais {n}": {
@@ -719,12 +719,12 @@
  },
  ", {defaults} endereço(s) padrão definido(s)": {
   "src": [
-   "routers/site.py:837"
+   "routers/site.py:839"
   ]
  },
  ", {len} fora da planilha marcada(s) como \"Não usar\".": {
   "src": [
-   "services/site_import.py:849"
+   "services/site_import.py:912"
   ]
  },
  ", {n} criados": {
@@ -735,7 +735,7 @@
  },
  ", {stock_units} unidade(s) de saldo lançadas": {
   "src": [
-   "routers/site.py:838"
+   "routers/site.py:840"
   ]
  },
  "- \"tint\": true nas peças do corpo principal ou da carga: o software pinta essas peças com a cor da informação exibida (tipo, curva ABC, ocupação). Marque pelo menos uma.\n": {
@@ -890,7 +890,7 @@
  },
  "1º nível": {
   "src": [
-   "services/site_import.py:816",
+   "services/site_import.py:879",
    "templates/levels/index.html:111",
    "static/field_help.js:76"
   ],
@@ -1054,12 +1054,6 @@
    "templates/imports/index.html:12"
   ]
  },
- "4 zonas": {
-  "src": [
-   "services/site_examples.py:374"
-  ],
-  "lazy": true
- },
  "4. Conflitos": {
   "src": [
    "templates/locations/batch.html:141"
@@ -1069,6 +1063,12 @@
   "src": [
    "templates/imports/index.html:13"
   ]
+ },
+ "5 zonas": {
+  "src": [
+   "services/site_examples.py:401"
+  ],
+  "lazy": true
  },
  "5 zonas X/Y": {
   "src": [
@@ -1178,7 +1178,7 @@
  },
  "; {neg} quantidade(s) negativa(s) ignorada(s) — marque a conversão para valor absoluto.": {
   "src": [
-   "services/site_import.py:1092"
+   "services/site_import.py:1191"
   ]
  },
  "<a href=\"/locations?bin_type_id=none\">{without_bins}</a> endereço(s) sem bin": {
@@ -1892,12 +1892,12 @@
    "routers/layout.py:574",
    "routers/layout.py:737",
    "routers/levels.py:483",
-   "routers/site.py:481"
+   "routers/site.py:482"
   ]
  },
  "A busca expirou ou o servidor foi reiniciado: rode de novo.": {
   "src": [
-   "routers/site.py:462",
+   "routers/site.py:463",
    "services/jobs.py:60"
   ]
  },
@@ -2032,7 +2032,7 @@
  },
  "A demanda não cabe nem no limite informado ({l} × {w} m): o plano abaixo usa o limite.": {
   "src": [
-   "routers/site.py:493"
+   "routers/site.py:494"
   ]
  },
  "A demanda pode crescer, mantendo as estruturas e o imóvel (busca com o próprio otimizador):": {
@@ -2168,7 +2168,7 @@
  },
  "A largura informada ({w} m) é menor que o espaço das zonas, obstáculos e setores com posição ({m} m).": {
   "src": [
-   "services/site_service.py:834"
+   "services/site_service.py:835"
   ]
  },
  "A lista de <b>modelos de embalagem</b> do produto: as medidas e a tara vêm do modelo; aqui fica quantas unidades (ou embalagens de dentro: display → caixa → master) vão em cada um e as paletizações por tipo de palete. Cada embalagem é <b>habilitada por filial</b>: a otimização de uma filial só usa as habilitadas nela, na ordem — a 1ª é a primeira opção em toda bin; as outras só entram com Embalagens diferentes por bin marcado no produto. Palete sem paletização: calculada pelas medidas (e avisada). A filial também precisa estar com a unitização ligada (Cadastros → Filiais).": {
@@ -2519,8 +2519,8 @@
  "Aberta em cima (sim/não)": {
   "src": [
    "services/master_importer.py:75",
-   "services/site_import.py:340",
-   "services/site_import.py:1265"
+   "services/site_import.py:378",
+   "services/site_import.py:1368"
   ],
   "lazy": true
  },
@@ -2537,7 +2537,7 @@
  },
  "Abertura da porta (°)": {
   "src": [
-   "services/site_import.py:335",
+   "services/site_import.py:373",
    "services/structure_importer.py:137"
   ],
   "lazy": true
@@ -2599,7 +2599,7 @@
  },
  "Abrir o projeto": {
   "src": [
-   "routers/site.py:601"
+   "routers/site.py:602"
   ]
  },
  "Abrir {n} passagem(ns) de {gap} m atravessando as fileiras ao longo de {axis}, em {where}; as estantes depois de cada passagem andam {gap} m.": {
@@ -2826,7 +2826,7 @@
  },
  "Ainda não há tamanho sugerido: use Salvar e otimizar.": {
   "src": [
-   "routers/site.py:409"
+   "routers/site.py:410"
   ]
  },
  "Ajuda nos campos": {
@@ -2994,10 +2994,10 @@
   "src": [
    "services/master_importer.py:66",
    "services/master_importer.py:641",
-   "services/site_import.py:338",
-   "services/site_import.py:343",
-   "services/site_import.py:358",
-   "services/site_import.py:1248"
+   "services/site_import.py:376",
+   "services/site_import.py:381",
+   "services/site_import.py:398",
+   "services/site_import.py:1351"
   ],
   "lazy": true
  },
@@ -3015,8 +3015,10 @@
  },
  "Altura até (m)": {
   "src": [
+   "services/site_import.py:415",
    "templates/layout/plan.html:171"
-  ]
+  ],
+  "lazy": true
  },
  "Altura da base do 1º nível a partir do piso nesta estante, quando ela foi montada diferente do modelo. Vazio = a do modelo.": {
   "src": [
@@ -3038,7 +3040,7 @@
  },
  "Altura da caixa (cm)": {
   "src": [
-   "services/site_import.py:347"
+   "services/site_import.py:387"
   ],
   "lazy": true
  },
@@ -3061,8 +3063,10 @@
  },
  "Altura de (m)": {
   "src": [
+   "services/site_import.py:415",
    "templates/layout/plan.html:170"
-  ]
+  ],
+  "lazy": true
  },
  "Altura de cada nível (cm)": {
   "src": [
@@ -3087,8 +3091,8 @@
    "services/field_help.py:245",
    "services/field_help.py:576",
    "services/field_help.py:614",
-   "services/site_import.py:333",
-   "services/site_import.py:1250",
+   "services/site_import.py:371",
+   "services/site_import.py:1353",
    "services/structure_importer.py:298"
   ],
   "help": true,
@@ -3179,8 +3183,8 @@
   "src": [
    "services/field_help.py:661",
    "services/master_importer.py:645",
-   "services/site_import.py:359",
-   "services/site_import.py:1257"
+   "services/site_import.py:399",
+   "services/site_import.py:1360"
   ],
   "help": true,
   "lazy": true
@@ -3239,7 +3243,7 @@
  "Altura total (cm)": {
   "src": [
    "services/field_help.py:611",
-   "services/site_import.py:329"
+   "services/site_import.py:367"
   ],
   "help": true,
   "lazy": true
@@ -3427,7 +3431,7 @@
  },
  "Ao enviar a aba SKUs, o projeto passa a usar o arquivo como fonte da demanda (substitui a lista anterior).": {
   "src": [
-   "services/site_import.py:1187"
+   "services/site_import.py:1286"
   ]
  },
  "Ao final": {
@@ -3867,7 +3871,7 @@
  },
  "Aproveitamento da frente do nível": {
   "src": [
-   "services/site_service.py:323"
+   "services/site_service.py:324"
   ]
  },
  "Aqui fica a descrição do estoque: filiais, endereços, tipos de bin (com medidas internas), estruturas (com os tipos e as peças delas) e produtos (com medidas da unidade).": {
@@ -3886,8 +3890,8 @@
  "Armazena em (unidades/caixas/ambos/palete)": {
   "src": [
    "services/master_importer.py:83",
-   "services/site_import.py:342",
-   "services/site_import.py:1266"
+   "services/site_import.py:380",
+   "services/site_import.py:1369"
   ],
   "lazy": true
  },
@@ -4397,7 +4401,7 @@
  },
  "As faixas reservadas ocupam todo o imóvel.": {
   "src": [
-   "services/site_service.py:331"
+   "services/site_service.py:332"
   ]
  },
  "As filiais em que a embalagem aplicada entra na otimização (iguais para todos os SKUs).": {
@@ -4462,7 +4466,7 @@
  },
  "As zonas {v} e {v2} se sobrepõem.": {
   "src": [
-   "services/site_service.py:291"
+   "services/site_service.py:292"
   ]
  },
  "Associação(ões) filial×armazém fora do arquivo mantida(s) — têm endereços ou níveis: {few}.": {
@@ -4762,7 +4766,7 @@
  },
  "Ação inválida.": {
   "src": [
-   "routers/site.py:533",
+   "routers/site.py:534",
    "services/map_edit.py:601"
   ]
  },
@@ -4940,12 +4944,12 @@
  },
  "Bins abertas em cima: a carga passa da borda ({v}); os níveis comportam a bin + a carga.": {
   "src": [
-   "services/site_service.py:381"
+   "services/site_service.py:382"
   ]
  },
  "Bins abertas sem máximo acima da borda ({v}): no projeto a carga fica na altura da bin (informe o máximo no cadastro do tipo).": {
   "src": [
-   "services/site_service.py:383"
+   "services/site_service.py:384"
   ]
  },
  "Bins acima da capacidade do nível foram para o nível de cima (quando ele suporta todo o excedente) ou para um nível dedicado criado ao endereço — ": {
@@ -5099,12 +5103,12 @@
  },
  "Bins linha {i} ({code}): Armazena em inválido: {v} (use unidades, caixas, ambos ou palete)": {
   "src": [
-   "services/site_import.py:699"
+   "services/site_import.py:762"
   ]
  },
  "Bins linha {i} ({code}): informe altura, largura e comprimento válidos.": {
   "src": [
-   "services/site_import.py:713"
+   "services/site_import.py:776"
   ]
  },
  "Bins manuseadas": {
@@ -5240,12 +5244,12 @@
  },
  "Bins: coluna Código não encontrada.": {
   "src": [
-   "services/site_import.py:676"
+   "services/site_import.py:739"
   ]
  },
  "Bins: medidas internas em cm, peso máx. em kg, volume em litros (vazio = calculado), custo em R$ por bin. Códigos já cadastrados mantêm as medidas; só o custo é atualizado.": {
   "src": [
-   "services/site_import.py:1183"
+   "services/site_import.py:1282"
   ]
  },
  "Bins: todas": {
@@ -5255,7 +5259,7 @@
  },
  "Bins: {created} tipo(s) cadastrado(s), {kept} já existente(s) mantido(s)": {
   "src": [
-   "services/site_import.py:722"
+   "services/site_import.py:785"
   ]
  },
  "Bloqueados (ocupados)": {
@@ -5288,7 +5292,7 @@
  },
  "Busca cancelada.": {
   "src": [
-   "routers/site.py:338",
+   "routers/site.py:339",
    "services/jobs.py:38",
    "services/recompose.py:359"
   ]
@@ -5337,7 +5341,7 @@
    "routers/layout.py:577",
    "routers/layout.py:740",
    "routers/levels.py:486",
-   "routers/site.py:484"
+   "routers/site.py:485"
   ]
  },
  "Buscar": {
@@ -5450,7 +5454,7 @@
  },
  "Cabeceiras (sim/não)": {
   "src": [
-   "services/site_import.py:1210"
+   "services/site_import.py:1313"
   ]
  },
  "Cabeceiras: módulos girados 90° nas pontas das fileiras": {
@@ -5790,7 +5794,7 @@
    "services/field_help.py:124",
    "services/master_importer.py:746",
    "services/product_importer.py:62",
-   "services/site_import.py:357",
+   "services/site_import.py:397",
    "templates/packagings/apply.html:60"
   ],
   "help": true,
@@ -5798,7 +5802,7 @@
  },
  "Caixas por camada (lastro)": {
   "src": [
-   "services/site_import.py:350"
+   "services/site_import.py:390"
   ],
   "lazy": true
  },
@@ -5955,8 +5959,8 @@
    "services/field_help.py:125",
    "services/master_importer.py:747",
    "services/product_importer.py:63",
-   "services/site_import.py:350",
-   "services/site_import.py:357"
+   "services/site_import.py:390",
+   "services/site_import.py:397"
   ],
   "help": true,
   "lazy": true,
@@ -6082,12 +6086,12 @@
  },
  "Campo": {
   "src": [
-   "services/site_import.py:1207"
+   "services/site_import.py:1310"
   ]
  },
  "Campo (nome do parâmetro)": {
   "src": [
-   "services/site_import.py:327"
+   "services/site_import.py:365"
   ],
   "lazy": true
  },
@@ -6359,8 +6363,8 @@
  },
  "Carga por nível (kg)": {
   "src": [
-   "services/site_import.py:330",
-   "services/site_import.py:1249",
+   "services/site_import.py:368",
+   "services/site_import.py:1352",
    "services/structure_importer.py:299"
   ],
   "lazy": true
@@ -6480,6 +6484,11 @@
   ],
   "js": true
  },
+ "Cerca {v}": {
+  "src": [
+   "services/site_import.py:1006"
+  ]
+ },
  "Cerca: a partir da altura (m)": {
   "src": [
    "services/field_help.py:217"
@@ -6530,9 +6539,22 @@
  },
  "Cercas": {
   "src": [
+   "services/site_import.py:1396",
+   "services/site_import.py:1021",
    "templates/conformity/index.html:84",
    "templates/layout/plan.html:79",
    "templates/site/view3d.html:108"
+  ]
+ },
+ "Cercas (faixas de armazenagem)": {
+  "src": [
+   "services/site_import.py:363"
+  ],
+  "lazy": true
+ },
+ "Cercas (opcional): áreas com a condição que o local garante (temperatura, umidade, luz, classes de risco; faixa ajustável = o termostato segue o produto; altura de/até em m). Não mudam o projeto: entram na planta da filial criada a partir dele. A faixa de cada SKU vai nas colunas de temperatura, umidade, luz e classe de risco da aba SKUs.": {
+  "src": [
+   "services/site_import.py:1297"
   ]
  },
  "Cercas com faixa ajustável: temperatura a manter": {
@@ -6561,9 +6583,19 @@
   ],
   "js": true
  },
+ "Cercas linha {i}: informe X, Y, comprimento e largura.": {
+  "src": [
+   "services/site_import.py:1004"
+  ]
+ },
  "Cercas na planta": {
   "src": [
    "templates/conformity/index.html:44"
+  ]
+ },
+ "Cercas: {n} cerca(s); entram na planta da filial criada a partir do projeto.": {
+  "src": [
+   "services/site_import.py:1025"
   ]
  },
  "Cheios (100%)": {
@@ -6583,6 +6615,7 @@
   "src": [
    "services/field_help.py:714",
    "services/product_importer.py:74",
+   "services/site_import.py:386",
    "templates/products/form.html:93"
   ],
   "help": true,
@@ -6602,8 +6635,10 @@
  },
  "Classes de risco permitidas": {
   "src": [
+   "services/site_import.py:414",
    "templates/layout/plan.html:169"
-  ]
+  ],
+  "lazy": true
  },
  "Classes de risco que podem ficar nesta área (ex.: 3, 8). Vazio = só produtos sem classe de risco.": {
   "src": [
@@ -7071,12 +7106,12 @@
  },
  "Com zonas empilhadas, informe ao menos duas (uma zona só é o mesmo que não usar zonas); para uma zona só, informe X e Y.": {
   "src": [
-   "services/site_service.py:294"
+   "services/site_service.py:295"
   ]
  },
  "Com zonas, a largura das avenidas entre elas deve ser maior que zero.": {
   "src": [
-   "services/site_service.py:297"
+   "services/site_service.py:298"
   ]
  },
  "Combinado (peças giradas nas sobras)": {
@@ -7103,7 +7138,7 @@
  },
  "Começando": {
   "src": [
-   "routers/site.py:325",
+   "routers/site.py:326",
    "services/jobs.py:27"
   ]
  },
@@ -7392,10 +7427,10 @@
   "src": [
    "services/master_importer.py:68",
    "services/master_importer.py:643",
-   "services/site_import.py:339",
-   "services/site_import.py:344",
-   "services/site_import.py:359",
-   "services/site_import.py:1256"
+   "services/site_import.py:377",
+   "services/site_import.py:382",
+   "services/site_import.py:399",
+   "services/site_import.py:1359"
   ],
   "lazy": true
  },
@@ -7425,7 +7460,7 @@
  },
  "Comprimento da caixa (cm)": {
   "src": [
-   "services/site_import.py:348"
+   "services/site_import.py:388"
   ],
   "lazy": true
  },
@@ -7475,12 +7510,12 @@
  },
  "Comprimento em X (m)": {
   "src": [
-   "services/site_import.py:363",
-   "services/site_import.py:366",
-   "services/site_import.py:370",
-   "services/site_import.py:1220",
-   "services/site_import.py:1228",
-   "services/site_import.py:1234"
+   "services/site_import.py:403",
+   "services/site_import.py:406",
+   "services/site_import.py:410",
+   "services/site_import.py:411",
+   "services/site_import.py:1323",
+   "services/site_import.py:1331"
   ],
   "lazy": true
  },
@@ -7512,8 +7547,8 @@
   "src": [
    "services/field_help.py:663",
    "services/master_importer.py:647",
-   "services/site_import.py:360",
-   "services/site_import.py:1258"
+   "services/site_import.py:400",
+   "services/site_import.py:1361"
   ],
   "help": true,
   "lazy": true
@@ -7558,8 +7593,8 @@
    "services/field_help.py:709",
    "services/onboarding.py:301",
    "services/onboarding.py:93",
-   "services/site_import.py:334",
-   "services/site_import.py:346"
+   "services/site_import.py:372",
+   "services/site_import.py:384"
   ],
   "help": true,
   "lazy": true,
@@ -7584,7 +7619,7 @@
  },
  "Conferindo o imóvel de {l} × {w} m": {
   "src": [
-   "services/site_service.py:905"
+   "services/site_service.py:906"
   ]
  },
  "Configurar": {
@@ -7829,8 +7864,8 @@
  "Contém (modelos: CX-P:4, CX-M:2)": {
   "src": [
    "services/master_importer.py:648",
-   "services/site_import.py:361",
-   "services/site_import.py:1257"
+   "services/site_import.py:401",
+   "services/site_import.py:1360"
   ],
   "lazy": true
  },
@@ -8170,8 +8205,8 @@
  },
  "Corredores transversais": {
   "src": [
-   "services/site_import.py:364",
-   "services/site_import.py:1221",
+   "services/site_import.py:404",
+   "services/site_import.py:1324",
    "services/site_report.py:107"
   ],
   "lazy": true
@@ -8474,8 +8509,8 @@
   "src": [
    "services/field_help.py:673",
    "services/master_importer.py:74",
-   "services/site_import.py:340",
-   "services/site_import.py:1265",
+   "services/site_import.py:378",
+   "services/site_import.py:1368",
    "templates/bin_types/form.html:104"
   ],
   "help": true,
@@ -8490,8 +8525,8 @@
  "Custo por módulo (R$)": {
   "src": [
    "services/field_help.py:618",
-   "services/site_import.py:330",
-   "services/site_import.py:1249",
+   "services/site_import.py:368",
+   "services/site_import.py:1352",
    "services/structure_importer.py:300",
    "templates/structures/form.html:92"
   ],
@@ -8564,10 +8599,10 @@
   "src": [
    "services/field_help.py:147",
    "services/master_importer.py:639",
-   "services/site_import.py:328",
-   "services/site_import.py:338",
-   "services/site_import.py:358",
-   "services/site_import.py:1248"
+   "services/site_import.py:366",
+   "services/site_import.py:376",
+   "services/site_import.py:398",
+   "services/site_import.py:1351"
   ],
   "help": true,
   "lazy": true,
@@ -8939,8 +8974,8 @@
  },
  "Data": {
   "src": [
-   "services/site_import.py:371",
-   "services/site_import.py:1291",
+   "services/site_import.py:416",
+   "services/site_import.py:1402",
    "templates/optimization/page.html:587",
    "templates/slotting/routes.html:201",
    "static/field_help.js:193"
@@ -9076,7 +9111,7 @@
  },
  "Definir o endereço padrão de cada produto na filial nova (o 1º endereço dele no plano)": {
   "src": [
-   "services/site_service.py:931"
+   "services/site_service.py:932"
   ],
   "lazy": true
  },
@@ -9879,7 +9914,7 @@
  },
  "Disposição aplicada ao projeto.": {
   "src": [
-   "routers/site.py:452"
+   "routers/site.py:453"
   ]
  },
  "Disposição atual": {
@@ -10017,7 +10052,7 @@
  },
  "Distância pelo menor caminho no piso livre: pelos corredores, saindo pela ponta ou por um transversal para trocar de corredor, contornando estruturas e obstáculos.": {
   "src": [
-   "routers/site.py:691"
+   "routers/site.py:692"
   ]
  },
  "Distância {v}": {
@@ -10472,7 +10507,7 @@
  },
  "Embalagem (opcional, aba SKUs): unidades por caixa, modelo de embalagem (código da aba Embalagens ou do cadastro), medidas e peso da caixa cheia, palete (código de um tipo de bin com Armazena em = palete), caixas por camada, camadas e Guardar em (automático, unidades ou caixa). Vazios = o cadastro do produto; sem unidades por caixa ou sem o padrão do palete, o sistema calcula pelas medidas. Bins: Armazena em = unidades, caixas, ambos (caixas inteiras + o resto solto) ou palete (palete fechado).": {
   "src": [
-   "services/site_import.py:1188"
+   "services/site_import.py:1287"
   ]
  },
  "Embalagem de dentro {name} não encontrada no produto (importe-a antes)": {
@@ -10509,47 +10544,47 @@
  },
  "Embalagem: mais {v} aviso(s).": {
   "src": [
-   "services/site_import.py:484",
-   "services/site_import.py:519"
+   "services/site_import.py:547",
+   "services/site_import.py:582"
   ]
  },
  "Embalagem: modelo(s) não cadastrado(s), ignorado(s): {codes}. Cadastre em Modelos de embalagem ou na aba Embalagens.": {
   "src": [
-   "services/site_import.py:477"
+   "services/site_import.py:540"
   ]
  },
  "Embalagem: palete(s) não cadastrado(s) como tipo de bin com Armazena em = palete fechado, ignorado(s): {codes}.": {
   "src": [
-   "services/site_import.py:480"
+   "services/site_import.py:543"
   ]
  },
  "Embalagem: {n} SKU(s) com caixa ou palete na planilha.": {
   "src": [
-   "services/site_import.py:471"
+   "services/site_import.py:534"
   ]
  },
  "Embalagem: {n} SKU(s) com caixas por camada e camadas do palete calculadas pelas medidas.": {
   "src": [
-   "services/site_import.py:475",
-   "services/site_service.py:483"
+   "services/site_import.py:538",
+   "services/site_service.py:484"
   ]
  },
  "Embalagem: {n} SKU(s) com unidades por caixa calculadas pelas medidas.": {
   "src": [
-   "services/site_import.py:473",
-   "services/site_service.py:481"
+   "services/site_import.py:536",
+   "services/site_service.py:482"
   ]
  },
  "Embalagens": {
   "src": [
-   "services/site_import.py:1255",
+   "services/site_import.py:1358",
    "templates/base.html:267",
    "templates/products/detail.html:25"
   ]
  },
  "Embalagens (modelos de caixa)": {
   "src": [
-   "services/site_import.py:325"
+   "services/site_import.py:362"
   ],
   "lazy": true
  },
@@ -10578,7 +10613,7 @@
  "Embalagens diferentes por bin (sim/não)": {
   "src": [
    "services/product_importer.py:67",
-   "services/site_import.py:353"
+   "services/site_import.py:393"
   ],
   "lazy": true
  },
@@ -10592,30 +10627,30 @@
  },
  "Embalagens dos SKUs": {
   "src": [
-   "services/site_import.py:325",
-   "services/site_import.py:1285",
-   "services/site_import.py:395"
+   "services/site_import.py:362",
+   "services/site_import.py:1390",
+   "services/site_import.py:440"
   ],
   "lazy": true
  },
  "Embalagens dos SKUs: códigos não cadastrados (modelo ou palete fechado), ignorados: {codes}.": {
   "src": [
-   "services/site_import.py:512"
+   "services/site_import.py:575"
   ]
  },
  "Embalagens dos SKUs: {n} SKU(s) que não estão na aba SKUs: {skus}.": {
   "src": [
-   "services/site_import.py:515"
+   "services/site_import.py:578"
   ]
  },
  "Embalagens dos SKUs: {n} embalagem(ns) de {skus} SKU(s).": {
   "src": [
-   "services/site_import.py:944"
+   "services/site_import.py:1042"
   ]
  },
  "Embalagens dos SKUs: {n} valor(es) calculado(s) pelas medidas (quantidade, caixas por camada, camadas).": {
   "src": [
-   "services/site_import.py:510"
+   "services/site_import.py:573"
   ]
  },
  "Embalagens dos produtos": {
@@ -10647,12 +10682,12 @@
  },
  "Embalagens linha {i} ({code}): informe altura, largura e comprimento válidos.": {
   "src": [
-   "services/site_import.py:743"
+   "services/site_import.py:806"
   ]
  },
  "Embalagens linha {i} ({code}): modelo {v} não cadastrado.": {
   "src": [
-   "services/site_import.py:761"
+   "services/site_import.py:824"
   ]
  },
  "Embalagens — {sku}": {
@@ -10669,7 +10704,7 @@
  },
  "Embalagens: {created} modelo(s) cadastrado(s), {updated} atualizado(s).": {
   "src": [
-   "services/site_import.py:771"
+   "services/site_import.py:834"
   ]
  },
  "Empates são decididos pelos outros critérios e, por último, pela configuração com menos mudanças.": {
@@ -10888,7 +10923,7 @@
  },
  "Endereçamento (corredor/rua)": {
   "src": [
-   "services/site_import.py:1212"
+   "services/site_import.py:1315"
   ]
  },
  "Endereçar": {
@@ -12324,7 +12359,7 @@
  },
  "Estrutura com quantidade fixa: informe a quantidade (ou use \"Otimizar quantidade\").": {
   "src": [
-   "services/site_service.py:305"
+   "services/site_service.py:306"
   ]
  },
  "Estrutura das estantes": {
@@ -12366,7 +12401,7 @@
  "Estrutura {code}": {
   "src": [
    "services/recompose.py:634",
-   "services/site_service.py:1059",
+   "services/site_service.py:1068",
    "services/structure_service.py:261",
    "services/structure_service.py:339",
    "services/structure_service.py:423",
@@ -12385,15 +12420,15 @@
  },
  "Estrutura: o mínimo é maior que o máximo.": {
   "src": [
-   "services/site_service.py:307"
+   "services/site_service.py:308"
   ]
  },
  "Estruturas": {
   "src": [
    "routers/runs.py:97",
    "services/onboarding.py:222",
-   "services/site_import.py:323",
-   "services/site_import.py:1247",
+   "services/site_import.py:360",
+   "services/site_import.py:1350",
    "services/site_report.py:130",
    "templates/optimization/page.html:350"
   ],
@@ -12425,28 +12460,28 @@
  },
  "Estruturas linha {i} ({code}): 1º nível + vãos ({total} cm) passam da altura total ({float} cm) — altura do 1º nível e vãos por nível não foram gravados.": {
   "src": [
-   "services/site_import.py:831"
+   "services/site_import.py:894"
   ]
  },
  "Estruturas linha {i} ({code}): informe frente, profundidade, altura, níveis e vão.": {
   "src": [
-   "services/site_import.py:795"
+   "services/site_import.py:858"
   ]
  },
  "Estruturas linha {i} ({code}): vãos por nível inválidos (use 45; 40; 35).": {
   "src": [
-   "services/site_import.py:823"
+   "services/site_import.py:886"
   ]
  },
  "Estruturas linha {i} ({code}): zona de ouro precisa de início e fim (fim maior).": {
   "src": [
-   "services/site_import.py:814"
+   "services/site_import.py:877"
   ]
  },
  "Estruturas permitidas (códigos)": {
   "src": [
-   "services/site_import.py:364",
-   "services/site_import.py:1221"
+   "services/site_import.py:404",
+   "services/site_import.py:1324"
   ],
   "lazy": true
  },
@@ -12468,17 +12503,17 @@
  },
  "Estruturas: coluna Código não encontrada.": {
   "src": [
-   "services/site_import.py:778"
+   "services/site_import.py:841"
   ]
  },
  "Estruturas: medidas em cm. Modo: Otimizar (o sistema decide a quantidade, com Mín./Máx. opcionais), Fixa (usa exatamente Qtd fixa) ou Não usar. Códigos existentes são atualizados.": {
   "src": [
-   "services/site_import.py:1181"
+   "services/site_import.py:1280"
   ]
  },
  "Estruturas: {created} cadastrada(s), {updated} atualizada(s)": {
   "src": [
-   "services/site_import.py:848"
+   "services/site_import.py:911"
   ]
  },
  "Estruturas: {leg}": {
@@ -13228,6 +13263,12 @@
    "templates/layout/plan.html:166"
   ]
  },
+ "Faixa ajustável (sim/não)": {
+  "src": [
+   "services/site_import.py:414"
+  ],
+  "lazy": true
+ },
  "Faixa da frente": {
   "src": [
    "templates/optimization/page.html:802"
@@ -13470,7 +13511,7 @@
  },
  "Fator da demanda ajustado para {val}%.": {
   "src": [
-   "routers/site.py:519"
+   "routers/site.py:520"
   ]
  },
  "Fechar": {
@@ -13487,7 +13528,7 @@
  "Feita de (modelo; vazio = unidades)": {
   "src": [
    "services/master_importer.py:740",
-   "services/site_import.py:354"
+   "services/site_import.py:394"
   ],
   "lazy": true
  },
@@ -13826,7 +13867,7 @@
  },
  "Filial completa: todas as funcionalidades": {
   "src": [
-   "services/site_examples.py:366"
+   "services/site_examples.py:391"
   ],
   "lazy": true
  },
@@ -13988,7 +14029,7 @@
  },
  "Filial {code} criada: {bays} estantes com estrutura, {levels} níveis, {locations} endereços e {bins} bins.": {
   "src": [
-   "routers/site.py:830"
+   "routers/site.py:832"
   ]
  },
  "Filial {code} excluída.": {
@@ -14200,7 +14241,7 @@
  },
  "Fixa": {
   "src": [
-   "services/site_import.py:1238",
+   "services/site_import.py:1341",
    "templates/site/project.html:264"
   ]
  },
@@ -14232,7 +14273,7 @@
  },
  "Folga acima da bin": {
   "src": [
-   "services/site_service.py:324"
+   "services/site_service.py:325"
   ]
  },
  "Folga acima da bin (cm)": {
@@ -14267,7 +14308,7 @@
  },
  "Folga entre bins": {
   "src": [
-   "services/site_service.py:325"
+   "services/site_service.py:326"
   ]
  },
  "Folga entre bins (cm)": {
@@ -14301,7 +14342,7 @@
  },
  "Folhas da porta": {
   "src": [
-   "services/site_import.py:335",
+   "services/site_import.py:373",
    "services/structure_importer.py:135"
   ],
   "lazy": true
@@ -14313,7 +14354,7 @@
  },
  "Fonte da demanda = arquivo, mas nenhum SKU foi enviado. Importe a planilha (aba SKUs).": {
   "src": [
-   "services/site_service.py:559"
+   "services/site_service.py:560"
   ]
  },
  "Fonte da popularidade": {
@@ -14481,8 +14522,8 @@
  },
  "Frente (cm)": {
   "src": [
-   "services/site_import.py:328",
-   "services/site_import.py:1248",
+   "services/site_import.py:366",
+   "services/site_import.py:1351",
    "services/site_report.py:332",
    "services/structure_importer.py:292"
   ],
@@ -14568,9 +14609,9 @@
   ],
   "lazy": true
  },
- "Galpão de 56 × 30 m para ver tudo junto: zonas de porta-paletes, picking (com transversal), frio e seguros; estrutura em modo fixo, com mínimo e máximo e desligada; estante com 1º nível e vãos diferentes por nível; câmara refrigerada (porta de giro de 2 folhas), freezer de 3 portas de correr (um equipamento com 3 módulos) e armário de segurança; escritório e pilares como obstáculos; setores junto às docas, no fundo e em posição fixa; endereçamento por rua em serpentina; SKUs ambiente, refrigerados, congelados e controlados; unitização com hierarquia de embalagens, paletes e meio palete; pedidos de um mês com horário de liberação.": {
+ "Galpão de 62 × 30 m para ver tudo junto: zonas de porta-paletes, picking (com transversal), câmaras, freezers e seguros; estrutura em modo fixo, com mínimo e máximo e desligada; estante com 1º nível e vãos diferentes por nível; câmara refrigerada (porta de giro de 2 folhas), freezer de 3 portas de correr (um equipamento com 3 módulos) e armário de segurança; escritório e pilares como obstáculos; setores junto às docas, no fundo e em posição fixa; endereçamento por rua em serpentina; SKUs ambiente, refrigerados, congelados e controlados; unitização com hierarquia de embalagens, paletes e meio palete; pedidos de um mês com horário de liberação; SKUs com faixa de temperatura, umidade, luz e classe de risco e cercas de condição (salão, porta-paletes alto, câmaras com faixa ajustável, freezers e área segura) que entram na planta da filial criada.": {
   "src": [
-   "services/site_examples.py:367"
+   "services/site_examples.py:392"
   ],
   "lazy": true
  },
@@ -14931,7 +14972,7 @@
  "Guardar em (automático/unidades/caixa)": {
   "src": [
    "services/product_importer.py:64",
-   "services/site_import.py:351"
+   "services/site_import.py:391"
   ],
   "lazy": true
  },
@@ -14986,7 +15027,7 @@
  },
  "Habilitada (sim/não)": {
   "src": [
-   "services/site_import.py:356"
+   "services/site_import.py:396"
   ],
   "lazy": true
  },
@@ -15360,7 +15401,7 @@
  },
  "Importação cancelada.": {
   "src": [
-   "routers/site.py:916"
+   "routers/site.py:918"
   ]
  },
  "Importação da Estrutura das estantes": {
@@ -15490,8 +15531,8 @@
  "Imóvel": {
   "src": [
    "services/onboarding.py:220",
-   "services/site_import.py:323",
-   "services/site_import.py:1207",
+   "services/site_import.py:360",
+   "services/site_import.py:1310",
    "services/site_report.py:104",
    "templates/layout/plan.html:56",
    "templates/site/index.html:53"
@@ -15506,7 +15547,7 @@
  },
  "Imóvel de {l} × {w} m gravado no projeto.": {
   "src": [
-   "routers/site.py:414"
+   "routers/site.py:415"
   ]
  },
  "Imóvel e demanda": {
@@ -15530,7 +15571,7 @@
  },
  "Imóvel sugerido: {l} × {w} m ({a} m²), o menor em que toda a demanda cabe.": {
   "src": [
-   "routers/site.py:496"
+   "routers/site.py:497"
   ]
  },
  "Imóvel, estruturas, bins e SKUs (saldo, min e max). Depois de criar, você confere o mapeamento das colunas.": {
@@ -15540,17 +15581,17 @@
  },
  "Imóvel: medidas em metros. Orientação: automática, comprimento ou largura.": {
   "src": [
-   "services/site_import.py:1180"
+   "services/site_import.py:1279"
   ]
  },
  "Imóvel: valor inválido para {cell} ({val}).": {
   "src": [
-   "services/site_import.py:665"
+   "services/site_import.py:728"
   ]
  },
  "Imóvel: {n} campo(s) atualizado(s).": {
   "src": [
-   "services/site_import.py:669"
+   "services/site_import.py:732"
   ]
  },
  "Inclui na lista os SKUs que já têm medidas.": {
@@ -15662,7 +15703,7 @@
  },
  "Informe comprimento e largura do imóvel.": {
   "src": [
-   "routers/site.py:294"
+   "routers/site.py:295"
   ]
  },
  "Informe corredor, estante e nível.": {
@@ -15672,7 +15713,7 @@
  },
  "Informe código (até 30 caracteres) e nome da filial nova.": {
   "src": [
-   "routers/site.py:804"
+   "routers/site.py:805"
   ]
  },
  "Informe o apelido da medida.": {
@@ -15758,7 +15799,7 @@
  },
  "Instruções": {
   "src": [
-   "services/site_import.py:1175"
+   "services/site_import.py:1274"
   ]
  },
  "Inverter": {
@@ -15991,7 +16032,7 @@
  "Já existe uma filial com o código {code}.": {
   "src": [
    "routers/branches.py:45",
-   "routers/site.py:806"
+   "routers/site.py:807"
   ]
  },
  "Já existe uma peça com o código {code}.": {
@@ -16038,8 +16079,8 @@
  "Lado mínimo (m)": {
   "src": [
    "services/field_help.py:295",
-   "services/site_import.py:368",
-   "services/site_import.py:1233"
+   "services/site_import.py:408",
+   "services/site_import.py:1336"
   ],
   "help": true,
   "lazy": true
@@ -16112,10 +16153,10 @@
   "src": [
    "services/master_importer.py:67",
    "services/master_importer.py:642",
-   "services/site_import.py:338",
-   "services/site_import.py:343",
-   "services/site_import.py:358",
-   "services/site_import.py:1256"
+   "services/site_import.py:376",
+   "services/site_import.py:381",
+   "services/site_import.py:398",
+   "services/site_import.py:1359"
   ],
   "lazy": true
  },
@@ -16146,7 +16187,7 @@
  },
  "Largura da caixa (cm)": {
   "src": [
-   "services/site_import.py:348"
+   "services/site_import.py:388"
   ],
   "lazy": true
  },
@@ -16285,12 +16326,12 @@
  },
  "Largura em Y (m)": {
   "src": [
-   "services/site_import.py:365",
-   "services/site_import.py:367",
-   "services/site_import.py:370",
-   "services/site_import.py:1220",
-   "services/site_import.py:1228",
-   "services/site_import.py:1234"
+   "services/site_import.py:405",
+   "services/site_import.py:407",
+   "services/site_import.py:410",
+   "services/site_import.py:412",
+   "services/site_import.py:1323",
+   "services/site_import.py:1331"
   ],
   "lazy": true
  },
@@ -16322,8 +16363,8 @@
   "src": [
    "services/field_help.py:662",
    "services/master_importer.py:646",
-   "services/site_import.py:360",
-   "services/site_import.py:1257"
+   "services/site_import.py:400",
+   "services/site_import.py:1360"
   ],
   "help": true,
   "lazy": true
@@ -16505,7 +16546,7 @@
  },
  "Liberação": {
   "src": [
-   "services/site_import.py:1291"
+   "services/site_import.py:1402"
   ]
  },
  "Liberação (horário)": {
@@ -16517,7 +16558,7 @@
  },
  "Liberação (horário, opcional)": {
   "src": [
-   "services/site_import.py:372"
+   "services/site_import.py:417"
   ],
   "lazy": true
  },
@@ -16660,7 +16701,7 @@
  },
  "Limite de quantidade aplicado a {len} SKU(s) (total com limite: {len2}).": {
   "src": [
-   "routers/site.py:528"
+   "routers/site.py:529"
   ]
  },
  "Limite de {code} removido de {n} nível(is) (nas estantes com estrutura vale a capacidade calculada).": {
@@ -16701,7 +16742,7 @@
  },
  "Limites por SKU removidos.": {
   "src": [
-   "routers/site.py:531"
+   "routers/site.py:532"
   ]
  },
  "Limpar": {
@@ -17319,7 +17360,7 @@
  "Margem de crescimento": {
   "src": [
    "routers/optimization.py:91",
-   "services/site_service.py:322"
+   "services/site_service.py:323"
   ]
  },
  "Margem de crescimento (%)": {
@@ -17539,7 +17580,7 @@
  },
  "Material": {
   "src": [
-   "services/site_import.py:1274",
+   "services/site_import.py:1377",
    "services/site_report.py:349",
    "templates/site/project.html:50",
    "templates/site/project.html:711"
@@ -17553,8 +17594,8 @@
  "Max level": {
   "src": [
    "routers/optimization.py:728",
-   "services/site_import.py:345",
-   "services/site_import.py:1275",
+   "services/site_import.py:383",
+   "services/site_import.py:1378",
    "templates/optimization/index.html:97",
    "templates/optimization/page.html:160",
    "templates/optimization/pool.html:84"
@@ -18056,8 +18097,8 @@
   "src": [
    "routers/optimization.py:728",
    "services/occupancy_plan.py:249",
-   "services/site_import.py:344",
-   "services/site_import.py:1275",
+   "services/site_import.py:382",
+   "services/site_import.py:1378",
    "templates/optimization/index.html:97",
    "templates/optimization/page.html:160"
   ],
@@ -18161,8 +18202,8 @@
    "services/field_help.py:131",
    "services/master_importer.py:738",
    "services/product_importer.py:56",
-   "services/site_import.py:347",
-   "services/site_import.py:354"
+   "services/site_import.py:387",
+   "services/site_import.py:394"
   ],
   "help": true,
   "lazy": true
@@ -18247,7 +18288,7 @@
  },
  "Modelo de importação — Projeto de filial nova": {
   "src": [
-   "services/site_import.py:1177"
+   "services/site_import.py:1276"
   ]
  },
  "Modelo matemático (OR-Tools CP-SAT) resolvido para o escopo inteiro": {
@@ -18335,8 +18376,8 @@
  "Modo": {
   "src": [
    "services/field_help.py:357",
-   "services/site_import.py:330",
-   "services/site_import.py:1249",
+   "services/site_import.py:368",
+   "services/site_import.py:1352",
    "templates/applies/list.html:25",
    "templates/runs/list.html:19",
    "templates/runs/list.html:42"
@@ -18950,7 +18991,7 @@
  },
  "Máx.": {
   "src": [
-   "services/site_import.py:1249",
+   "services/site_import.py:1352",
    "templates/site/project.html:264"
   ]
  },
@@ -18983,7 +19024,7 @@
  },
  "Máximo": {
   "src": [
-   "services/site_import.py:331"
+   "services/site_import.py:369"
   ],
   "lazy": true
  },
@@ -18995,7 +19036,7 @@
  },
  "Máximo ({sid})": {
   "src": [
-   "services/site_service.py:303"
+   "services/site_service.py:304"
   ]
  },
  "Máximo acima da borda": {
@@ -19007,8 +19048,8 @@
   "src": [
    "services/field_help.py:672",
    "services/master_importer.py:76",
-   "services/site_import.py:341",
-   "services/site_import.py:1265",
+   "services/site_import.py:379",
+   "services/site_import.py:1368",
    "templates/bin_types/form.html:129"
   ],
   "help": true,
@@ -19070,7 +19111,7 @@
  },
  "Mín.": {
   "src": [
-   "services/site_import.py:1249",
+   "services/site_import.py:1352",
    "templates/site/project.html:264"
   ]
  },
@@ -19086,7 +19127,7 @@
  },
  "Mínimo": {
   "src": [
-   "services/site_import.py:331"
+   "services/site_import.py:369"
   ],
   "lazy": true
  },
@@ -19098,7 +19139,7 @@
  },
  "Mínimo ({sid})": {
   "src": [
-   "services/site_service.py:302"
+   "services/site_service.py:303"
   ]
  },
  "Mínimo de movimentações (mantém o que já está nas bins)": {
@@ -19151,7 +19192,7 @@
  "Módulos por equipamento": {
   "src": [
    "services/field_help.py:631",
-   "services/site_import.py:337",
+   "services/site_import.py:375",
    "services/structure_importer.py:129",
    "templates/structure_kinds/form.html:33"
   ],
@@ -19272,12 +19313,12 @@
  },
  "Nada importado.": {
   "src": [
-   "routers/site.py:941"
+   "routers/site.py:943"
   ]
  },
  "Nada importado. ": {
   "src": [
-   "routers/site.py:940"
+   "routers/site.py:942"
   ]
  },
  "Nada mudou.": {
@@ -19359,7 +19400,7 @@
  },
  "Nem um imóvel de {m} m de lado comporta a demanda: revise as estruturas (quantidades máximas, pé-direito) e a demanda.": {
   "src": [
-   "services/site_service.py:883"
+   "services/site_service.py:884"
   ]
  },
  "Nem uma fração pequena da demanda cabe: confira as estruturas (ativas, fixas/máximas) e o imóvel.": {
@@ -19710,7 +19751,7 @@
  },
  "Nenhuma aba para importar (use Imóvel, Estruturas, Bins e SKUs — baixe o modelo).": {
   "src": [
-   "services/site_import.py:628"
+   "services/site_import.py:691"
   ]
  },
  "Nenhuma aba reconhecida: use uma aba Pedidos (pedido, SKU, quantidade) ou uma lista de SKUs com a coluna Saída.": {
@@ -20431,7 +20472,7 @@
  },
  "Nº de níveis": {
   "src": [
-   "services/site_import.py:329"
+   "services/site_import.py:367"
   ],
   "lazy": true
  },
@@ -20496,7 +20537,7 @@
  },
  "Não definir o endereço padrão": {
   "src": [
-   "services/site_service.py:932"
+   "services/site_service.py:933"
   ],
   "lazy": true
  },
@@ -20551,7 +20592,7 @@
  },
  "Não foi possível concluir a busca: {exc}": {
   "src": [
-   "routers/site.py:340",
+   "routers/site.py:341",
    "services/jobs.py:40"
   ]
  },
@@ -20570,7 +20611,7 @@
  },
  "Não foi possível gerar o plano.": {
   "src": [
-   "routers/site.py:565"
+   "routers/site.py:566"
   ]
  },
  "Não foi possível gravar.": {
@@ -20594,7 +20635,7 @@
  },
  "Não foi possível importar: {exc}": {
   "src": [
-   "routers/site.py:934"
+   "routers/site.py:936"
   ]
  },
  "Não foi possível iniciar a gravação.": {
@@ -20607,7 +20648,7 @@
   "src": [
    "routers/imports.py:146",
    "routers/imports.py:216",
-   "routers/site.py:886"
+   "routers/site.py:888"
   ]
  },
  "Não foi possível levar {n} bin(s) {code} para {w}: não cabe(m) (capacidade do nível cheia). Nada foi alterado.": {
@@ -20622,8 +20663,8 @@
  },
  "Não foi possível rodar o plano.": {
   "src": [
-   "services/site_service.py:665",
-   "services/site_service.py:726"
+   "services/site_service.py:666",
+   "services/site_service.py:727"
   ]
  },
  "Não foi possível salvar: {e}": {
@@ -20703,7 +20744,7 @@
  },
  "Não usar": {
   "src": [
-   "services/site_import.py:1238",
+   "services/site_import.py:1341",
    "services/site_planner.py:72"
   ],
   "lazy": true
@@ -20737,7 +20778,7 @@
  "Níveis": {
   "src": [
    "routers/site.py:190",
-   "services/site_import.py:1248",
+   "services/site_import.py:1351",
    "services/site_report.py:336",
    "services/site_report.py:333",
    "services/structure_importer.py:295",
@@ -21147,7 +21188,7 @@
  },
  "O arquivo não tem linhas.": {
   "src": [
-   "routers/site.py:889"
+   "routers/site.py:891"
   ]
  },
  "O arquivo é": {
@@ -21184,7 +21225,7 @@
  },
  "O comprimento informado ({l} m) é menor que o espaço das zonas, obstáculos e setores com posição ({m} m).": {
   "src": [
-   "services/site_service.py:829"
+   "services/site_service.py:830"
   ]
  },
  "O conteúdo desta bin; abre em outra aba.": {
@@ -21498,7 +21539,7 @@
  },
  "O otimizador roda o projeto inteiro em cada variação da planta (orientação das fileiras e corredores transversais) e percorre os pedidos em cada uma. Isso <b>pode levar de 1 a 3 minutos</b>. Você pode sair desta tela: a busca continua no servidor, mas o resultado só aparece se você ficar aqui.": {
   "src": [
-   "routers/site.py:358"
+   "routers/site.py:359"
   ]
  },
  "O otimizador testa várias demandas para achar o limite. Isso <b>pode levar de 1 a 2 minutos</b> (mais em projetos grandes ou com objetivos de custo e de capacidade). Você pode sair desta tela: a busca continua no servidor, mas o resultado só aparece se você ficar aqui.": {
@@ -21560,12 +21601,12 @@
  },
  "O plano não tem estruturas para mostrar. Rode a otimização.": {
   "src": [
-   "routers/site.py:616"
+   "routers/site.py:617"
   ]
  },
  "O plano não é válido para gerar o cadastro: ": {
   "src": [
-   "routers/site.py:809"
+   "routers/site.py:810"
   ]
  },
  "O plano reserva espaço para o planejado; as bins recebem só o saldo físico, o resto fica como reserva.": {
@@ -21791,7 +21832,7 @@
  },
  "O simulador usa os pedidos da aba Pedidos (uma amostra é guardada na importação). Importe a planilha com a aba Pedidos — se ela já foi importada antes desta versão, importe de novo.": {
   "src": [
-   "routers/site.py:668"
+   "routers/site.py:669"
   ]
  },
  "O sistema monta a planta, escolhe as bins de cada SKU, calcula quantos módulos de cada estrutura são necessários e gera os endereços.": {
@@ -21850,7 +21891,7 @@
  },
  "O terreno informado ({l} × {w} m) é menor que o espaço das zonas, obstáculos e setores com posição.": {
   "src": [
-   "services/site_service.py:824"
+   "services/site_service.py:825"
   ]
  },
  "O texto que o botão Copiar prompt leva para o chat de IA, já com as medidas do formulário. Aparece aqui quando o navegador não deixa copiar sozinho: selecione e copie.": {
@@ -22005,7 +22046,7 @@
  },
  "Obstáculo {i}": {
   "src": [
-   "services/site_service.py:236",
+   "services/site_service.py:237",
    "templates/site/_plan_editor.html:77"
   ],
   "js": true
@@ -22023,13 +22064,13 @@
  },
  "Obstáculo {v}": {
   "src": [
-   "services/site_import.py:898"
+   "services/site_import.py:961"
   ]
  },
  "Obstáculos": {
   "src": [
-   "services/site_import.py:324",
-   "services/site_import.py:1227",
+   "services/site_import.py:361",
+   "services/site_import.py:1330",
    "templates/layout/plan.html:77",
    "templates/site/_plan_editor.html:403",
    "templates/site/view3d.html:105"
@@ -22039,17 +22080,17 @@
  },
  "Obstáculos (opcional): áreas bloqueadas (escritório, pilar, sala…) em metros a partir do canto superior esquerdo da planta: X ao longo do comprimento, Y ao longo da largura. As fileiras que passariam por elas são cortadas.": {
   "src": [
-   "services/site_import.py:1198"
+   "services/site_import.py:1301"
   ]
  },
  "Obstáculos linha {i}: informe X, Y, comprimento e largura válidos.": {
   "src": [
-   "services/site_import.py:895"
+   "services/site_import.py:958"
   ]
  },
  "Obstáculos: {len} área(s) bloqueada(s).": {
   "src": [
-   "services/site_import.py:901"
+   "services/site_import.py:964"
   ]
  },
  "Ociosidade alta num horário fixo é tempo para reposição ou inventário; fila num horário é sinal para liberar pedidos antes ou reforçar a equipe só naquela hora.": {
@@ -22304,8 +22345,8 @@
  },
  "Onde (automático, docas, fundo, lateral, fixa)": {
   "src": [
-   "services/site_import.py:369",
-   "services/site_import.py:1233"
+   "services/site_import.py:409",
+   "services/site_import.py:1336"
   ],
   "lazy": true
  },
@@ -22441,7 +22482,7 @@
   "src": [
    "services/field_help.py:120",
    "services/master_importer.py:744",
-   "services/site_import.py:356",
+   "services/site_import.py:396",
    "templates/product_packagings/form.html:36"
   ],
   "help": true,
@@ -22485,9 +22526,9 @@
  "Orientação das fileiras": {
   "src": [
    "services/field_help.py:273",
-   "services/site_import.py:363",
-   "services/site_import.py:1220",
-   "services/site_import.py:1209",
+   "services/site_import.py:403",
+   "services/site_import.py:1323",
+   "services/site_import.py:1312",
    "templates/site/project.html:99",
    "templates/site/project.html:147"
   ],
@@ -22691,13 +22732,13 @@
  },
  "Otimizando o plano atual": {
   "src": [
-   "services/site_service.py:661",
-   "services/site_service.py:723"
+   "services/site_service.py:662",
+   "services/site_service.py:724"
   ]
  },
  "Otimizar": {
   "src": [
-   "services/site_import.py:1238"
+   "services/site_import.py:1341"
   ]
  },
  "Otimizar as bins": {
@@ -22863,8 +22904,8 @@
   "src": [
    "services/master_importer.py:745",
    "services/product_importer.py:61",
-   "services/site_import.py:349",
-   "services/site_import.py:356"
+   "services/site_import.py:389",
+   "services/site_import.py:396"
   ],
   "lazy": true
  },
@@ -23275,7 +23316,7 @@
  "Pedido": {
   "src": [
    "services/field_help.py:84",
-   "services/site_import.py:1291",
+   "services/site_import.py:1402",
    "templates/optimization/page.html:587",
    "templates/site/suggest.html:48",
    "templates/slotting/routes.html:201",
@@ -23286,7 +23327,7 @@
  },
  "Pedido (identificador)": {
   "src": [
-   "services/site_import.py:371",
+   "services/site_import.py:416",
    "services/slotting.py:43"
   ],
   "lazy": true
@@ -23328,7 +23369,7 @@
  },
  "Pedidos": {
   "src": [
-   "services/site_import.py:1291",
+   "services/site_import.py:1402",
    "services/slotting.py:577",
    "templates/optimization/page.html:573",
    "templates/simulator/index.html:17",
@@ -23339,7 +23380,7 @@
  },
  "Pedidos (histórico de saídas)": {
   "src": [
-   "services/site_import.py:324"
+   "services/site_import.py:361"
   ],
   "lazy": true
  },
@@ -23397,12 +23438,12 @@
  },
  "Pedidos: a aba não tem linhas.": {
   "src": [
-   "services/site_import.py:1049"
+   "services/site_import.py:1148"
   ]
  },
  "Pedidos: nenhuma linha válida (pedido, SKU e quantidade)": {
   "src": [
-   "services/site_import.py:1091"
+   "services/site_import.py:1190"
   ]
  },
  "Pedidos: os {shown} de maior diferença, de {n}. Tempo = caminhada ÷ {v} m/s + {stop} s por parada + {piece} s por peça + {gold} s por item fora da zona de ouro. Cada SKU é buscado no endereço dele mais perto da referência; endereços do mesmo módulo são uma parada.": {
@@ -23413,7 +23454,7 @@
  },
  "Pedidos: {orders} pedido(s), {lines} linha(s), {skus} SKU(s), {pairs} par(es) que saem juntos.{neg}": {
   "src": [
-   "services/site_import.py:938"
+   "services/site_import.py:1036"
   ]
  },
  "Pedir para trocar a senha no primeiro acesso": {
@@ -23592,7 +23633,7 @@
  },
  "Peso (kg)": {
   "src": [
-   "services/site_import.py:1274",
+   "services/site_import.py:1377",
    "services/site_report.py:344",
    "services/site_report.py:595",
    "templates/site/project.html:731"
@@ -23630,7 +23671,7 @@
  "Peso cheia (kg)": {
   "src": [
    "services/master_importer.py:741",
-   "services/site_import.py:355",
+   "services/site_import.py:395",
    "templates/product_packagings/list.html:18"
   ],
   "lazy": true
@@ -23654,7 +23695,7 @@
  },
  "Peso da caixa cheia (kg)": {
   "src": [
-   "services/site_import.py:349"
+   "services/site_import.py:389"
   ],
   "lazy": true
  },
@@ -23702,8 +23743,8 @@
  },
  "Peso máx. (kg)": {
   "src": [
-   "services/site_import.py:339",
-   "services/site_import.py:1264"
+   "services/site_import.py:377",
+   "services/site_import.py:1367"
   ],
   "lazy": true
  },
@@ -23742,7 +23783,7 @@
  },
  "Peso unitário (kg)": {
   "src": [
-   "services/site_import.py:344"
+   "services/site_import.py:382"
   ],
   "lazy": true
  },
@@ -24092,7 +24133,7 @@
  },
  "Plano detalhado": {
   "src": [
-   "routers/site.py:598",
+   "routers/site.py:599",
    "templates/site/project.html:526"
   ]
  },
@@ -24157,7 +24198,7 @@
  },
  "Planta da filial gerada a partir do plano ({layout_rows} fileiras)": {
   "src": [
-   "routers/site.py:840"
+   "routers/site.py:842"
   ]
  },
  "Planta da filial — {code}": {
@@ -24473,7 +24514,7 @@
  },
  "Porta (sem, de giro, de correr)": {
   "src": [
-   "services/site_import.py:334"
+   "services/site_import.py:372"
   ],
   "lazy": true
  },
@@ -24537,7 +24578,7 @@
  },
  "Posição da cabeceira (encostada/borda)": {
   "src": [
-   "services/site_import.py:1211"
+   "services/site_import.py:1314"
   ]
  },
  "Posição da cabeceira na ponta final do trecho": {
@@ -24601,7 +24642,7 @@
  },
  "Posição dos SKUs: a fonte de popularidade escolhida não tem dados (aba Pedidos ou coluna Saída) — os SKUs ficam na ordem de material/código. Importe os dados ou escolha a aproximação pelo max level.": {
   "src": [
-   "services/site_service.py:629"
+   "services/site_service.py:630"
   ]
  },
  "Posição em relação ao corredor": {
@@ -24855,8 +24896,8 @@
   "src": [
    "routers/site.py:193",
    "services/occupancy_plan.py:249",
-   "services/site_import.py:343",
-   "services/site_import.py:1274",
+   "services/site_import.py:381",
+   "services/site_import.py:1377",
    "services/site_report.py:343",
    "services/site_report.py:349"
   ],
@@ -24995,7 +25036,7 @@
  },
  "Produtos: {products_created} cadastrado(s)": {
   "src": [
-   "routers/site.py:832"
+   "routers/site.py:834"
   ]
  },
  "Prof.": {
@@ -25014,8 +25055,8 @@
  "Profundidade (cm)": {
   "src": [
    "services/field_help.py:610",
-   "services/site_import.py:328",
-   "services/site_import.py:1248",
+   "services/site_import.py:366",
+   "services/site_import.py:1351",
    "services/site_report.py:332",
    "services/structure_importer.py:293"
   ],
@@ -25087,12 +25128,12 @@
  },
  "Projeto duplicado: compare cenários alterando a cópia.": {
   "src": [
-   "routers/site.py:547"
+   "routers/site.py:548"
   ]
  },
  "Projeto excluído.": {
   "src": [
-   "routers/site.py:556"
+   "routers/site.py:557"
   ]
  },
  "Projeto não encontrado.": {
@@ -25100,21 +25141,21 @@
    "routers/layout.py:201",
    "routers/site.py:236",
    "routers/site.py:250",
-   "routers/site.py:372",
-   "routers/site.py:382",
-   "routers/site.py:392"
+   "routers/site.py:373",
+   "routers/site.py:383",
+   "routers/site.py:393"
   ]
  },
  "Projeto salvo.": {
   "src": [
-   "routers/site.py:271"
+   "routers/site.py:272"
   ]
  },
  "Projeto {name}": {
   "src": [
-   "routers/site.py:656",
-   "routers/site.py:689",
-   "routers/site.py:775"
+   "routers/site.py:657",
+   "routers/site.py:690",
+   "routers/site.py:776"
   ]
  },
  "Projetos": {
@@ -25167,8 +25208,8 @@
    "services/rearrange.py:191",
    "services/rearrange.py:1180",
    "services/recompose.py:523",
-   "services/site_service.py:707",
-   "services/site_service.py:766"
+   "services/site_service.py:708",
+   "services/site_service.py:767"
   ]
  },
  "Propor": {
@@ -25209,7 +25250,7 @@
  "Proporção comprimento ÷ largura": {
   "src": [
    "services/field_help.py:272",
-   "services/site_service.py:817",
+   "services/site_service.py:818",
    "templates/site/project.html:82"
   ],
   "help": true
@@ -25254,7 +25295,7 @@
  },
  "Proposta de disposição": {
   "src": [
-   "routers/site.py:309",
+   "routers/site.py:310",
    "templates/site/layout_proposal.html:12",
    "templates/site/project.html:523"
   ],
@@ -25310,7 +25351,8 @@
  },
  "Proteger da luz (sim/não)": {
   "src": [
-   "services/product_importer.py:73"
+   "services/product_importer.py:73",
+   "services/site_import.py:386"
   ],
   "lazy": true
  },
@@ -25318,6 +25360,12 @@
   "src": [
    "templates/layout/plan.html:168"
   ]
+ },
+ "Protegido da luz (sim/não)": {
+  "src": [
+   "services/site_import.py:413"
+  ],
+  "lazy": true
  },
  "Providenciar": {
   "src": [
@@ -25505,8 +25553,8 @@
  },
  "Qtd fixa": {
   "src": [
-   "services/site_import.py:331",
-   "services/site_import.py:1249"
+   "services/site_import.py:369",
+   "services/site_import.py:1352"
   ],
   "lazy": true
  },
@@ -25860,7 +25908,7 @@
  },
  "Quantidade fixa ({sid})": {
   "src": [
-   "services/site_service.py:301"
+   "services/site_service.py:302"
   ]
  },
  "Quantidade fixa de {code} ({qty}) não cabe na planta (máximo {floor_cap}).": {
@@ -26006,7 +26054,7 @@
  },
  "Quanto posso crescer?": {
   "src": [
-   "routers/site.py:308",
+   "routers/site.py:309",
    "templates/site/growth.html:6",
    "templates/site/project.html:525"
   ],
@@ -26766,7 +26814,7 @@
  },
  "Rode a otimização primeiro.": {
   "src": [
-   "routers/site.py:672"
+   "routers/site.py:673"
   ]
  },
  "Rota": {
@@ -26887,7 +26935,7 @@
  },
  "Ruas em serpentina (sim/não)": {
   "src": [
-   "services/site_import.py:1213"
+   "services/site_import.py:1316"
   ]
  },
  "SKU": {
@@ -27038,7 +27086,7 @@
  },
  "SKUs do arquivo removidos; a demanda volta a vir do cadastro.": {
   "src": [
-   "routers/site.py:954"
+   "routers/site.py:956"
   ]
  },
  "SKUs na mesma bin": {
@@ -27088,17 +27136,17 @@
  },
  "SKUs: a aba não tem linhas.": {
   "src": [
-   "services/site_import.py:949"
+   "services/site_import.py:1047"
   ]
  },
  "SKUs: coluna SKU não encontrada.": {
   "src": [
-   "services/site_import.py:954"
+   "services/site_import.py:1052"
   ]
  },
  "SKUs: dimensões em cm e peso em kg por unidade; Saldo, Min level e Max level em unidades da filial nova. Dimensões vazias são completadas pelo cadastro de produtos (se o SKU existir). SKU repetido soma as quantidades.": {
   "src": [
-   "services/site_import.py:1185"
+   "services/site_import.py:1284"
   ]
  },
  "SKUs: escolha ao menos uma coluna de quantidade (Saldo, Min level ou Max level).": {
@@ -27109,17 +27157,17 @@
  },
  "SKUs: informe ao menos uma coluna de quantidade (Saldo, Min level ou Max level).": {
   "src": [
-   "services/site_import.py:956"
+   "services/site_import.py:1054"
   ]
  },
  "SKUs: limite de {MAX_ITEMS} SKUs atingido; o resto foi ignorado.": {
   "src": [
-   "services/site_import.py:988"
+   "services/site_import.py:1087"
   ]
  },
  "SKUs: mais {v} linha(s) com erro.": {
   "src": [
-   "services/site_import.py:991"
+   "services/site_import.py:1090"
   ]
  },
  "SKUs: popularidade e afinidade": {
@@ -27135,7 +27183,7 @@
  },
  "SKUs: {len} SKU(s) carregado(s) no projeto (fonte da demanda = arquivo).": {
   "src": [
-   "services/site_import.py:996"
+   "services/site_import.py:1095"
   ]
  },
  "Saco": {
@@ -27167,8 +27215,8 @@
  "Saldo": {
   "src": [
    "services/occupancy_plan.py:249",
-   "services/site_import.py:344",
-   "services/site_import.py:1274",
+   "services/site_import.py:382",
+   "services/site_import.py:1377",
    "templates/occupancy/plan.html:82",
    "templates/site/project.html:50"
   ],
@@ -27400,8 +27448,8 @@
  },
  "Saída (linhas ou unid./período)": {
   "src": [
-   "services/site_import.py:345",
-   "services/site_import.py:1275"
+   "services/site_import.py:383",
+   "services/site_import.py:1378"
   ],
   "lazy": true
  },
@@ -27418,7 +27466,7 @@
  },
  "Saída e volta: {label}": {
   "src": [
-   "routers/site.py:728"
+   "routers/site.py:729"
   ]
  },
  "Saída por dia": {
@@ -27883,17 +27931,17 @@
  },
  "Sem o imóvel, o sistema procura o menor imóvel em que toda a demanda cabe: roda o projeto em vários tamanhos (rodadas rápidas) e depois otimiza o plano no tamanho escolhido. Isso <b>pode levar de 1 a 3 minutos</b>.": {
   "src": [
-   "routers/site.py:361"
+   "routers/site.py:362"
   ]
  },
  "Sem o imóvel: o tamanho aparece depois de Salvar e otimizar.": {
   "src": [
-   "routers/site.py:290"
+   "routers/site.py:291"
   ]
  },
  "Sem o imóvel: use Salvar e otimizar para o sistema sugerir o tamanho do imóvel.": {
   "src": [
-   "services/site_service.py:211"
+   "services/site_service.py:212"
   ]
  },
  "Sem o ponto de referência (expedição): ficou no meio da parede esquerda; marque no editor.": {
@@ -28271,7 +28319,7 @@
  },
  "Setor {i}": {
   "src": [
-   "services/site_service.py:250",
+   "services/site_service.py:251",
    "templates/site/_plan_editor.html:81"
   ],
   "js": true
@@ -28297,7 +28345,7 @@
  },
  "Setor {v}": {
   "src": [
-   "services/site_import.py:923"
+   "services/site_import.py:986"
   ]
  },
  "Setor, faixa reservada, avenida ou zona: só aparece na planta, não bloqueia a caminhada": {
@@ -28307,8 +28355,8 @@
  },
  "Setores": {
   "src": [
-   "services/site_import.py:324",
-   "services/site_import.py:1232",
+   "services/site_import.py:361",
+   "services/site_import.py:1335",
    "templates/site/_plan_editor.html:403"
   ],
   "lazy": true,
@@ -28321,7 +28369,7 @@
  },
  "Setores linha {i}: informe a área (ou X, Y, comprimento e largura para posição fixa).": {
   "src": [
-   "services/site_import.py:921"
+   "services/site_import.py:984"
   ]
  },
  "Setores, faixas reservadas, avenidas e zonas": {
@@ -28332,7 +28380,7 @@
  },
  "Setores: {len} setor(es).": {
   "src": [
-   "services/site_import.py:927"
+   "services/site_import.py:990"
   ]
  },
  "Shift + clique no nome da estante soma os endereços dela à seleção (lote em várias estantes).": {
@@ -28398,7 +28446,7 @@
  "Simulador de trajeto": {
   "src": [
    "routers/layout.py:342",
-   "routers/site.py:599",
+   "routers/site.py:600",
    "services/onboarding.py:248",
    "services/onboarding.py:365",
    "templates/layout/plan.html:29",
@@ -28728,7 +28776,7 @@
  },
  "Sugestão de redução da demanda": {
   "src": [
-   "routers/site.py:307",
+   "routers/site.py:308",
    "templates/site/suggest.html:7"
   ],
   "lazy": true
@@ -29096,7 +29144,7 @@
  },
  "Tamanho do imóvel": {
   "src": [
-   "routers/site.py:310"
+   "routers/site.py:311"
   ],
   "lazy": true
  },
@@ -29154,8 +29202,8 @@
  "Tara (kg)": {
   "src": [
    "services/master_importer.py:644",
-   "services/site_import.py:359",
-   "services/site_import.py:1256",
+   "services/site_import.py:399",
+   "services/site_import.py:1359",
    "templates/packaging_models/list.html:25"
   ],
   "lazy": true
@@ -29167,7 +29215,7 @@
  },
  "Taxa máxima de enchimento das bins": {
   "src": [
-   "services/site_service.py:318"
+   "services/site_service.py:319"
   ]
  },
  "Taxa máxima de enchimento deve estar entre 5% e 100%.": {
@@ -29195,7 +29243,9 @@
  },
  "Temperatura máxima (°C)": {
   "src": [
-   "services/product_importer.py:71"
+   "services/product_importer.py:71",
+   "services/site_import.py:385",
+   "services/site_import.py:412"
   ],
   "lazy": true
  },
@@ -29209,7 +29259,9 @@
  },
  "Temperatura mínima (°C)": {
   "src": [
-   "services/product_importer.py:70"
+   "services/product_importer.py:70",
+   "services/site_import.py:384",
+   "services/site_import.py:412"
   ],
   "lazy": true
  },
@@ -29302,7 +29354,7 @@
  },
  "Tempo da porta (s)": {
   "src": [
-   "services/site_import.py:336",
+   "services/site_import.py:374",
    "services/structure_importer.py:138"
   ],
   "lazy": true
@@ -29338,7 +29390,7 @@
  },
  "Tempo extra fora da zona de ouro": {
   "src": [
-   "services/site_service.py:316"
+   "services/site_service.py:317"
   ]
  },
  "Tempo fixo em cada endereço (chegar, localizar, conferir)": {
@@ -29375,7 +29427,7 @@
  },
  "Tempo limite": {
   "src": [
-   "services/site_service.py:328",
+   "services/site_service.py:329",
    "templates/optimization/page.html:202"
   ]
  },
@@ -29574,14 +29626,14 @@
  },
  "Testando um imóvel de {l} × {w} m": {
   "src": [
-   "services/site_service.py:864"
+   "services/site_service.py:865"
   ]
  },
  "Testando {v}% da demanda": {
   "src": [
-   "services/site_service.py:749",
-   "services/site_service.py:699",
-   "services/site_service.py:761"
+   "services/site_service.py:750",
+   "services/site_service.py:700",
+   "services/site_service.py:762"
   ]
  },
  "Testando: {label}": {
@@ -29629,8 +29681,8 @@
   "src": [
    "services/field_help.py:607",
    "services/field_help.py:608",
-   "services/site_import.py:328",
-   "services/site_import.py:1248",
+   "services/site_import.py:366",
+   "services/site_import.py:1351",
    "templates/layout/index.html:733",
    "templates/layout/plan.html:155"
   ],
@@ -30054,7 +30106,7 @@
  },
  "Todas as abas são opcionais: envie só o que quiser atualizar. Não renomeie as abas.": {
   "src": [
-   "services/site_import.py:1179"
+   "services/site_import.py:1278"
   ]
  },
  "Todas as bins dos endereços do escopo formam um único \"pool\" (por filial + armazém). Os SKUs desses endereços são redistribuídos entre essas bins; as bins não mudam de lugar.": {
@@ -30675,7 +30727,9 @@
  },
  "Umidade máxima (%)": {
   "src": [
-   "services/product_importer.py:72"
+   "services/product_importer.py:72",
+   "services/site_import.py:385",
+   "services/site_import.py:413"
   ],
   "lazy": true
  },
@@ -30764,7 +30818,7 @@
  "Unidades por caixa": {
   "src": [
    "services/product_importer.py:54",
-   "services/site_import.py:346"
+   "services/site_import.py:386"
   ],
   "lazy": true
  },
@@ -30793,7 +30847,7 @@
  "Unitização (desligada/só caixas/caixas e paletes)": {
   "src": [
    "services/master_importer.py:39",
-   "services/site_import.py:1214"
+   "services/site_import.py:1317"
   ],
   "lazy": true
  },
@@ -30827,7 +30881,7 @@
  "Unitização do SKU (conforme a filial/nunca)": {
   "src": [
    "services/product_importer.py:66",
-   "services/site_import.py:352"
+   "services/site_import.py:392"
   ],
   "lazy": true
  },
@@ -31154,8 +31208,8 @@
  },
  "Valor": {
   "src": [
-   "services/site_import.py:327",
-   "services/site_import.py:1207",
+   "services/site_import.py:365",
+   "services/site_import.py:1310",
    "templates/runs/detail.html:25"
   ],
   "lazy": true
@@ -31200,7 +31254,7 @@
  },
  "Variação inválida.": {
   "src": [
-   "routers/site.py:449"
+   "routers/site.py:450"
   ]
  },
  "Variações": {
@@ -31268,7 +31322,7 @@
  },
  "Velocidade de caminhada": {
   "src": [
-   "services/site_service.py:315"
+   "services/site_service.py:316"
   ]
  },
  "Velocidade de caminhada (m/s)": {
@@ -31487,7 +31541,7 @@
  },
  "Vizinhos compartilham a lateral (sim/não)": {
   "src": [
-   "services/site_import.py:336",
+   "services/site_import.py:374",
    "services/structure_importer.py:127"
   ],
   "lazy": true
@@ -31548,7 +31602,7 @@
  },
  "Voltar ao projeto": {
   "src": [
-   "routers/site.py:597",
+   "routers/site.py:598",
    "templates/site/growth.html:9",
    "templates/site/layout_proposal.html:16",
    "templates/site/mapping.html:8",
@@ -31795,8 +31849,8 @@
  },
  "Vão útil (cm)": {
   "src": [
-   "services/site_import.py:329",
-   "services/site_import.py:1248",
+   "services/site_import.py:367",
+   "services/site_import.py:1351",
    "services/structure_importer.py:296"
   ],
   "lazy": true
@@ -31831,7 +31885,7 @@
  },
  "Vãos por nível (cm)": {
   "src": [
-   "services/site_import.py:1250",
+   "services/site_import.py:1353",
    "services/structure_importer.py:297"
   ],
   "lazy": true
@@ -31844,7 +31898,7 @@
  },
  "Vãos por nível (cm, ex.: 45; 40; 35)": {
   "src": [
-   "services/site_import.py:333"
+   "services/site_import.py:371"
   ],
   "lazy": true
  },
@@ -32053,16 +32107,16 @@
  },
  "Zona de ouro fim (cm)": {
   "src": [
-   "services/site_import.py:332",
-   "services/site_import.py:1250",
+   "services/site_import.py:370",
+   "services/site_import.py:1353",
    "services/structure_importer.py:302"
   ],
   "lazy": true
  },
  "Zona de ouro início (cm)": {
   "src": [
-   "services/site_import.py:332",
-   "services/site_import.py:1250",
+   "services/site_import.py:370",
+   "services/site_import.py:1353",
    "services/structure_importer.py:301"
   ],
   "lazy": true
@@ -32110,7 +32164,7 @@
  },
  "Zona {i}": {
   "src": [
-   "services/site_service.py:222",
+   "services/site_service.py:223",
    "templates/site/_plan_editor.html:59",
    "templates/site/project.html:755"
   ],
@@ -32124,7 +32178,7 @@
  },
  "Zona {v}": {
   "src": [
-   "services/site_import.py:872",
+   "services/site_import.py:935",
    "services/site_planner.py:721",
    "services/site_planner.py:876",
    "templates/site/project.html:151"
@@ -32132,8 +32186,8 @@
  },
  "Zonas": {
   "src": [
-   "services/site_import.py:323",
-   "services/site_import.py:1219",
+   "services/site_import.py:360",
+   "services/site_import.py:1322",
    "services/site_report.py:113",
    "templates/site/_plan_editor.html:403"
   ],
@@ -32142,7 +32196,7 @@
  },
  "Zonas (opcional): com X e Y, cada zona é um retângulo em qualquer lugar do imóvel (X, Y, comprimento em X e largura em Y; largura vazia = até a parede) e o espaço entre elas é a circulação. Sem X e Y, as zonas (ao menos duas) são faixas empilhadas a partir da frente, na ordem das linhas, separadas por avenidas (largura na aba Imóvel); comprimento vazio = o que sobrar. Orientação = 'ao longo do comprimento' ou 'perpendicular'; Corredor vazio = o do imóvel; Estruturas permitidas = códigos separados por vírgula (vazio = todas). Aba vazia = sem zonas.": {
   "src": [
-   "services/site_import.py:1193"
+   "services/site_import.py:1292"
   ]
  },
  "Zonas de ouro": {
@@ -32173,7 +32227,7 @@
  },
  "Zonas posicionadas: informe X e Y em todas as zonas (ou em nenhuma, para empilhá-las a partir da frente com avenidas).": {
   "src": [
-   "services/site_service.py:274"
+   "services/site_service.py:275"
   ]
  },
  "Zonas são áreas com orientação de fileiras, corredor e estruturas próprios. Há duas formas de usá-las: <b>posicionadas</b> — informe X e Y (o canto da zona, em metros a partir do canto superior esquerdo da planta), o comprimento em X e a largura em Y: a zona fica em qualquer lugar do imóvel, como um obstáculo, e o espaço entre as zonas é a circulação (uma fileira pode ficar de frente para a borda da zona quando, do lado de fora, há ao menos um corredor livre); ou <b>empilhadas</b> — deixe X e Y vazios em todas: faixas ao longo do comprimento a partir da frente (docas), separadas por <b>avenidas</b> (largura no card do imóvel). Exemplo: num imóvel estreito, em vez de um corredor que termina na parede do fundo, uma zona com fileiras <b>perpendiculares</b> de frente para a circulação abre o caminho. Com zonas, a orientação do imóvel é ignorada.": {
@@ -32184,22 +32238,22 @@
  },
  "Zonas {x}": {
   "src": [
-   "services/site_import.py:865"
+   "services/site_import.py:928"
   ]
  },
  "Zonas: com zonas empilhadas (sem X/Y), informe ao menos duas; a zona foi ignorada.": {
   "src": [
-   "services/site_import.py:879"
+   "services/site_import.py:942"
   ]
  },
  "Zonas: nenhuma (planta de zona única).": {
   "src": [
-   "services/site_import.py:882"
+   "services/site_import.py:945"
   ]
  },
  "Zonas: {len} zona(s) definida(s).": {
   "src": [
-   "services/site_import.py:882"
+   "services/site_import.py:945"
   ]
  },
  "Zonas: {ori}, {n} transversal(is)": {
@@ -32502,8 +32556,8 @@
  },
  "ao longo do comprimento": {
   "src": [
-   "services/site_import.py:1218",
-   "services/site_import.py:1223"
+   "services/site_import.py:1321",
+   "services/site_import.py:1326"
   ]
  },
  "armazém ligado à filial": {
@@ -32525,7 +32579,7 @@
  },
  "armário de segurança": {
   "src": [
-   "services/site_examples.py:374"
+   "services/site_examples.py:401"
   ],
   "lazy": true
  },
@@ -32648,15 +32702,15 @@
  },
  "automática": {
   "src": [
-   "services/site_import.py:1206",
-   "services/site_import.py:1209"
+   "services/site_import.py:1309",
+   "services/site_import.py:1312"
   ]
  },
  "automático": {
   "src": [
-   "services/site_import.py:1231",
-   "services/site_import.py:1272",
-   "services/site_import.py:1235",
+   "services/site_import.py:1334",
+   "services/site_import.py:1375",
+   "services/site_import.py:1338",
    "templates/site/project.html:438"
   ]
  },
@@ -32802,7 +32856,7 @@
   "src": [
    "routers/packing.py:74",
    "services/site_3d.py:46",
-   "services/site_import.py:1272"
+   "services/site_import.py:1375"
   ]
  },
  "caixas": {
@@ -32862,6 +32916,12 @@
   ],
   "lazy": true
  },
+ "cercas": {
+  "src": [
+   "services/site_examples.py:401"
+  ],
+  "lazy": true
+ },
  "cercas em conflito": {
   "src": [
    "templates/layout/index.html:532",
@@ -32898,7 +32958,7 @@
  },
  "coluna Saída da aba SKUs": {
   "src": [
-   "services/site_service.py:593"
+   "services/site_service.py:594"
   ]
  },
  "coluna da planilha → campo": {
@@ -33036,7 +33096,7 @@
  "câmara refrigerada": {
   "src": [
    "services/site_examples.py:347",
-   "services/site_examples.py:374"
+   "services/site_examples.py:401"
   ],
   "lazy": true
  },
@@ -33719,7 +33779,7 @@
  },
  "freezer": {
   "src": [
-   "services/site_examples.py:374"
+   "services/site_examples.py:401"
   ],
   "lazy": true
  },
@@ -33822,7 +33882,7 @@
  },
  "histórico de pedidos ({orders} pedidos, {v})": {
   "src": [
-   "services/site_service.py:591"
+   "services/site_service.py:592"
   ]
  },
  "históricos de saídas": {
@@ -33889,7 +33949,7 @@
  "ignorada(s) (sem a conversão).": {
   "src": [
    "routers/imports.py:192",
-   "services/site_import.py:937"
+   "services/site_import.py:1035"
   ]
  },
  "igual a": {
@@ -34056,27 +34116,28 @@
  },
  "linha {i}: estrutura(s) {v} não cadastrada(s)": {
   "src": [
-   "services/site_import.py:870"
+   "services/site_import.py:933"
   ]
  },
  "linha {line}: Guardar em inválido: {raw} (use automático, unidades ou caixa)": {
   "src": [
-   "services/site_import.py:444"
+   "services/site_import.py:507"
   ]
  },
  "linha {line}: {label} inválido ({raw}).": {
   "src": [
-   "services/site_import.py:311"
+   "services/site_import.py:338",
+   "services/site_import.py:348"
   ]
  },
  "linha {line}: {label} negativo.": {
   "src": [
-   "services/site_import.py:314"
+   "services/site_import.py:351"
   ]
  },
  "linha {line}: {label}: número inteiro maior que zero.": {
   "src": [
-   "services/site_import.py:422"
+   "services/site_import.py:485"
   ]
  },
  "linhas": {
@@ -34087,7 +34148,7 @@
  },
  "linhas de pedido": {
   "src": [
-   "services/site_service.py:591"
+   "services/site_service.py:592"
   ],
   "lazy": true
  },
@@ -34334,8 +34395,8 @@
  },
  "máximo": {
   "src": [
-   "services/site_service.py:679",
-   "services/site_service.py:733"
+   "services/site_service.py:680",
+   "services/site_service.py:734"
   ],
   "lazy": true
  },
@@ -34494,9 +34555,9 @@
  },
  "não": {
   "src": [
-   "services/site_import.py:1269",
-   "services/site_import.py:1210",
-   "services/site_import.py:1213"
+   "services/site_import.py:1372",
+   "services/site_import.py:1313",
+   "services/site_import.py:1316"
   ]
  },
  "não cabe": {
@@ -34696,14 +34757,14 @@
   "src": [
    "services/optimization_service.py:157",
    "services/pool_service.py:147",
-   "services/site_service.py:546"
+   "services/site_service.py:547"
   ]
  },
  "nível mínimo": {
   "src": [
    "services/optimization_service.py:157",
    "services/pool_service.py:147",
-   "services/site_service.py:546"
+   "services/site_service.py:547"
   ]
  },
  "nível reservado": {
@@ -35447,8 +35508,8 @@
  },
  "quantidade fixa": {
   "src": [
-   "services/site_service.py:679",
-   "services/site_service.py:733"
+   "services/site_service.py:680",
+   "services/site_service.py:734"
   ],
   "lazy": true
  },
@@ -35599,12 +35660,12 @@
  },
  "ruas em serpentina": {
   "src": [
-   "routers/site.py:730"
+   "routers/site.py:731"
   ]
  },
  "ruas na mesma direção": {
   "src": [
-   "routers/site.py:730"
+   "routers/site.py:731"
   ]
  },
  "s por saída": {
@@ -35636,7 +35697,7 @@
  },
  "saída": {
   "src": [
-   "services/site_import.py:968"
+   "services/site_import.py:1066"
   ]
  },
  "saída por dia × 30 ÷ lote (max − min); só SKUs com saída no histórico": {
@@ -35886,14 +35947,14 @@
  "setores": {
   "src": [
    "services/site_examples.py:297",
-   "services/site_examples.py:375"
+   "services/site_examples.py:402"
   ],
   "lazy": true
  },
  "sim": {
   "src": [
    "services/apply_log.py:552",
-   "services/site_import.py:1269"
+   "services/site_import.py:1372"
   ]
  },
  "simples": {
@@ -36263,7 +36324,7 @@
  },
  "uma letra por corredor (ímpares/pares)": {
   "src": [
-   "routers/site.py:731"
+   "routers/site.py:732"
   ]
  },
  "uma letra por rua": {
@@ -36297,7 +36358,7 @@
  },
  "unidades": {
   "src": [
-   "services/site_import.py:1272",
+   "services/site_import.py:1375",
    "templates/insights/branch.html:173",
    "templates/packagings/apply.html:30",
    "templates/packagings/list.html:44",
@@ -36322,7 +36383,7 @@
  "unitização": {
   "src": [
    "services/site_examples.py:323",
-   "services/site_examples.py:375"
+   "services/site_examples.py:402"
   ],
   "lazy": true
  },
@@ -36520,7 +36581,7 @@
  },
  "vãos variáveis": {
   "src": [
-   "services/site_examples.py:375"
+   "services/site_examples.py:402"
   ],
   "lazy": true
  },
@@ -36586,7 +36647,7 @@
  },
  "{assigned} atribuição(ões) produto → endereço": {
   "src": [
-   "routers/site.py:836"
+   "routers/site.py:838"
   ]
  },
  "{a} a {b}": {
@@ -36752,8 +36813,8 @@
  },
  "{code}: a planta comporta no máximo {floor_max} módulo(s)": {
   "src": [
-   "services/site_service.py:681",
-   "services/site_service.py:735"
+   "services/site_service.py:682",
+   "services/site_service.py:736"
   ]
  },
  "{code}: a porta abre {leaf} cm no corredor e precisa de corredor de pelo menos {need} cm (folha + {p} cm de passagem): nenhum corredor comporta, a estrutura não foi usada.": {
@@ -36783,12 +36844,12 @@
  },
  "{code}: {v} de {v2} módulo(s)": {
   "src": [
-   "services/site_service.py:733"
+   "services/site_service.py:734"
   ]
  },
  "{code}: {v} de {v2} módulo(s) atingido": {
   "src": [
-   "services/site_service.py:679"
+   "services/site_service.py:680"
   ]
  },
  "{cur} exige {prev} preenchido (hierarquia estrita).": {
@@ -36943,7 +37004,7 @@
  },
  "{from_cat} SKU(s) do arquivo tiveram dimensões/peso completados pelo cadastro de produtos.": {
   "src": [
-   "services/site_service.py:479"
+   "services/site_service.py:480"
   ]
  },
  "{get} · resultado nº {id} · {v}": {
@@ -37299,7 +37360,7 @@
  },
  "{name} (cópia)": {
   "src": [
-   "routers/site.py:544"
+   "routers/site.py:545"
   ]
  },
  "{name} (estante {b})": {
@@ -37356,45 +37417,45 @@
  },
  "{name}: comprimento": {
   "src": [
-   "services/site_service.py:223"
+   "services/site_service.py:224"
   ]
  },
  "{name}: comprimento e largura devem ser maiores que zero.": {
   "src": [
-   "services/site_service.py:242",
-   "services/site_service.py:258"
+   "services/site_service.py:243",
+   "services/site_service.py:259"
   ]
  },
  "{name}: corredores transversais": {
   "src": [
-   "services/site_service.py:225"
+   "services/site_service.py:226"
   ]
  },
  "{name}: fica fora do imóvel ({length_m} × {width_m} m).": {
   "src": [
-   "services/site_service.py:246",
-   "services/site_service.py:262",
-   "services/site_service.py:285"
+   "services/site_service.py:247",
+   "services/site_service.py:263",
+   "services/site_service.py:286"
   ]
  },
  "{name}: informe X e Y juntos (ou deixe os dois vazios para empilhar a zona).": {
   "src": [
-   "services/site_service.py:230"
+   "services/site_service.py:231"
   ]
  },
  "{name}: lado mínimo": {
   "src": [
-   "services/site_service.py:267"
+   "services/site_service.py:268"
   ]
  },
  "{name}: largura do corredor": {
   "src": [
-   "services/site_service.py:224"
+   "services/site_service.py:225"
   ]
  },
  "{name}: largura em Y": {
   "src": [
-   "services/site_service.py:228"
+   "services/site_service.py:229"
   ]
  },
  "{name}: peso cheia calculado: {w} kg.": {
@@ -37419,7 +37480,7 @@
  },
  "{name}: zona posicionada precisa do comprimento em X.": {
   "src": [
-   "services/site_service.py:281"
+   "services/site_service.py:282"
   ]
  },
  "{name}: {fmt} m, fileiras ao longo da {v}, {len} fileira(s), corredor {fmt2} m": {
@@ -37439,7 +37500,7 @@
  },
  "{name}: área": {
   "src": [
-   "services/site_service.py:266"
+   "services/site_service.py:267"
   ]
  },
  "{neg} de {rows} linha(s) da prévia com quantidade negativa.": {
@@ -37456,12 +37517,12 @@
  },
  "{no_level} SKU(s) do arquivo sem {v} level: usou o saldo.": {
   "src": [
-   "services/site_service.py:477"
+   "services/site_service.py:478"
   ]
  },
  "{no_level} SKU(s) sem {label} cadastrado: usou o saldo atual.": {
   "src": [
-   "services/site_service.py:547"
+   "services/site_service.py:548"
   ]
  },
  "{n} SKU(s) \"só direto na estrutura\" estão fora dos níveis diretos: {v}. Marque níveis como diretos em Capacidade dos níveis e rode o Pool.": {
@@ -38265,7 +38326,7 @@
  },
  "{skus_without_product} SKU(s) sem cadastro de produto ficaram sem atribuição.": {
   "src": [
-   "routers/site.py:843"
+   "routers/site.py:845"
   ]
  },
  "{sku} (saldo {quantity})": {
@@ -38302,7 +38363,7 @@
  },
  "{sum} SKU(s) com limite de quantidade (redução da demanda).": {
   "src": [
-   "services/site_service.py:568"
+   "services/site_service.py:569"
   ]
  },
  "{swaps} SKUs mudam · entre {mono} endereços com 1 SKU e as mesmas bins de outros ({groups} grupos) · só quando o mais procurado ganha {v} m ou mais": {
@@ -38849,8 +38910,8 @@
  "Área necessária (m²)": {
   "src": [
    "services/field_help.py:294",
-   "services/site_import.py:368",
-   "services/site_import.py:1233"
+   "services/site_import.py:408",
+   "services/site_import.py:1336"
   ],
   "help": true,
   "lazy": true

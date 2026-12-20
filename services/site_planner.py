@@ -1268,6 +1268,10 @@ def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpe
                     s.fit_levels[t.id] = [n for n in range(1, s.levels + 1)
                                           if level_capacity(t, s, prm, parents.get(t.id), n) > 0]
     fitting = {t.id for t in allowed if any(caps[(t.id, s.id)] > 0 for s in active)}
+    # por condição: o SKU refrigerado só usa tipos de bin que cabem nas estruturas refrigeradas (uma caixa que só cabe
+    # na estante do seco ficaria sem lugar)
+    fit_cond = {c: {t.id for t in allowed if any(caps[(t.id, s.id)] > 0 for s in active if s.condition == c)}
+                for c in have}
     if not fitting:
         plan.errors.append(_("Nenhum tipo de bin permitido cabe nos níveis das estruturas ativas (confira altura/vão, "
                            "profundidade e frente)."))
@@ -1287,7 +1291,7 @@ def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpe
             d.status = "sem_dados"
             d.note = _("SKU sem altura, largura ou comprimento.")
             continue
-        sku_caps = {t: capacity(d.unit, types[t], bp) for t in fitting}
+        sku_caps = {t: capacity(d.unit, types[t], bp) for t in fit_cond.get(d.condition, fitting)}
         sku_caps = {t: c for t, c in sku_caps.items() if c > 0}
         if not sku_caps:
             d.status = "nao_cabe"

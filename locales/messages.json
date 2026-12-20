@@ -55,7 +55,7 @@
  },
  " As estruturas com quantidade fixa não cabem.": {
   "src": [
-   "services/site_planner.py:1461"
+   "services/site_planner.py:1465"
   ]
  },
  " Atenção: ainda não há endereços na estante {aisle}-{bay}.": {
@@ -204,7 +204,7 @@
  },
  " · cabeceira girada 90°, de frente para {faces}": {
   "src": [
-   "services/site_planner.py:2296"
+   "services/site_planner.py:2300"
   ]
  },
  " · endereço padrão": {
@@ -289,7 +289,7 @@
  },
  " — na posição dos SKUs": {
   "src": [
-   "services/site_planner.py:1343"
+   "services/site_planner.py:1347"
   ]
  },
  " — no nível extra {level}": {
@@ -336,7 +336,7 @@
  },
  "% das saídas": {
   "src": [
-   "services/site_planner.py:1344",
+   "services/site_planner.py:1348",
    "services/slotting.py:562",
    "templates/insights/branch.html:150"
   ]
@@ -944,9 +944,9 @@
  },
  "2 zonas": {
   "src": [
-   "services/site_examples.py:257",
-   "services/site_examples.py:276",
-   "services/site_examples.py:326"
+   "services/site_examples.py:278",
+   "services/site_examples.py:297",
+   "services/site_examples.py:347"
   ],
   "lazy": true
  },
@@ -1054,6 +1054,12 @@
    "templates/imports/index.html:12"
   ]
  },
+ "4 zonas": {
+  "src": [
+   "services/site_examples.py:374"
+  ],
+  "lazy": true
+ },
  "4. Conflitos": {
   "src": [
    "templates/locations/batch.html:141"
@@ -1066,7 +1072,7 @@
  },
  "5 zonas X/Y": {
   "src": [
-   "services/site_examples.py:235"
+   "services/site_examples.py:256"
   ],
   "lazy": true
  },
@@ -2273,7 +2279,7 @@
  },
  "A planta não tem fileiras disponíveis.": {
   "src": [
-   "services/site_planner.py:1461"
+   "services/site_planner.py:1465"
   ]
  },
  "A posição dos SKUs pela saída está desligada no projeto, mas foi ligada em todas as variações para o trajeto ser comparável.": {
@@ -5415,7 +5421,7 @@
  },
  "CD com porta-paletes e picking": {
   "src": [
-   "services/site_examples.py:271"
+   "services/site_examples.py:292"
   ],
   "lazy": true
  },
@@ -6430,7 +6436,7 @@
  },
  "Centro de distribuição de 60 × 36 m: zona de porta-paletes junto às docas, com corredor de empilhadeira de 3,2 m, e zona de picking em estantes com corredor de 1,2 m e um transversal, separadas por uma avenida de 3,5 m. Itens volumosos vão em palete; os pequenos, em bins. Recebimento (60 m²) e expedição (45 m²) posicionados pelo sistema junto às docas.": {
   "src": [
-   "services/site_examples.py:272"
+   "services/site_examples.py:293"
   ],
   "lazy": true
  },
@@ -8095,7 +8101,7 @@
  },
  "Corredor {code}": {
   "src": [
-   "services/site_planner.py:2141"
+   "services/site_planner.py:2145"
   ]
  },
  "Corredor {esc}": {
@@ -9210,7 +9216,7 @@
  },
  "Depósito de 36 × 22 m com porta-paletes junto às docas e picking em estantes, para ver a unitização: bins de unidades, de caixas e de \"unidades ou caixas\", palete PBR e meio palete. Cada SKU mostra uma situação: embalagens em hierarquia (display → caixa → master), embalagem não habilitada, duas paletizações no mesmo palete (baixo e alto), palete sem paletização (calculada e avisada), SKU que nunca usa embalagem, \"guardar sempre na caixa\" ou \"em unidades soltas\" e quantidades calculadas pelas medidas. Aba Embalagens dos SKUs; unitização ligada (caixas e paletes).": {
   "src": [
-   "services/site_examples.py:296"
+   "services/site_examples.py:317"
   ],
   "lazy": true
  },
@@ -10033,7 +10039,7 @@
  },
  "Dividido em mais de uma posição.": {
   "src": [
-   "services/site_planner.py:1906"
+   "services/site_planner.py:1910"
   ]
  },
  "Dividir o SKU entre endereços": {
@@ -13366,8 +13372,8 @@
  },
  "Falta de bins (guardar toda a demanda)": {
   "src": [
-   "services/site_planner.py:1634",
-   "services/site_planner.py:1603"
+   "services/site_planner.py:1638",
+   "services/site_planner.py:1607"
   ]
  },
  "Faltam bins no escopo para corrigir (bins existentes) — simule com recurso infinito.": {
@@ -13632,7 +13638,7 @@
  },
  "Fileiras nas paredes + escritório no canto": {
   "src": [
-   "services/site_examples.py:231"
+   "services/site_examples.py:252"
   ],
   "lazy": true
  },
@@ -13817,6 +13823,12 @@
    "services/field_help.py:468"
   ],
   "help": true
+ },
+ "Filial completa: todas as funcionalidades": {
+  "src": [
+   "services/site_examples.py:366"
+  ],
+  "lazy": true
  },
  "Filial cuja planta está sendo desenhada. Há uma planta por filial e armazém.": {
   "src": [
@@ -14552,13 +14564,19 @@
  },
  "Galpão de 48 × 30 m com docas na frente, um corredor transversal e estantes de 3 tamanhos (porta-palete desligado). Zona única, orientação automática.": {
   "src": [
-   "services/site_examples.py:216"
+   "services/site_examples.py:237"
+  ],
+  "lazy": true
+ },
+ "Galpão de 56 × 30 m para ver tudo junto: zonas de porta-paletes, picking (com transversal), frio e seguros; estrutura em modo fixo, com mínimo e máximo e desligada; estante com 1º nível e vãos diferentes por nível; câmara refrigerada (porta de giro de 2 folhas), freezer de 3 portas de correr (um equipamento com 3 módulos) e armário de segurança; escritório e pilares como obstáculos; setores junto às docas, no fundo e em posição fixa; endereçamento por rua em serpentina; SKUs ambiente, refrigerados, congelados e controlados; unitização com hierarquia de embalagens, paletes e meio palete; pedidos de um mês com horário de liberação.": {
+  "src": [
+   "services/site_examples.py:367"
   ],
   "lazy": true
  },
  "Galpão médio de picking": {
   "src": [
-   "services/site_examples.py:215"
+   "services/site_examples.py:236"
   ],
   "lazy": true
  },
@@ -15482,7 +15500,7 @@
  },
  "Imóvel de 24 × 26 m com zonas posicionadas por X/Y: fileiras perpendiculares encostadas nas paredes da esquerda e da direita (esta abaixo do escritório), fileiras horizontais no meio (mais curtas no alto), uma fileira curta perpendicular junto ao escritório e circulação entre as zonas.": {
   "src": [
-   "services/site_examples.py:232"
+   "services/site_examples.py:253"
   ],
   "lazy": true
  },
@@ -15500,7 +15518,7 @@
  },
  "Imóvel estreito com avenida no fundo": {
   "src": [
-   "services/site_examples.py:253"
+   "services/site_examples.py:274"
   ],
   "lazy": true
  },
@@ -16620,7 +16638,7 @@
  },
  "Limitado a {cap} un. (redução da demanda).": {
   "src": [
-   "services/site_planner.py:1282"
+   "services/site_planner.py:1286"
   ]
  },
  "Limite (un.)": {
@@ -16883,19 +16901,19 @@
  },
  "Loja com câmaras refrigeradas": {
   "src": [
-   "services/site_examples.py:321"
+   "services/site_examples.py:342"
   ],
   "lazy": true
  },
  "Loja/depósito de 14 × 3,2 m onde só cabe um corredor. Em vez de o corredor terminar na parede (o colaborador vai até o fundo e volta), uma zona no fundo com fileira perpendicular de frente para a avenida abre a circulação.": {
   "src": [
-   "services/site_examples.py:254"
+   "services/site_examples.py:275"
   ],
   "lazy": true
  },
  "Loja/depósito de 24 × 14 m: zona de seco em estantes (corredor de 1,2 m) e, no fundo, zona de câmaras refrigeradas de armazenagem com porta de giro de 2 folhas (corredor de 2 m: a folha de 60 cm abre e sobra a passagem). Laticínios e frios têm a condição Refrigerado e só vão para as câmaras; a porta soma 6 s no simulador a cada câmara aberta.": {
   "src": [
-   "services/site_examples.py:322"
+   "services/site_examples.py:343"
   ],
   "lazy": true
  },
@@ -17686,7 +17704,7 @@
  },
  "Medidas ao longo da planta": {
   "src": [
-   "services/site_planner.py:2153"
+   "services/site_planner.py:2157"
   ],
   "lazy": true
  },
@@ -19109,7 +19127,7 @@
  },
  "Mínimo de {code} ({min_qty}) maior que o que cabe ({hi}).": {
   "src": [
-   "services/site_planner.py:1522"
+   "services/site_planner.py:1526"
   ]
  },
  "Módulos de estrutura": {
@@ -19659,12 +19677,12 @@
  },
  "Nenhum tipo de bin permitido (que caiba nas estruturas) comporta uma unidade.": {
   "src": [
-   "services/site_planner.py:1294"
+   "services/site_planner.py:1298"
   ]
  },
  "Nenhum tipo de bin permitido cabe nos níveis das estruturas ativas (confira altura/vão, profundidade e frente).": {
   "src": [
-   "services/site_planner.py:1272"
+   "services/site_planner.py:1276"
   ]
  },
  "Nenhum tipo de bin permitido.": {
@@ -20599,7 +20617,7 @@
  },
  "Não foi possível montar um plano com essas restrições (confira as quantidades fixas/mínimas e o tamanho do imóvel).": {
   "src": [
-   "services/site_planner.py:1624"
+   "services/site_planner.py:1628"
   ]
  },
  "Não foi possível rodar o plano.": {
@@ -21810,7 +21828,7 @@
  },
  "O solver não encontrou nenhum plano no tempo limite. Aumente o tempo ou marque \"Sem limite de tempo\" (etapa Objetivo).": {
   "src": [
-   "services/site_planner.py:1621"
+   "services/site_planner.py:1625"
   ]
  },
  "O solver roda até comprovar a melhor solução. Pode demorar.": {
@@ -21896,7 +21914,7 @@
   "src": [
    "services/or_engine.py:147",
    "services/or_engine.py:608",
-   "services/site_planner.py:1467"
+   "services/site_planner.py:1471"
   ]
  },
  "Objetivo": {
@@ -22080,7 +22098,7 @@
  },
  "Ocultar medidas": {
   "src": [
-   "services/site_planner.py:2153"
+   "services/site_planner.py:2157"
   ],
   "lazy": true
  },
@@ -24235,7 +24253,7 @@
  },
  "Ponto de referência: {label}": {
   "src": [
-   "services/site_planner.py:2315"
+   "services/site_planner.py:2319"
   ]
  },
  "Ponto marcado na planta": {
@@ -24332,7 +24350,7 @@
  },
  "Por dentro (em cada zona e obstáculo)": {
   "src": [
-   "services/site_planner.py:2183"
+   "services/site_planner.py:2187"
   ],
   "lazy": true
  },
@@ -24388,7 +24406,7 @@
  },
  "Por fora da planta": {
   "src": [
-   "services/site_planner.py:2183"
+   "services/site_planner.py:2187"
   ],
   "lazy": true
  },
@@ -25847,7 +25865,7 @@
  },
  "Quantidade fixa de {code} ({qty}) não cabe na planta (máximo {floor_cap}).": {
   "src": [
-   "services/site_planner.py:1517"
+   "services/site_planner.py:1521"
   ]
  },
  "Quantidade inválida (de 0 a {max}).": {
@@ -26694,7 +26712,7 @@
  },
  "Resumo (C × L)": {
   "src": [
-   "services/site_planner.py:2153"
+   "services/site_planner.py:2157"
   ],
   "lazy": true
  },
@@ -26851,12 +26869,12 @@
  },
  "Rua ": {
   "src": [
-   "services/site_planner.py:2140"
+   "services/site_planner.py:2144"
   ]
  },
  "Ruas ": {
   "src": [
-   "services/site_planner.py:2140"
+   "services/site_planner.py:2144"
   ]
  },
  "Ruas em serpentina": {
@@ -26941,7 +26959,7 @@
  },
  "SKU sem altura, largura ou comprimento.": {
   "src": [
-   "services/site_planner.py:1288"
+   "services/site_planner.py:1292"
   ]
  },
  "SKU sem dimensões: ": {
@@ -30837,7 +30855,7 @@
  },
  "Unitização: caixas, masters e paletes": {
   "src": [
-   "services/site_examples.py:295"
+   "services/site_examples.py:316"
   ],
   "lazy": true
  },
@@ -31997,7 +32015,7 @@
  },
  "Zona de ouro da caminhada: até {m} m da referência": {
   "src": [
-   "services/site_planner.py:2313",
+   "services/site_planner.py:2317",
    "templates/layout/plan.html:446"
   ],
   "js": true
@@ -32505,6 +32523,12 @@
   ],
   "lazy": true
  },
+ "armário de segurança": {
+  "src": [
+   "services/site_examples.py:374"
+  ],
+  "lazy": true
+ },
  "arranjado": {
   "src": [
    "templates/locations/arrange_walk.html:168"
@@ -32638,7 +32662,7 @@
  },
  "avenida": {
   "src": [
-   "services/site_examples.py:257"
+   "services/site_examples.py:278"
   ],
   "lazy": true
  },
@@ -32753,7 +32777,7 @@
  },
  "cabeceiras": {
   "src": [
-   "services/site_examples.py:218"
+   "services/site_examples.py:239"
   ],
   "lazy": true
  },
@@ -33011,7 +33035,8 @@
  },
  "câmara refrigerada": {
   "src": [
-   "services/site_examples.py:326"
+   "services/site_examples.py:347",
+   "services/site_examples.py:374"
   ],
   "lazy": true
  },
@@ -33157,7 +33182,7 @@
  },
  "docas (centro da faixa da frente)": {
   "src": [
-   "services/site_planner.py:1941"
+   "services/site_planner.py:1945"
   ]
  },
  "dupla": {
@@ -33606,7 +33631,7 @@
  },
  "fileiras ao longo do {v}": {
   "src": [
-   "services/site_planner.py:2364",
+   "services/site_planner.py:2368",
    "services/site_report.py:425"
   ]
  },
@@ -33692,6 +33717,12 @@
   ],
   "lazy": true
  },
+ "freezer": {
+  "src": [
+   "services/site_examples.py:374"
+  ],
+  "lazy": true
+ },
  "frente": {
   "src": [
    "templates/bin_types/form.html:174"
@@ -33706,7 +33737,7 @@
  },
  "frente do imóvel (meio da parede das docas)": {
   "src": [
-   "services/site_planner.py:1942"
+   "services/site_planner.py:1946"
   ]
  },
  "frente livre": {
@@ -33779,7 +33810,7 @@
  },
  "hierarquia de embalagens": {
   "src": [
-   "services/site_examples.py:302"
+   "services/site_examples.py:323"
   ],
   "lazy": true
  },
@@ -33899,7 +33930,7 @@
  },
  "indisponível": {
   "src": [
-   "services/site_planner.py:1466"
+   "services/site_planner.py:1470"
   ]
  },
  "informado": {
@@ -33921,10 +33952,10 @@
  },
  "inviável": {
   "src": [
-   "services/site_planner.py:1460",
-   "services/site_planner.py:1516",
-   "services/site_planner.py:1623",
-   "services/site_planner.py:1521"
+   "services/site_planner.py:1464",
+   "services/site_planner.py:1520",
+   "services/site_planner.py:1627",
+   "services/site_planner.py:1525"
   ]
  },
  "início da faixa": {
@@ -34140,7 +34171,7 @@
  },
  "m por saída": {
   "src": [
-   "services/site_planner.py:1344",
+   "services/site_planner.py:1348",
    "templates/site/layout_proposal.html:40"
   ]
  },
@@ -34217,7 +34248,7 @@
  },
  "melhor solução no tempo limite (não comprovada ótima)": {
   "src": [
-   "services/site_planner.py:1656"
+   "services/site_planner.py:1660"
   ]
  },
  "melhor trajeto": {
@@ -34858,7 +34889,7 @@
  },
  "obstáculo": {
   "src": [
-   "services/site_examples.py:235",
+   "services/site_examples.py:256",
    "static/field_help.js:148"
   ],
   "lazy": true,
@@ -35008,19 +35039,19 @@
  },
  "palete no chao": {
   "src": [
-   "services/site_planner.py:2217"
+   "services/site_planner.py:2221"
   ],
   "lazy": true
  },
  "palete no chão": {
   "src": [
-   "services/site_planner.py:2217"
+   "services/site_planner.py:2221"
   ],
   "lazy": true
  },
  "paletes": {
   "src": [
-   "services/site_examples.py:302"
+   "services/site_examples.py:323"
   ],
   "lazy": true
  },
@@ -35069,12 +35100,12 @@
  },
  "pedidos": {
   "src": [
-   "services/site_examples.py:218",
-   "services/site_examples.py:235",
-   "services/site_examples.py:257",
-   "services/site_examples.py:276",
-   "services/site_examples.py:302",
-   "services/site_examples.py:326"
+   "services/site_examples.py:239",
+   "services/site_examples.py:256",
+   "services/site_examples.py:278",
+   "services/site_examples.py:297",
+   "services/site_examples.py:323",
+   "services/site_examples.py:347"
   ],
   "lazy": true
  },
@@ -35307,13 +35338,13 @@
  },
  "porta-paletes": {
   "src": [
-   "services/site_examples.py:276"
+   "services/site_examples.py:297"
   ],
   "lazy": true
  },
  "portas": {
   "src": [
-   "services/site_examples.py:326"
+   "services/site_examples.py:347"
   ],
   "lazy": true
  },
@@ -35578,7 +35609,7 @@
  },
  "s por saída": {
   "src": [
-   "services/site_planner.py:1344"
+   "services/site_planner.py:1348"
   ]
  },
  "saldo hoje {cur}": {
@@ -35815,7 +35846,7 @@
  },
  "sem solução no tempo limite": {
   "src": [
-   "services/site_planner.py:1620"
+   "services/site_planner.py:1624"
   ]
  },
  "sem tempo": {
@@ -35848,13 +35879,14 @@
  },
  "setor {name}": {
   "src": [
-   "services/site_planner.py:1934",
-   "services/site_planner.py:1939"
+   "services/site_planner.py:1938",
+   "services/site_planner.py:1943"
   ]
  },
  "setores": {
   "src": [
-   "services/site_examples.py:276"
+   "services/site_examples.py:297",
+   "services/site_examples.py:375"
   ],
   "lazy": true
  },
@@ -36289,7 +36321,8 @@
  },
  "unitização": {
   "src": [
-   "services/site_examples.py:302"
+   "services/site_examples.py:323",
+   "services/site_examples.py:375"
   ],
   "lazy": true
  },
@@ -36485,6 +36518,12 @@
    "templates/levels/index.html:114"
   ]
  },
+ "vãos variáveis": {
+  "src": [
+   "services/site_examples.py:375"
+  ],
+  "lazy": true
+ },
  "zerar": {
   "src": [
    "templates/users/list.html:26"
@@ -36519,7 +36558,7 @@
  },
  "zona única": {
   "src": [
-   "services/site_examples.py:218"
+   "services/site_examples.py:239"
   ],
   "lazy": true
  },
@@ -38216,7 +38255,7 @@
  },
  "{shortage} bin(s) ficaram sem lugar: aumente as estruturas (ou libere o modo \"Otimizar quantidade\"), o imóvel ou reduza a demanda.": {
   "src": [
-   "services/site_planner.py:1347"
+   "services/site_planner.py:1351"
   ]
  },
  "{size}{desc} · amarelo = docas/áreas reservadas · azul = avenidas · verde = setores · preto = obstáculos · tracejado = cabeceiras": {
@@ -38440,13 +38479,13 @@
  },
  "{v} m (comprimento)": {
   "src": [
-   "services/site_planner.py:2340",
+   "services/site_planner.py:2344",
    "services/site_report.py:460"
   ]
  },
  "{v} m (largura)": {
   "src": [
-   "services/site_planner.py:2342",
+   "services/site_planner.py:2346",
    "services/site_report.py:469"
   ]
  },
@@ -38961,7 +39000,7 @@
  },
  "ótimo comprovado": {
   "src": [
-   "services/site_planner.py:1656"
+   "services/site_planner.py:1660"
   ]
  },
  "Δ bins": {

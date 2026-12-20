@@ -25,13 +25,23 @@ STRUCTURES = {
     "EST-120-60": ("Estante reforçada 120 × 60, 4 níveis", "Estante", 120, 60, 240, 4, 58, 250, 790),
     "PP-270-110": ("Porta-palete 270 × 110, 3 níveis", "Porta-palete", 270, 110, 600, 3, 160, 2000, 2400),
     "CAM-120-70": ("Câmara refrigerada 120 × 70, 5 prateleiras", "Câmara refrigerada", 120, 70, 200, 5, 32, 80, 6800),
+    # usadas só no exemplo completo (códigos próprios: não mudam as estruturas dos outros exemplos)
+    "EST-VAR-100-50": ("Estante 100 × 50 com vãos variáveis, 5 níveis", "Estante", 100, 50, 220, 5, 35, 120, 610),
+    "FRZ-70-80": ("Freezer vertical (módulo de 70 cm; equipamento de 3 portas)", "Freezer", 70, 80, 200, 5, 32, 60, 5200),
+    "ARM-90-45": ("Armário de segurança 90 × 45, 5 prateleiras", "Armário de segurança", 90, 45, 200, 5, 34, 80, 1900),
 }
 # do tipo de estrutura (colunas opcionais): condição de armazenagem, porta, folhas, abertura (°), tempo da porta (s)
-KIND_EXTRA = {"CAM-120-70": ("Refrigerado", "De giro", 2, 90, 6)}
+KIND_EXTRA = {"CAM-120-70": ("Refrigerado", "De giro", 2, 90, 6), "FRZ-70-80": ("Congelado", "De correr", 1, None, 4),
+              "ARM-90-45": ("Controlado (seguro)", "De giro", 1, 180, 3)}
+# da estrutura (colunas opcionais): altura do 1º nível (cm) e vãos de cada nível (cm, de baixo para cima)
+LEVELS_EXTRA = {"EST-VAR-100-50": (15, "50; 40; 35; 30; 25")}
+UNIT_MODULES = {"FRZ-70-80": 3}  # módulos por equipamento (o freezer de 3 portas é uma estrutura só)
 # módulos vizinhos compartilham a lateral (colunas / quadro de montantes), pelo tipo; a câmara tem paredes próprias
-SHARED_SIDES = {"Estante": "sim", "Porta-palete": "sim", "Câmara refrigerada": "não"}
+SHARED_SIDES = {"Estante": "sim", "Porta-palete": "sim", "Câmara refrigerada": "não", "Freezer": "não",
+                "Armário de segurança": "não"}
 # zona de ouro (cm do piso) das estantes: entre a cintura e o ombro
 GOLDEN = {"EST-100-40": (75, 150), "EST-100-60": (75, 150), "EST-120-60": (75, 150),
+          "EST-VAR-100-50": (75, 150), "FRZ-70-80": (60, 160), "ARM-90-45": (60, 160),
           "PP-270-110": (0, 160)}  # porta-palete: a separação boa é no nível do chão
 # código, nome, altura, largura, comprimento (cm, internas), peso máx. (kg), volume (L, vazio = calculado), custo (R$)
 BINS = {
@@ -187,6 +197,17 @@ COLD = [  # refrigerados (vão para a câmara): condição "Refrigerado" na aba 
     ("Manteiga", "Laticínios", (5, 6), (7, 8), (12, 13), (0.2, 0.2), 3.0),
     ("Requeijão", "Laticínios", (7, 8), (9, 10), (9, 10), (0.2, 0.25), 3.0),
 ]
+FROZEN = [  # congelados (vão para os freezers): condição "Congelado"
+    ("Sorvete 2 L", "Congelados", (11, 12), (16, 17), (20, 21), (1.1, 1.2), 4.0),
+    ("Pão de queijo 1 kg", "Congelados", (6, 8), (20, 22), (28, 30), (1.0, 1.0), 3.0),
+    ("Hambúrguer (caixa)", "Congelados", (5, 6), (12, 13), (24, 26), (0.6, 0.7), 3.0),
+    ("Polpa de fruta", "Congelados", (3, 4), (13, 14), (17, 18), (0.4, 0.5), 2.5),
+]
+SECURE = [  # itens de alto valor (vão para os armários de segurança): condição "Controlado (seguro)"
+    ("Fone bluetooth", "Eletrônicos", (5, 6), (10, 12), (15, 17), (0.2, 0.3), 1.5),
+    ("Carregador portátil", "Eletrônicos", (3, 4), (8, 9), (14, 16), (0.25, 0.35), 1.2),
+    ("Furadeira de impacto", "Ferramentas elétricas", (9, 10), (25, 27), (30, 33), (1.8, 2.4), 0.6),
+]
 FLAVORS = ["natural", "morango", "light", "zero", "integral", "tradicional", "cremoso", "fatiado", "coco", "ameixa"]
 COLORS = ["branco", "gelo", "cinza", "areia", "grafite", "bege", "marfim", "preto", "azul", "verde"]
 
@@ -337,6 +358,50 @@ EXAMPLES.append({
     + [(*r, "Refrigerado") for r in _skus(rng, COLD, (6, 9), FLAVORS, start=5001, extras=False, scale=1.2, prefix="LC")],
     "orders": 1200,
 })
+# um modelo com medidas internas (paredes grossas): a caixa térmica dos congelados
+FULL_MODELS = UNIT_MODELS + [("CX-TERM", "Caixa térmica 30 × 40 × 50 (paredes de 4 cm)", 30, 40, 50, 0.8, None, None,
+                              22, 32, 42)]
+EXAMPLES.append({
+    "slug": "filial-completa",
+    "title": N_("Filial completa: todas as funcionalidades"),
+    "description": N_("Galpão de 56 × 30 m para ver tudo junto: zonas de porta-paletes, picking (com transversal), frio e "
+                   "seguros; estrutura em modo fixo, com mínimo e máximo e desligada; estante com 1º nível e vãos "
+                   "diferentes por nível; câmara refrigerada (porta de giro de 2 folhas), freezer de 3 portas de correr "
+                   "(um equipamento com 3 módulos) e armário de segurança; escritório e pilares como obstáculos; setores "
+                   "junto às docas, no fundo e em posição fixa; endereçamento por rua em serpentina; SKUs ambiente, "
+                   "refrigerados, congelados e controlados; unitização com hierarquia de embalagens, paletes e meio "
+                   "palete; pedidos de um mês com horário de liberação."),
+    "tags": ["56 × 30 m", N_("4 zonas"), N_("câmara refrigerada"), N_("freezer"), N_("armário de segurança"),
+             N_("vãos variáveis"), N_("setores"), N_("unitização"), "~190 SKUs", N_("pedidos")],
+    "building": {"length_m": 56, "width_m": 30, "clear_height_m": 9, "aisle_m": 1.2, "wall_gap_m": 0.3,
+                 "front_reserved_m": 6, "back_reserved_m": 0, "cross_aisles": 0, "cross_aisle_m": 2,
+                 "avenue_m": 2.5, "orientation": "automática", "end_caps": "sim", "cap_align": "borda",
+                 "address_mode": "rua", "serpentine": "sim"},
+    "zones": [("Porta-paletes", None, None, 12, None, "ao longo do comprimento", 3.2, None, "PP-270-110"),
+              ("Picking", None, None, 15, None, "ao longo do comprimento", None, 1,
+               "EST-100-40, EST-100-60, EST-VAR-100-50"),
+              ("Frio", None, None, 9, None, "ao longo do comprimento", 2.0, None, "CAM-120-70, FRZ-70-80"),
+              ("Seguros", None, None, None, None, "perpendicular", 1.8, None, "ARM-90-45")],
+    "obstacles": [("Escritório", 50, 24, 6, 6), ("Pilar 1", 24, 10, 0.4, 0.4), ("Pilar 2", 24, 20, 0.4, 0.4)],
+    "sectors": [("Recebimento", 60, 5, "docas"), ("Expedição", 45, 5, "docas"), ("Devoluções", 15, 3, "fundo"),
+                ("Conferência", None, None, "fixa", 27, 12.5, 5, 5)],
+    # modo: (Otimizar/Fixa/Não usar, qtd fixa, mín., máx.)
+    "structures": {"PP-270-110": ("Otimizar", None, None, None), "EST-100-40": ("Fixa", 16, None, None),
+                   "EST-100-60": ("Otimizar", None, 10, 80), "EST-VAR-100-50": ("Otimizar", None, 8, None),
+                   "EST-120-60": ("Não usar", None, None, None), "CAM-120-70": ("Otimizar", None, None, None),
+                   "FRZ-70-80": ("Otimizar", None, None, None), "ARM-90-45": ("Otimizar", None, None, None)},
+    "bins": list(BINS),
+    "skus": lambda rng: list(UNIT_SKUS)
+    + _skus(rng, SMALL, (4, 6), SIZES, start=101, extras=False, scale=0.6, prefix="FC")
+    + _skus(rng, BULKY, (3, 4), COLORS, start=3001, extras=False, scale=0.5, prefix="FC")
+    + [(*r, "Refrigerado") for r in _skus(rng, COLD, (4, 6), FLAVORS, start=5001, extras=False, scale=0.3, prefix="FC")]
+    + [(*r, "Congelado") for r in _skus(rng, FROZEN, (4, 6), FLAVORS, start=6001, extras=False, scale=0.3, prefix="FC")]
+    + [(*r, "Controlado (seguro)") for r in _skus(rng, SECURE, (5, 7), COLORS, start=7001, extras=True, scale=0.5, prefix="FC")],
+    "orders": 1800,
+    "sku_extra": UNIT_EXTRA,
+    "sku_packs": UNIT_PACKS,
+    "models": FULL_MODELS,
+})
 BY_SLUG = {e["slug"]: e for e in EXAMPLES}
 DEFAULT = "galpao-medio"
 
@@ -448,6 +513,10 @@ def write_workbook(ex: dict, path: Optional[Path] = None) -> Path:
     rows += [("Orientação das fileiras", bd["orientation"]), ("Cabeceiras (sim/não)", bd["end_caps"]),
              ("Posição da cabeceira (encostada/borda)", bd["cap_align"]),
              ("Unitização (desligada/só caixas/caixas e paletes)", "caixas e paletes")]
+    if bd.get("address_mode"):
+        rows.append(("Endereçamento (corredor/rua)", bd["address_mode"]))
+    if bd.get("serpentine"):
+        rows.append(("Ruas em serpentina (sim/não)", bd["serpentine"]))
     sheet(wb.create_sheet("Imóvel"), ["Campo", "Valor"], rows, {1: 50, 2: 22})
     sheet(wb.create_sheet("Zonas"), ["Nome", "X (m)", "Y (m)", "Comprimento em X (m)", "Largura em Y (m)",
                                      "Orientação das fileiras", "Corredor (m)", "Corredores transversais",
@@ -455,20 +524,30 @@ def write_workbook(ex: dict, path: Optional[Path] = None) -> Path:
           ex["zones"], {1: 22, 6: 30, 9: 34})
     sheet(wb.create_sheet("Obstáculos"), ["Nome", "X (m)", "Y (m)", "Comprimento em X (m)", "Largura em Y (m)"],
           ex["obstacles"], {1: 24})
+    secs = ex.get("sectors") or []
+    sec_xy = any(len(r) > 4 for r in secs)  # setor em posição fixa: X, Y, comprimento e largura
     sheet(wb.create_sheet("Setores"), ["Nome", "Área necessária (m²)", "Lado mínimo (m)",
-                                       "Onde (automático, docas, fundo, lateral, fixa)"],
-          ex.get("sectors") or [], {1: 22, 4: 40})
+                                       "Onde (automático, docas, fundo, lateral, fixa)"]
+          + (["X (m)", "Y (m)", "Comprimento em X (m)", "Largura em Y (m)"] if sec_xy else []),
+          [tuple(r) + (None,) * ((8 if sec_xy else 4) - len(r)) for r in secs], {1: 22, 4: 40})
+    lv_cols = any(c in LEVELS_EXTRA or c in UNIT_MODULES for c in ex["structures"])
     sheet(wb.create_sheet("Estruturas"),
           ["Código", "Nome", "Tipo", "Frente (cm)", "Profundidade (cm)", "Altura (cm)", "Níveis", "Vão útil (cm)",
            "Carga por nível (kg)", "Custo por módulo (R$)", "Modo", "Qtd fixa", "Mín.", "Máx.",
            "Zona de ouro início (cm)", "Zona de ouro fim (cm)", "Condição de armazenagem", "Porta", "Folhas",
-           "Abertura (°)", "Tempo da porta (s)", "Vizinhos compartilham a lateral (sim/não)"],
+           "Abertura (°)", "Tempo da porta (s)", "Vizinhos compartilham a lateral (sim/não)"]
+          + (["Altura do 1º nível (cm)", "Vãos por nível (cm, ex.: 45; 40; 35)", "Módulos por equipamento"]
+             if lv_cols else []),
           [(code, *STRUCTURES[code], *mode, *GOLDEN.get(code, (None, None)), *KIND_EXTRA.get(code, (None,) * 5),
             SHARED_SIDES.get(STRUCTURES[code][1]))
-           for code, mode in ex["structures"].items()], {2: 36, 17: 22, 22: 22})
+           + ((*LEVELS_EXTRA.get(code, (None, None)), UNIT_MODULES.get(code)) if lv_cols else ())
+           for code, mode in ex["structures"].items()], {2: 36, 17: 22, 22: 22, 24: 30})
+    models = PACKAGING + list(ex.get("models") or [])
+    inner = any(len(m) > 8 for m in models)  # medidas internas (paredes grossas)
     sheet(wb.create_sheet("Embalagens"), ["Código", "Nome", "Altura (cm)", "Largura (cm)", "Comprimento (cm)", "Tara (kg)",
-                                          "Contém (modelos: CX-P:4, CX-M:2)", "Quantidade"],
-          [tuple(m) + (None,) * (8 - len(m)) for m in PACKAGING + list(ex.get("models") or [])], {2: 40, 7: 16})
+                                          "Contém (modelos: CX-P:4, CX-M:2)", "Quantidade"]
+          + (["Altura interna (cm)", "Largura interna (cm)", "Comprimento interno (cm)"] if inner else []),
+          [tuple(m) + (None,) * ((11 if inner else 8) - len(m)) for m in models], {2: 40, 7: 16})
     sheet(wb.create_sheet("Bins"),
           ["Código", "Nome", "Altura (cm)", "Largura (cm)", "Comprimento (cm)", "Peso máx. (kg)", "Volume (L)",
            "Custo por bin (R$)", "Aberta em cima (sim/não)", "Máximo acima da borda (cm)",
@@ -524,7 +603,8 @@ def building_of(ex: dict):
                                 x_m=x, y_m=y, width_m=wd))
     b.obstacles = [Obstacle(*o) for o in ex["obstacles"]]
     places = {"docas": "front", "fundo": "back", "lateral": "side", "automático": "auto"}
-    b.sectors = [SectorSpec(n, a, s, places.get(p, "auto")) for n, a, s, p in ex.get("sectors") or []]
+    places["fixa"] = "fixed"
+    b.sectors = [SectorSpec(n, a or 0.0, s or 2.0, places.get(p, "auto"), *xy) for n, a, s, p, *xy in ex.get("sectors") or []]
     return b, structs
 
 

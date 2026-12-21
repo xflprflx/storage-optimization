@@ -434,10 +434,14 @@ const gold = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ color: '
   Math.max(1, goldMods.length));
 gold.count = goldMods.length;
 if (!goldMods.length) { document.getElementById('nkGoldWrap').style.display = 'none'; document.querySelector('#nkColor option[value=golden]').remove(); }
+// malha sem nenhum item: count 0. Com count 1 e a matriz nunca preenchida, a instância 0 fica com a matriz
+// identidade e aparece como um cubo branco de 1 m no canto (0, 0) da planta
+bins.count = data.bins.length;
 scene.add(posts, plates, bins, gold);
 // unitização: as caixas empilhadas nos paletes fechados (lastro × camadas), em tons de papelão alternando as camadas
 const LOADS = data.loads || [];
 const loads = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, LOADS.length));
+loads.count = LOADS.length;
 scene.add(loads);
 // saldos nas bins: em cada bin, um bloco por SKU empilhado do fundo, altura = volume ÷ capacidade. Com o conteúdo
 // das bins (e.per), cada bin desenha o que guarda; sem ele, o saldo do endereço é espalhado igual pelas bins.
@@ -466,6 +470,7 @@ data.bins.forEach((b, i) => {
   });
 });
 const stockMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, SEG.length));
+stockMesh.count = SEG.length;
 scene.add(stockMesh);
 if (!SEG.length) document.getElementById('nkStockWrap').style.display = 'none';
 // saldo acima da capacidade: a bin em vermelho e, se ligado, o excesso num bloco vermelho acima dela
@@ -595,6 +600,7 @@ if (!LOADS.length) document.getElementById('nkLoadsWrap').style.display = 'none'
 if (!data.bins.some(b => b[14] && b[14] !== 'u')) document.querySelector('#nkColor option[value=unit]')?.remove();
 // aparência (services/appearance.py): cada peça de um modelo é um InstancedMesh com todos os itens daquele cadastro
 const binsPick = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ visible: false }), Math.max(1, data.bins.length));
+binsPick.count = data.bins.length;
 const lookStructs = new THREE.Group(), lookBins = new THREE.Group(), LG = geometries(), LOOKS = [];
 scene.add(binsPick, lookStructs, lookBins);
 (function buildLooks() {

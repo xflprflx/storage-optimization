@@ -197,7 +197,7 @@ def move_form(request: Request, product_id: int = 0, src: int = Query(0, alias="
 
 
 @router.post("/move")
-def move_run(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+def move_run(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     from services.stock_move import move_item
 
     back = _safe_back(f_str(form, "back"))
@@ -208,10 +208,29 @@ def move_run(form: FormData = Depends(form_data), db: Session = Depends(get_db))
         qty = f_dec(form, "quantity", errors, N_("Quantidade"))
         if errors or qty is None:
             return redirect(f"/stock/move?product_id={pid}&from={src}", _("Informe a quantidade a mover."), "danger")
-    msg, level = move_item(db, pid or 0, src or 0, dst or 0, qty, bool(f_str(form, "move_stock")),
-                           bool(f_str(form, "set_default")))
+    move_stock, set_default = bool(f_str(form, "move_stock")), bool(f_str(form, "set_default"))
+    from services.climate import range_problems, range_warning
+
+    why = range_problems(db, pid or 0, dst or 0) if (move_stock or set_default) and dst else []
+    if why and f_str(form, "confirm_range") != str(dst):  # destino fora da faixa: pergunta antes de gravar
+        prod, loc = db.get(Product, pid or 0), db.get(StorageLocation, src or 0)
+        to = db.get(StorageLocation, dst)
+        if prod is not None and loc is not None and to is not None and to.branch_id == loc.branch_id:
+            from services.stock_move import places
+
+            pl = places(db, prod.id, loc.branch_id)
+            return render(request, "stock/move.html", product=prod, loc=loc, places=pl, back=back,
+                          here=next((p for p in pl if p["id"] == loc.id), None),
+                          confirm={"address": to.address, "why": why},
+                          prefill={"to_id": to.id, "to_label": to.full_label, "move_stock": move_stock,
+                                   "set_default": set_default, "how": f_str(form, "how") or "all",
+                                   "quantity": f_str(form, "quantity")})
+    msg, level = move_item(db, pid or 0, src or 0, dst or 0, qty, move_stock, set_default)
     if level == "danger":
         return redirect(f"/stock/move?product_id={pid}&from={src}&back={quote(back)}", msg, level)
+    if why:  # confirmado: grava e avisa mesmo assim
+        prod, to = db.get(Product, pid), db.get(StorageLocation, dst)
+        msg, level = msg + " " + range_warning(prod.sku, to.address, why), "warning"
     return redirect(back, msg, level)
 
 

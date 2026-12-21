@@ -390,3 +390,89 @@ def test_conformity_setpoint_of_adjustable_fence(client, db):
     db.commit()
     cf = conformity(db, br.id, None)
     assert len(cf["bad"]) == 3 and not cf["setpoints"][0]["ok"]
+
+
+# --------------------------------------------------------------------------- confirmação fora da faixa
+def test_move_stock_out_of_range_asks_then_warns(client, db):
+    """Mover saldo (ou trocar o padrão) para endereço fora da faixa: a tela pergunta; confirmado, grava e avisa."""
+    from urllib.parse import unquote_plus
+
+    from models import StockItem, StockPolicy
+
+    br, _bt, locs, prods, data = _site(db, "CLM")
+    _set_fences(db, br, [{"kind": "fence", "name": "Salão", "x": 0, "y": 0, "w": data["L"], "d": data["W"],
+                          "t_min": 15, "t_max": 25},
+                         {"kind": "fence", "name": "Câmara", **_fence_bays(db, br, {"01", "02"}), "t_min": 2, "t_max": 8}])
+    cold, a, b, c = prods["cold"].id, locs[("01", "1")], locs[("05", "1")], locs[("02", "1")]
+    db.add(StockItem(location_id=a, product_id=cold, quantity=Decimal(10)))
+    db.commit()
+    form = {"product_id": cold, "from_id": a, "to_id": b, "move_stock": "1", "how": "all", "back": "/stock"}
+    r = client.post("/stock/move", data=form, follow_redirects=False)
+    assert r.status_code == 200 and "Mudar mesmo assim" in r.text and "exige até 8" in r.text
+    db.expire_all()
+    assert db.query(StockItem).filter_by(product_id=cold, location_id=a).one().quantity == 10  # nada mudou
+    r = client.post("/stock/move", data={**form, "confirm_range": str(b)}, follow_redirects=False)
+    assert r.status_code == 303 and "msg_level=warning" in r.headers["location"]
+    assert "fora da faixa" in unquote_plus(r.headers["location"])
+    db.expire_all()
+    assert db.query(StockItem).filter_by(product_id=cold, location_id=b).one().quantity == 10
+    # dentro da faixa: sem pergunta
+    r = client.post("/stock/move", data={**form, "from_id": b, "to_id": c}, follow_redirects=False)
+    assert r.status_code == 303 and "msg_level=success" in r.headers["location"]
+    # só o endereço padrão (sem mover o saldo): também pergunta
+    r = client.post("/stock/move", data={"product_id": cold, "from_id": c, "to_id": b, "set_default": "1",
+                                         "back": "/stock"}, follow_redirects=False)
+    assert r.status_code == 200 and "Mudar mesmo assim" in r.text
+    db.expire_all()
+    assert db.query(StockPolicy).filter_by(product_id=cold, branch_id=br.id).one().default_location_id == c
+
+
+def test_product_default_location_out_of_range_asks_then_warns(client, db):
+    from urllib.parse import unquote_plus
+
+    from models import Product, StockPolicy
+
+    br, _bt, locs, prods, data = _site(db, "CLD")
+    _set_fences(db, br, [{"kind": "fence", "name": "Salão", "x": 0, "y": 0, "w": data["L"], "d": data["W"],
+                          "t_min": 15, "t_max": 25}])
+    p = prods["cold"]
+    form = {"sku": p.sku, "name": p.name, "height": "5", "width": "5", "length": "5", "weight": "0,1",
+            "temp_min": "2", "temp_max": "8", "pol_idx": "e0", "pol_branch_e0": str(br.id),
+            "pol_loc_e0": str(locs[("05", "1")]), "pol_loc_label_e0": "x"}
+    r = client.post(f"/products/{p.id}/edit", data=form, follow_redirects=False)
+    assert r.status_code == 200 and "Salvar mesmo assim" in r.text and "exige até 8" in r.text
+    db.expire_all()
+    assert db.query(StockPolicy).filter_by(product_id=p.id).count() == 0
+    r = client.post(f"/products/{p.id}/edit", data={**form, "confirm_range": str(locs[("05", "1")])},
+                    follow_redirects=False)
+    assert r.status_code == 303 and "msg_level=warning" in r.headers["location"]
+    assert "fora da faixa" in unquote_plus(r.headers["location"])
+    db.expire_all()
+    assert db.query(StockPolicy).filter_by(product_id=p.id).one().default_location_id == locs[("05", "1")]
+    # salvar de novo sem mudar o padrão nem a faixa: não pergunta outra vez
+    r = client.post(f"/products/{p.id}/edit", data=form, follow_redirects=False)
+    assert r.status_code == 303
+    # produto novo, sem exigência: não pergunta
+    r = client.post("/products/new", data={**form, "sku": "CLD-NEW", "temp_min": "", "temp_max": ""},
+                    follow_redirects=False)
+    assert r.status_code == 303 and db.query(Product).filter_by(sku="CLD-NEW").count() == 1
+
+
+def test_range_problems_on_adjustable_fence(client, db):
+    from models import Product, StockItem
+    from services.climate import range_problems
+
+    br, _bt, locs, _p, _d = _site(db, "CLQ")
+    _set_fences(db, br, [{"kind": "fence", "name": "Câmara", **_fence_bays(db, br, {"01", "02"}), "t_min": 0,
+                          "t_max": 10, "adj": True}])
+    ps = {}
+    for k, t0, t1 in (("a", 5, 7), ("b", 6, 9), ("c", 0, 3)):
+        ps[k] = Product(sku=f"CLQ-{k}", name=k, temp_min=Decimal(t0), temp_max=Decimal(t1))
+        db.add(ps[k])
+    db.flush()
+    db.add(StockItem(location_id=locs[("01", "1")], product_id=ps["a"].id, quantity=Decimal(1)))
+    db.commit()
+    assert range_problems(db, ps["b"].id, locs[("02", "1")]) == []  # 6 a 7 em comum com o que já está lá
+    why = range_problems(db, ps["c"].id, locs[("02", "1")])
+    assert why and "Câmara" in why[0] and "5,0 a 7,0" in why[0]
+    assert range_problems(db, ps["a"].id, locs[("05", "1")])  # fora das cercas: não tem como garantir

@@ -152,7 +152,7 @@ def pending_assign(pid: int, form: FormData = Depends(form_data), db: Session = 
         db.add(StockItem(product_id=u.product_id, location_id=loc.id, quantity=qty))
     else:
         si.quantity = si.quantity + qty
-    sku = u.product.sku
+    sku, u_pid = u.product.sku, u.product_id
     u.quantity = u.quantity - qty
     if u.quantity <= 0:
         db.delete(u)
@@ -161,7 +161,13 @@ def pending_assign(pid: int, form: FormData = Depends(form_data), db: Session = 
     sync_default_locations(db, [u.product_id])
     refresh_contents(db, [loc.id])
     db.commit()
-    return redirect(back, _("{q} un. de {sku} endereçada(s) em {a}.", q=qty, sku=sku, a=loc.address))
+    msg = _("{q} un. de {sku} endereçada(s) em {a}.", q=qty, sku=sku, a=loc.address)
+    from services.climate import range_problems, range_warning
+
+    why = range_problems(db, u_pid, loc.id)
+    if why:  # endereçar o pendente não pergunta (é a conferência do recebimento), mas avisa
+        return redirect(back, msg + " " + range_warning(sku, loc.address, why), "warning")
+    return redirect(back, msg)
 
 
 @router.post("/pending/{pid}/discard")
@@ -258,13 +264,22 @@ def create_stock(request: Request, form: FormData = Depends(form_data), db: Sess
         errors.add("__all__", _("Já existe saldo deste produto neste endereço. Edite o registro existente."))
     if errors:
         return render(request, "stock/form.html", status_code=422, item=None, data=data, errors=errors)
+    from services.climate import range_problems, range_warning
+
+    why = range_problems(db, product.id, loc.id)
+    if why and f_str(form, "confirm_range") != str(loc.id):  # endereço fora da faixa: pergunta antes de gravar
+        return render(request, "stock/form.html", item=None, data=data, errors=errors,
+                      confirm={"address": loc.address, "sku": sku, "why": why, "key": loc.id})
     db.add(StockItem(product_id=product.id, location_id=loc.id, quantity=qty))
     db.flush()
     refresh_occupancy(db, [loc.id])
     sync_default_locations(db, [product.id])
     refresh_contents(db, [loc.id])
     db.commit()
-    return redirect("/stock", _("Saldo de {sku} em {address} registrado.", sku=sku, address=loc.address))
+    msg = _("Saldo de {sku} em {address} registrado.", sku=sku, address=loc.address)
+    if why:  # confirmado: grava e avisa mesmo assim
+        return redirect("/stock", msg + " " + range_warning(sku, loc.address, why), "warning")
+    return redirect("/stock", msg)
 
 
 @router.get("/{item_id}/edit")

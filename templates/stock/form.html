@@ -10,6 +10,14 @@
   <div class="card-body">
     {{ form_alert(errors) }}
     <form method="post" autocomplete="off">
+      {% if confirm %}
+      <div class="alert alert-warning">
+        <div class="fw-semibold"><i class="bi bi-thermometer-half"></i> {{ _("{address} não atende a faixa de armazenagem exigida por {sku}:", address=confirm.address, sku=confirm.sku) }}</div>
+        <ul class="mb-2 small">{% for w in confirm.why %}<li>{{ w }}</li>{% endfor %}</ul>
+        <div class="small mb-2">{{ _("Confira e confirme para salvar mesmo assim, ou escolha outro endereço.") }}</div>
+        <button class="btn btn-warning" name="confirm_range" value="{{ confirm.key }}"><i class="bi bi-check-lg"></i> {{ _("Salvar mesmo assim") }}</button>
+      </div>
+      {% endif %}
       {% if item %}
       <dl class="row small">
         <dt class="col-3">{{ _("Produto") }}</dt><dd class="col-9"><span class="mono">{{ item.product.sku }}</span> - {{ item.product.name }}</dd>

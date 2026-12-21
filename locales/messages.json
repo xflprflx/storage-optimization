@@ -7675,7 +7675,8 @@
  },
  "Confira e confirme para salvar mesmo assim, ou escolha outro endereço.": {
   "src": [
-   "templates/products/form.html:110"
+   "templates/products/form.html:110",
+   "templates/stock/form.html:17"
   ]
  },
  "Confirmar as medidas": {
@@ -9793,7 +9794,7 @@
  },
  "Digite SKU ou nome": {
   "src": [
-   "templates/stock/form.html:22"
+   "templates/stock/form.html:30"
   ]
  },
  "Digite a senha nova de novo, para evitar erro de digitação.": {
@@ -9804,7 +9805,7 @@
  },
  "Digite o endereço (ex.: A-01-01-01)": {
   "src": [
-   "templates/stock/form.html:28"
+   "templates/stock/form.html:36"
   ]
  },
  "Digite o endereço de destino (ex.: A-01-01-01)": {
@@ -10977,7 +10978,7 @@
  },
  "Endereço *": {
   "src": [
-   "templates/stock/form.html:26"
+   "templates/stock/form.html:34"
   ]
  },
  "Endereço = Corredor-Estante-Nível-Posição, ex.: A-01-2-1 é o corredor A, estante 01, nível 2 (de baixo para cima), posição 1. Cada endereço recebe bins; cada bin guarda um SKU.": {
@@ -15663,7 +15664,7 @@
  },
  "Informe a quantidade a mover.": {
   "src": [
-   "routers/stock.py:210",
+   "routers/stock.py:216",
    "templates/stock/move.html:93"
   ],
   "js": true
@@ -15871,7 +15872,7 @@
  },
  "Item não encontrado.": {
   "src": [
-   "routers/stock.py:193",
+   "routers/stock.py:199",
    "services/stock_move.py:88"
   ]
  },
@@ -15995,7 +15996,7 @@
  },
  "Já existe saldo deste produto neste endereço. Edite o registro existente.": {
   "src": [
-   "routers/stock.py:258"
+   "routers/stock.py:264"
   ]
  },
  "Já existe um armazém com o código {code}.": {
@@ -21820,7 +21821,7 @@
  },
  "O saldo informado substitui o atual (não é somado).": {
   "src": [
-   "templates/stock/form.html:37"
+   "templates/stock/form.html:45"
   ]
  },
  "O saldo que ficou sem endereço já foi endereçado ou descartado: não dá para desfazer.": {
@@ -24930,7 +24931,7 @@
  },
  "Produto (SKU) *": {
   "src": [
-   "templates/stock/form.html:20"
+   "templates/stock/form.html:28"
   ]
  },
  "Produto a que o saldo pertence. Aceita 10*, *10 e =10 na busca.": {
@@ -25812,7 +25813,7 @@
  },
  "Quantidade *": {
   "src": [
-   "templates/stock/form.html:34"
+   "templates/stock/form.html:42"
   ]
  },
  "Quantidade / unidades que cabem na bin (encaixe e peso).": {
@@ -26014,8 +26015,8 @@
  },
  "Quantidade é obrigatória.": {
   "src": [
-   "routers/stock.py:256",
-   "routers/stock.py:286"
+   "routers/stock.py:262",
+   "routers/stock.py:301"
   ]
  },
  "Quantidade: quantas unidades vão no modelo, ou quantas embalagens de dentro com Feita de = o código de outro modelo do mesmo produto (em linha anterior ou já cadastrado): display de 6 un. → caixa com 4 displays → master com 2 caixas. Vazia = calculada pelas medidas.": {
@@ -26396,7 +26397,7 @@
  },
  "Registro de saldo excluído.": {
   "src": [
-   "routers/stock.py:310"
+   "routers/stock.py:325"
   ]
  },
  "Registros que já existem são atualizados com os dados do arquivo.": {
@@ -27000,7 +27001,7 @@
  },
  "SKU não encontrado.": {
   "src": [
-   "routers/stock.py:249"
+   "routers/stock.py:255"
   ]
  },
  "SKU ou nome": {
@@ -27276,12 +27277,12 @@
  },
  "Saldo de {sku} em {address} atualizado.": {
   "src": [
-   "routers/stock.py:295"
+   "routers/stock.py:310"
   ]
  },
  "Saldo de {sku} em {address} registrado.": {
   "src": [
-   "routers/stock.py:267"
+   "routers/stock.py:279"
   ]
  },
  "Saldo depois": {
@@ -27307,20 +27308,20 @@
  },
  "Saldo não encontrado.": {
   "src": [
-   "routers/stock.py:274",
-   "routers/stock.py:282",
-   "routers/stock.py:302"
+   "routers/stock.py:289",
+   "routers/stock.py:297",
+   "routers/stock.py:317"
   ]
  },
  "Saldo pendente de {sku} ({q} un., antes em {a}) descartado.": {
   "src": [
-   "routers/stock.py:174"
+   "routers/stock.py:180"
   ]
  },
  "Saldo pendente não encontrado.": {
   "src": [
    "routers/stock.py:131",
-   "routers/stock.py:173"
+   "routers/stock.py:179"
   ]
  },
  "Saldo total": {
@@ -27441,7 +27442,8 @@
  },
  "Salvar mesmo assim": {
   "src": [
-   "templates/products/form.html:111"
+   "templates/products/form.html:111",
+   "templates/stock/form.html:18"
   ]
  },
  "Salvar nome": {
@@ -27729,7 +27731,7 @@
  },
  "Selecione um endereço válido.": {
   "src": [
-   "routers/stock.py:252"
+   "routers/stock.py:258"
   ]
  },
  "Selecione...": {
@@ -36683,6 +36685,7 @@
  },
  "{address} não atende a faixa de armazenagem exigida por {sku}:": {
   "src": [
+   "templates/stock/form.html:15",
    "templates/stock/move.html:14"
   ]
  },

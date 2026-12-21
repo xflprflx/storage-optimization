@@ -8,6 +8,15 @@
   </div>
   <a href="{{ back }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar") }}</a>
 </div>
+{% set pf = prefill or {} %}
+{% if confirm %}
+<div class="alert alert-warning" id="mvConfirm">
+  <div class="fw-semibold"><i class="bi bi-thermometer-half"></i> {{ _("{address} não atende a faixa de armazenagem exigida por {sku}:", address=confirm.address, sku=product.sku) }}</div>
+  <ul class="mb-2 small">{% for w in confirm.why %}<li>{{ w }}</li>{% endfor %}</ul>
+  <div class="small mb-2">{{ _("Confira e confirme para mudar mesmo assim (o item vai aparecer como fora da faixa na Conformidade), ou escolha outro destino.") }}</div>
+  <button class="btn btn-warning" form="mvForm" name="confirm_range" value="{{ pf.to_id }}"><i class="bi bi-check-lg"></i> {{ _("Mudar mesmo assim") }}</button>
+</div>
+{% endif %}
 <form method="post" action="/stock/move" class="row g-3" id="mvForm">
   <input type="hidden" name="product_id" value="{{ product.id }}">
   <input type="hidden" name="back" value="{{ back }}">
@@ -26,8 +35,8 @@
         {% endfor %}
       </div>
       <h6 class="mt-3">{{ _("2. Para onde") }}</h6>
-      <div><input class="form-control form-control-lg mono" name="to_label" id="to_label" data-autocomplete="/api/locations/search" data-hidden="to_id" data-deps="branch_id" placeholder="{{ _("Digite o endereço de destino (ex.: A-01-01-01)") }}" autocomplete="off" required></div>
-      <input type="hidden" name="to_id" id="to_id">
+      <div><input class="form-control form-control-lg mono" name="to_label" id="to_label" data-autocomplete="/api/locations/search" data-hidden="to_id" data-deps="branch_id" placeholder="{{ _("Digite o endereço de destino (ex.: A-01-01-01)") }}" autocomplete="off" required value="{{ pf.to_label or '' }}"></div>
+      <input type="hidden" name="to_id" id="to_id" value="{{ pf.to_id or '' }}">
       <div class="form-text">{{ _("Só endereços da mesma filial. Se o produto já tiver saldo no destino, as quantidades se somam.") }}</div>
     </div></div>
   </div>
@@ -43,7 +52,7 @@
           <label class="form-check-label" for="mvAll">{{ _("Todo o saldo") }} (<span id="mvHave"></span>)</label></div>
         <div class="form-check d-flex align-items-center gap-2"><input class="form-check-input" type="radio" name="how" value="part" id="mvPart">
           <label class="form-check-label" for="mvPart">{{ _("Só uma parte:") }}</label>
-          <input class="form-control form-control-sm text-end" style="max-width:8rem" name="quantity" id="mvQty" inputmode="decimal" autocomplete="off"></div>
+          <input class="form-control form-control-sm text-end" style="max-width:8rem" name="quantity" id="mvQty" inputmode="decimal" autocomplete="off" value="{{ pf.quantity or '' }}"></div>
       </div>
       <div class="form-check form-switch">
         <input class="form-check-input" type="checkbox" name="set_default" value="1" id="mvDefault">
@@ -56,6 +65,7 @@
 </form>
 {% endblock %}
 {% block scripts %}
+{% set pf = prefill or {} %}
 <script>
 (function () {
   const $ = id => document.getElementById(id);
@@ -83,7 +93,12 @@
       if (!$('mvQty').value.trim()) { e.preventDefault(); alert(_t('Informe a quantidade a mover.')); $('mvQty').focus(); }
     }
   });
-  sync(true);
+  {% if prefill %}// volta da confirmação de faixa: o que a pessoa já tinha escolhido
+  $('mvStock').checked = {{ 'true' if pf.move_stock else 'false' }};
+  $('mvDefault').checked = {{ 'true' if pf.set_default else 'false' }}; $('mvDefault').dataset.touched = '1';
+  if ({{ 'true' if pf.how == 'part' else 'false' }}) $('mvPart').checked = true;
+  sync(false);
+  {% else %}sync(true);{% endif %}
 })();
 </script>
 {% endblock %}

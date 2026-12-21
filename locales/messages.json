@@ -187,7 +187,7 @@
  },
  " {v} já tinham essas medidas.": {
   "src": [
-   "routers/products.py:285"
+   "routers/products.py:313"
   ]
  },
  " · + espaço reservado para mais {reserved} un. do plano": {
@@ -834,7 +834,7 @@
  },
  "1. De onde": {
   "src": [
-   "templates/stock/move.html:17"
+   "templates/stock/move.html:26"
   ]
  },
  "1. Depósito": {
@@ -998,7 +998,7 @@
  },
  "2. Para onde": {
   "src": [
-   "templates/stock/move.html:28"
+   "templates/stock/move.html:37"
   ]
  },
  "2. Regra padrão por nível": {
@@ -1024,7 +1024,7 @@
  },
  "3. O que mudar": {
   "src": [
-   "templates/stock/move.html:36"
+   "templates/stock/move.html:45"
   ]
  },
  "3. Restrições": {
@@ -4512,6 +4512,11 @@
    "services/climate.py:451"
   ]
  },
+ "Atenção: {sku} em {address} fica fora da faixa de armazenagem exigida: {v}.": {
+  "src": [
+   "services/climate.py:501"
+  ]
+ },
  "Atingiu o máximo de {max_bins} bin(s) por SKU.": {
   "src": [
    "services/pool_optimizer.py:990"
@@ -7094,7 +7099,7 @@
  },
  "Com todas as medidas": {
   "src": [
-   "routers/products.py:289"
+   "routers/products.py:317"
   ],
   "lazy": true
  },
@@ -7661,6 +7666,16 @@
  "Configurações salvas. O código de {n} endereço(s) foi regravado com os novos separadores.": {
   "src": [
    "routers/settings.py:71"
+  ]
+ },
+ "Confira e confirme para mudar mesmo assim (o item vai aparecer como fora da faixa na Conformidade), ou escolha outro destino.": {
+  "src": [
+   "templates/stock/move.html:16"
+  ]
+ },
+ "Confira e confirme para salvar mesmo assim, ou escolha outro endereço.": {
+  "src": [
+   "templates/products/form.html:110"
   ]
  },
  "Confirmar as medidas": {
@@ -9795,13 +9810,13 @@
  "Digite o endereço de destino (ex.: A-01-01-01)": {
   "src": [
    "templates/locations/delete.html:36",
-   "templates/stock/move.html:29"
+   "templates/stock/move.html:38"
   ]
  },
  "Digite para buscar": {
   "src": [
-   "templates/products/form.html:115",
-   "templates/products/form.html:131"
+   "templates/products/form.html:124",
+   "templates/products/form.html:140"
   ]
  },
  "Digite um SKU ou endereço para destacá-lo e levar a câmera até lá.": {
@@ -10935,7 +10950,7 @@
  "Endereço": {
   "src": [
    "routers/optimization.py:554",
-   "routers/products.py:179",
+   "routers/products.py:207",
    "services/action_plan.py:196",
    "services/field_help.py:522",
    "services/field_help.py:742",
@@ -11101,7 +11116,7 @@
    "services/field_help.py:723",
    "services/product_importer.py:52",
    "templates/products/detail.html:38",
-   "templates/products/form.html:109",
+   "templates/products/form.html:118",
    "templates/products/list.html:33"
   ],
   "help": true,
@@ -11645,7 +11660,7 @@
  "Escolha o endereço de destino na lista.": {
   "src": [
    "templates/locations/delete.html:66",
-   "templates/stock/move.html:81"
+   "templates/stock/move.html:91"
   ],
   "js": true
  },
@@ -12291,7 +12306,7 @@
  },
  "Este endereço só é o padrão do produto (sem saldo): muda só o endereço padrão.": {
   "src": [
-   "templates/stock/move.html:72"
+   "templates/stock/move.html:82"
   ],
   "js": true
  },
@@ -13407,7 +13422,7 @@
  },
  "Falta alguma medida ou o peso": {
   "src": [
-   "routers/products.py:288"
+   "routers/products.py:316"
   ],
   "lazy": true
  },
@@ -15649,7 +15664,7 @@
  "Informe a quantidade a mover.": {
   "src": [
    "routers/stock.py:210",
-   "templates/stock/move.html:83"
+   "templates/stock/move.html:93"
   ],
   "js": true
  },
@@ -15667,19 +15682,19 @@
  },
  "Informe altura, largura e comprimento.": {
   "src": [
-   "routers/products.py:539",
+   "routers/products.py:567",
    "templates/products/measures_walk.html:200"
   ],
   "js": true
  },
  "Informe ao menos uma medida (altura, largura, comprimento ou peso) ou um produto modelo.": {
   "src": [
-   "routers/products.py:237"
+   "routers/products.py:265"
   ]
  },
  "Informe ao menos uma medida (altura, largura, comprimento ou peso).": {
   "src": [
-   "routers/products.py:340",
+   "routers/products.py:368",
    "templates/products/measures.html:200"
   ],
   "js": true
@@ -15980,7 +15995,7 @@
  },
  "Já existe saldo deste produto neste endereço. Edite o registro existente.": {
   "src": [
-   "routers/stock.py:239"
+   "routers/stock.py:258"
   ]
  },
  "Já existe um armazém com o código {code}.": {
@@ -16906,7 +16921,7 @@
  },
  "Lista inválida.": {
   "src": [
-   "routers/products.py:470"
+   "routers/products.py:498"
   ]
  },
  "Livre": {
@@ -18903,7 +18918,7 @@
  "Mover o saldo": {
   "src": [
    "services/field_help.py:535",
-   "templates/stock/move.html:39"
+   "templates/stock/move.html:48"
   ],
   "help": true
  },
@@ -18957,7 +18972,7 @@
  },
  "Mudar": {
   "src": [
-   "templates/stock/move.html:53"
+   "templates/stock/move.html:62"
   ]
  },
  "Mudar de endereço (saldo e/ou endereço padrão)": {
@@ -18971,6 +18986,11 @@
   "src": [
    "templates/stock/move.html:2",
    "templates/stock/move.html:6"
+  ]
+ },
+ "Mudar mesmo assim": {
+  "src": [
+   "templates/stock/move.html:17"
   ]
  },
  "Mudar o endereço padrão (e, se quiser, o saldo junto)": {
@@ -18997,7 +19017,7 @@
  },
  "Máx. (max level)": {
   "src": [
-   "templates/products/form.html:109"
+   "templates/products/form.html:118"
   ]
  },
  "Máx. bins": {
@@ -19117,7 +19137,7 @@
  },
  "Mín. (min level)": {
   "src": [
-   "templates/products/form.html:109"
+   "templates/products/form.html:118"
   ]
  },
  "Mín.–Máx. por filial": {
@@ -19643,8 +19663,8 @@
  },
  "Nenhum produto selecionado.": {
   "src": [
-   "routers/products.py:244",
-   "routers/products.py:349"
+   "routers/products.py:272",
+   "routers/products.py:377"
   ]
  },
  "Nenhum projeto ainda.": {
@@ -20033,7 +20053,7 @@
  },
  "Nome": {
   "src": [
-   "routers/products.py:179",
+   "routers/products.py:207",
    "services/field_help.py:39",
    "services/field_help.py:44",
    "services/field_help.py:160",
@@ -21271,7 +21291,7 @@
  },
  "O destino passa a ser o endereço padrão": {
   "src": [
-   "templates/stock/move.html:50"
+   "templates/stock/move.html:59"
   ]
  },
  "O destino precisa ser da mesma filial ({address} é de outra).": {
@@ -21316,6 +21336,11 @@
  "O endereço padrão de {n} produto(s) também volta ao de antes (só no cadastro).": {
   "src": [
    "services/apply_log.py:580"
+  ]
+ },
+ "O endereço padrão não atende a faixa de armazenagem do produto:": {
+  "src": [
+   "templates/products/form.html:108"
   ]
  },
  "O endereço padrão é único por produto (vale para todas as filiais).": {
@@ -21639,7 +21664,7 @@
  },
  "O produto {sku} tem saldo ou política em filial que você não acessa: só quem acessa todas as filiais pode excluí-lo.": {
   "src": [
-   "routers/products.py:755"
+   "routers/products.py:794"
   ]
  },
  "O projeto não tem plano válido: ": {
@@ -24265,7 +24290,7 @@
  },
  "Política em outra filial": {
   "src": [
-   "templates/products/form.html:126"
+   "templates/products/form.html:135"
   ]
  },
  "Ponto X/Y informado": {
@@ -24938,7 +24963,7 @@
  },
  "Produto modelo {model_sku} não encontrado.": {
   "src": [
-   "routers/products.py:226"
+   "routers/products.py:254"
   ]
  },
  "Produto não encontrado.": {
@@ -24947,8 +24972,8 @@
    "routers/product_packagings.py:138",
    "routers/product_packagings.py:152",
    "routers/product_packagings.py:169",
-   "routers/products.py:693",
-   "routers/products.py:715"
+   "routers/products.py:727",
+   "routers/products.py:749"
   ]
  },
  "Produto ou modelo de embalagem não encontrado.": {
@@ -24958,22 +24983,23 @@
  },
  "Produto {sku} atualizado.": {
   "src": [
-   "routers/products.py:743"
+   "routers/products.py:781"
   ]
  },
  "Produto {sku} atualizado. Em filial(is) onde ele tem saldo, o endereço padrão é o endereço onde o produto está (o de maior saldo, se o escolhido não tinha saldo).": {
   "src": [
-   "routers/products.py:741"
+   "routers/products.py:779"
   ]
  },
  "Produto {sku} criado.": {
   "src": [
-   "routers/products.py:686"
+   "routers/products.py:720",
+   "routers/products.py:718"
   ]
  },
  "Produto {sku} excluído (saldos removidos).": {
   "src": [
-   "routers/products.py:764"
+   "routers/products.py:803"
   ]
  },
  "Produtos": {
@@ -25988,8 +26014,8 @@
  },
  "Quantidade é obrigatória.": {
   "src": [
-   "routers/stock.py:237",
-   "routers/stock.py:267"
+   "routers/stock.py:256",
+   "routers/stock.py:286"
   ]
  },
  "Quantidade: quantas unidades vão no modelo, ou quantas embalagens de dentro com Feita de = o código de outro modelo do mesmo produto (em linha anterior ou já cadastrado): display de 6 un. → caixa com 4 displays → master com 2 caixas. Vazia = calculada pelas medidas.": {
@@ -26370,7 +26396,7 @@
  },
  "Registro de saldo excluído.": {
   "src": [
-   "routers/stock.py:291"
+   "routers/stock.py:310"
   ]
  },
  "Registros que já existem são atualizados com os dados do arquivo.": {
@@ -26478,8 +26504,8 @@
  },
  "Remover a política desta filial": {
   "src": [
-   "templates/products/form.html:120",
-   "templates/products/form.html:136"
+   "templates/products/form.html:129",
+   "templates/products/form.html:145"
   ]
  },
  "Remover altura, largura e comprimento deste SKU? Ele volta a ficar sem medidas (dá para desfazer).": {
@@ -26974,7 +27000,7 @@
  },
  "SKU não encontrado.": {
   "src": [
-   "routers/stock.py:230"
+   "routers/stock.py:249"
   ]
  },
  "SKU ou nome": {
@@ -27250,12 +27276,12 @@
  },
  "Saldo de {sku} em {address} atualizado.": {
   "src": [
-   "routers/stock.py:276"
+   "routers/stock.py:295"
   ]
  },
  "Saldo de {sku} em {address} registrado.": {
   "src": [
-   "routers/stock.py:248"
+   "routers/stock.py:267"
   ]
  },
  "Saldo depois": {
@@ -27281,9 +27307,9 @@
  },
  "Saldo não encontrado.": {
   "src": [
-   "routers/stock.py:255",
-   "routers/stock.py:263",
-   "routers/stock.py:283"
+   "routers/stock.py:274",
+   "routers/stock.py:282",
+   "routers/stock.py:302"
   ]
  },
  "Saldo pendente de {sku} ({q} un., antes em {a}) descartado.": {
@@ -27412,6 +27438,11 @@
    "templates/site/project.html:489"
   ],
   "lazy": true
+ },
+ "Salvar mesmo assim": {
+  "src": [
+   "templates/products/form.html:111"
+  ]
  },
  "Salvar nome": {
   "src": [
@@ -27698,7 +27729,7 @@
  },
  "Selecione um endereço válido.": {
   "src": [
-   "routers/stock.py:233"
+   "routers/stock.py:252"
   ]
  },
  "Selecione...": {
@@ -27919,7 +27950,7 @@
  },
  "Sem nenhuma medida": {
   "src": [
-   "routers/products.py:288"
+   "routers/products.py:316"
   ],
   "lazy": true
  },
@@ -28913,7 +28944,7 @@
  },
  "Só endereços da mesma filial. Se o produto já tiver saldo no destino, as quantidades se somam.": {
   "src": [
-   "templates/stock/move.html:31"
+   "templates/stock/move.html:40"
   ]
  },
  "Só girar no plano": {
@@ -28980,7 +29011,7 @@
  },
  "Só o endereço padrão muda. Enquanto o produto tiver saldo em outro endereço e não no destino, o padrão volta para onde há saldo.": {
   "src": [
-   "templates/stock/move.html:73"
+   "templates/stock/move.html:83"
   ],
   "js": true
  },
@@ -29111,7 +29142,7 @@
  },
  "Só uma parte:": {
   "src": [
-   "templates/stock/move.html:45"
+   "templates/stock/move.html:54"
   ]
  },
  "Só vale para nível direto na estrutura. Fixo: todo endereço do nível tem o mesmo espaço, a frente útil dividida igualmente entre os endereços (nichos ou vagas com divisória); o SKU só vai para um endereço em que caiba. Livre: prateleira sem divisória, cada SKU ocupa a faixa da frente de que precisa, lado a lado, e as faixas do nível somam no máximo a frente útil.": {
@@ -29879,7 +29910,7 @@
  "Tipo de material": {
   "src": [
    "routers/optimization.py:1199",
-   "routers/products.py:179",
+   "routers/products.py:207",
    "services/field_help.py:154",
    "services/field_help.py:307",
    "services/field_help.py:401",
@@ -30160,7 +30191,7 @@
  },
  "Todo o saldo": {
   "src": [
-   "templates/stock/move.html:43"
+   "templates/stock/move.html:52"
   ]
  },
  "Todo o saldo (o registro de origem sai) ou só a quantidade informada.": {
@@ -30173,7 +30204,7 @@
   "src": [
    "routers/optimization.py:1219",
    "routers/optimization.py:1198",
-   "routers/products.py:288",
+   "routers/products.py:316",
    "templates/layout/index.html:74",
    "templates/layout/index.html:179",
    "templates/optimization/index.html:65"
@@ -30461,7 +30492,7 @@
  },
  "Tudo": {
   "src": [
-   "routers/products.py:179"
+   "routers/products.py:207"
   ],
   "lazy": true
  },
@@ -31114,7 +31145,7 @@
  "Usuário não encontrado.": {
   "src": [
    "routers/companies.py:110",
-   "routers/products.py:465",
+   "routers/products.py:493",
    "routers/users.py:102",
    "routers/users.py:113"
   ]
@@ -33640,6 +33671,11 @@
    "services/climate.py:369"
   ]
  },
+ "exige {a}; a cerca ajustável {f} já está em {b} pelos produtos guardados nela": {
+  "src": [
+   "services/climate.py:495"
+  ]
+ },
  "exige {a}; a faixa de ajuste da cerca é {b}": {
   "src": [
    "services/climate.py:359"
@@ -34853,6 +34889,16 @@
   ],
   "js": true
  },
+ "o endereço está em cercas com faixas diferentes ({v})": {
+  "src": [
+   "services/climate.py:478"
+  ]
+ },
+ "o endereço está fora das cercas da planta: a faixa exigida não tem como ser garantida": {
+  "src": [
+   "services/climate.py:482"
+  ]
+ },
  "o endereço {a} (no nível dele)": {
   "src": [
    "templates/layout/index.html:875"
@@ -35896,7 +35942,7 @@
    "templates/locations/delete.html:19",
    "templates/optimization/page.html:740",
    "templates/optimization/pool.html:214",
-   "templates/stock/move.html:24"
+   "templates/stock/move.html:33"
   ],
   "js": true
  },
@@ -36352,7 +36398,7 @@
    "templates/locations/arrange_walk.html:172",
    "templates/locations/delete.html:19",
    "templates/optimization/index.html:240",
-   "templates/stock/move.html:24"
+   "templates/stock/move.html:33"
   ],
   "js": true
  },
@@ -36634,6 +36680,11 @@
    "templates/locations/arrange_walk.html:228"
   ],
   "js": true
+ },
+ "{address} não atende a faixa de armazenagem exigida por {sku}:": {
+  "src": [
+   "templates/stock/move.html:14"
+  ]
  },
  "{address}: divisão por bin não gravada ({err}); usada a distribuição automática.": {
   "src": [
@@ -37130,9 +37181,9 @@
  },
  "{label}: informe um valor maior que zero (vazio = não muda).": {
   "src": [
-   "routers/products.py:234",
-   "routers/products.py:337",
-   "routers/products.py:535",
+   "routers/products.py:262",
+   "routers/products.py:365",
+   "routers/products.py:563",
    "templates/products/measures.html:197",
    "templates/products/measures_walk.html:202"
   ],
@@ -37182,7 +37233,7 @@
   "src": [
    "routers/optimization.py:87",
    "routers/optimization.py:910",
-   "routers/products.py:533",
+   "routers/products.py:561",
    "services/site_service.py:87"
   ]
  },
@@ -38028,7 +38079,7 @@
  },
  "{n} produto(s) atualizado(s) ({what}).": {
   "src": [
-   "routers/products.py:284"
+   "routers/products.py:312"
   ]
  },
  "{n} resultado(s) excluído(s).": {
@@ -39162,8 +39213,8 @@
  },
  "— filial —": {
   "src": [
-   "templates/products/form.html:114",
-   "templates/products/form.html:130"
+   "templates/products/form.html:123",
+   "templates/products/form.html:139"
   ]
  },
  "— modelo —": {

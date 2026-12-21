@@ -451,6 +451,57 @@ def warn_moved(db: Session, branch_id: int, warehouse_id: Optional[int], loc_ids
     return _("Atenção: {n} item(ns) ficaram fora da faixa de armazenagem exigida ({v}).", n=len(bad), v=lst)
 
 
+def req_of(t_min=None, t_max=None, rh_max=None, dark=False, haz="") -> Optional[Req]:
+    """Exigência a partir dos campos do produto (None = não exige nada)."""
+    r = Req(_f(t_min), _f(t_max), _f(rh_max), bool(dark), (haz or "").strip().upper())
+    return r if (r.t_min is not None or r.t_max is not None or r.rh_max is not None or r.dark or r.haz) else None
+
+
+def range_problems(db: Session, product_id: Optional[int], location_id: int, req: Optional[Req] = None,
+                   use_req: bool = False) -> list[str]:
+    """Motivos para o produto NÃO ficar no endereço pela faixa de armazenagem (cercas da planta). Lista vazia = atende,
+    a planta não tem cerca ou o produto não exige nada. Cerca ajustável: também confere se a faixa do produto tem algo
+    em comum com a dos produtos que já estão guardados nela. Usado para pedir confirmação ao mover saldo ou trocar o
+    endereço padrão. `use_req`: confere a exigência `req` (a do formulário, ainda não gravada) em vez da do cadastro."""
+    from models import StockItem, StorageLocation
+
+    loc = db.get(StorageLocation, location_id) if location_id else None
+    if not use_req:
+        req = product_reqs(db, [product_id]).get(product_id) if loc is not None and product_id else None
+    if loc is None or req is None:
+        return []
+    cl = address_climate(db, loc.branch_id, loc.warehouse_id, [loc.id])
+    if not cl.active:
+        return []
+    st = cl.by_loc.get(loc.id, ("none", None, ()))
+    if st[0] == "conflict":
+        return [_("o endereço está em cercas com faixas diferentes ({v})", v=", ".join(st[2]))]
+    rng = st[1] if st[0] == "ok" else None
+    ok, why = check(rng, req)
+    if ok is None:
+        return [_("o endereço está fora das cercas da planta: a faixa exigida não tem como ser garantida")]
+    if not ok or not rng.adj or (req.t_min is None and req.t_max is None):
+        return why
+    # cerca ajustável: a faixa comum com os produtos que já estão nela
+    full = address_climate(db, loc.branch_id, loc.warehouse_id)
+    same = [lid for lid, x in full.by_loc.items() if x[0] == "ok" and x[1] == rng and x[2] == st[2]]
+    others = set()
+    for i in range(0, len(same), 900):
+        others |= {pid for pid, in db.execute(select(StockItem.product_id).where(
+            StockItem.location_id.in_(same[i:i + 900]), StockItem.quantity > 0, StockItem.product_id != (product_id or 0)))}
+    reqs = [r for r in product_reqs(db, others).values() if r is not None]
+    now = setpoint(rng, reqs)
+    if now is not None and setpoint(rng, reqs + [req]) is None:
+        return [_("exige {a}; a cerca ajustável {f} já está em {b} pelos produtos guardados nela",
+                  a=temp_text(req.t_min, req.t_max), f=", ".join(st[2]), b=temp_text(*now))]
+    return []
+
+
+def range_warning(sku: str, address: str, why: list[str]) -> str:
+    return _("Atenção: {sku} em {address} fica fora da faixa de armazenagem exigida: {v}.", sku=sku, address=address,
+             v="; ".join(why))
+
+
 STATE_LABELS = {"ok": "Com faixa", "none": "Sem faixa (fora das cercas)", "unplaced": "Estante fora da planta",
                 "conflict": "Conflito entre cercas"}
 

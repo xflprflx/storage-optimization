@@ -160,6 +160,34 @@ def _save_policies(db: Session, prod: Product, rows: list[dict]) -> set:
     return touched
 
 
+def _range_check(db: Session, prod: Optional[Product], data: dict, rows: list[dict]) -> tuple[list[dict], str]:
+    """Endereço padrão novo (ou exigência nova do produto) num endereço que não atende a faixa de armazenagem:
+    ([{endereço, motivos}], chave da confirmação). Só confere as filiais em que o padrão ou a exigência mudou."""
+    from models import StockPolicy
+    from services.climate import range_problems, req_of
+
+    req = req_of(data.get("temp_min"), data.get("temp_max"), data.get("rh_max"), data.get("light_protect"),
+                 data.get("hazard_class"))
+    old_req = req_of(prod.temp_min, prod.temp_max, prod.rh_max, prod.light_protect, prod.hazard_class) if prod else None
+    cur = {p.branch_id: p.default_location_id
+           for p in db.scalars(select(StockPolicy).where(StockPolicy.product_id == prod.id))} if prod else {}
+    out = []
+    for r in rows:
+        lid = r["location_id"]
+        if not lid or r["delete"] or r["empty"] or (prod is not None and cur.get(r["branch_id"]) == lid and old_req == req):
+            continue
+        why = range_problems(db, prod.id if prod else None, lid, req, use_req=True)
+        if why:
+            out.append({"address": db.get(StorageLocation, lid).address, "why": why})
+    return out, ",".join(str(r["location_id"]) for r in rows if r["location_id"])
+
+
+def _range_note(sku: str, bad: list[dict]) -> str:
+    from services.climate import range_warning
+
+    return " ".join(range_warning(sku, b["address"], b["why"]) for b in bad)
+
+
 def _policy_form_rows(db: Session, prod: Optional[Product]) -> list[dict]:
     """Políticas atuais do produto para o formulário (+ uma linha vazia para outra filial)."""
     from models import StockPolicy
@@ -676,6 +704,9 @@ def create_product(request: Request, form: FormData = Depends(form_data), db: Se
     errors, data = _validate(db, form, None)
     if errors:
         return _form(request, db, None, data, errors, 422)
+    bad, key = _range_check(db, None, data, data["policies"])
+    if bad and f_str(form, "confirm_range") != key:  # endereço padrão fora da faixa: pergunta antes de gravar
+        return _form(request, db, None, data, errors, range_confirm={"bad": bad, "key": key})
     rows = data.pop("policies")
     prod = Product(**data)
     db.add(prod)
@@ -683,6 +714,9 @@ def create_product(request: Request, form: FormData = Depends(form_data), db: Se
     refresh_occupancy(db, _save_policies(db, prod, rows))
     sync_default_locations(db, [prod.id])
     db.commit()
+    if bad:
+        return redirect(f"/products/{prod.id}", _("Produto {sku} criado.", sku=prod.sku) + " " + _range_note(prod.sku, bad),
+                        "warning")
     return redirect(f"/products/{prod.id}", _("Produto {sku} criado.", sku=prod.sku))
 
 
@@ -724,6 +758,10 @@ def update_product(product_id: int, request: Request, form: FormData = Depends(f
     errors, data = _validate(db, form, product_id)
     if errors:
         return _form(request, db, prod, data, errors, 422)
+    bad, key = _range_check(db, prod, data, data["policies"])
+    if bad and f_str(form, "confirm_range") != key:  # endereço padrão fora da faixa: pergunta antes de gravar
+        return _form(request, db, prod, data, errors, range_confirm={"bad": bad, "key": key})
+    pack_notes_range = [_range_note(prod.sku, bad)] if bad else []
     rows = data.pop("policies")
     dims_before = tuple(getattr(prod, k) for k in WALK_KEYS)
     for k, v in data.items():
@@ -738,9 +776,10 @@ def update_product(product_id: int, request: Request, form: FormData = Depends(f
     refresh_occupancy(db, _save_policies(db, prod, rows))
     if sync_default_locations(db, [prod.id]):
         db.commit()
-        return redirect(f"/products/{prod.id}", " ".join([_("Produto {sku} atualizado. Em filial(is) onde ele tem saldo, o endereço padrão é o endereço onde o produto está (o de maior saldo, se o escolhido não tinha saldo).", sku=prod.sku)] + pack_notes), "warning")
+        return redirect(f"/products/{prod.id}", " ".join([_("Produto {sku} atualizado. Em filial(is) onde ele tem saldo, o endereço padrão é o endereço onde o produto está (o de maior saldo, se o escolhido não tinha saldo).", sku=prod.sku)] + pack_notes + pack_notes_range), "warning")
     db.commit()
-    return redirect(f"/products/{prod.id}", " ".join([_("Produto {sku} atualizado.", sku=prod.sku)] + pack_notes))
+    return redirect(f"/products/{prod.id}", " ".join([_("Produto {sku} atualizado.", sku=prod.sku)] + pack_notes + pack_notes_range),
+                    "warning" if pack_notes_range else "success")
 
 
 @router.post("/{product_id}/delete")

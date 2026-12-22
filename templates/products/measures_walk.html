@@ -5,7 +5,7 @@
 <style>
   .nk-walk-addr { font-size: clamp(2rem, 9vw, 3.2rem); font-weight: 700; letter-spacing: .02em; line-height: 1.1; word-break: break-all; }
   .nk-walk-sku { font-size: 1.35rem; }
-  .nk-preset-btn { min-height: 4.2rem; font-size: 1.15rem; font-weight: 600; line-height: 1.15; }
+  .nk-preset-btn { min-height: 4.2rem; font-size: 1.15rem; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
   .nk-preset-btn small { font-weight: 400; font-size: .8rem; }
   .nk-preset-btn small.mono { font-size: .85rem; }
   .nk-walk-bar { position: sticky; bottom: 0; z-index: 1020; }
@@ -268,8 +268,8 @@
       : `<span class="badge text-bg-warning">${esc(_t('sem medidas'))}</span>${it.weight ? ' · ' + esc(wt(it)) : ''}`;
     const vis = visible();
     $('wkPresets').innerHTML = vis.map(p =>
-      `<div class="col-6 col-md-4 col-xl-3"><button type="button" class="btn ${hidden.has(p.id) ? 'btn-outline-secondary' : 'btn-outline-success'} w-100 nk-preset-btn" data-preset="${p.id}">
-         ${p.name ? `<span class="d-block text-truncate">${esc(p.name)}</span>` : ''}<small class="mono">${esc(nums(p))} ${esc(nkU.unit('cm'))}${p.weight ? ' · ' + esc(wt(p)) : ''}</small></button></div>`).join('');
+      `<div class="col-6 col-md-4 col-xl-3"><button type="button" class="btn ${hidden.has(p.id) ? 'btn-outline-secondary' : 'btn-outline-success'} w-100 h-100 nk-preset-btn" data-preset="${p.id}">
+         ${p.name ? `<span class="d-block">${esc(p.name)}</span>` : ''}<small class="mono">${esc(nums(p))} ${esc(nkU.unit('cm'))}${p.weight ? ' · ' + esc(wt(p)) : ''}</small></button></div>`).join('');
     $('wkNew').hidden = vis.length > 0;
     const nHid = presets.filter(p => hidden.has(p.id)).length;
     $('wkShowHidden').hidden = !nHid;

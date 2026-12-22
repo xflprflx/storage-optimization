@@ -5,7 +5,7 @@
 <style>
   .nk-walk-addr { font-size: clamp(2rem, 9vw, 3.2rem); font-weight: 700; letter-spacing: .02em; line-height: 1.1; word-break: break-all; }
   .nk-walk-sku { font-size: 1.35rem; }
-  .nk-preset-btn { min-height: 4.2rem; font-size: 1.15rem; font-weight: 600; line-height: 1.15; }
+  .nk-preset-btn { min-height: 4.2rem; font-size: 1.15rem; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
   .nk-preset-btn small { font-weight: 400; font-size: .8rem; }
   .nk-walk-bar { position: sticky; bottom: 0; z-index: 1020; }
   #pwStatus:empty { display: none !important; }
@@ -232,8 +232,8 @@
     $('pwPacks').innerHTML = `${esc(_t('Embalagens:'))} ${packsHtml(it.packs)}`;
     const vis = visible();
     $('pwModels').innerHTML = vis.length ? vis.map(m =>
-      `<div class="col-6 col-md-4 col-xl-3"><button type="button" class="btn ${hidden.has(m.id) ? 'btn-outline-secondary' : 'btn-outline-success'} w-100 nk-preset-btn" data-model="${m.id}">
-         <span class="d-block text-truncate mono">${esc(m.code)}</span>${m.name ? `<small class="d-block text-truncate">${esc(m.name)}</small>` : ''}<small class="mono">${esc(dims(m))}</small></button></div>`).join('')
+      `<div class="col-6 col-md-4 col-xl-3"><button type="button" class="btn ${hidden.has(m.id) ? 'btn-outline-secondary' : 'btn-outline-success'} w-100 h-100 nk-preset-btn" data-model="${m.id}">
+         <span class="d-block mono">${esc(m.code)}</span>${m.name ? `<small class="d-block">${esc(m.name)}</small>` : ''}<small class="mono">${esc(dims(m))}</small></button></div>`).join('')
       : `<div class="col-12 text-muted small">${esc(_t('Nenhum modelo marcado para a coleta. Pare e marque os modelos na preparação.'))}</div>`;
     const nHid = models.filter(m => hidden.has(m.id)).length;
     $('pwShowHidden').hidden = !nHid;

@@ -449,6 +449,7 @@ loads.count = LOADS.length;
 scene.add(loads);
 // saldos nas bins: em cada bin, um bloco por SKU empilhado do fundo, altura = volume ÷ capacidade. Com o conteúdo
 // das bins (e.per), cada bin desenha o que guarda; sem ele, o saldo do endereço é espalhado igual pelas bins.
+// O saldo direto na estrutura (sem bin) é desenhado do mesmo jeito, no bloco do endereço.
 // A soma passa de 100% = bloco no topo; o que ficou fora das bins (e.out) não é desenhado, só avisado.
 const STOCK = data.stock || {}, SEG = [], BSEQ = data.bin_seq || [];
 const ARR = data.arr || ['upright', true];  // rotação e encaixe do conteúdo das bins (arranjo das unidades)
@@ -466,8 +467,9 @@ const itFrac = (it, c) => it[3] ? it[1] / it[3] : (it[2] != null && c && c.v ? i
 const binFill = c => c.items.reduce((a, it) => a + (itFrac(it, c) || 0), 0);
 data.bins.forEach((b, i) => {
   const e = STOCK[b[9]];
-  if (!e || data.types[b[6]]?.direct) return;
-  const c = binContent(i), cap = c ? c.v : e.cap, its = c ? c.items : e.items;
+  if (!e) return;
+  // direto na estrutura: o bloco do endereço (faixa da frente × profundidade × vão) no papel da bin
+  const c = binContent(i), cap = data.types[b[6]]?.direct ? b[3] * b[4] * b[5] / 1000 : c ? c.v : e.cap, its = c ? c.items : e.items;
   let f = 0;
   its.forEach(it => {
     const x = c ? itFrac(it, c) : (it[2] && cap ? it[2] / cap : null);
@@ -827,12 +829,14 @@ function climColor(c) {
 // O arranjo de cada bin da estante vem de /packing/many (as caixas de cada SKU com a aparência do modelo de embalagem
 // e as unidades soltas); cada peça é um InstancedMesh com todas as caixas que a usam. Só a estante pedida: a filial
 // inteira seria pesada demais (o arranjo de cada bin e uma caixa por embalagem).
-const PACKS = { mods: new Set(), group: new THREE.Group(), busy: false };
+// PACKS.done = bins com as unidades desenhadas (as outras da estante continuam com o bloco do saldo); PACKS.miss =
+// endereços em que alguma unidade não pôde ser desenhada (não cabe no espaço ou o SKU não tem medidas).
+const PACKS = { mods: new Set(), done: new Set(), miss: new Set(), group: new THREE.Group(), busy: false };
 scene.add(PACKS.group);
 const PLAIN = { parts: [{ s: 'b', x: 0.015, y: 0, z: 0.015, w: 0.97, h: 0.97, d: 0.97, t: 1 }], tint: true };
 function packsClear() {
   PACKS.group.children.forEach(o => { o.geometry !== LG.b && o.geometry?.dispose?.(); o.material?.dispose?.(); });
-  PACKS.group.clear(); PACKS.mods.clear();
+  PACKS.group.clear(); PACKS.mods.clear(); PACKS.done.clear(); PACKS.miss.clear();
 }
 async function packsShow(mi) {
   if (PACKS.busy) return;
@@ -856,6 +860,9 @@ async function packsShow(mi) {
     const groups = {}, m = mods[mi];
     r.bins.forEach((a, k) => {
       if (!a) return;
+      const shown = a.items.some(x => x.boxes.length);
+      if (shown) PACKS.done.add(list[k][1]);
+      if (!shown || a.items.some(x => x.overflow || !x.boxes.length)) PACKS.miss.add(list[k][0][9]);
       const b = list[k][0], dv = directOf(list[k][1]);
       const it = dv ? { x: dv.box[0], y: dv.box[1], z: b[2], W: m.fx ? dv.box[2] : dv.box[3], D: m.fx ? dv.box[3] : dv.box[2], H: a.h || b[5], fx: m.fx, ff: !!m.ff }
         : { x: b[0] + 0.5, y: b[1] + 0.5, z: b[2], W: (m.fx ? b[3] : b[4]) - 1, D: (m.fx ? b[4] : b[3]) - 1, H: a.h || b[5], fx: m.fx, ff: !!m.ff };
@@ -941,13 +948,13 @@ function rebuild() {
     const pb = PB[CELL[i]];
     if (pb && shellLook(pb, lookB)) {  // compartimento dentro da bin pai desenhada: o fundo da célula, na cor
       setBox(bins, i, b[0] + 1, b[1] + 1, b[2] + 0.5, b[3] - 2, b[4] - 2, Math.min(b[5], 1.2), vis);
-    } else setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && !(directOf(i) && PACKS.mods.has(b[8])) && !HL.set.has(i) && (pb || !(lookB && data.types[b[6]]?.look)));
+    } else setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && !(directOf(i) && PACKS.done.has(i)) && !HL.set.has(i) && (pb || !(lookB && data.types[b[6]]?.look)));
     setBox(binsPick, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis);  // clique: vale também com a aparência
     bins.setColorAt(i, binColor(b, mode));
   });
   SEG.forEach(([bi, f0, f1, sku], k) => {
     const b = data.bins[bi], m = mods[b[8]], H = Math.max(b[5] - 2, 0.5);
-    const vis = stockOn && showMod(m) && b[2] + b[5] <= cut + 0.1 && !PACKS.mods.has(b[8]);  // embalagens no lugar
+    const vis = stockOn && showMod(m) && b[2] + b[5] <= cut + 0.1 && !PACKS.done.has(bi);  // embalagens no lugar
     setBox(stockMesh, k, b[0] + 2, b[1] + 2, b[2] + 1 + H * f0, b[3] - 4, b[4] - 4, Math.max(H * (f1 - f0), 0.3), vis);
     stockMesh.setColorAt(k, findSet ? (findSet.has(b) && (b[9].toUpperCase().includes(findQ) || sku.toUpperCase().includes(findQ)) ? col.set('#e11d48') : col.set('#d5dade')) : stockColor(sku));
   });
@@ -1064,7 +1071,8 @@ function select(i) {
     const on = PACKS.mods.has(b[8]);
     info.insertAdjacentHTML('beforeend', '<div class="mt-1"><button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-outline-primary') + '" id="nkPacks" title="'
       + esc(_t('Desenha as caixas e as unidades de cada bin desta estante, com a aparência do modelo de embalagem. Só esta estante: a filial inteira seria pesada demais.')) + '"><i class="bi bi-boxes"><\/i> '
-      + (on ? _t('Ocultar embalagens da estante') : _t('Ver embalagens desta estante')) + '<\/button><span class="small text-muted ms-2" id="nkPacksMsg"><\/span><\/div>');
+      + (on ? _t('Ocultar embalagens da estante') : _t('Ver embalagens desta estante')) + '<\/button><span class="small text-muted ms-2" id="nkPacksMsg"><\/span><\/div>'
+      + (on && PACKS.miss.size ? '<div class="small text-danger" id="nkPacksMiss"><i class="bi bi-exclamation-triangle"><\/i> ' + _t('Unidades sem desenho (não cabem no espaço ou o SKU não tem medidas): {v}', { v: esc([...PACKS.miss].slice(0, 6).join(', ') + (PACKS.miss.size > 6 ? '…' : '')) }) + '<\/div>' : ''));
     $('nkPacks').addEventListener('click', async () => {
       if (PACKS.mods.has(b[8])) { packsClear(); rebuild(); select(i); return; }
       $('nkPacksMsg').textContent = _t('Calculando o arranjo…');

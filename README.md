@@ -1582,8 +1582,10 @@ profundidade menores que os atuais.
   aproximada que ocupa, também no tooltip. O endereço vazio aparece como um marcador estreito e não conta como "sem
   dimensão".
 - **3D**: cada endereço direto com produto vira um bloco *Direto na estrutura* do tamanho da faixa (o mesmo encaixe
-  das unidades do Pool), com legenda e painel próprios. *Ver embalagens desta estante* desenha as unidades no espaço
-  do endereço.
+  das unidades do Pool), com legenda e painel próprios. Com *Saldos nas bins* ligado, o saldo aparece sólido dentro do
+  bloco, na cor do SKU, com a altura pelo volume. *Ver embalagens desta estante* desenha as unidades no espaço do
+  endereço; quando nenhuma pode ser desenhada (não cabe no espaço ou o SKU não tem medidas), o bloco do saldo continua
+  no lugar, e o painel lista os endereços com unidades sem desenho.
 - **Raio-X**: alerta para SKUs *Exige bin* soltos num nível direto e para SKUs *Só direto* fora dos níveis diretos.
 
 **Arranjo das unidades** (`direct_store.direct_card`): o espaço do endereço (frente × profundidade × vão) faz o papel da

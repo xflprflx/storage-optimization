@@ -166,8 +166,12 @@ def test_address_climate_and_conformity(client, db):
     assert {f["name"] for f in j["fences"]} == {"Salão", "Câmara"} and j["clim"]["CLA-S-03-1"][2] == "bad"
     from services.branch_insights import build
 
-    ins = " ".join(i["text"] for i in build(db, br.id)["insights"])
+    d = build(db, br.id)
+    ins = " ".join(i["text"] for i in d["insights"])
     assert "fora da faixa" in ins and "sem faixa" in ins
+    assert [(r[0].text, r[1].text, r[3]) for r in d["cases"]["climate_bad"]["rows"]] == [("CLA-S-03-1", "CLA-cold", 2.0)]
+    assert [r[0].text for r in d["cases"]["climate_unv"]["rows"]] == ["CLA-S-04-4"]
+    assert [r[0].text for r in d["cases"]["no_range"]["rows"]] == [f"CLA-S-0{b}-{n}" for b in range(3, 7) for n in (3, 4)]
 
 
 def test_plan_save_keeps_the_fence(client, db):

@@ -127,6 +127,7 @@ R(PPKG, r"pal_layers_.*", "Camadas", "Camadas no palete. Vazio = pela altura má
 R(PPKG, r"pal_del_.*", "Remover", "Marque para remover esta paletização ao salvar.", "rack:pallet")
 PINS = r"/insights"
 R(PINS, "branch_id", "Filial", "A filial do Raio-X: endereços, bins, ocupação, SKUs, níveis, saídas e os insights do estado atual.", "scope:link")
+R(PINS + r"/cases", "q", "Buscar nos casos", "Mostra só os casos com estas palavras em alguma coluna: endereço, SKU, produto, bins ou motivo. No endereço, os separadores não contam: A01 encontra A-01.", "find:check")
 R(PINS, "warehouse_id", "Armazém", "Limita o Raio-X a um armazém da filial (vazio = todos).", "scope:link")
 PPKB = r"/packagings"
 R(PPKB, "model_id", "Modelo de embalagem", "O modelo aplicado em todos os SKUs (ou embalagens) marcados: as medidas e a tara vêm dele.", "bin:h")

@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pagination %}
+{% from "insights/_cases.html" import cases_table %}
+{% block title %}{{ _("Casos do Raio-X") }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-{{ insight.icon }}"></i> {{ _("Casos do Raio-X") }}</h1>
+    <div class="small text-muted">{{ d.branch.code }} — {{ d.branch.name }}{% if d.warehouse %} · {{ d.warehouse.code }}{% endif %}</div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{{ back }}"><i class="bi bi-arrow-left"></i> {{ _("Raio-X da filial") }}</a>
+    {% if insight.link %}<a class="btn btn-accent" href="{{ insight.link }}">{{ insight.label }} <i class="bi bi-arrow-right"></i></a>{% endif %}
+  </div>
+</div>
+<div class="alert alert-light border">{{ insight.text }}</div>
+<div class="card">
+  <div class="card-body border-bottom">
+    <form class="row g-2" method="get" data-autofilter>
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <input type="hidden" name="branch_id" value="{{ bid }}">
+      {% if wid %}<input type="hidden" name="warehouse_id" value="{{ wid }}">{% endif %}
+      <div class="col-md-5"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _("Buscar nos casos") }}"></div>
+    </form>
+  </div>
+  {{ cases_table(cols, page.items) }}
+</div>
+{{ pagination(request, page) }}
+{% endblock %}

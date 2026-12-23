@@ -1308,6 +1308,10 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
   endereços com menos de 30% do volume das bins (→ Por endereço), SKUs acima do max / abaixo do min level, SKUs
   espalhados em vários endereços, curva A fora da zona de ouro (→ posição pela saída), SKUs sem giro, falta de histórico
   de pedidos ou de planta desenhada, unitização desligada com embalagens habilitadas (e o contrário), SKUs sem min/max;
+- **Casos de cada insight**: *Ver os casos* abre, no próprio insight, os primeiros endereços, SKUs, níveis ou embalagens
+  que ele contou, do mais grave para o menos, com o link do cadastro de cada um. Ex.: acima de 100%, cada endereço com a
+  ocupação, os volumes, as bins e o que está guardado (saldo e medidas da unidade, onde costuma estar o erro). *Ver
+  todos* (`/insights/cases?kind=…`) lista todos, com busca e exportação para Excel/CSV;
 - **Indicadores**: endereços (com saldo, vazios), bins (por tipo, paradas), ocupação das bins por volume (média,
   mediana e a distribuição por faixa — palete aberto em cima conta a carga até o máximo acima da borda), SKUs e
   unidades, uso dos níveis pela capacidade cadastrada, caminhada média por saída (e a de uma posição ao acaso);

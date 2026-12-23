@@ -6,7 +6,6 @@ Tudo é calculado na hora, a partir do cadastro e do saldo: nada é gravado.
 """
 from __future__ import annotations
 
-import re
 from collections import Counter, defaultdict
 from typing import Optional
 
@@ -14,6 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.i18n import _
+from services.insight_cases import Cases, natural
 
 LOW_FILL = 30.0  # % de ocupação das bins abaixo da qual o endereço é candidato a consolidar
 FULL_LEVEL = 95.0  # % de uso do nível a partir do qual ele está cheio
@@ -22,10 +22,6 @@ MAX_ROWS = 12  # linhas das listas da tela
 
 def _f(v) -> float:
     return float(v) if v is not None else 0.0
-
-
-def _natural(v: str):
-    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", v or "")]
 
 
 def _bin_vol(bt) -> float:
@@ -103,6 +99,7 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
 
     # ---- ocupação das bins (volume dos SKUs ÷ volume das bins), por endereço ----
     fills: dict[int, float] = {}
+    vols_of: dict[int, tuple[float, float]] = {}  # volume dos SKUs e das bins (cm³)
     no_dims_locs = 0
     for l in with_stock:
         vols = [(_bin_vol(types[t]), q) for t, q in bins_at[l].items() if t in types]
@@ -120,6 +117,7 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
             no_dims_locs += 1
             continue
         fills[l] = uv * 100.0 / bv
+        vols_of[l] = (uv, bv)
     hist = Counter(_bucket(v) for v in fills.values())
     vals = sorted(fills.values())
     out["fill"] = {
@@ -150,7 +148,7 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
     out["aisles"] = [{"aisle": r["aisle"], "locs": r["locs"], "stock": r["stock"],
                       "pct": round(r["stock"] * 100.0 / r["locs"], 1) if r["locs"] else 0, "bins": r["bins"],
                       "skus": len(r["skus"]), "fill": round(sum(r["fills"]) / len(r["fills"]), 1) if r["fills"] else None}
-                     for r in sorted(aisles.values(), key=lambda r: _natural(r["aisle"]))]
+                     for r in sorted(aisles.values(), key=lambda r: natural(r["aisle"]))]
 
     # ---- SKUs ----
     where: dict[int, list[int]] = defaultdict(list)
@@ -172,6 +170,17 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
                    key=lambda r: (r[1] - r[2]))
     no_policy = [p for p in pids if p not in pols or (not pols[p].min_level and not pols[p].max_level)]
     no_default = [p for p in pids if p not in pols or not pols[p].default_location_id]
+    cases = Cases(locs, prods, types, bins_at, stock, where, units)
+    cases.add_no_dims(no_dims)
+    by_fill = sorted(fills.items(), key=lambda kv: kv[1])
+    cases.add_fill("over", [(l, v, *vols_of[l]) for l, v in reversed(by_fill) if v > 100])
+    cases.add_fill("low", [(l, v, *vols_of[l]) for l, v in by_fill if v < LOW_FILL])
+    cases.add_idle(idle)
+    pid_of = {p.sku: pid for pid, p in prods.items()}
+    cases.add_level("above", _("Max level"), [(pid_of[sku], lim) for sku, _u, lim in above])
+    cases.add_level("below", _("Min level"), [(pid_of[sku], lim) for sku, _u, lim in below])
+    cases.add_skus("frag", [pid_of[sku] for sku, _k, _u in frag])
+    cases.add_skus("no_policy", sorted((p for p in no_policy if p in prods), key=lambda p: natural(prods[p].sku)))
     out["skus"] = {"total": len(pids), "units": round(sum(units.values()), 4), "no_dims": len(no_dims),
                    "no_dims_list": sorted(prods[p].sku for p in no_dims)[:MAX_ROWS],
                    "frag": len(frag), "frag_list": frag[:MAX_ROWS], "mixed_locs": mixed,
@@ -210,6 +219,8 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
                      "over": sorted(([levels[k].code, round(v, 1)] for k, v in usage.items() if v > 100.0 + 1e-6),
                                     key=lambda r: -r[1])[:MAX_ROWS],
                      "over_n": sum(1 for v in uv_ if v > 100.0 + 1e-6)}
+    cases.add_levels_over(sorted(((levels[k], v, on_level[k]) for k, v in usage.items() if v > 100.0 + 1e-6),
+                                 key=lambda r: -r[1]))
     locks = list(db.scalars(select(BayLock).where(BayLock.branch_id == branch_id)))
     out["locks"] = {"bays": len(locks), "fixed": sum(1 for x in locks if x.fixed_position),
                     "no_recompose": sum(1 for x in locks if x.no_recompose)}
@@ -223,6 +234,8 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
         for i in range(0, len(plist), 900):
             with_pack += db.scalar(select(func_count(ProductPackaging.product_id.distinct()))
                                    .where(ProductPackaging.product_id.in_(plist[i:i + 900]))) or 0
+    if (br.unitization or "off") == "off" and enabled:
+        cases.add_packs(db, branch_id)
     out["unit"] = {"mode": br.unitization or "off", "enabled_packs": enabled, "skus_with_pack": with_pack,
                    "store_as": Counter(types[t].store_as or "units" for t in by_type if t in types)}
 
@@ -233,6 +246,8 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
     out["history"] = None
     if h is not None and (h.data or {}).get("skus"):
         out["history"] = _history(db, h, prods, where, stock, locs, ids)
+        cases.add_skus("a_out", out["history"].pop("a_out_pids"))
+        cases.add_skus("dead", sorted(out["history"].pop("dead_pids"), key=lambda p: (-units[p], prods[p].sku)))
 
     out["climate"] = None
     if has_layout:  # condição de armazenagem (cercas da planta) × faixa exigida pelos produtos
@@ -241,9 +256,14 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
         cf = conformity(db, branch_id, warehouse_id)
         out["climate"] = {"active": cf["climate"].active, "bad": len(cf["bad"]), "unv": len(cf["unv"]),
                           "no_range": len(cf["no_range"])}
-    from services.direct_store import handling_issues
+        cases.add_climate(cf)
+    from services.direct_store import handling_cases
 
-    out["handling"] = handling_issues(db, branch_id, warehouse_id)
+    hd = handling_cases(db, branch_id, warehouse_id)
+    out["handling"] = {k: [prods[p].sku for p in v] for k, v in hd.items()}
+    for kind, v in hd.items():
+        cases.add_skus(kind, v, only=v)
+    out["cases"] = cases.tables
     out["insights"] = _insights(out, br, warehouse_id)
     return out
 
@@ -264,7 +284,8 @@ def _history(db: Session, h, prods: dict, where: dict, stock: dict, locs: dict, 
     res = {"filename": h.filename, "skus": len(pop), "lines": int(sum(pop.values())),
            "abc": Counter(abc.values()), "updated": h.updated_at,
            "not_stocked": sum(1 for s in pop if s not in by_sku),
-           "dead": sum(1 for pid in where if prods[pid].sku not in pop)}
+           "dead_pids": [pid for pid in where if prods[pid].sku not in pop]}
+    res["dead"] = len(res["dead_pids"])
     spec = {"metric": "lines", "ref": "", "aisle_m": 3.0, "bay_m": 1.0, "golden_m": 5.0, "golden_levels": set(),
             "affinity": False, "rows": False, "serpentine": False, "walk_golden_m": None}
     geo, ref = address_geo(db, ids, spec) if ids else ({}, "")
@@ -290,26 +311,28 @@ def _history(db: Session, h, prods: dict, where: dict, stock: dict, locs: dict, 
     a_out = [t for t in top if t["abc"] == "A" and t["golden"] is False]
     res["a_out_gold"] = len(a_out)
     # A fora da zona de ouro (todos, não só os do topo)
-    n_a, n_out = 0, 0
-    for sku, cls in abc.items():
+    n_a, a_out_pids = 0, []
+    for sku, cls in sorted(abc.items(), key=lambda kv: -pop[kv[0]]):
         if cls != "A" or by_sku.get(sku) not in where:
             continue
         g = [geo[l] for l in where[by_sku[sku]] if l in geo]
         if g and any(x.golden is not None for x in g):
             n_a += 1
-            n_out += 0 if any(x.golden for x in g) else 1
-    res["a_total"], res["a_out"] = n_a, n_out
+            if not any(x.golden for x in g):
+                a_out_pids.append(by_sku[sku])
+    res["a_total"], res["a_out"], res["a_out_pids"] = n_a, len(a_out_pids), a_out_pids
     return res
 
 
 def _insights(d: dict, br, warehouse_id) -> list[dict]:
-    """O que chama a atenção, do mais importante para o menos, cada um com o caminho para resolver."""
+    """O que chama a atenção, do mais importante para o menos, cada um com o caminho para resolver e o tipo dos casos
+    que ele contou (`case`, a tabela em d["cases"])."""
     out = []
     scope = f"branch_id={br.id}" + (f"&warehouse_id={warehouse_id}" if warehouse_id else "")
     L, F, S, H, U, LV = d["locations"], d["fill"], d["skus"], d.get("history"), d["unit"], d["levels"]
 
-    def add(level, icon, text, link=None, label=None):
-        out.append({"level": level, "icon": icon, "text": text, "link": link, "label": label})
+    def add(level, icon, text, link=None, label=None, case=None):
+        out.append({"level": level, "icon": icon, "text": text, "link": link, "label": label, "case": case})
 
     if L["total"] == 0:
         add("info", "geo-alt", _("A filial ainda não tem endereços. Gere em lote ou importe para começar."),
@@ -317,58 +340,59 @@ def _insights(d: dict, br, warehouse_id) -> list[dict]:
         return out
     if S["no_dims"]:
         add("danger", "rulers", _("{n} SKU(s) com saldo sem altura, largura ou comprimento: ficam fora das otimizações "
-                                  "e da ocupação das bins.", n=S["no_dims"]), "/products", _("Completar medidas"))
+                                  "e da ocupação das bins.", n=S["no_dims"]), "/products", _("Completar medidas"), "no_dims")
     if F["over_n"]:
         add("danger", "exclamation-octagon",
             _("{n} endereço(s) com o volume dos SKUs maior que o das bins (ocupação acima de 100%): saldo ou medidas "
-              "provavelmente errados, ou falta bin.", n=F["over_n"]), f"/optimization?{scope}", _("Por endereço"))
+              "provavelmente errados, ou falta bin.", n=F["over_n"]), f"/optimization?{scope}", _("Por endereço"),
+            "over")
     if LV["over_n"]:
         add("danger", "layers", _("{n} nível(is) com mais bins do que a capacidade cadastrada.", n=LV["over_n"]),
-            f"/levels?{scope}", _("Capacidade dos níveis"))
+            f"/levels?{scope}", _("Capacidade dos níveis"), "levels_over")
     CL = d.get("climate")
     if CL:
         if CL["bad"]:
             add("danger", "thermometer-half", _("{n} item(ns) do estoque guardados fora da faixa de armazenagem exigida "
                                                 "pelo produto.", n=CL["bad"]), f"/conformity?{scope}",
-                _("Conformidade"))
+                _("Conformidade"), "climate_bad")
         if CL["active"] and CL["no_range"]:
             add("warning", "bounding-box", _("{n} endereço(s) sem faixa de armazenagem: fora das cercas da planta ou em "
                                              "cercas em conflito.", n=CL["no_range"]), f"/conformity?{scope}",
-                _("Conformidade"))
+                _("Conformidade"), "no_range")
         if CL["unv"]:
             add("warning" if CL["active"] else "info", "question-circle",
                 _("{n} item(ns) com faixa exigida estão em endereços sem faixa definida: não dá para verificar a "
                   "conformidade.", n=CL["unv"]) if CL["active"] else
                 _("{n} item(ns) exigem faixa de armazenagem, mas a planta não tem cercas de condição: desenhe as cercas "
                   "para verificar.", n=CL["unv"]), f"/conformity?{scope}" if CL["active"] else f"/layout/plan?{scope}",
-                _("Conformidade") if CL["active"] else _("Planta da filial"))
+                _("Conformidade") if CL["active"] else _("Planta da filial"), "climate_unv")
     HD = d.get("handling") or {}
     if HD.get("bin_on_direct"):
         v = HD["bin_on_direct"]
         add("danger", "bookshelf", _("{n} SKU(s) que exigem bin estão soltos num nível direto na estrutura: {v}. O Pool "
                                      "leva para bins.", n=len(v), v=", ".join(v[:6]) + ("…" if len(v) > 6 else "")),
-            f"/optimization/pool?{scope}", _("Pool de bins"))
+            f"/optimization/pool?{scope}", _("Pool de bins"), "bin_on_direct")
     if HD.get("direct_off"):
         v = HD["direct_off"]
         add("warning", "bookshelf", _("{n} SKU(s) \"só direto na estrutura\" estão fora dos níveis diretos: {v}. "
                                       "Marque níveis como diretos em Capacidade dos níveis e rode o Pool.",
                                       n=len(v), v=", ".join(v[:6]) + ("…" if len(v) > 6 else "")),
-            f"/optimization/pool?{scope}", _("Pool de bins"))
+            f"/optimization/pool?{scope}", _("Pool de bins"), "direct_off")
     if L["idle"]:
         add("warning", "inbox", _("{n} endereço(s) sem saldo ainda têm {b} bin(s): espaço parado que o Pool pode "
                                   "reaproveitar.", n=L["idle"], b=L["idle_bins"]), f"/optimization/pool?{scope}",
-            _("Pool de bins"))
+            _("Pool de bins"), "idle")
     if F["low_n"]:
         add("warning", "arrows-collapse",
             _("{n} endereço(s) usam menos de {p}% do volume das bins: candidatos a bins menores ou a juntar com outros.",
-              n=F["low_n"], p=int(LOW_FILL)), f"/optimization?{scope}", _("Por endereço"))
+              n=F["low_n"], p=int(LOW_FILL)), f"/optimization?{scope}", _("Por endereço"), "low")
     if S["above"]:
-        add("warning", "graph-up-arrow", _("{n} SKU(s) com saldo acima do max level da filial.", n=S["above"]))
+        add("warning", "graph-up-arrow", _("{n} SKU(s) com saldo acima do max level da filial.", n=S["above"]), case="above")
     if S["below"]:
-        add("info", "graph-down-arrow", _("{n} SKU(s) com saldo abaixo do min level da filial.", n=S["below"]))
+        add("info", "graph-down-arrow", _("{n} SKU(s) com saldo abaixo do min level da filial.", n=S["below"]), case="below")
     if S["frag"]:
         add("info", "diagram-3", _("{n} SKU(s) espalhados em 2 ou mais endereços: juntar reduz caminhada e contagem.",
-                                   n=S["frag"]), f"/optimization/pool?{scope}", _("Pool de bins"))
+                                   n=S["frag"]), f"/optimization/pool?{scope}", _("Pool de bins"), "frag")
     if H is None:
         add("info", "clock-history", _("Sem histórico de pedidos: importe para ver a curva ABC, a caminhada e a zona de "
                                        "ouro dos mais procurados."), "/imports/history", _("Importar histórico"))
@@ -376,23 +400,23 @@ def _insights(d: dict, br, warehouse_id) -> list[dict]:
         if H.get("a_total") and H.get("a_out"):
             add("warning", "star", _("{n} de {t} SKU(s) curva A estão fora da zona de ouro da pega: a posição pela "
                                      "saída sugere trocas.", n=H["a_out"], t=H["a_total"]), f"/optimization?{scope}",
-                _("Posição pela saída"))
+                _("Posição pela saída"), "a_out")
         if H.get("dead"):
             add("info", "moon", _("{n} SKU(s) com saldo não saíram no período do histórico (sem giro): candidatos a "
-                                  "níveis altos ou ao fundo.", n=H["dead"]))
+                                  "níveis altos ou ao fundo.", n=H["dead"]), case="dead")
     if not d.get("layout"):
         add("info", "map", _("Sem planta desenhada: a caminhada é estimada pelo endereço. Desenhe a planta para "
                              "distâncias reais, simulador e 3D."), f"/layout/plan?{scope}", _("Planta da filial"))
     if U["mode"] == "off" and U["enabled_packs"]:
         add("info", "box2", _("{n} embalagem(ns) habilitada(s) nesta filial, mas a unitização da filial está "
                               "desligada: elas não entram nas otimizações.", n=U["enabled_packs"]),
-            f"/branches/{br.id}/edit", _("Editar filial"))
+            f"/branches/{br.id}/edit", _("Editar filial"), "packs")
     if U["mode"] != "off" and not U["enabled_packs"]:
         add("info", "box2", _("Unitização ligada, mas nenhuma embalagem habilitada nesta filial."), "/packagings",
             _("Embalagens dos produtos"))
     if S["no_policy"]:
         add("info", "sliders", _("{n} SKU(s) com saldo sem min/max level na filial: as otimizações por min/max usam o "
-                                 "saldo.", n=S["no_policy"]), "/imports/products", _("Importar produtos"))
+                                 "saldo.", n=S["no_policy"]), "/imports/products", _("Importar produtos"), "no_policy")
     if not out:
         add("success", "check2-circle", _("Nada chama a atenção: endereços, bins e SKUs sem pendências."))
     return out

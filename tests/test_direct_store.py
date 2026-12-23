@@ -300,10 +300,10 @@ def test_layout_3d_free_space_puts_blocks_side_by_side(client, db):
     apply_structure(db, [(br.id, None, "A", "01")], st)
     for sl in db.query(ShelfLevel).filter_by(branch_id=br.id):
         sl.direct, sl.direct_space = True, "free"
-    db.add(StockItem(location_id=locs[2].id, product_id=p.id, quantity=Decimal(100)))  # 100 L ÷ (40 × 48) = 52,1 cm de faixa
+    db.add(StockItem(location_id=locs[2].id, product_id=p.id, quantity=Decimal(100)))  # 5 de altura × 4 de fundo = 20 por coluna: 5 colunas = 50 cm
     db.commit()
     bays = scope_bays(db, br.id, None)
     raw = layout_3d(db, build(clean(auto_layout(bays)), bays, with_net=True), br.id, None)
     (box,) = [b for b in raw["bins"] if b[9] == "DSY-A-01-1-3"]
     mod = raw["modules"][box[8]]
-    assert mod["fx"] and box[0] - mod["x"] == pytest.approx(0) and box[3] == pytest.approx(100_000 / (40 * 48), abs=0.1)
+    assert mod["fx"] and box[0] - mod["x"] == pytest.approx(0) and box[3] == 50.0

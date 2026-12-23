@@ -1019,6 +1019,35 @@ def _stock_3d(locs, stock_of: dict, bins_of: dict, types: dict, per_of: Optional
     return out
 
 
+def _direct_needs(db: Session, branch_id: int, warehouse_id: Optional[int], ids: list) -> dict:
+    """Endereços de níveis diretos com saldo: {id: (faixa da frente de que o saldo precisa ou None, (largura,
+    profundidade, vão) do desenho do arranjo)} — o mesmo espaço da tela Ajuste do arranjo."""
+    from models import Product, StockItem
+    from routers.packing import Arranger
+    from services.app_settings import arr_options
+    from services.direct_store import direct_card, direct_levels, need_width
+
+    want = set(ids)
+    spaces = {lid: lv for lv in direct_levels(db, branch_id, warehouse_id)[0] for lid, _a in lv.locs if lid in want}
+    rows: dict[int, list] = {}
+    dids = sorted(spaces)
+    for i in range(0, len(dids), 900):
+        for lid, q, p in db.execute(select(StockItem.location_id, StockItem.quantity, Product)
+                                    .join(Product, Product.id == StockItem.product_id)
+                                    .where(StockItem.location_id.in_(dids[i:i + 900]), StockItem.quantity > 0)):
+            rows.setdefault(lid, []).append((p, q))
+    arranger = Arranger(db, *arr_options()[:2])
+    out = {}
+    for lid, items in rows.items():
+        lv = spaces[lid]
+        if lv.free:  # a faixa do desenho depende do arranjo
+            c = direct_card(arranger, lv, items, "", branch_id)
+            out[lid] = (c["need"], list(c["space"]))
+        else:
+            out[lid] = (need_width(arranger, lv, items, branch_id)[0], [round(lv.slot, 1), lv.depth, lv.height])
+    return out
+
+
 def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[int], abc: Optional[dict] = None) -> dict:
     """Arranjo 3D do depósito desenhado, no mesmo formato de services/site_3d.plan_3d (visualizador view3d.html):
     cada estante da planta com os níveis (da estrutura cadastrada ou dos endereços) e as bins cadastradas em cada
@@ -1122,6 +1151,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     out_pbins: list = []  # bins pai dos compartimentos (ver site_3d.pbin_entry)
     from services.site_3d import pbin_entry
     fills_by_type: dict[int, list] = {}
+    dspace: dict = {}  # endereço direto -> (faixa de que o saldo precisa, espaço do desenho do arranjo)
+    dbox: dict = {}  # endereço direto -> o espaço e o lugar dele na planta (as unidades, sob demanda)
     from services.app_settings import canon
 
     by_bay: dict[tuple, list] = {}
@@ -1131,6 +1162,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     from services.structure_kinds import beam_of
 
     beams: dict = {}
+    if sh["direct"]:
+        dspace = _direct_needs(db, branch_id, warehouse_id, [i for i in ids if i in stock_of and i not in bins_of])
     back: set = set()
     for key, p in sorted(g.placed.items(), key=lambda kv: (natural_key(kv[0][0]), natural_key(kv[0][1]))):
         b = p.bay
@@ -1269,7 +1302,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         for r, tid, q, sl in loose:
             if first is not None:
                 put(first, r, tid, q, True, sl)
-        # níveis direto na estrutura: o produto solto é um bloco da largura que ocupa (volume ÷ profundidade × vão).
+        # níveis direto na estrutura: o produto solto é um bloco da largura que ocupa (o encaixe das unidades, como no
+        # planejamento do direto; sem ele — não cabe no nível —, volume ÷ profundidade × vão).
         # Espaço fixo: cada endereço do nível tem o mesmo espaço (a frente que sobra das bins ÷ os endereços do nível,
         # na ordem das posições) e o bloco fica no espaço do seu endereço, até a largura dele. Espaço livre: os
         # blocos lado a lado, depois das bins do nível
@@ -1294,13 +1328,18 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             for k, r in enumerate(rs):
                 if not vol_of.get(r.id):
                     continue
-                want = vol_of[r.id] * 1000.0 / (depth * lh) if depth > 0 else 1.0
+                need, space = dspace.get(r.id, (None, None))
+                want = need or (vol_of[r.id] * 1000.0 / (depth * lh) if depth > 0 else 1.0)
                 if free_lv:
                     cur = state[n][0]
-                    lane = max(1.0, min(front - cur, want))
+                    lane = room = max(1.0, min(front - cur, want))
+                    if need and space[0] > need:  # a faixa mínima não serve ao desenho: o que sobra da frente
+                        room = max(lane, min(front - cur, space[0]))
                     state[n][0] = cur + lane
                 else:
-                    cur, lane = start + k * slot, max(1.0, min(slot, want))
+                    cur, lane, room = start + k * slot, max(1.0, min(slot, want)), slot
+                if space:  # o arranjo das unidades: o espaço do endereço e onde ele fica na planta (x, y, larg., prof.)
+                    dbox[r.address] = {"space": space, "box": [round(v, 1) for v in rect(cur, 0.0, room, depth)]}
                 bx, by, bwx, bdy = rect(cur, 0.0, lane, depth)
                 sku = sku_of.get(r.id, ("", ""))[0]
                 out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + 2.0, 1), round(bwx, 1), round(bdy, 1),
@@ -1340,11 +1379,15 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         cx = tx - 0.31 * 60 * len(lab) if anchor == "end" else tx + 0.31 * 60 * len(lab) if anchor == "start" else tx
         aisles.append({"label": lab, "x": cx, "y": ty - 25})
     hmax = max([m["h"] for m in out_mods] + [300.0])
+    stock_3d = _stock_3d(locs, stock_of, bins_of, types, per_of, tidx, all_out, vaos)
+    for addr, v in dbox.items():
+        if addr in stock_3d:
+            stock_3d[addr]["direct"] = v
     return {"building": {"L": d["L"], "W": d["W"], "H": hmax + 60, "name": ""}, "areas": areas,
             "obstacles": [{**o, "h": min(300.0, hmax)} for o in d["obstacles"]], "sectors": [], "zones": [],
             "structs": list(structs.values()), "types": out_types, "modules": out_mods, "bins": out_bins,
             "pbins": out_pbins,
-            "aisles": aisles, "skus": names, "ref": d["ref"], "stock": _stock_3d(locs, stock_of, bins_of, types, per_of, tidx, all_out, vaos), "bin_seq": bin_seq, "arr": list(arr_options()[:2]), "branch": branch_id,
+            "aisles": aisles, "skus": names, "ref": d["ref"], "stock": stock_3d, "bin_seq": bin_seq, "arr": list(arr_options()[:2]), "branch": branch_id,
             "kpis": {"modules": len(out_mods), "bins": len(out_bins) - n_direct, "bin_fill": sum(allf) / len(allf) if allf else None,
                      "level_fill": None}}
 

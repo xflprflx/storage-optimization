@@ -1567,14 +1567,26 @@ profundidade menores que os atuais.
 - **Mapa**: o nível direto tem fundo âmbar e o rótulo "direto na estrutura". O endereço com produto mostra a faixa
   aproximada que ocupa, também no tooltip. O endereço vazio aparece como um marcador estreito e não conta como "sem
   dimensão".
-- **3D**: cada endereço direto com produto vira um bloco *Direto na estrutura* do tamanho da faixa, com legenda e
-  painel próprios.
+- **3D**: cada endereço direto com produto vira um bloco *Direto na estrutura* do tamanho da faixa (o mesmo encaixe
+  das unidades do Pool), com legenda e painel próprios. *Ver embalagens desta estante* desenha as unidades no espaço
+  do endereço.
 - **Raio-X**: alerta para SKUs *Exige bin* soltos num nível direto e para SKUs *Só direto* fora dos níveis diretos.
+
+**Arranjo das unidades** (`direct_store.direct_card`): o espaço do endereço (frente × profundidade × vão) faz o papel da
+bin, em 2D e 3D. Aparece em:
+- *Ajuste do arranjo*;
+- tela do endereço, no lugar do conteúdo das bins;
+- 3D da filial, no painel do bloco (*Arranjo das unidades*);
+- quadro *Direto na estrutura* do Pool: hoje (endereços diretos) e no endereço planejado, com a reserva tracejada
+  quando o plano é maior que o saldo;
+- Otimização por endereço, na coluna de hoje (o nível direto não recebe sugestão).
+
+Um endereço de nível direto com bins cadastradas continua mostrando as bins.
 
 **Limitações:**
 - O slotting (curva ABC) não reposiciona as faixas diretas.
-- No mapa e no 3D, a faixa é estimada por volume ÷ (profundidade × vão). A faixa do Pool usa o encaixe geométrico, por
-  isso os números podem diferir um pouco.
+- No mapa, a faixa é estimada por volume ÷ (profundidade × vão). A do Pool e a do 3D usam o encaixe geométrico, por
+  isso os números podem diferir um pouco. No 3D, o produto que não cabe no nível continua com a faixa por volume.
 - O Pool não muda a quantidade de bins dos endereços comuns: só redistribui o saldo e junta ou separa compartimentos.
   Quem aumenta ou diminui bins é a Otimização por endereço.
 

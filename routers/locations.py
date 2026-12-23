@@ -764,7 +764,14 @@ def _bin_context(db: Session, loc, error: str | None = None) -> dict:
             in_bins[c.product_id] = in_bins.get(c.product_id, 0) + float(c.quantity)
     loose = [(si.product.sku, float(si.quantity) - in_bins.get(si.product_id, 0)) for si in stock_items
              if float(si.quantity) - in_bins.get(si.product_id, 0) > 1e-9]
-    return {"bin_view": view, "stock_items": stock_items, "content_error": error, "loose": loose}
+    direct = None
+    if not view:  # nível direto na estrutura: o espaço do endereço faz o papel da bin
+        from services.direct_store import direct_cards
+
+        direct = direct_cards(db, [loc.id], arranger).get(loc.id)
+        if direct:
+            loose = []  # solto no nível de propósito, não é órfão de bin
+    return {"bin_view": view, "stock_items": stock_items, "content_error": error, "loose": loose, "direct_view": direct}
 
 
 @router.post("/{location_id}/contents")

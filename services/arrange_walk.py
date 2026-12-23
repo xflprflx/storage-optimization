@@ -43,6 +43,7 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     from routers.packing import Arranger
     from services.app_settings import arr_options
     from services.bin_content_service import _caps, _loc_mode, cap_limit, location_vaos, physical_bins
+    from services.direct_store import direct_spaces
     from services.layout_service import natural_key
 
     status = status if status in STATUSES else "pending"
@@ -62,7 +63,7 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     if status == "pending":
         cand = [lid for lid in cand if any(c.presumed for c in contents.get(lid, []))
                 or (lid not in contents and lid in stock)]
-    direct = _direct_spaces(db, ids - with_bins)  # endereço de nível direto -> nível (DLevel)
+    direct = direct_spaces(db, ids - with_bins)  # endereço de nível direto -> nível (DLevel)
     for ch in _chunks(direct):
         for lid, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
                                       .where(StockItem.location_id.in_(ch), StockItem.quantity > 0)):
@@ -154,77 +155,12 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     return out, total
 
 
-def _direct_spaces(db: Session, location_ids) -> dict:
-    """Endereço (dos `location_ids`) de um nível direto na estrutura -> o nível (DLevel: frente, profundidade, vão)."""
-    from models import ShelfLevel
-    from services.direct_store import direct_levels
-
-    ids = set(location_ids)
-    if not ids or db.scalar(select(ShelfLevel.id).where(ShelfLevel.direct.is_(True)).limit(1)) is None:
-        return {}
-    scopes = set()
-    for ch in _chunks(ids):
-        scopes |= set(db.execute(select(StorageLocation.branch_id, StorageLocation.warehouse_id)
-                                 .where(StorageLocation.id.in_(ch))).all())
-    out = {}
-    for b, w in scopes:
-        for lv in direct_levels(db, b, w)[0]:  # o nível com todos os endereços dele (o espaço de cada um)
-            for lid, _a in lv.locs:
-                if lid in ids:
-                    out[lid] = lv
-    return out
-
-
 def _direct_item(loc, lv, stock: dict, products: dict, arranger, sig: str, checked: bool, branches: dict) -> dict:
-    """O endereço de nível direto como um "cartão de bin": o espaço do endereço (a frente do nível ÷ os endereços do
-    nível) × a profundidade × o vão, com o desenho do arranjo. Ocupação = a faixa de que o saldo precisa (a soma das
-    faixas de cada SKU, o mesmo cálculo do planejamento do direto) ÷ a largura do espaço."""
-    from services.app_settings import arr_options
-    from services.bin_optimizer import Params
-    from services.direct_store import lane_width
-    from services.packaging import unit_of
+    """O endereço de nível direto como um "cartão de bin" (services/direct_store.direct_card)."""
+    from services.direct_store import direct_card
 
-    rot, comb, _o = arr_options()
-    prm = Params(fill_limit=1.0, rotation=rot, combine=comb, volume_cap=False)
-    mode = arranger._mode(loc.branch_id)
-    rows = sorted(stock.items(), key=lambda kv: products[kv[0]].sku)
-    n = max(1, lv.n_locs or len(lv.locs))
-    space = lv.slot  # espaço fixo: todos os endereços do nível com o mesmo espaço; livre: a frente toda
-    need, known, too_big = 0.0, True, False
-    for pid, q in rows:
-        u = unit_of(products[pid], 0, mode, loc.branch_id)
-        w = lane_width(u, float(q), lv, prm) if u.has_dims else None
-        if w is None:
-            known = False  # sem medidas: ocupação desconhecida; com medidas: não cabe nem na frente toda do nível
-            too_big = too_big or u.has_dims
-        else:
-            need += w
-    over = too_big or (known and need > space + 1e-6)
-    fill = round(need / space * 100, 1) if known and space > 0 and not lv.free else None
-    draw = space
-    if lv.free and known and need > 0:  # espaço livre: o desenho na faixa de que o saldo precisa
-        draw = min(need, lv.width)
-    items = [{"sku": products[p].sku, "name": products[p].name or "", "qty": float(q), "text": "", "limit": None}
-             for p, q in rows]
-    tag = _("Direto na estrutura")
-    view = [(i["sku"], i["qty"]) for i in items]
-    pack = arranger.view(0, view, f"{loc.address} · {tag}", 130, branch=loc.branch_id,
-                         space=(round(draw, 1), lv.depth, lv.height))
-    if pack["overflow"] and draw < space:  # a faixa mínima da capacidade não serve ao desenho: na frente toda
-        draw = space
-        pack = arranger.view(0, view, f"{loc.address} · {tag}", 130, branch=loc.branch_id,
-                             space=(round(draw, 1), lv.depth, lv.height))
-    for i in items:
-        i["text"] = pack["texts"].get(i["sku"], "")
-    b = {"tag": tag, "direct": True, "type_id": 0, "seq": None, "fill": fill,
-         "level": (_("espaço livre: faixa de {w} cm de {total} cm da frente · {d} cm de profundidade · vão {h} cm",
-                      w=f"{round(need, 1):g}" if known else "?", total=f"{lv.width:g}", d=f"{lv.depth:g}",
-                      h=f"{lv.height:g}") if lv.free else
-                   _("espaço do endereço: {w} cm de frente ({total} cm ÷ {n} endereços do nível) · {d} cm de "
-                     "profundidade · vão {h} cm", w=f"{round(space, 1):g}", total=f"{lv.width:g}", n=n,
-                     d=f"{lv.depth:g}", h=f"{lv.height:g}")),
-         "over": over or bool(pack["overflow"]), "items": items, "svg": pack["svg"], "url": pack["url"],
-         "above": None, "over_max": None}
+    b = direct_card(arranger, lv, [(products[p], q) for p, q in stock.items()], loc.address, loc.branch_id)
+    b = {k: v for k, v in b.items() if k not in ("pack", "need", "space")}  # só o que a tela usa
     return {"id": loc.id, "address": loc.address, "branch": branches.get(loc.branch_id, ""), "bins": [b],
             "excess": [], "issues": b["over"], "checked": checked, "sig": sig}
 

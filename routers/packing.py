@@ -192,13 +192,18 @@ def space_type(space: tuple, code: str = "") -> BinType:
                    store_as="both", open_top=False)
 
 
+def _space(values) -> Optional[tuple]:
+    """(largura, profundidade, vão) em cm, ou None se não forem três medidas positivas."""
+    try:
+        v = tuple(float(x) for x in values or ())
+    except (TypeError, ValueError):
+        return None
+    return v if len(v) == 3 and all(0 < x < float("inf") for x in v) else None
+
+
 def _space_q(request: Request) -> Optional[tuple]:
     """Parâmetro `space` da URL ("largura,profundidade,vão"): o desenho de um nível direto na estrutura."""
-    try:
-        v = tuple(float(x) for x in (request.query_params.get("space") or "").split(","))
-    except ValueError:
-        return None
-    return v if len(v) == 3 and all(x > 0 for x in v) else None
+    return _space((request.query_params.get("space") or "").split(","))
 
 
 def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]], rotation: str = "upright",
@@ -275,7 +280,8 @@ MANY_BOXES = 30000  # caixas/unidades no total: acima disso, as bins seguintes f
 @router.post("/many")
 async def arrangement_many(request: Request, db: Session = Depends(get_db)):
     """Embalagens na planta 3D, sob demanda: o arranjo de várias bins de uma vez (as de uma estante).
-    {rot, mix, br, bins: [{bt, seq, vao?, i: [[SKU, qtd], ...]}]} -> {bins: [arranjo | null], boxes, capped}."""
+    {rot, mix, br, bins: [{bt, seq, vao?, space?, i: [[SKU, qtd], ...]}]} -> {bins: [arranjo | null], boxes, capped}.
+    `space` = [largura, profundidade, vão] de um endereço de nível direto na estrutura, no lugar do tipo de bin."""
     body = await request.json()
     rot = "any" if body.get("rot") == "any" else "upright"
     combine = body.get("mix") not in (False, 0, "0")
@@ -294,7 +300,8 @@ async def arrangement_many(request: Request, db: Session = Depends(get_db)):
             out.append(None)
             continue
         vao = NO_VAO if "vao" not in b else (None if b.get("vao") in (None, "") else float(b["vao"]))
-        arr = bin_arrangement(db, to_int(b.get("bt")) or 0, items, rot, to_int(b.get("seq")), combine, vao, branch)
+        arr = bin_arrangement(db, to_int(b.get("bt")) or 0, items, rot, to_int(b.get("seq")), combine, vao, branch,
+                              space=_space(b.get("space")))
         if arr is None or not arr.dims:
             out.append(None)
             continue

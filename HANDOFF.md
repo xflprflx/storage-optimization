@@ -52,9 +52,10 @@ Resultado esperado: telas completas, regras coerentes com o cadastro e nada que 
   - `pack_looks`, que liga a aparência pelo nome da embalagem = código do `PackagingModel`.
   - `/packing/3d`, `/packing/data` e `POST /packing/many` (`MANY_BINS=400`, `MANY_BOXES=30000`).
 - `static/bin3d.js`: `lookMeshes` (instancing das caixas). Usado também por `templates/packing/view3d.html`.
-- `services/arrange_walk.py`: tela "Ajuste do arranjo", inclusive os níveis diretos (`_direct_spaces`, `_direct_item`).
+- `services/arrange_walk.py`: tela "Ajuste do arranjo", inclusive os níveis diretos (`_direct_item`).
 - `services/direct_store.py`: armazenagem direto na estrutura.
   - `DLevel` (`free`, `n_locs`, `slot`), `direct_levels`, `plan_direct` e `lane_width`.
+  - Desenho do arranjo: `direct_card`/`direct_cards` (endereço de hoje) e `plan_view` (plano do Pool), usados no Ajuste do arranjo, na tela do endereço, no Pool, na Otimização por endereço e no 3D (`branch_layout._direct_needs`).
 - `services/climate.py`: cercas de condição. Só valem quando a planta tem cerca (`cl.active`). O aviso de filial sem cerca foi o PR #77.
 - `services/structure_service.py`: `apply_structure`.
   - Os níveis existentes ocupam os da estrutura; só os que faltam são criados.

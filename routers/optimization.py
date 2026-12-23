@@ -500,6 +500,12 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
                             v[side].append((label, items, pk))
                     v["case"] = case
                     arr_views[lid] = v
+                from services.direct_store import direct_cards
+
+                # nível direto na estrutura: o arranjo de hoje no espaço do endereço
+                for lid, c in direct_cards(db, [r.id for r in page_rows if r.status == "direto"], arranger, 46).items():
+                    qty = "+".join(f"{i['qty']:g}" for i in c["items"])
+                    arr_views[lid]["before"] = [(f"{c['tag']} · {qty}", c["items"], c["pack"])]
                 # indicadores (mesmos cartões do pool)
                 changed = [r for r in results if r.applicable and r.status != "ok"]
                 changed_ids = {r.id for r in changed}
@@ -771,6 +777,27 @@ def after_items(b, phys: dict) -> list:
     for s_, n in b.contents.items():
         f = phys.get((b.id, s_), n)
         out.append((s_, f, max(n - f, 0)))
+    return out
+
+
+def _direct_packs(db: Session, plans: list, prm) -> dict:
+    """Desenhos do quadro "Direto na estrutura" do Pool: (SKU, "o", endereço) = o endereço direto como está hoje;
+    (SKU, "d") = o SKU no endereço planejado."""
+    if not plans:
+        return {}
+    from services.direct_store import direct_cards, plan_view
+    from services.packaging import branch_mode, run_mode
+
+    arranger = Arranger(db, prm.rotation)
+    today = direct_cards(db, {l for p in plans for l, q in p.current.items() if q > 0}, arranger, 46)
+    out = {(p.sku, "o", l): today[l]["pack"] for p in plans for l in p.current if l in today}
+    planned = Arranger(db, prm.rotation)  # o plano usa a unitização escolhida na rodada
+    for p in plans:
+        if p.branch_id is not None and p.branch_id not in planned._modes:
+            planned._modes[p.branch_id] = run_mode(branch_mode(db, p.branch_id), getattr(prm, "unitization", None))
+        pk = plan_view(planned, p)
+        if pk:
+            out[(p.sku, "d")] = pk
     return out
 
 
@@ -1072,6 +1099,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                         pk = arranger.view(b.type_id, list(b.orig.items()), where(b), seq=b.seq)
                         pk["url"] = f"{case}#b-before-{i}"
                         packs[(p.sku, "o", b.id)] = pk
+                direct_packs = _direct_packs(db, [dp for r in results for dp in (r.direct or [])], prm)
                 tot = {"before": sum(r.bins_used_before for r in results), "after": sum(r.bins_used_after for r in results),
                        "bins": sum(len([b for b in r.bins if b.location_id not in r.reserved_locations and not b.locked]) for r in results),
                        "moves": sum(r.moves for r in results), "units": sum(r.moved_units for r in results),
@@ -1120,7 +1148,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                            focus_info=({k: sum((r.focus or {}).get(k, 0) for r in results)
                                         for k in ("skus", "locked_bins", "free_bins", "fixed_skus")}
                                        if any(r.focus for r in results) else None), types=types, notes=notes, freed_addr=freed_addr, shortage=shortage, tot=tot,
-                           direct=[dp for r in results for dp in (r.direct or [])],
+                           direct=[dp for r in results for dp in (r.direct or [])], direct_packs=direct_packs,
                            n_applicable=0 if prm.unlimited else (sum(1 for m in rows_all if m["status"] in ("mover", "espera"))
                                                                  + sum(1 for r in results for dp in (r.direct or [])
                                                                        if dp.status == "move")),

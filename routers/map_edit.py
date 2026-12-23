@@ -126,6 +126,17 @@ async def edit_bay_product(request: Request, db: Session = Depends(get_db)):
     return _out(map_edit.add_product(db, bays[0], str(d.get("sku") or ""), d.get("items"), bool(d.get("confirm_range"))))
 
 
+@router.get("/direct-level")
+def edit_direct_level_info(location_id: str = "", db: Session = Depends(get_db)):
+    return JSONResponse(map_edit.direct_levels_info(db, location_id))
+
+
+@router.post("/direct-level")
+async def edit_direct_level(request: Request, db: Session = Depends(get_db)):
+    d = await _body(request)
+    return _out(map_edit.set_direct_level(db, d.get("location_id"), str(d.get("level") or ""), bool(d.get("on", True))))
+
+
 @router.post("/bay/save-model")
 async def edit_bay_save_model(request: Request, db: Session = Depends(get_db)):
     d = await _body(request)

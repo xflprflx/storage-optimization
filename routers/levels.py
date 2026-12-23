@@ -135,6 +135,8 @@ def levels_page(request: Request, branch_id: str = "", warehouse_id: str = "", a
 def save_capacities(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     """Edição em tabela: campos cap_<nível>_<tipo> = limite manual (vazio/0 = sem limite: nas estantes com estrutura
     volta a valer a capacidade calculada; sem estrutura, o nível fica sem capacidade para o tipo)."""
+    from services.direct_store import guests_of
+
     changed = capped = 0
     errors = []
     heights_bays: set[tuple] = set()
@@ -181,6 +183,10 @@ def save_capacities(form: FormData = Depends(form_data), db: Session = Depends(g
             sl = db.get(ShelfLevel, to_int(name[10:]))
             on = form.get(f"direct_{name[10:]}") in ("1", "on", "true")
             if sl and sl.direct != on:
+                if not on and (guests := guests_of(db, sl)):
+                    errors.append(_("O nível {code} guarda itens de outros endereços ({v}). Tire o nível desses endereços antes.",
+                                    code=sl.code, v=", ".join(guests)))
+                    continue
                 sl.direct = on
                 changed += 1
         if name.startswith("dspace_"):  # espaço dos endereços do nível direto: fixo ou livre
@@ -296,6 +302,11 @@ def delete_level(level_id: int, form: FormData = Depends(form_data), db: Session
     n_bins = db.scalar(select(func.count()).select_from(LocationBin).where(LocationBin.shelf_level_id == level_id))
     if n_bins:
         return redirect(_back(form), _("O nível {code} guarda bins de outros endereços ({n_bins} linha(s)). Mova-as antes de excluir.", code=sl.code, n_bins=n_bins), "danger")
+    from services.direct_store import guests_of
+
+    if guests := guests_of(db, sl):
+        return redirect(_back(form), _("O nível {code} guarda itens de outros endereços ({v}). Tire o nível desses endereços antes.",
+                                       code=sl.code, v=", ".join(guests)), "danger")
     n_locs = db.scalar(select(func.count()).select_from(StorageLocation).where(
         StorageLocation.branch_id == sl.branch_id, StorageLocation.aisle == sl.aisle, StorageLocation.bay == sl.bay,
         StorageLocation.level == sl.level,

@@ -129,14 +129,14 @@
       {% if loose %}<div class="alert alert-warning py-1 mb-2"><i class="bi bi-exclamation-triangle"></i> {{ _h("<b>Fora de bin</b> (órfão):") }}
         {% for sku, q in loose %}{{ _h("<span class=\"mono\">{sku}</span> {q} un.{v}", sku=(sku), q=(q|dec), v=(', ' if not loop.last)) }}{% endfor %} {{ _("— sem bin neste endereço (ex.: desalojado por uma otimização). Informe a bin abaixo ou rode a otimização do item.") }}</div>{% endif %}
       {% if direct_view %}
-      <div class="text-muted mb-2"><i class="bi bi-rulers"></i> {{ direct_view.level }}</div>
+      {% for d in [direct_view] + direct_view.ups %}<div class="text-muted {{ 'mb-2' if loop.last }}"><i class="bi bi-rulers"></i> {% if direct_view.ups %}<b>{{ d.tag }}</b>: {% endif %}{{ d.level }}</div>{% endfor %}
       {% if direct_view.over %}<div class="alert alert-danger py-1 mb-2"><i class="bi bi-exclamation-triangle-fill"></i> {{ _("Não cabe no espaço do endereço (frente × profundidade × vão): o que não cabe fica de fora.") }}</div>{% endif %}
       <table class="table table-sm mb-0" data-no-resize id="directView">
         <thead><tr><th>{{ _("Conteúdo") }}</th><th>{{ _("Arranjo") }}</th><th class="text-end">{{ _("Ocupação") }}</th></tr></thead>
-        <tbody><tr>
-          <td>{% for i in direct_view['items'] %}<div><span class="mono">{{ i.sku }}</span> · {{ i.qty|dec }}{% if i.text %}<div class="text-muted" style="font-size:.7rem">{{ i.text }}</div>{% endif %}</div>{% endfor %}</td>
-          <td><a href="{{ direct_view.url }}" target="_blank" class="text-decoration-none" title="{{ _("Ver em 3D") }}">{{ direct_view.svg|safe }} <span class="badge text-bg-dark" style="font-size:.6rem">3D</span></a></td>
-          <td class="text-end {{ 'text-danger fw-semibold' if direct_view.over }}">{{ (direct_view.fill|dec(0) ~ '%') if direct_view.fill is not none else '—' }}</td></tr></tbody>
+        <tbody>{% for d in [direct_view] + direct_view.ups %}<tr>
+          <td>{% if direct_view.ups %}<div class="text-muted">{{ d.tag }}</div>{% endif %}{% for i in d['items'] %}<div><span class="mono">{{ i.sku }}</span> · {{ i.qty|dec }}{% if i.text %}<div class="text-muted" style="font-size:.7rem">{{ i.text }}</div>{% endif %}</div>{% endfor %}</td>
+          <td>{% if d['items'] %}<a href="{{ d.url }}" target="_blank" class="text-decoration-none" title="{{ _("Ver em 3D") }}">{{ d.svg|safe }} <span class="badge text-bg-dark" style="font-size:.6rem">3D</span></a>{% endif %}</td>
+          {% if loop.first %}<td rowspan="{{ loop.length }}" class="text-end {{ 'text-danger fw-semibold' if direct_view.over }}">{{ (direct_view.fill|dec(0) ~ '%') if direct_view.fill is not none else '—' }}</td>{% endif %}</tr>{% endfor %}</tbody>
       </table>
       {% elif not bin_view %}<span class="text-muted">{{ _("Este endereço não tem bins.") }}</span>
       {% else %}

@@ -562,6 +562,12 @@ def update_level(db: Session, sl_id, caps: dict, height, notes: Optional[str],
     if notes is not None:
         sl.notes = str(notes).strip()[:200]
     if direct is not None:
+        from services.direct_store import guests_of
+
+        if not direct and (guests := guests_of(db, sl)):
+            db.rollback()
+            return _("O nível {code} guarda itens de outros endereços ({v}). Tire o nível desses endereços antes.",
+                     code=sl.code, v=", ".join(guests)), "danger"
         sl.direct = bool(direct)
     db.flush()
     recalc_capacities(db, [bay])
@@ -585,6 +591,11 @@ def delete_level(db: Session, sl_id) -> tuple[str, str]:
     if n_bins:
         return _("O nível {code} guarda bins de outros endereços ({n_bins} linha(s)). Mova-as antes de excluir.",
                  code=sl.code, n_bins=n_bins), "danger"
+    from services.direct_store import guests_of
+
+    if guests := guests_of(db, sl):
+        return _("O nível {code} guarda itens de outros endereços ({v}). Tire o nível desses endereços antes.",
+                 code=sl.code, v=", ".join(guests)), "danger"
     bay = (sl.branch_id, sl.warehouse_id, sl.aisle, sl.bay)
     n_locs = db.scalar(select(func.count()).select_from(StorageLocation).where(
         StorageLocation.branch_id == sl.branch_id, StorageLocation.aisle == sl.aisle, StorageLocation.bay == sl.bay,
@@ -723,6 +734,122 @@ def add_product(db: Session, bk: tuple, sku: str, items, confirm_range: bool = F
     _push(_("{sku} adicionado em {n} endereço(s)", sku=prod.sku, n=len(qty)), snap)
     db.commit()
     return " ".join([msg, *warns]), ("warning" if warns else "success")
+
+
+def _bay_drawn_levels(db: Session, bk: tuple) -> list[dict]:
+    """Os níveis da estante como o mapa os mostra, de baixo para cima: inclui os do modelo ainda sem cadastro."""
+    from services.app_settings import canon
+    from services.layout_service import load_layout
+
+    b, w, a, bay = bk
+    for ai in load_layout(db, b, w, a).get("aisles") or []:
+        for n in ai.get("children") or []:
+            if canon(ai["code"]) == canon(a) and canon(n["code"]) == canon(bay):
+                return [{"code": c["code"], **c["lvl"]} for c in n.get("children") or [] if c.get("lvl")]
+    return []
+
+
+def _direct_at(db: Session, loc):
+    """O nível (services/direct_store.DLevel) do endereço direto na estrutura, ou None."""
+    from services.direct_store import direct_spaces
+
+    return direct_spaces(db, [loc.id]).get(loc.id) if loc is not None else None
+
+
+def direct_levels_info(db: Session, loc_id) -> Optional[dict]:
+    """Os níveis que um endereço direto na estrutura ocupa, quanto do saldo fica em cada um, quanto cabe (com um só SKU) e
+    o que não cabe em nenhum; e os outros níveis da estante que ele pode passar a ocupar. None = não é direto, ou a
+    estante não tem modelo de estrutura."""
+    from models import LocationBin, Product, ShelfLevel, StockItem, StorageLocation
+    from routers.packing import Arranger
+    from services.app_settings import arr_options, canon
+    from services.direct_store import fit_units, spread
+
+    loc = _loc(db, loc_id)
+    lv = _direct_at(db, loc)
+    if lv is None or db.scalar(select(LocationBin.id).where(LocationBin.location_id == loc.id).limit(1)):
+        return None
+    bk = bay_of(loc)
+    items = [(p, q) for p, q in db.execute(select(Product, StockItem.quantity).join(StockItem, StockItem.product_id == Product.id)
+                                           .where(StockItem.location_id == loc.id, StockItem.quantity > 0))]
+    arr = Arranger(db, *arr_options()[:2])
+    parts, rest = spread(arr, lv, loc.id, items, loc.branch_id)
+    one = items[0][0] if len(items) == 1 else None
+    used = [{"code": x.key[4], "id": x.sl_id, "own": k == 0, "items": [{"sku": p.sku, "qty": float(q)} for p, q in its],
+             "cap": fit_units(arr, x, one, limit, loc.branch_id) if one is not None else None}
+            for k, (x, limit, its, _u) in enumerate(parts)]
+    taken = {canon(u["code"]) for u in used}
+    lvls = {canon(x.level): x for x in db.scalars(_bay_filter(ShelfLevel, *bk))}
+    has_locs = {canon(x.level) for x in db.scalars(_bay_filter(StorageLocation, *bk)) if x.level and not x.is_generic}
+    drawn = _bay_drawn_levels(db, bk)
+    free = []
+    for d in drawn:
+        c = canon(d["code"])
+        sl = lvls.get(c)
+        if c in taken or any(not e.get("direct") for e in d["extra"]):
+            continue  # já ocupa, ou guarda bins de outros endereços
+        free.append({"code": d["code"], "ok": bool(sl is not None and sl.direct) or c not in has_locs})
+    order = [canon(d["code"]) for d in drawn]
+    top = max((order.index(c) for c in taken if c in order), default=-1)
+    up = next((f["code"] for f in free if f["ok"] and order.index(canon(f["code"])) > top), None)
+    return {"used": used, "free": free, "next": up or next((f["code"] for f in reversed(free) if f["ok"]), None),
+            "total": sum(float(q) for _p, q in items), "over": [{"sku": p.sku, "qty": float(q)} for p, q in rest],
+            "known": all(u is not None for _x, _l, _i, u in parts)}
+
+
+def set_direct_level(db: Session, loc_id, level: str, on: bool = True) -> tuple[str, str]:
+    """O endereço direto na estrutura passa a ocupar também outro nível da estante (`on`) ou deixa de ocupá-lo: o endereço
+    e o saldo não mudam, só o espaço. Nível sem endereços: passa a ser direto, como o do endereço (e é criado, se só
+    existe no modelo de estrutura)."""
+    from models import LocationBin, ShelfLevel, StorageLocation
+    from services.app_settings import canon
+
+    loc = _loc(db, loc_id)
+    if loc is None:
+        return _("Endereço não encontrado."), "danger"
+    if _direct_at(db, loc) is None:
+        return _("O endereço {address} não está num nível direto na estrutura com modelo de estrutura.", address=loc.address), "danger"
+    bk = bay_of(loc)
+    lvls = {canon(x.level): x for x in db.scalars(_bay_filter(ShelfLevel, *bk))}
+    own, code = lvls[canon(loc.level)], canon(str(level or ""))
+    sl = lvls.get(code)
+    have = list(loc.direct_levels or [])
+    snap = snapshot(db, {bk})
+    notes = []
+    if not on:
+        if sl is None or sl.id not in have:
+            return _("Nada mudou."), "info"
+        loc.direct_levels = [i for i in have if i != sl.id] or None
+        lbl = _("{address} deixou de ocupar o nível {level}", address=loc.address, level=sl.level)
+    else:
+        if db.scalar(select(LocationBin.id).where(LocationBin.location_id == loc.id).limit(1)):
+            return _("O endereço {address} tem bins: leve as bins para outro nível.", address=loc.address), "danger"
+        drawn = next((d for d in _bay_drawn_levels(db, bk) if canon(d["code"]) == code), None)
+        if drawn is None:
+            return _("O nível não existe na estante {aisle}-{bay}.", aisle=bk[2], bay=bk[3]), "danger"
+        if sl is not None and (sl.id == own.id or sl.id in have):
+            return _("Nada mudou."), "info"
+        if any(not e.get("direct") for e in drawn["extra"]):
+            return _("O nível {code} guarda bins de outros endereços.", code=drawn["code"]), "danger"
+        if sl is None or not sl.direct:
+            if any(canon(x.level or "") == code and not x.is_generic for x in db.scalars(_bay_filter(StorageLocation, *bk))):
+                return _("O nível {code} tem endereços e não é direto na estrutura: marque-o antes, se ele não usa bins.",
+                         code=drawn["code"]), "danger"
+            if sl is None:
+                sl = _create_level(db, bk, drawn["code"])
+                notes.append(_("Nível {code} criado.", code=sl.code))
+            sl.direct, sl.direct_space = True, own.direct_space
+            notes.append(_("O nível {code} passou a ser direto na estrutura.", code=sl.code))
+        loc.direct_levels = [*have, sl.id]
+        lbl = _("{address} ocupa também o nível {level}", address=loc.address, level=sl.level)
+    loc.arranged_sig = None  # o arranjo conferido era com os outros níveis
+    db.flush()
+    inf = direct_levels_info(db, loc.id) or {"over": []}
+    if inf["over"]:
+        notes.append(_("Ainda não cabe: {v}.", v=", ".join(f"{o['sku']} ({o['qty']:g})" for o in inf["over"])))
+    _push(lbl, snap)
+    db.commit()
+    return " ".join([lbl + ".", *notes]), ("warning" if inf["over"] else "success")
 
 
 BATCH_ACTIONS = ("add", "remove", "set", "clear", "delete")
@@ -959,17 +1086,47 @@ def bay_locks(db: Session, bays: list[tuple], fixed: bool, no_recompose: bool, r
     return _("Travas salvas: {n} estante(s) alterada(s).", n=n), "success"
 
 
+def _create_level(db: Session, bk: tuple, code: str, height=None, notes: str = ""):
+    """Grava um nível novo da estante (sem conferir o código): vão vazio = o do modelo de estrutura naquela posição, ou o
+    do nível de baixo."""
+    from decimal import Decimal
+
+    from models import BayStructure, StructureType
+    from services.layout_service import level_order_key
+    from services.level_service import bay_levels, ensure_level, get_level
+    from services.structure_service import recalc_capacities, vaos_of
+
+    b, w, a, bay = bk
+    levels = sorted(bay_levels(db, b, w, a, bay), key=lambda lv: level_order_key(lv["level"]))
+    codes = [lv["level"] for lv in levels]
+    if height is None:
+        link = db.scalar(_bay_filter(BayStructure, b, w, a, bay))
+        st = db.get(StructureType, link.structure_type_id) if link else None
+        pos = sorted(codes + [code], key=level_order_key).index(code)
+        if st is not None:
+            v = vaos_of(link, st)
+            height = Decimal(str(v[min(pos, len(v) - 1)]))
+        elif levels:
+            below = get_level(db, levels[max(0, pos - 1)]["key"])
+            height = below.height_cm if below is not None else None
+    sl = ensure_level(db, (b, w, a, bay, code))
+    sl.height_cm = height
+    sl.notes = str(notes or "").strip()[:200]
+    db.flush()
+    recalc_capacities(db, [bk])
+    return sl
+
+
 def add_level(db: Session, bk: tuple, code: str = "", height=None, notes: str = "") -> tuple[str, str]:
     """Cria um nível reservado (sem endereços) na estante: `code` vazio = o próximo acima do último; o vão vazio =
     o do modelo de estrutura naquela posição (ou o do nível de baixo)."""
     from decimal import Decimal, InvalidOperation
 
-    from models import BayStructure, StructureType
     from services.addressing import normalize_code
     from services.app_settings import canon
     from services.layout_service import level_order_key
-    from services.level_service import bay_levels, ensure_level, get_level
-    from services.structure_service import _level_codes, recalc_capacities, vaos_of
+    from services.level_service import bay_levels
+    from services.structure_service import _level_codes
 
     b, w, a, bay = bk
     levels = sorted(bay_levels(db, b, w, a, bay), key=lambda lv: level_order_key(lv["level"]))
@@ -991,21 +1148,8 @@ def add_level(db: Session, bk: tuple, code: str = "", height=None, notes: str = 
     if h is not None and (h <= 0 or h > 5000):
         return _("Altura fora do intervalo (0–5000 cm): {v}", v=height), "danger"
     snap = snapshot(db, {bk})
-    if h is None:
-        link = db.scalar(_bay_filter(BayStructure, b, w, a, bay))
-        st = db.get(StructureType, link.structure_type_id) if link else None
-        pos = sorted(codes + [code], key=level_order_key).index(code)
-        if st is not None:
-            v = vaos_of(link, st)
-            h = Decimal(str(v[min(pos, len(v) - 1)]))
-        elif levels:
-            below = get_level(db, levels[max(0, pos - 1)]["key"])
-            h = below.height_cm if below is not None else None
-    sl = ensure_level(db, (b, w, a, bay, code))
-    sl.height_cm = h
-    sl.notes = str(notes or "").strip()[:200]
-    db.flush()
-    recalc_capacities(db, [bk])
+    sl = _create_level(db, bk, code, h, notes)
+    h = sl.height_cm
     lbl = _("nível {code} criado", code=sl.code)
     _push(lbl, snap)
     db.commit()

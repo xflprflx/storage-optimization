@@ -159,9 +159,10 @@ def _direct_item(loc, lv, stock: dict, products: dict, arranger, sig: str, check
     """O endereço de nível direto como um "cartão de bin" (services/direct_store.direct_card)."""
     from services.direct_store import direct_card
 
-    b = direct_card(arranger, lv, [(products[p], q) for p, q in stock.items()], loc.address, loc.branch_id)
-    b = {k: v for k, v in b.items() if k not in ("pack", "need", "space")}  # só o que a tela usa
-    return {"id": loc.id, "address": loc.address, "branch": branches.get(loc.branch_id, ""), "bins": [b],
+    b = direct_card(arranger, lv, [(products[p], q) for p, q in stock.items()], loc.address, loc.branch_id, lid=loc.id)
+    cards = [b, *(u for u in b["ups"] if u["items"])]  # os outros níveis que o endereço ocupa
+    bins = [{k: v for k, v in c.items() if k not in ("pack", "need", "space", "ups")} for c in cards]  # só o que a tela usa
+    return {"id": loc.id, "address": loc.address, "branch": branches.get(loc.branch_id, ""), "bins": bins,
             "excess": [], "issues": b["over"], "checked": checked, "sig": sig}
 
 

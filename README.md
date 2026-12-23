@@ -736,6 +736,10 @@ rotas `/layout/edit/*`):
   saldo que o produto já tem no endereço. Nível sem endereço ganha um, com a posição usada nos outros níveis. Grava tudo
   ou nada; avisa se o acondicionamento do produto não combina com o nível e pede confirmação fora da faixa de
   armazenagem. Desfazer tira o saldo, o endereço criado e volta o endereço padrão;
+- **Níveis que o endereço ocupa** (painel do endereço de um nível direto na estrutura): quanto do saldo fica em cada
+  nível, quanto cabe e quanto falta. **Usar também** faz o endereço ocupar outro nível da estante, como as bins em outro
+  nível: o item continua no mesmo endereço, com o mesmo saldo, e o que não cabe no nível dele vai para o outro (seção 7.2).
+  Um nível sem endereços passa a ser direto na estrutura; se só existe no modelo de estrutura, é criado;
 - **Clique no nome da estante** (abaixo do piso) ou num montante: painel da estante — modelo de estrutura atual,
   travas e níveis (de cima para baixo), com as mesmas operações de *Capacidade dos níveis*:
   - **Modelo de estrutura**: aplicar (folga acima da bin, altura do 1º nível, vão dos níveis = o do modelo, criar os
@@ -1568,6 +1572,12 @@ Alguns itens ficam soltos no nível, sem bin (caixas grandes, fardos). O serviç
 - Os SKUs que já estão num nível direto e cabem ali ficam onde estão.
 - O estoque de outro produto num endereço direto bloqueia a faixa que ele ocupa.
 - As cercas de condição (6.0.10.1) e a condição do tipo de estrutura continuam valendo.
+- **Endereço em mais de um nível** (`storage_locations.direct_levels`, gravado no mapa do estoque): a capacidade do
+  endereço é a soma dos níveis que ele ocupa, enchidos na ordem em que foram escolhidos, a partir do nível dele. No outro
+  nível, ele conta como mais um endereço: no espaço fixo a frente é dividida também com ele, e no livre ele usa o que
+  sobra dela. O Pool mantém o SKU ali quando ele cabe na soma, mas não escolhe sozinho ocupar outro nível. Mapa, 3D,
+  cadastro do endereço e *Ajuste do arranjo* mostram a parte de cada nível. O nível não pode ser excluído nem deixar de
+  ser direto enquanto algum endereço o ocupar;
 - O quadro **Direto na estrutura (sem bin)** mostra, por SKU, a situação de hoje, o plano, a faixa da frente e a
   situação. *Aplicar* move o saldo. Quando falta espaço, o plano fica incompleto, e *Aplicar só os completos* deixa
   esses SKUs de fora.

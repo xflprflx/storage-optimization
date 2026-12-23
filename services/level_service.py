@@ -684,6 +684,8 @@ def drop_unused_levels(db: Session, keys: Iterable[LevelKey]) -> tuple[list[str]
     """Exclui os níveis físicos (vão, capacidades) que ficaram sem endereço. Chame DEPOIS de excluir os endereços.
     Mantém o nível se ainda houver endereço nele ou bins de outros endereços guardadas nele (nível extra).
     Retorna (códigos excluídos, códigos mantidos com o motivo)."""
+    from services.direct_store import guests_of
+
     dropped, kept = [], []
     for key in {k for k in keys if k}:
         sl = get_level(db, key)
@@ -696,6 +698,9 @@ def drop_unused_levels(db: Session, keys: Iterable[LevelKey]) -> tuple[list[str]
             continue
         if db.scalar(select(LocationBin.id).where(LocationBin.shelf_level_id == sl.id).limit(1)):
             kept.append(_("{code} (guarda bins de outros endereços)", code=sl.code))
+            continue
+        if guests_of(db, sl):
+            kept.append(_("{code} (guarda itens de outros endereços)", code=sl.code))
             continue
         dropped.append(sl.code)
         db.delete(sl)

@@ -344,8 +344,8 @@
       const es = extraSize(e), owner = leafIndexAll[e.owner_id];
       const base = owner ? fillColor(owner) : COLORS.none;
       const hit = state.hl && owner && matches(owner);
-      const n = Math.max(1, e.qty), bw = es.w / n, y0 = bottom - es.h;
-      out.push(`<g class="nk-extra ${state.hl ? (hit ? 'nk-hit' : 'nk-dim') : ''}" data-owner="${e.owner_id}" data-type="${e.type}" data-qty="${e.qty}" data-level="${esc(node.code)}">`);
+      const n = e.direct ? 1 : Math.max(1, e.qty), bw = es.w / n, y0 = bottom - es.h;
+      out.push(`<g class="nk-extra ${state.hl ? (hit ? 'nk-hit' : 'nk-dim') : ''}" data-owner="${e.owner_id}" data-type="${e.type}" data-qty="${e.qty}" data-level="${esc(node.code)}" ${e.direct ? 'data-direct="1"' : ''}>`);
       out.push(`<rect class="nk-box" x="${cx}" y="${y0}" width="${es.w}" height="${es.h}" rx="1.5" fill="${base}" stroke="#6c7a84" stroke-width="1"/>`);
       if ((binTypes[e.type] || {}).frac) drawBins(out, [{ type: e.type, qty: e.qty }], cx, bottom, es.h);
       else if (n > 1 && n <= 60 && bw >= 3) {
@@ -559,7 +559,7 @@
     const ownerId = ex ? ex.dataset.owner : g.dataset.id;
     const lf = leafIndexAll[ownerId] || leafIndex[ownerId]; if (!lf) return;
     link(ownerId);
-    const extraHead = ex ? '<div class="mb-1 p-1 rounded" style="background:#e7f1ff">' + _t('Bins <b>{esc}× {esc2}<\/b> deste endereço alocadas no <b>nível {esc3}<\/b>', {esc: esc(ex.dataset.qty), esc2: esc((binTypes[ex.dataset.type] || {}).code), esc3: esc(ex.dataset.level)}) + '<\/div>' : '';
+    const extraHead = ex && ex.dataset.direct ? '<div class="mb-1 p-1 rounded" style="background:#e7f1ff">' + _t('<b>{q} un.<\/b> deste endereço no <b>nível {l}<\/b>', { q: fmt(+ex.dataset.qty, 3), l: esc(ex.dataset.level) }) + '<\/div>' : ex ? '<div class="mb-1 p-1 rounded" style="background:#e7f1ff">' + _t('Bins <b>{esc}× {esc2}<\/b> deste endereço alocadas no <b>nível {esc3}<\/b>', {esc: esc(ex.dataset.qty), esc2: esc((binTypes[ex.dataset.type] || {}).code), esc3: esc(ex.dataset.level)}) + '<\/div>' : '';
     const extraList = (lf.extra || []).map(x => _t('{qty}× <b>{esc}<\/b> <span class="text-primary">↳ nível {esc2}<\/span>', {qty: x.qty, esc: esc((binTypes[x.type] || {}).code), esc2: esc(x.level)})).join('<br>');
     const bins = lf.bins.map(b => { const t = binTypes[b.type] || {}; return `${b.qty}× <b>${esc(t.code)}</b>${t.w != null ? ` <span class="text-muted">${fmt(t.w,1)}×${fmt(t.h,1)}×${fmt(t.d,1)} cm</span>` : ''}`; }).join('<br>') || '<span class="text-muted">' + _t('sem bin') + '<\/span>';
     const items = lf.items.slice(0, 8).map(it => `<tr><td class="mono">${esc(it.sku)}</td><td class="text-end">${it.qty == null ? '<span class="text-muted">' + _t('padrão') + '<\/span>' : fmt(it.qty, 3)}</td></tr>`).join('');
@@ -569,7 +569,7 @@
     const climHead = C && data.has_fences ? `<div class="mb-1 p-1 rounded" style="background:${C[2] === 'bad' ? '#fbe3ea' : C[0] === 'ok' ? '#e3f6fc' : '#f1f3f5'}"><i class="bi bi-thermometer-half"></i> ${C[1] ? esc(C[1]) : CL[C[0]] || ''}${C[3] ? ` <span class="text-muted">(${esc(C[3])})</span>` : ''}${C[2] === 'bad' ? ' · <b class="text-danger">' + _t('item fora da faixa') + '<\/b>' : C[2] === 'unv' ? ' · <b class="text-warning-emphasis">' + _t('não verificado') + '<\/b>' : ''}</div>` : '';
     tip.innerHTML = markHead + extraHead + climHead + `<div class="d-flex justify-content-between gap-3"><b class="mono">${esc(lf.address)}</b>
         <span class="badge ${lf.occupied ? 'text-bg-warning' : 'text-bg-light border'}">${lf.occupied ? _t('Ocupado') : _t('Livre')}</span></div>
-      ${lf.lane != null ? '<div class="mb-1 p-1 rounded" style="background:#fdf3e1"><i class="bi bi-bookshelf"></i> ' + _t('Direto na estrutura · faixa de {fmt} cm da frente', {fmt: fmt(lf.lane, 1)}) + '<\/div>' : ''}
+      ${lf.lane != null ? '<div class="mb-1 p-1 rounded" style="background:#fdf3e1"><i class="bi bi-bookshelf"></i> ' + _t('Direto na estrutura · faixa de {fmt} cm da frente', {fmt: fmt(lf.lane, 1)}) + (lf.up && lf.up.length ? ' · ' + _t('também no nível {l}', { l: lf.up.map(u => esc(u.level) + ' (' + fmt(u.qty, 3) + ')').join(', ') }) : '') + '<\/div>' : ''}
       <div class="text-muted">${lf.dims ? _t('{w} × {h} cm (L×A) · prof. {d} cm', {w: fmt(lf.w,1), h: fmt(lf.h,1), d: fmt(lf.d,1)}) : _t('Sem dimensão (tamanho padrão no desenho)')}</div>
       <div class="mt-1">${bins}${extraList ? '<br>' + extraList : ''}</div>
       ${lf.fill != null ? '<div class="mt-1">' + _t('Enchimento: <b>{fmt}%<\/b> <span class="text-muted">(vol. {fmt2}%{fill_w}){fill_partial}<\/span>', {fmt: fmt(lf.fill, 1), fmt2: fmt(lf.fill_vol, 1), fill_w: lf.fill_w != null ? ` · peso ${fmt(lf.fill_w, 1)}%` : '', fill_partial: lf.fill_partial ? ' ' + _t('· parcial: há produto sem dimensão/peso') : ''}) + '<\/div>' : ''}
@@ -660,7 +660,7 @@
   function productForm(bay, own, ownId) {
     const rows = (bayLevels[bay] || []).slice().reverse().map(l => {
       const locs = Object.values(leafIndexAll).filter(x => x.id > 0 && leafBay[x.id] === bay && leafLevel[x.id] === l.code);
-      if (l.lvl.model || (!locs.length && l.lvl.extra.length)) return '';  // ainda não existe, ou só guarda bins de outros
+      if (l.lvl.model || (!locs.length && l.lvl.extra.some(e => !e.direct))) return '';  // ainda não existe, ou só guarda bins de outros
       const where = locs.length > 1
         ? `<select class="form-select form-select-sm mono nk-pr-loc">${locs.map(x => `<option value="${x.id}" ${String(x.id) === String(ownId) ? 'selected' : ''}>${esc(x.address)}</option>`).join('')}</select>`
         : locs.length ? `<span class="mono">${esc(locs[0].address)}</span><input type="hidden" class="nk-pr-loc" value="${locs[0].id}">`
@@ -693,6 +693,30 @@
     });
   }
 
+  // ---- endereço direto na estrutura: os níveis que ele ocupa (o que não cabe no dele vai para os outros) ----
+  async function directForm(id) {
+    const box = $('nkDLv'); if (!box) return;
+    let inf = null;
+    try { const r = await fetch('/layout/edit/direct-level?location_id=' + id); if (r.ok) inf = await r.json(); } catch (e) {}
+    if (!inf || !box.isConnected) return;
+    const over = inf.over.reduce((a, o) => a + o.qty, 0), cap = inf.used.every(u => u.cap != null) ? inf.used.reduce((a, u) => a + u.cap, 0) : null;
+    const rows = inf.used.slice().reverse().map(u => `<tr><td class="text-nowrap">${u.own ? _t('nível {l}', { l: esc(u.code) }) : '<span class="text-primary">↳ ' + _t('nível {l}', { l: esc(u.code) }) + '</span>'}</td>
+      <td class="text-end">${u.items.map(i => (inf.used[0].cap == null ? `<span class="mono">${esc(i.sku)}</span> ` : '') + fmt(i.qty, 3)).join('<br>') || '0'}${u.cap != null ? ' <span class="text-muted">' + _t('de {n}', { n: fmt(u.cap) }) + '</span>' : ''}</td>
+      <td style="width:32px">${u.own ? '' : `<button class="btn btn-sm btn-outline-danger py-0 px-1 nk-dl-rm" data-level="${esc(u.code)}" title="${_t('Deixar de usar este nível')}"><i class="bi bi-x-lg"></i></button>`}</td></tr>`).join('');
+    const opts = inf.free.slice().reverse().map(f => `<option value="${esc(f.code)}" ${f.ok ? '' : 'disabled'} ${f.code === inf.next ? 'selected' : ''}>${_t('nível {l}', { l: esc(f.code) })}${f.ok ? '' : ' — ' + _t('usa bins')}</option>`).join('');
+    box.className = 'border rounded p-2 mb-2';
+    box.innerHTML = `<div class="fw-semibold mb-1"><i class="bi bi-layers"></i> ${_t('Níveis que o endereço ocupa')}</div>
+      <table class="table table-sm mb-1 nk-noexport"><tbody>${rows}</tbody></table>
+      ${over ? '<div class="text-danger mb-1"><i class="bi bi-exclamation-triangle"></i> ' + _t('Não cabem {x} un.', { x: fmt(over, 3) }) + (cap != null ? ' ' + _t('Há {q} e cabem {n}.', { q: fmt(inf.total, 3), n: fmt(cap) }) : '') + '</div>' : ''}
+      ${inf.known ? '' : '<div class="text-warning-emphasis mb-1">' + _t('Há produto sem medidas: não dá para calcular quanto cabe.') + '</div>'}
+      ${inf.next ? `<div class="d-flex gap-1"><select class="form-select form-select-sm" id="nkDlSel" aria-label="${_t('Nível')}">${opts}</select>
+        <button class="btn btn-sm btn-accent text-nowrap" id="nkDlAdd"><i class="bi bi-plus-lg"></i> ${_t('Usar também')}</button></div>
+        <div class="text-muted mt-1" style="font-size:.72rem">${_t('O item continua neste endereço: o que não cabe no nível dele vai para o outro, e a capacidade é a soma dos dois.')}</div>` : ''}`;
+    const go = (level, on) => { box.querySelectorAll('button').forEach(b => { b.disabled = true; }); return api('/direct-level', { location_id: +id, level, on }).then(j => { if (!j.ok) directForm(id); }); };
+    box.querySelectorAll('.nk-dl-rm').forEach(b => b.addEventListener('click', () => go(b.dataset.level, false)));
+    if ($('nkDlAdd')) $('nkDlAdd').addEventListener('click', () => go($('nkDlSel').value, true));
+  }
+
   function openLeaf(id) {
     const lf = leafIndexAll[id]; if (!lf) return;
     panelOpen = { kind: 'leaf', id: String(id) }; mark(id);
@@ -714,6 +738,7 @@
     const stocked = lf.items.some(it => it.qty != null && it.qty > 0);
     openPanel(`<i class="bi bi-box-seam"></i> <span class="mono">${esc(lf.address)}</span>`,
       `<div class="mb-2"><span class="badge ${lf.occupied ? 'text-bg-warning' : 'text-bg-light border'}">${lf.occupied ? _t('Ocupado') : _t('Livre')}</span> <span class="text-muted">${items}</span></div>
+       <div id="nkDLv"></div>
        <table class="table table-sm mb-2"><tbody>${body || `<tr><td class="text-muted">${_t('Sem bins.')}</td></tr>`}</tbody></table>
        <div class="border rounded p-2 mb-2"><div class="fw-semibold mb-1">${_t('Pôr bins')}</div>
          <div class="d-flex gap-1"><select class="form-select form-select-sm" id="nkAddType">${typeOpts(rows[0] && rows[0].type)}</select>
@@ -730,6 +755,7 @@
          <button class="btn btn-sm btn-outline-danger ms-auto" id="nkDelLoc" ${lf.occupied ? 'title="' + _t('Endereço ocupado: o sistema pede confirmação e o saldo vai para Saldos sem endereço') + '"' : ''}><i class="bi bi-trash"></i> ${_t('Excluir endereço')}</button></div>
        <div class="text-muted mt-2" style="font-size:.72rem">${_t('Dica: arraste o endereço (ou as bins dele em outro nível) para outro nível da estante ou para outro endereço.')}</div>`);
     bindProduct(leafBay[id], own);
+    if ((levels.find(l => l.code === own) || { lvl: {} }).lvl.direct && !rows.length) directForm(id);
     const lvlParam = l => (l === own ? '' : l);
     $('nkPanelBody').querySelectorAll('.nk-b').forEach(btn => btn.addEventListener('click', () => {
       const r = rows[+btn.closest('tr').dataset.i], act = btn.dataset.act;
@@ -776,7 +802,7 @@
       <td style="width:90px"><input class="form-control form-control-sm text-end nk-cap" data-t="${t}" type="number" min="0" value="${(lv.caps || {})[t] ?? ''}" data-orig="${(lv.caps || {})[t] ?? ''}" placeholder="—"></td></tr>`).join('');
     const pct = lv.fraction == null ? '—' : fmt(lv.fraction * 100, 0) + '%';
     openPanel(`<i class="bi bi-layers"></i> ${_t('Nível {n}', { n: esc(name) })}`,
-      `<div class="mb-2">${_t('Uso: <b>{p}</b> da capacidade', { p: pct })}${lv.extra.length ? ' · <span class="text-primary">' + _t('{n} grupo(s) de bins de outros endereços', { n: lv.extra.length }) + '</span>' : ''}</div>
+      `<div class="mb-2">${_t('Uso: <b>{p}</b> da capacidade', { p: pct })}${lv.extra.length ? ' · <span class="text-primary">' + _t('{n} grupo(s) de outros endereços', { n: lv.extra.length }) + '</span>' : ''}</div>
        <table class="table table-sm mb-1"><thead><tr><th>${_t('Tipo')}</th><th></th><th class="text-end">${_t('Cabem')}</th></tr></thead><tbody>${rows}</tbody></table>
        <div class="d-flex gap-1 mb-2"><select class="form-select form-select-sm" id="nkCapType"><option value="">${_t('+ capacidade de outro tipo…')}</option>${typeOpts('')}</select>
          <input class="form-control form-control-sm text-end" style="max-width:80px" id="nkCapVal" type="number" min="0" placeholder="${_t('bins')}"></div>
@@ -943,6 +969,7 @@
   let drag = null;
   function srcOf(t) {
     const ex = t.closest && t.closest('.nk-extra');
+    if (ex && ex.dataset.direct) return { kind: 'direct', owner: ex.dataset.owner };  // só clique: abre o endereço
     if (ex) return { kind: 'extra', owner: ex.dataset.owner, type: ex.dataset.type, qty: +ex.dataset.qty, level: ex.dataset.level, bay: (document.querySelector(`.nk-leaf[data-id="${ex.dataset.owner}"]`) || {}).dataset?.bay || leafBay[ex.dataset.owner] };
     const g = t.closest && t.closest('.nk-leaf');
     if (g && +g.dataset.id > 0) return { kind: 'leaf', owner: g.dataset.id, bay: g.dataset.bay };
@@ -969,6 +996,7 @@
       return;
     }
     if (!drag.src) return;
+    if (drag.src.kind === 'direct') return;
     if (!drag.moving && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 6) return;
     drag.moving = true; tip.style.display = 'none';
     const lf = leafIndexAll[drag.src.owner];

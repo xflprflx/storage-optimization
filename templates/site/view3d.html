@@ -459,8 +459,10 @@ const binContent = i => {  // {v: litros, items} da bin i, ou null (sem conteúd
   return e.per[data.bins[i][6] + ':' + BSEQ[i]] || { v: null, items: [] };
 };
 // nível direto na estrutura: {space: [frente, profundidade, vão] do endereço, box: [x, y, larg., prof.] na planta}
-const directOf = i => (data.types[data.bins[i][6]]?.direct && STOCK[data.bins[i][9]]?.direct) || null;
-const hasPacks = i => directOf(i) ? STOCK[data.bins[i][9]].items.length > 0 : (binContent(i)?.items || []).length > 0;
+// (endereço que ocupa mais de um nível: um por bloco, com items = a parte do saldo nele)
+const directOf = i => { const e = data.types[data.bins[i][6]]?.direct && STOCK[data.bins[i][9]]; return (e && (e.direct_at?.[i] || e.direct)) || null; };
+const directItems = i => directOf(i)?.items || STOCK[data.bins[i][9]].items;
+const hasPacks = i => directOf(i) ? directItems(i).length > 0 : (binContent(i)?.items || []).length > 0;
 // ocupação de um item da bin: quantidade ÷ unidades que cabem nela (encaixe e peso, a mesma conta do conteúdo);
 // sem essa capacidade, litros do item ÷ litros da bin
 const itFrac = (it, c) => it[3] ? it[1] / it[3] : (it[2] != null && c && c.v ? it[2] / c.v : null);
@@ -469,7 +471,7 @@ data.bins.forEach((b, i) => {
   const e = STOCK[b[9]];
   if (!e) return;
   // direto na estrutura: o bloco do endereço (faixa da frente × profundidade × vão) no papel da bin
-  const c = binContent(i), cap = data.types[b[6]]?.direct ? b[3] * b[4] * b[5] / 1000 : c ? c.v : e.cap, its = c && !data.types[b[6]]?.direct ? c.items : e.items;
+  const c = binContent(i), cap = data.types[b[6]]?.direct ? b[3] * b[4] * b[5] / 1000 : c ? c.v : e.cap, its = data.types[b[6]]?.direct ? directItems(i) : c ? c.items : e.items;
   let f = 0;
   its.forEach(it => {
     const x = c && !data.types[b[6]]?.direct ? itFrac(it, c) : (it[2] && cap ? it[2] / cap : null);
@@ -848,7 +850,7 @@ async function packsShow(mi) {
     const req = list.map(([b, i]) => {
       const dv = directOf(i);
       if (dv) {  // direto na estrutura: o espaço do endereço no lugar da bin
-        return { bt: 0, space: [mods[mi].fx ? dv.box[2] : dv.box[3], dv.space[1], dv.space[2]], i: STOCK[b[9]].items.map(it => [it[0], it[1]]) };
+        return { bt: 0, space: [mods[mi].fx ? dv.box[2] : dv.box[3], dv.space[1], dv.space[2]], i: directItems(i).map(it => [it[0], it[1]]) };
       }
       const e = STOCK[b[9]] || {}, x = { bt: data.types[b[6]].id, seq: BSEQ[i], i: binContent(i).items.map(it => [it[0], it[1]]) };
       if ('vao' in e) x.vao = e.vao;
@@ -1134,11 +1136,13 @@ function stockHtml(b, t, same) {
     const tip = c ? _t('O conteúdo desta bin; abre em outra aba.') : _t('O saldo do endereço dividido igualmente entre as {n} bin(s); abre em outra aba.', { n });
     link = c && !c.items.length ? '' : '<a class="btn btn-sm btn-outline-primary mt-1" target="_blank" href="/packing/3d?' + qs + '" title="' + esc(tip) + '"><i class="bi bi-box-seam"><\/i> ' + _t('Arranjo das unidades') + '<\/a>';
   }
-  if (t?.direct && e.direct) {  // o arranjo no espaço do endereço (o mesmo da tela Ajuste do arranjo)
-    const qs = new URLSearchParams({ bt: 0, rot: ARR[0], title: b[9] + ' · ' + t.code, space: e.direct.space.join(',') });
+  const dv = t?.direct ? directOf(bi) : null;
+  if (dv) {  // o arranjo no espaço do endereço (o mesmo da tela Ajuste do arranjo)
+    const qs = new URLSearchParams({ bt: 0, rot: ARR[0], title: b[9] + ' · ' + t.code, space: dv.space.join(',') });
     if (!ARR[1]) qs.append('mix', '0');
     if (data.branch) qs.append('br', data.branch);
-    e.items.forEach(([sku, q]) => qs.append('i', `${sku}:${q}`));
+    directItems(bi).forEach(([sku, q]) => qs.append('i', `${sku}:${q}`));
+    if (dv.items) inBin = '<hr class="my-1"><div class="fw-semibold">' + _t('Neste nível') + '<\/div>' + dv.items.map(([sku, q]) => '<div class="d-flex gap-2"><span class="mono">' + esc(sku) + '<\/span><span class="ms-auto">' + fmt(q) + '<\/span><\/div>').join('');
     link = '<a class="btn btn-sm btn-outline-primary mt-1" id="nkDirectArr" target="_blank" href="/packing/3d?' + qs + '" title="' + esc(_t('As unidades no espaço do endereço; abre em outra aba.')) + '"><i class="bi bi-box-seam"><\/i> ' + _t('Arranjo das unidades') + '<\/a>';
   }
   return inBin + '<hr class="my-1"><div class="fw-semibold">' + _t('Saldos no endereço') + '<\/div>' + rows + more + over + noCap + link;

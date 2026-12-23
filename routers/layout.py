@@ -340,7 +340,7 @@ def plan_3d_page(request: Request, branch_id: str = "", warehouse_id: str = "", 
           "links": [(f"/layout?{qs}", "grid-3x3", _("Mapa do estoque")),
                     (f"/optimization/slotting/routes?branch_id={br.id}&warehouse_id={wid if wid else 'none'}", "signpost-2",
                      _("Simulador de trajeto"))],
-          "data_url": f"/layout/plan/plan3d.json?{qs}", "routes_url": f"/layout/plan/routes3d.json?{qs}",
+          "data_url": f"/layout/plan/plan3d.json?{qs}", "levels_url": f"/layout/plan/levels3d.json?{qs}", "routes_url": f"/layout/plan/routes3d.json?{qs}",
           "fix_url": f"/layout/plan?{qs}", "fix_label": _("Desenhar a planta")}
     if cmp:  # caminhada hoje × proposta de uma otimização
         from urllib.parse import quote
@@ -375,6 +375,17 @@ def plan_3d_json(branch_id: str = "", warehouse_id: str = "", db: Session = Depe
         data["note"] = " · ".join(notes)
     _climate_3d(db, br.id, wid, data)
     return data
+
+
+@router.get("/layout/plan/levels3d.json")
+def plan_3d_levels_json(branch_id: str = "", warehouse_id: str = "", basis: str = "max", db: Session = Depends(get_db)):
+    """Ocupação das bins no nível mínimo ou máximo ("Destacar ocupação" do 3D), carregada quando o usuário escolhe."""
+    from services.level_occupancy import BASES, level_stock_3d
+
+    br, wid, _w = _plan_scope(db, branch_id, warehouse_id)
+    if br is None:
+        return JSONResponse({"error": _("Filial não encontrada.")}, status_code=404)
+    return level_stock_3d(db, br.id, wid, basis if basis in BASES else "max")
 
 
 def _climate_3d(db: Session, bid: int, wid, data: dict) -> None:

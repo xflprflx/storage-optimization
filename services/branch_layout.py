@@ -1033,6 +1033,28 @@ def _stock_3d(locs, stock_of: dict, bins_of: dict, types: dict, per_of: Optional
     return out
 
 
+def bin_cap_rows(db: Session, branch_id: int, vaos: dict, btypes: dict):
+    """Função (produto, tipo, endereço id) -> (unidades que cabem numa bin, kg máx. quando o peso limita, unidades
+    pelo encaixe quando o peso limita): a capacidade usada na ocupação das bins do 3D."""
+    from services.bin_content_service import _caps, cap_limit
+    from services.packaging import branch_mode, run_mode
+
+    umode = run_mode(branch_mode(db, branch_id), None)
+    cap_of: dict[tuple, tuple] = {}
+
+    def cap_row(prod, tid, lid):
+        cmode = (umode, branch_id, vaos.get(lid))
+        k = (prod.id, tid, cmode[2])
+        if k not in cap_of:
+            bt = btypes.get(tid)
+            c = _caps(prod, bt, None, cmode) if bt is not None else None
+            lim = cap_limit(prod, bt, cmode) if c else None
+            cap_of[k] = (c or None, lim["kg"] if lim else None, lim["geo"] if lim else None)
+        return cap_of[k]
+
+    return cap_row
+
+
 def _direct_needs(db: Session, branch_id: int, warehouse_id: Optional[int], ids: list) -> dict:
     """Endereços de níveis diretos com saldo: {id: (faixa da frente de que o saldo precisa ou None, (largura,
     profundidade, vão) do desenho do arranjo)} — o mesmo espaço da tela Ajuste do arranjo."""
@@ -1102,26 +1124,10 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     from services.bin_content_service import physical_bins
 
     per_of: dict[int, dict] = {}
-    from services.bin_content_service import cap_limit, _caps
-    from services.packaging import branch_mode, run_mode
-
-    umode = run_mode(branch_mode(db, branch_id), None)
     from services.bin_content_service import location_vaos
 
     vaos = location_vaos(db, ids)  # vão do nível de cada endereço: até onde sobe a carga das bins abertas em cima
-    btypes = {t.id: t for t in db.scalars(select(BinType))}
-    cap_of: dict[tuple, tuple] = {}  # (produto, tipo) -> (unidades que cabem numa bin, kg máx. quando o peso limita)
-
-    def cap_row(prod, tid, lid):
-        cmode = (umode, branch_id, vaos.get(lid))
-        k = (prod.id, tid, cmode[2])
-        if k not in cap_of:
-            bt = btypes.get(tid)
-            c = _caps(prod, bt, None, cmode) if bt is not None else None
-            lim = cap_limit(prod, bt, cmode) if c else None
-            cap_of[k] = (c or None, lim["kg"] if lim else None, lim["geo"] if lim else None)
-        return cap_of[k]
-
+    cap_row = bin_cap_rows(db, branch_id, vaos, {t.id: t for t in db.scalars(select(BinType))})
     for i in range(0, len(ids), 900):
         chunk = ids[i:i + 900]
         for lid, tid, seq, q, prod in db.execute(

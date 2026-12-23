@@ -39,9 +39,25 @@ def _cfg(db, pid, **params):
     return cfg
 
 
-# s: na prática, sem limite. O solver só para ao provar o ótimo de cada critério (poucos segundos), e o resultado não
-# depende da velocidade do computador: com 10 s ou 30 s, o runner do GitHub às vezes parava antes
-NO_LIMIT = 3600
+NO_LIMIT = 3600  # s: na prática, sem limite pelo relógio (com 10 s ou 30 s, o runner do GitHub às vezes parava antes)
+
+
+@pytest.fixture()
+def steady_solver(monkeypatch):
+    """O solver com um trabalhador e semente fixa faz sempre a mesma busca, em qualquer computador. Com os 8 em paralelo
+    a busca muda a cada rodada e, sem o relógio, uma delas às vezes demora muito a provar o ótimo (os testes foram de 9
+    para 21 min no GitHub). O limite é de trabalho feito, não de tempo: 30 é ~30 vezes o maior uso destes testes. Use
+    com `NO_LIMIT`."""
+    from ortools.sat.python import cp_model
+
+    original = cp_model.CpSolver.Solve
+
+    def solve(self, model, *args):
+        p = self.parameters
+        p.num_workers, p.random_seed, p.max_deterministic_time = 1, 1, 30
+        return original(self, model, *args)
+
+    monkeypatch.setattr(cp_model.CpSolver, "Solve", solve)
 
 
 def _levels(plan):
@@ -55,7 +71,7 @@ def test_max_fill_is_the_same_calculation_as_min_volume():
     assert {"time", "capacity"} <= set(SITE_CRITERIA) and "min_time" in SLOT_OBJECTIVES
 
 
-def test_project_capacity_fills_the_building(db, project):
+def test_project_capacity_fills_the_building(db, project, steady_solver):
     base, errs = run_project(db, _cfg(db, project, objective="modules", time_limit=str(NO_LIMIT)))
     cap, errs2 = run_project(db, _cfg(db, project, objective="capacity", time_limit=str(NO_LIMIT)))
     assert base.solver["optimal"] and cap.solver["optimal"]
@@ -102,7 +118,7 @@ def test_project_time_objective_reports_seconds_per_pick(db, project):
     assert placed["value"] == pytest.approx(expected, rel=1e-6)
 
 
-def test_growth_suggestion(client, db, project):
+def test_growth_suggestion(client, db, project, steady_solver):
     cfg = _cfg(db, project, objective="modules", time_limit=str(NO_LIMIT))
     g = suggest_growth(db, cfg, per_run_s=NO_LIMIT)
     assert not g.get("error") and g["shortage"] == 0 and g["max_factor"] >= g["factor"]

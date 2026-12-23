@@ -6,7 +6,7 @@ import re
 from models import SiteProject
 from services.site_service import has_building, merged, parse_config, run_project, suggest_size
 from tests.test_form_roundtrip import _Forms, _post
-from tests.test_objectives import NO_LIMIT, project  # noqa: F401  (fixture)
+from tests.test_objectives import NO_LIMIT, project, steady_solver  # noqa: F401  (fixtures)
 from tests.test_rearrange import _wait_job
 
 
@@ -46,7 +46,7 @@ def test_without_the_building_the_size_is_required_from_the_search(db, project):
     assert not errs and (b.length_m, b.width_m) == (40.0, 20.0)
 
 
-def test_suggest_size_finds_the_smallest_building_that_fits(db, project):
+def test_suggest_size_finds_the_smallest_building_that_fits(db, project, steady_solver):  # noqa: F811
     cfg = _cfg(db, project, NO_LIMIT, have_building="", length_m="", width_m="", ratio="2")
     r = suggest_size(db, cfg, per_run_s=NO_LIMIT)
     assert r["fits"] and r["mode"] == "ratio", r

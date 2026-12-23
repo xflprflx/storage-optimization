@@ -85,12 +85,16 @@
   <div class="form-check form-switch mb-0" id="nkGoldWrap"><input class="form-check-input" type="checkbox" id="nkGold" checked><label class="form-check-label" for="nkGold" title="{{ _("Faixa de altura da zona de ouro de cada estrutura") }}">{{ _("Zona de ouro") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkStockWrap" title="{{ _("Desenha os saldos dentro das bins: um bloco por SKU, com a altura proporcional ao volume do saldo ÷ a capacidade das bins do endereço. As bins ficam transparentes.") }}"><input class="form-check-input" type="checkbox" id="nkStock" checked><label class="form-check-label" for="nkStock">{{ _("Saldos nas bins") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkOverWrap" title="{{ _("Com os saldos ligados: o volume que passa da capacidade das bins vira um bloco vermelho acima da bin, com a altura proporcional ao excesso (limitada ao espaço livre até o nível de cima).") }}"><input class="form-check-input" type="checkbox" id="nkOver" checked><label class="form-check-label" for="nkOver">{{ _("Excesso acima da bin") }}</label></div>
-  <div class="d-flex align-items-center gap-1 flex-wrap" id="nkHlWrap" title="{{ _("Destaca as bins cuja ocupação (quantidade ÷ unidades que cabem na bin) está na faixa escolhida, com um aviso em cima de cada estante. À direita no máximo = sem limite.") }}">
+  <div class="d-flex align-items-center gap-1 flex-wrap" id="nkHlWrap" title="{{ _("Destaca as bins cuja ocupação (saldo atual, nível mínimo ou nível máximo ÷ unidades que cabem na bin) está na faixa escolhida, com um aviso em cima de cada estante. À direita no máximo = sem limite.") }}">
     <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkHl" checked><label class="form-check-label" for="nkHl">{{ _("Destacar ocupação") }}</label></div>
+    {% if v3.levels_url %}<select class="form-select form-select-sm w-auto" id="nkHlBasis" aria-label="{{ _("Quantidade considerada na ocupação") }}" title="{{ _("Quantidade considerada na ocupação: o saldo de hoje ou o nível mínimo ou máximo de cada SKU na filial.") }}">
+      <option value="stock">{{ _("saldo atual") }}</option><option value="min">{{ _("nível mínimo") }}</option><option value="max">{{ _("nível máximo") }}</option>
+    </select>{% endif %}
     <input type="range" class="form-range" style="width:80px" id="nkHlLo" min="0" max="200" step="1" value="101" aria-label="{{ _("Ocupação mínima (%)") }}">
     <input type="range" class="form-range" style="width:80px" id="nkHlHi" min="0" max="200" step="1" value="200" aria-label="{{ _("Ocupação máxima (%)") }}">
     <span id="nkHlV" class="mono small text-nowrap"></span>
     <div class="form-check mb-0" title="{{ _("Destaca também as bins com saldo fora delas (excedente), em qualquer ocupação.") }}"><input class="form-check-input" type="checkbox" id="nkHlOut" checked><label class="form-check-label small" for="nkHlOut">{{ _("excedente") }}</label></div>
+    <span id="nkHlMsg" class="small text-muted" role="status"></span>
   </div>
   <div class="form-check form-switch mb-0" id="nkLoadsWrap" title="{{ _("Desenha as caixas empilhadas nos paletes fechados (lastro × camadas).") }}"><input class="form-check-input" type="checkbox" id="nkLoads" checked><label class="form-check-label" for="nkLoads">{{ _("Caixas nos paletes") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkLookWrap" title="{{ _("Desenha bins e estruturas com a aparência do cadastro (modelo da biblioteca ou código gerado por IA). Desligado: caixas e montantes simples, mais leve em plantas muito grandes.") }}"><input class="form-check-input" type="checkbox" id="nkLook" checked><label class="form-check-label" for="nkLook">{{ _("Aparência detalhada") }}</label></div>
@@ -479,9 +483,9 @@ if (!SEG.length) document.getElementById('nkStockWrap').style.display = 'none';
 // saldo acima da capacidade: a bin em vermelho e, se ligado, o excesso num bloco vermelho acima dela
 // excedente fora das bins: a bin que guarda o SKU (ou todas do endereço, se ele não está em nenhuma) fica em
 // vermelho, sem bloco no topo
-const outSkus = (e, i) => {
+const outSkus = (e, i, c = binContent(i)) => {
   if (!e || !e.out || !e.out.length) return [];
-  const c = binContent(i), here = new Set((c?.items || []).map(it => it[0]));
+  const here = new Set((c?.items || []).map(it => it[0]));
   const inAny = new Set(Object.values(e.per || {}).flatMap(x => x.items.map(it => it[0])));
   return e.out.filter(([sku]) => here.has(sku) || !inAny.has(sku));
 };
@@ -497,18 +501,34 @@ const FILL = data.bins.map((b, i) => {
 });
 const OVR = FILL.map(r => (r != null && r > 1.001 ? r : 0));
 // destaque: as bins com a ocupação na faixa escolhida (e, se marcado, as com excedente fora delas)
-const HL = { on: true, lo: 101, hi: 200, out: true, idx: [], set: new Set() };
+const HL = { on: true, lo: 101, hi: 200, out: true, basis: 'stock', idx: [], set: new Set() };
 try { Object.assign(HL, JSON.parse(localStorage.getItem('nk-3d-hl') || '{}')); } catch (e) { /* sem armazenamento */ }
+// a quantidade considerada: o saldo atual ou o min/max level de cada SKU (levels3d.json, carregado ao escolher). Só o
+// destaque muda; os blocos dentro das bins continuam sendo os saldos.
+const LEVELS_URL = {{ (v3.levels_url or '')|tojson }}, LEVELS = {};
+const hlLevels = () => HL.basis === 'stock' ? null : LEVELS[HL.basis];
+// {e: endereço, c: bin} no nível escolhido; null = o endereço não usa o nível (vale o saldo atual)
+const levelContent = i => {
+  const b = data.bins[i], t = data.types[b[6]], e = hlLevels()?.stock[b[9]];
+  return !e || t?.direct || t?.shell ? null : { e, c: e.per?.[t.id + ':' + BSEQ[i]] || { v: null, items: [] } };
+};
+const hlFill = i => { const x = levelContent(i); return x ? binFill(x.c) : FILL[i]; };
+const hlOut = i => { const x = levelContent(i); return x ? outSkus(x.e, i, x.c).length > 0 : OUTX[i]; };
 function hlCompute() {
   HL.idx = !HL.on ? [] : data.bins.map((b, i) => {
-    if (FILL[i] == null) return -1;
-    const pct = Math.round(FILL[i] * 100);
-    return (pct >= HL.lo && (HL.hi >= 200 || pct <= HL.hi)) || (HL.out && OUTX[i]) ? i : -1;
+    const f = hlFill(i);
+    if (f == null) return -1;
+    const pct = Math.round(f * 100);
+    return (pct >= HL.lo && (HL.hi >= 200 || pct <= HL.hi)) || (HL.out && hlOut(i)) ? i : -1;
   }).filter(i => i >= 0);
   HL.set = new Set(HL.idx);
   HL.color = HL.lo > 100 ? '#ff1f1f' : '#f59f00';  // acima de 100%: vermelho; outras faixas: laranja
 }
-if (!Object.keys(STOCK).length || !FILL.some(r => r != null)) HL.on = false;  // sem saldos: nada a destacar
+// sem bins com ocupação, ou sem saldos (e sem níveis a consultar): nada a destacar
+const HL_NONE = !FILL.some(r => r != null) || (!Object.keys(STOCK).length && !LEVELS_URL);
+if (HL_NONE) HL.on = false;
+const hlWanted = HL.basis;  // a escolha guardada: aplicada no fim da carga, quando os níveis chegarem
+HL.basis = 'stock';
 hlCompute();
 const NB = Math.max(1, data.bins.length);
 const overBins = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ color: '#ff1f1f', emissive: '#8a0000', transparent: true, opacity: 0.45, depthWrite: false }), NB);
@@ -549,16 +569,39 @@ scene.add(overBins, overTop, overEdges);
 buildBeacons();
 function hlLabel() {
   $('nkHlV').textContent = HL.hi >= 200 ? `≥ ${HL.lo}%` : `${HL.lo}–${HL.hi}%`;
-  ['nkHlLo', 'nkHlHi', 'nkHlOut'].forEach(id => { $(id).disabled = !HL.on; });
+  ['nkHlLo', 'nkHlHi', 'nkHlOut', 'nkHlBasis'].forEach(id => { if ($(id)) $(id).disabled = !HL.on; });
+  const L = hlLevels(), n = L ? L.missing.length : 0;
+  $('nkHlMsg').textContent = !L || !HL.on ? '' : !L.applied ? _t('Nenhum SKU com esse nível nas bins: vale o saldo atual.')
+    : n ? _t('{n} SKU(s) sem esse nível: vale o saldo atual.', { n }) : '';
+  $('nkHlMsg').title = n ? L.missing.slice(0, 20).join(', ') + (n > 20 ? '…' : '') : '';
 }
 $('nkHl').checked = HL.on; $('nkHlLo').value = HL.lo; $('nkHlHi').value = HL.hi; $('nkHlOut').checked = HL.out; hlLabel();
-if (!Object.keys(STOCK).length || !FILL.some(r => r != null)) $('nkHlWrap').style.setProperty('display', 'none', 'important');
+if (HL_NONE) $('nkHlWrap').style.setProperty('display', 'none', 'important');
 function hlChange(e) {
   let lo = +$('nkHlLo').value, hi = +$('nkHlHi').value;
   if (lo > hi) { if (e && e.target.id === 'nkHlLo') hi = lo; else lo = hi; $('nkHlLo').value = lo; $('nkHlHi').value = hi; }
   Object.assign(HL, { on: $('nkHl').checked, lo, hi, out: $('nkHlOut').checked });
-  try { localStorage.setItem('nk-3d-hl', JSON.stringify({ on: HL.on, lo, hi, out: HL.out })); } catch (x) { /* idem */ }
+  try { localStorage.setItem('nk-3d-hl', JSON.stringify({ on: HL.on, lo, hi, out: HL.out, basis: $('nkHlBasis') ? HL.basis : hlWanted })); } catch (x) { /* idem */ }
   hlLabel(); hlCompute(); buildBeacons(); rebuild();
+}
+let hlReq = 0;
+async function hlBasis(v) {  // troca a quantidade considerada; os níveis são buscados uma vez por abertura da tela
+  const req = ++hlReq;
+  if (v !== 'stock' && !LEVELS[v]) {
+    $('nkHlMsg').textContent = _t('Calculando…');
+    let d = null;
+    try { const r = await fetch(LEVELS_URL + '&basis=' + v); if (r.ok) d = await r.json(); } catch (e) { /* avisado abaixo */ }
+    if (d && d.stock) LEVELS[v] = d;
+    if (req !== hlReq) return;  // o usuário já escolheu outra
+    if (!LEVELS[v]) {
+      $('nkHlBasis').value = HL.basis;
+      hlLabel(); $('nkHlMsg').textContent = _t('Falha ao calcular a ocupação nesse nível.');
+      return;
+    }
+  }
+  HL.basis = v; $('nkHlBasis').value = v;
+  hlChange();
+  if (selected != null) select(selected);
 }
 function edgesOf(out, x, y, z, w, d, h) {  // as 12 arestas da caixa (planta x,y; altura z), na escala da cena
   const X = [M(x), M(x + w)], Y = [M(z), M(z + h)], Z = [M(y), M(y + d)];
@@ -1016,7 +1059,7 @@ function select(i) {
   selBox.scale.set(M(b[3]), M(b[5]), M(b[4])); selBox.position.set(M(b[0] + b[3] / 2), M(b[2] + b[5] / 2), M(b[1] + b[4] / 2)); selBox.visible = true;
   const same = data.bins.filter(x => x[9] === b[9]).length;
   info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + (t?.direct ? '<i class="bi bi-bookshelf"><\/i> ' + _t('Direto na estrutura (sem bin) · faixa de {fmt} cm da frente', {fmt: fmt(m.fx ? b[3] : b[4])}) + '<\/div>' : _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>') + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
-  info.insertAdjacentHTML('beforeend', stockHtml(b, t, same));
+  info.insertAdjacentHTML('beforeend', levelHtml(i) + stockHtml(b, t, same));
   if (data.bins.some((x, k) => x[8] === b[8] && hasPacks(k))) {
     const on = PACKS.mods.has(b[8]);
     info.insertAdjacentHTML('beforeend', '<div class="mt-1"><button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-outline-primary') + '" id="nkPacks" title="'
@@ -1035,6 +1078,19 @@ function select(i) {
 }
 
 // saldos do endereço no painel (SKU, quantidade, % da capacidade das bins) e o arranjo das unidades de uma bin
+// a bin no nível mínimo/máximo, quando é essa a quantidade do destaque
+function levelHtml(i) {
+  const x = levelContent(i);
+  if (!x) return '';
+  const fill = binFill(x.c), ox = outSkus(x.e, i, x.c);
+  return '<hr class="my-1"><div class="fw-semibold">' + (HL.basis === 'min' ? _t('Nesta bin, no nível mínimo') : _t('Nesta bin, no nível máximo')) + '<\/div>'
+    + (x.c.items.length ? x.c.items.slice(0, 12).map(it => { const f = itFrac(it, x.c);
+      return '<div class="d-flex gap-2"><span class="mono">' + esc(it[0]) + '<\/span><span class="ms-auto text-nowrap">' + fmt(it[1]) + (it[3] ? ' / ' + fmt(it[3]) : '') + (f != null ? ' · ' + fmt(f * 100) + '%' : '') + '<\/span><\/div>'; }).join('')
+      : '<div class="text-muted">' + _t('Vazia.') + '<\/div>')
+    + (fill > 1.001 ? '<div class="text-danger">' + _t('O conteúdo passa da capacidade da bin ({fmt}%).', { fmt: fmt(fill * 100) }) + '<\/div>' : '')
+    + (ox.length ? '<div class="text-danger">' + _t('Não cabe nas bins do endereço:') + ' ' + ox.map(([sku, q]) => '<span class="mono">' + esc(sku) + '<\/span> ' + fmt(q)).join(', ') + '<\/div>' : '');
+}
+
 function stockHtml(b, t, same) {
   const e = STOCK[b[9]];
   if (!e || !e.items.length) return '';
@@ -1230,6 +1286,10 @@ $('nkStructs').addEventListener('change', e => { posts.visible = plates.visible 
 $('nkLook').addEventListener('change', rebuild);
 $('nkLoads').addEventListener('change', rebuild);
 ['nkHl', 'nkHlLo', 'nkHlHi', 'nkHlOut'].forEach(id => $(id).addEventListener('input', hlChange));
+if ($('nkHlBasis')) {
+  $('nkHlBasis').addEventListener('change', e => hlBasis(e.target.value));
+  if (!HL_NONE && ['min', 'max'].includes(hlWanted)) { $('nkHlBasis').value = hlWanted; hlBasis(hlWanted); }
+}
 $('nkOver').addEventListener('change', () => { try { localStorage.setItem('nk-3d-over', $('nkOver').checked ? '1' : '0'); } catch (e) { /* idem */ } rebuild(); });
 $('nkStock').addEventListener('change', () => { try { localStorage.setItem('nk-3d-stock', $('nkStock').checked ? '1' : '0'); } catch (e) { /* idem */ } rebuild(); });
 $('nkWalls').addEventListener('change', e => { walls.visible = e.target.checked; });

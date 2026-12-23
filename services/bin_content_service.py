@@ -168,12 +168,13 @@ def split_units(total: Decimal, weights: list[float]) -> list[Decimal]:
 
 def presume_distribution(bins: list[PhysBin], stock: dict[int, Decimal], products: dict[int, Product],
                          types: dict[int, BinType], prm=None, mode=("off", None),
-                         overflow: str = "in") -> list[tuple[PhysBin, int, Decimal]]:
+                         overflow: str = "in", caps: Optional[dict] = None) -> list[tuple[PhysBin, int, Decimal]]:
     """Distribuição automática do saldo pelas bins: um SKU por bin, maior volume primeiro. Bins que sobrariam vazias
     vão para os SKUs mais apertados, e cada SKU é dividido entre as suas bins na proporção da capacidade —
     assim nenhuma bin do endereço fica vazia enquanto houver unidades para dividir.
     `overflow`: "in" = o que não cabe fica na última bin do SKU (acima de 100%); "out" = cada bin só até a
-    capacidade, e o resto fica fora das bins (excedente do endereço)."""
+    capacidade, e o resto fica fora das bins (excedente do endereço).
+    `caps`: capacidades já calculadas, reaproveitadas entre endereços (com os mesmos `prm` e filial)."""
     if not bins:
         return []
     vol = lambda pid: float(products[pid].height or 0) * float(products[pid].width or 0) * float(products[pid].length or 0)  # noqa: E731
@@ -182,7 +183,16 @@ def presume_distribution(bins: list[PhysBin], stock: dict[int, Decimal], product
         import dataclasses
 
         prm = dataclasses.replace(prm, fill_limit=1.0, volume_cap=False)
-    cap = lambda pid, b: _caps(products[pid], types[b.type_id], prm, mode) if b.type_id in types else None  # noqa: E731
+    caps = {} if caps is None else caps
+
+    def cap(pid, b):
+        if b.type_id not in types:
+            return None
+        k = (pid, b.type_id, mode)
+        if k not in caps:
+            caps[k] = _caps(products[pid], types[b.type_id], prm, mode)
+        return caps[k]
+
     free = list(bins)
     mine: dict[int, list[PhysBin]] = {}
     for pid in order:

@@ -97,6 +97,7 @@ class Bay:
     door: Optional[dict] = None  # porta do tipo de estrutura (services/doors.door_of)
     col: float = 0.0  # largura da coluna, por fora da frente útil (structure_kinds.column_of)
     share: Optional[tuple] = None  # vizinhos com a mesma chave dividem a coluna
+    pallets: int = 1  # palete no chão: paletes lado a lado na frente (w já é a frente de todos)
 
 
 def bay_offsets(bs: list, bay_w: float) -> tuple[list[float], float]:
@@ -117,16 +118,19 @@ def scope_bays(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict
         disp_a.setdefault(canon(A), A)
         pairs.setdefault((canon(A), canon(B)), B)
     st = {}
+    links: dict[tuple, BayStructure] = {}
     bases: dict[tuple, float] = {}
     stmt = select(BayStructure, StructureType).join(StructureType, StructureType.id == BayStructure.structure_type_id) \
         .where(BayStructure.branch_id == branch_id)
     stmt = stmt.where(BayStructure.warehouse_id.is_(None) if warehouse_id is None else BayStructure.warehouse_id == warehouse_id)
     for bs, t in db.execute(stmt):
         st[(canon(bs.aisle), canon(bs.bay))] = t
+        links[(canon(bs.aisle), canon(bs.bay))] = bs
         if bs.first_level_cm is not None:
             bases[(canon(bs.aisle), canon(bs.bay))] = float(bs.first_level_cm)
     from services.doors import door_of
     from services.structure_kinds import column_of, kind_of
+    from services.structure_service import front_of, pallets_wide, vaos_of
 
     door_by_st: dict[int, Optional[dict]] = {}
     col_by_st: dict[int, tuple] = {}
@@ -136,12 +140,13 @@ def scope_bays(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict
         col_by_st[t.id] = column_of(db, t, k)
     out: dict[str, list[Bay]] = {}
     for (ca, cb), b in pairs.items():
-        t = st.get((ca, cb))
+        t, ln = st.get((ca, cb)), links.get((ca, cb))
         a = disp_a[ca]
-        out.setdefault(a, []).append(Bay(a, b, float(t.width) if t else 0.0, float(t.depth) if t else None,
-                                         float(t.height) if t else None, t.levels if t else None, t,
+        out.setdefault(a, []).append(Bay(a, b, front_of(ln, t) if t else 0.0, float(t.depth) if t else None,
+                                         float(t.height) if t else None, len(vaos_of(ln, t)) if t else None, t,
                                          bases.get((ca, cb)), door_by_st.get(t.id) if t else None,
-                                         *(col_by_st[t.id] if t else (0.0, None))))
+                                         *(col_by_st[t.id] if t else (0.0, None)),
+                                         pallets=pallets_wide(ln, t) if t else 1))
     for a in out:
         out[a].sort(key=lambda x: natural_key(x.bay))
     return dict(sorted(out.items(), key=lambda kv: natural_key(kv[0])))
@@ -152,7 +157,8 @@ def bays_json(bays: dict[str, list[Bay]]) -> dict:
 
     return {a: [{"bay": b.bay, "w": b.w or None, "d": b.d, "p": parity(b.bay),
                  **({"c": b.col} if b.col else {}), **({"k": "-".join(f"{v:g}" for v in b.share)} if b.share else {}),
-                 **({"f": 1} if b.struct is not None and is_floor(b.struct.kind) else {})} for b in bs]
+                 **({"f": 1} if b.struct is not None and is_floor(b.struct.kind) else {}),
+                 **({"n": b.pallets} if b.pallets > 1 else {})} for b in bs]
             for a, bs in bays.items()}
 
 
@@ -766,6 +772,12 @@ def svg(g: Geometry, width_px: int = 1000, mark: Optional[dict] = None) -> str:
                    f'fill="{fill}" stroke="#7b8a95" '
                    f'stroke-width="{fs / 12:.1f}"><title>{_esc(p.bay.aisle)}-{_esc(p.bay.bay)}'
                    f'{_(" · palete no chão") if fl else ""}{(" · " + _esc(mk[1])) if mk and mk[1] else ""}</title></rect>')
+        for i in range(1, p.bay.pallets):  # paletes lado a lado: a divisa entre eles
+            k = i / p.bay.pallets
+            h_ = d["rows"][p.row]["orient"] == "h"
+            x1, y1 = (p.x + p.w * k, p.y) if h_ else (p.x, p.y + p.d * k)
+            x2, y2 = (x1, p.y + p.d) if h_ else (p.x + p.w, y1)
+            out.append(f'<line x1="{x1:.0f}" y1="{y1:.0f}" x2="{x2:.0f}" y2="{y2:.0f}" stroke="#7a5528" stroke-width="{fs / 12:.1f}"/>')
     rows = d["rows"]
     for dr in g.doors:  # área de abertura das portas de giro (vermelha quando bate em algo)
         col = "#d62728" if dr["hit"] else "#7b3fb5"
@@ -912,12 +924,14 @@ def shelf_info(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict
     return {"levels": levels, "by_id": by_id, "direct": direct, "free": free}
 
 
-def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam: float = 0.0) -> dict:
+def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam: float = 0.0,
+                n_levels: Optional[int] = None) -> dict:
     """Níveis de uma estante, de baixo para cima: os da estrutura (1..N), os dos endereços e os cadastrados
     (inclusive reservados e dedicados), sem repetir os equivalentes. O 1º nível começa na altura `base` (a da
     estante ou, sem ela, a da estrutura; 0 = no piso). Cada nível com a base (z) e a altura: o vão cadastrado no nível
     ou, sem ele, o vão útil da estrutura para aquele nível (50 cm sem estrutura). Entre um nível e o de cima, a espessura
     do nível (`beam`, do tipo de estrutura): nada é repartido, a sobra da altura fica acima do último nível. Zona de ouro da pega: o meio do nível dentro da faixa da estrutura.
+    `n_levels` = níveis desta estante quando não são os da estrutura (camadas de paletes no chão).
     {"levels": [{"n", "code", "z", "h", "gold"}], "index": {level_id: n}, "h": altura total}."""
     ids: dict = {}
     for c in [c for c in codes if c] + list(shelf):
@@ -937,7 +951,7 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam
         # logo acima do seu nível
         ded = {k: c for k, c in ids.items() if re.fullmatch(r"\d+D\d+", str(c).upper())}
         main = sorted(((k, c) for k, c in ids.items() if k not in ded), key=phys)
-        for i in range(len(main) + 1, st.levels + 1):
+        for i in range(len(main) + 1, (n_levels or st.levels) + 1):
             k = level_id(str(i))
             if k not in ids:
                 main.append((k, str(i)))
@@ -958,7 +972,7 @@ def level_stack(st, codes: list, shelf: dict, base: Optional[float] = None, beam
         base = float(st.first_level_cm or 0) if st is not None else 0.0
     if st is not None:
         H = float(st.height)
-        pitch = max(1.0, H - base) / max(1, st.levels)
+        pitch = max(1.0, H - base) / max(1, n_levels or st.levels)
         # vão útil da estrutura (por nível, de baixo para cima) para os níveis sem vão cadastrado; os que passam dos
         # níveis da estrutura (endereços a mais) ficam com o vão útil
         sv = st.vaos()
@@ -1183,7 +1197,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 structs[0] = {"id": 0, "code": _("Sem estrutura"), "name": _("Estante sem estrutura cadastrada"), "qty": 0,
                               "color": "#8a96a0", "golden": None, "golden_levels": []}
         structs[sid]["qty"] += 1
-        lv = level_stack(st, [r.level for r in rows_here], sh["levels"].get(ckey, {}), b.base, beam_of(db, st, cache=beams))
+        lv = level_stack(st, [r.level for r in rows_here], sh["levels"].get(ckey, {}), b.base, beam_of(db, st, cache=beams), b.levels)
         if structs[sid]["golden"]:
             structs[sid]["golden_levels"] = sorted({*structs[sid]["golden_levels"],
                                                     *[x["n"] for x in lv["levels"] if x["gold"]]})
@@ -1196,6 +1210,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         desc = positions_desc(row)  # posição 01 na ponta de X/Y maior
         out_mods.append({"x": round(p.x, 1), "y": round(p.y, 1), "w": round(p.w, 1), "d": round(p.d, 1),
                          "h": round(lv["h"], 1), "s": sid, "code": f"{b.aisle}-{b.bay}", "fx": front_x, "cap": False,
+                         **({"pw": b.pallets} if b.pallets > 1 else {}),
                          "ff": row.get("face") == "+",
                          "levels": [{"n": x["n"], "z": round(x["z"], 1), "h": round(x["h"], 1)} for x in lv["levels"]]})
         # bins de cada nível: as do próprio nível do endereço, as enviadas a um nível extra (ou excedente) e, por
@@ -1482,8 +1497,7 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
     else:
         rows_q = rows
     bays = scope_bays(db, branch_id, warehouse_id)
-    st_of = {(canon(b.aisle), canon(b.bay)): b.struct for bs in bays.values() for b in bs}
-    base_of = {(canon(b.aisle), canon(b.bay)): b.base for bs in bays.values() for b in bs}
+    bay_of = {(canon(b.aisle), canon(b.bay)): b for bs in bays.values() for b in bs}
     sh = shelf_info(db, branch_id, warehouse_id)
     from services.structure_kinds import beam_of
 
@@ -1505,12 +1519,13 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
     out = {}
     for lid, a, bay, lv, generic in rows_q:
         k = (canon(a), canon(bay))
-        st = st_of.get(k)
+        pb = bay_of.get(k)
+        st = pb.struct if pb is not None else None
         if st is None or st.golden_from is None or st.golden_to is None:
             out[lid] = None
             continue
         if k not in stacks:
-            stacks[k] = level_stack(st, codes.get(k, []), sh["levels"].get(k, {}), base_of.get(k), beam_of(db, st, cache=beams))
+            stacks[k] = level_stack(st, codes.get(k, []), sh["levels"].get(k, {}), pb.base, beam_of(db, st, cache=beams), pb.levels)
         stk = stacks[k]
         gold_of = {x["n"]: x["gold"] for x in stk["levels"]}
         yes = no = 0
@@ -1526,7 +1541,7 @@ def address_golden(db: Session, branch_id: int, warehouse_id: Optional[int], loc
             t = tdim.get(tid)
             per = 1
             if t is not None and t.width and t.length:
-                per = max(1, int(float(st.width) // float(t.out_width)) * max(1, int(float(st.depth) // float(t.out_length))))
+                per = max(1, int(pb.w // float(t.out_width)) * max(1, int(float(st.depth) // float(t.out_length))))
             left = q
             for n in sorted(free):
                 if left <= 0:

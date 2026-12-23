@@ -255,11 +255,11 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
     levels_info: dict[tuple, dict] = {}
 
     # ---- Modelos de estrutura das estantes ----
-    from services.structure_service import bay_structures
+    from services.structure_service import bay_links, front_of, vaos_of
 
-    bay_st = {k: {"code": st.code, "name": st.name, "width": float(st.width), "depth": float(st.depth),
-                  "height": float(st.height), "levels": st.levels, "level_h": float(st.level_height)}
-              for k, st in ((norm(k), st) for k, st in bay_structures(db, branch_id, warehouse_id).items())
+    bay_st = {k: {"code": st.code, "name": st.name, "width": front_of(ln, st), "depth": float(st.depth),
+                  "height": float(st.height), "levels": len(vaos_of(ln, st)), "level_h": float(st.level_height)}
+              for k, ln, st in ((norm(k), ln, ln.structure_type) for k, ln in bay_links(db, branch_id, warehouse_id).items())
               if not aisle or k[0] == aisle}
 
     def linfo(key: tuple) -> dict:

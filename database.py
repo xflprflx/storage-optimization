@@ -221,6 +221,10 @@ def _add_missing_columns(conn) -> None:
         conn.execute(text("ALTER TABLE bay_structures ADD COLUMN first_level_cm BIGINT"))
     if "bay_structures" in tables and "cap_params" not in {c["name"] for c in insp.get_columns("bay_structures")}:
         conn.execute(text("ALTER TABLE bay_structures ADD COLUMN cap_params JSON"))
+    bscols = {c["name"] for c in insp.get_columns("bay_structures")} if "bay_structures" in tables else set()
+    for col, ddl in (("pallets_wide", "INTEGER NOT NULL DEFAULT 1"), ("pallet_layers", "INTEGER")):  # palete no chão
+        if "bay_structures" in tables and col not in bscols:
+            conn.execute(text(f"ALTER TABLE bay_structures ADD COLUMN {col} {ddl}"))
     if "structure_kinds" in tables and "shared_sides" not in {c["name"] for c in insp.get_columns("structure_kinds")}:
         conn.execute(text("ALTER TABLE structure_kinds ADD COLUMN shared_sides BOOLEAN NOT NULL DEFAULT FALSE"))
     if "structure_kinds" in tables and "unit_modules" not in {c["name"] for c in insp.get_columns("structure_kinds")}:

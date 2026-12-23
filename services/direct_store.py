@@ -100,6 +100,7 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
     from services.addressing import scope_filter
     from services.app_settings import canon
     from services.level_service import bay_levels
+    from services.structure_service import front_of, vaos_of
 
     sls = list(db.scalars(select(ShelfLevel).where(ShelfLevel.branch_id == branch_id, ShelfLevel.direct.is_(True),
                                                    ShelfLevel.warehouse_id.is_(None) if warehouse_id is None
@@ -112,7 +113,7 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
                                .where(BayStructure.branch_id == branch_id,
                                       BayStructure.warehouse_id.is_(None) if warehouse_id is None
                                       else BayStructure.warehouse_id == warehouse_id)):
-        structs[(canon(link.aisle), canon(link.bay))] = st
+        structs[(canon(link.aisle), canon(link.bay))] = (link, st)
     locs: dict[tuple, list] = {}
     L = StorageLocation
     for lid, a, b, lv, pos, addr, gen in db.execute(scope_filter(select(L.id, L.aisle, L.bay, L.level, L.position, L.address,
@@ -125,7 +126,7 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
     out, notes, no_struct = [], [], []
     for sl in sls:
         k = (canon(sl.aisle), canon(sl.bay))
-        st = structs.get(k)
+        link, st = structs.get(k, (None, None))
         every = locs.get(k + (canon(sl.level),), [])
         lst = sorted((r for r in every if scope_ids is None or r[2] in scope_ids), key=lambda r: (natural_key(r[0]), r[1]))
         if not lst:
@@ -137,12 +138,12 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
         if h is None:
             levels = [lv["level"] for lv in bay_levels(db, branch_id, warehouse_id, sl.aisle, sl.bay)]
             i = next((j for j, c in enumerate(levels) if canon(c) == canon(sl.level)), 0)
-            v = st.vaos()
+            v = vaos_of(link, st)
             h = v[i] if i < len(v) else (v[-1] if v else None)
         if not h:
             no_struct.append(join_parts((sl.aisle, sl.bay, sl.level)))
             continue
-        out.append(DLevel((branch_id, warehouse_id, sl.aisle, sl.bay, sl.level), sl.id, float(st.width),
+        out.append(DLevel((branch_id, warehouse_id, sl.aisle, sl.bay, sl.level), sl.id, front_of(link, st),
                           float(st.depth), float(h), [(lid, addr) for _p, addr, lid in lst],
                           free=(sl.direct_space or "fixed") == "free", n_locs=len(every)))
     if no_struct:

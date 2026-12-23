@@ -126,6 +126,23 @@
         </select>
         <button class="btn btn-sm btn-accent" formaction="/locations/bins" id="bulkApply"><i class="bi bi-check2-all"></i> {{ _("Aplicar") }}</button>
       </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-2" id="structBulk">
+        <strong class="small"><i class="bi bi-bookshelf"></i> {{ _("Aplicar modelo:") }}</strong>
+        <select class="form-select form-select-sm w-auto" name="structure_type_id" id="stbType">
+          <option value="">{{ _("— modelo —") }}</option>
+          {% for st in structures %}<option value="{{ st.id }}" {% if st.id in floor_structs %}data-floor="1"{% endif %}>{{ st.code }} - {{ st.name }}</option>{% endfor %}
+          <option value="remove">{{ _("— remover o modelo das estantes —") }}</option>
+        </select>
+        <span class="d-flex gap-2 align-items-center" id="stbFloor" hidden>
+          <input class="form-control form-control-sm" type="number" name="pallets_wide" min="1" max="{{ max_pallets }}" style="width: 120px" placeholder="{{ _("lado a lado") }}" title="{{ _("Paletes lado a lado em cada estante; vazio = a quantidade que cada uma já tem") }}">
+          <input class="form-control form-control-sm" type="number" name="pallet_layers" min="1" max="{{ max_pallets }}" style="width: 120px" placeholder="{{ _("camadas") }}" title="{{ _("Camadas de paletes empilhados em cada estante; vazio = a quantidade que cada uma já tem") }}">
+        </span>
+        <select class="form-select form-select-sm w-auto" name="st_scope" id="stbScope">
+          <option value="selected">{{ _("nas estantes dos endereços selecionados") }}</option>
+          <option value="filtered">{{ _h("nas estantes de TODOS os {total_filtered} endereço(s) filtrados", total_filtered=(total_filtered)) }}</option>
+        </select>
+        <button class="btn btn-sm btn-accent" formaction="/locations/structure" id="stbApply"><i class="bi bi-check2-all"></i> {{ _("Aplicar modelo") }}</button>
+      </div>
       <div class="d-flex justify-content-between align-items-center">
       <div class="d-flex gap-2">
         <button class="btn btn-sm btn-outline-danger" id="bulkDelete"><i class="bi bi-trash"></i> {{ _("Excluir selecionados") }}</button>
@@ -237,6 +254,21 @@
     if (!n) { e.preventDefault(); alert(_t('Selecione ao menos um endereço (ou escolha "todos os filtrados").')); return; }
     const what = mode.options[mode.selectedIndex].text;
     if (!confirm(_t('{what}\n\nAplicar em {n} endereço(s)?', {what, n}))) e.preventDefault();
+  });
+  const stb = document.getElementById('stbType'), stbFloor = document.getElementById('stbFloor');
+  const syncSt = () => {  // paletes: só com um modelo de palete no chão (escondido não vai no envio)
+    const on = stb.selectedOptions[0].dataset.floor === '1';
+    stbFloor.hidden = !on; stbFloor.classList.toggle('d-flex', on);
+    stbFloor.querySelectorAll('input').forEach(i => { i.disabled = !on; });
+  };
+  stb.addEventListener('change', syncSt); syncSt();
+  document.getElementById('stbApply').addEventListener('click', e => {
+    if (!stb.value) { e.preventDefault(); alert(_t('Escolha o modelo de estrutura.')); return; }
+    const n = document.getElementById('stbScope').value === 'filtered' ? {{ total_filtered }} : selected();
+    if (!n) { e.preventDefault(); alert(_t('Selecione ao menos um endereço (ou escolha "todos os filtrados").')); return; }
+    const q = stb.value === 'remove' ? _t('Remover o modelo de estrutura das estantes de {n} endereço(s)?', { n })
+      : _t('Aplicar o modelo {code} às estantes de {n} endereço(s)? Vão e capacidade dos níveis são recalculados.', { code: stb.selectedOptions[0].text.split(' - ')[0], n });
+    if (!confirm(q)) e.preventDefault();
   });
   document.getElementById('bulkDelete').addEventListener('click', e => {
     e.preventDefault();

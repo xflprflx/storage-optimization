@@ -100,9 +100,11 @@ def levels_page(request: Request, branch_id: str = "", warehouse_id: str = "", a
     ):
         loc_counts[(a, b_, lv)] = n
     bt_h = {bt.id: (bt.code, float(bt.height)) for bt in lk["bin_types"] if bt.height is not None}
-    from services.structure_service import bay_structures
+    from services.structure_service import bay_links, pallets_wide
 
-    bay_st = bay_structures(db, bid, wid)
+    bay_ln = bay_links(db, bid, wid)
+    bay_st = {k: ln.structure_type for k, ln in bay_ln.items()}
+    bay_pw = {k: pallets_wide(ln, ln.structure_type) for k, ln in bay_ln.items()}
     from services.bay_locks import lock_rows, locks
 
     bay_lk = locks(db, bid, wid)
@@ -112,7 +114,7 @@ def levels_page(request: Request, branch_id: str = "", warehouse_id: str = "", a
         u = usage[k]
         tallest = max((bt_h[t][1] for t, n in u.used.items() if n and t in bt_h), default=None)
         rows.append({"key": k, "code": join_parts(k[2:]), "level": sl, "usage": u, "tallest": tallest,
-                     "locations": loc_counts.get(k[2:], 0), "struct": bay_st.get(k[2:4]), "lock": bay_lk.get(k[2:4])})
+                     "locations": loc_counts.get(k[2:], 0), "struct": bay_st.get(k[2:4]), "wide": bay_pw.get(k[2:4], 1), "lock": bay_lk.get(k[2:4])})
     from services.recompose import last_log
 
     # o formulário das travas abre com o estado das estantes filtradas (se todas estiverem iguais)

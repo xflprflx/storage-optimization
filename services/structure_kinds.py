@@ -162,7 +162,7 @@ def column_of(db: Session, st: StructureType, kind: Optional[StructureKind] = No
     from services.site_planner import is_floor
 
     k = kind if kind is not None else kind_of(db, st)
-    if (k is not None and k.floor) or (k is None and is_floor(st.kind)):
+    if (k is not None and k.floor) or is_floor(k.name if k is not None else st.kind):
         return 0.0, None
     share = (k.id, float(st.depth)) if k is not None and k.shared_sides else None
     if k is not None and k.column_cm:

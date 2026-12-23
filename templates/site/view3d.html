@@ -424,7 +424,7 @@ function unitIt(U) {
   return fx ? { x: lo, y: f.y, W: hi - lo, D: f.d, H, fx: true, ff: !!f.ff }
     : { x: f.x, y: lo, W: hi - lo, D: f.w, H, fx: false, ff: !!f.ff };
 }
-const nPosts = mods.length * 4, nPlates = mods.reduce((s, m) => s + m.levels.length, 0);
+const nPosts = mods.length * 4, nPlates = mods.reduce((s, m) => s + m.levels.length * (m.pw || 1), 0);
 const posts = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), nPosts);
 const plates = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.85 }), nPlates);
 const bins = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, data.bins.length));
@@ -615,7 +615,7 @@ scene.add(binsPick, lookStructs, lookBins);
       const its = items.filter(i => !!(of === 'mod' ? mods[i] : of === 'pbin' ? mods[pbox(PB[i]).mi] : mods[data.bins[i][8]]).fx === fx);
       if (!its.length) return;
       look.parts.forEach(p => {
-        const n = (p.l || look.pal) && of === 'mod' ? its.reduce((a, i) => a + mods[i].levels.length, 0) : its.length;
+        const n = (p.l || look.pal) && of === 'mod' ? its.reduce((a, i) => a + mods[i].levels.length * (look.pal ? mods[i].pw || 1 : 1), 0) : its.length;
         const ax = place(p, { x: 0, y: 0, z: 0, W: 1, D: 1, H: 1, fx, ff: false }).ax;
         const mesh = new THREE.InstancedMesh(geoOf(LG, p, ax), material(p), Math.max(1, n));
         mesh.count = 0; grp.add(mesh);
@@ -700,11 +700,11 @@ function updateLooks(showMod, cut, mode, on, onBins = on) {
       } else if (L.of === 'mod' && L.look.pal) {  // "Palete no chão": o modelo é o palete na base de cada nível
         const m = mods[i], show = showMod(m);
         colS.set(structById[m.s]?.color || '#888');
-        m.levels.forEach(l => {
-          const o = place(L.p, { x: m.x + 3, y: m.y + 3, z: l.z, W: (m.fx ? m.w : m.d) - 6, D: (m.fx ? m.d : m.w) - 6, H: L.look.pal, fx: m.fx, ff: !!m.ff });
+        m.levels.forEach(l => palletsOf(m).forEach(b => {
+          const o = place(L.p, { x: b.x + 3, y: b.y + 3, z: l.z, W: (m.fx ? b.w : b.d) - 6, D: (m.fx ? b.d : b.w) - 6, H: L.look.pal, fx: m.fx, ff: !!m.ff });
           setBox(L.mesh, k, o.x, o.y, o.z, o.w, o.d, o.h, show && l.z <= cut);
           L.mesh.setColorAt(k++, partColor(L.p, L.look, colS, col2));
-        });
+        }));
       } else if (L.of === 'mod') {
         const m = mods[i], show = showMod(m);
         colS.set(structById[m.s]?.color || '#888');
@@ -736,6 +736,10 @@ function updateLooks(showMod, cut, mode, on, onBins = on) {
   });
 }
 const tmp = new THREE.Object3D(), col = new THREE.Color();
+// palete no chão: o lugar de cada palete lado a lado do módulo (m.pw = quantos dividem a frente)
+const palletsOf = m => Array.from({ length: m.pw || 1 }, (_, i) => m.fx
+  ? { x: m.x + m.w * i / (m.pw || 1), y: m.y, w: m.w / (m.pw || 1), d: m.d }
+  : { x: m.x, y: m.y + m.d * i / (m.pw || 1), w: m.w, d: m.d / (m.pw || 1) });
 const setBox = (mesh, i, x, y, z, w, d, h, show) => {  // x,y = planta (cm); z = altura (cm)
   tmp.position.set(M(x), M(z), M(y));
   tmp.scale.set(show ? Math.max(M(w), 1e-4) : 1e-6, show ? Math.max(M(h), 1e-4) : 1e-6, show ? Math.max(M(d), 1e-4) : 1e-6);
@@ -874,8 +878,10 @@ function rebuild() {
     });
     m.levels.forEach(l => {
       if (floor) {  // palete de madeira na base de cada nível empilhado
-        setBox(plates, il, m.x + 3, m.y + 3, l.z, m.w - 6, m.d - 6, PALLET, show && l.z <= cut);
-        plates.setColorAt(il++, col.set('#b8864b'));
+        palletsOf(m).forEach(b => {
+          setBox(plates, il, b.x + 3, b.y + 3, l.z, b.w - 6, b.d - 6, PALLET, show && l.z <= cut);
+          plates.setColorAt(il++, col.set('#b8864b'));
+        });
       } else {  // bandeja de cada nível (sem tampo: de cima se veem as bins do último nível)
         setBox(plates, il, m.x, m.y, l.z, m.w, m.d, PLATE, show && l.z <= cut);
         plates.setColorAt(il++, col.set(color).lerp(new THREE.Color('#ffffff'), 0.45));

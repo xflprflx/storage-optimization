@@ -279,11 +279,13 @@ def address_geo(db, location_ids: list[int], spec: dict) -> tuple[dict[int, Geo]
     ref = canon(spec.get("ref") or "") if canon(spec.get("ref") or "") in aisles else aisles[0]
     ridx = aisles.index(ref)
     branches = {b for _i, b, *_x in locs}
-    st_of = {}
+    from services.structure_service import front_of, vaos_of
+
+    st_of = {}  # estante -> (vínculo, modelo)
     for bs, st in db.execute(select(BayStructure, StructureType).join(StructureType,
                                                                        StructureType.id == BayStructure.structure_type_id)
                              .where(BayStructure.branch_id.in_(branches))):
-        st_of[(bs.branch_id, bs.warehouse_id, canon(bs.aisle), canon(bs.bay))] = st
+        st_of[(bs.branch_id, bs.warehouse_id, canon(bs.aisle), canon(bs.bay))] = (bs, st)
     bays_by_aisle: dict[str, list] = {}
     for _i, _b, _w, a, bay, _l in locs:
         bays_by_aisle.setdefault(canon(a or ""), set()).add(canon(bay or ""))
@@ -324,10 +326,10 @@ def address_geo(db, location_ids: list[int], spec: dict) -> tuple[dict[int, Geo]
     fronts: dict[tuple, dict[int, float]] = {}
     for _i, br, wh, a, bay, _l in locs:
         a, bay = canon(a or ""), canon(bay or "")
-        st = st_of.get((br, wh, a, bay)) or st_of.get((br, None, a, bay))
+        link, st = st_of.get((br, wh, a, bay)) or st_of.get((br, None, a, bay)) or (None, None)
         side, p = _slot(a, bay)
-        if st is not None and st.width and float(st.width) > 0:
-            fronts.setdefault((br, wh, a, side), {})[p] = float(st.width) / 100.0
+        if st is not None and front_of(link, st) > 0:
+            fronts.setdefault((br, wh, a, side), {})[p] = front_of(link, st) / 100.0
     starts: dict[tuple, list[float]] = {}
 
     def _start(key: tuple, p: int) -> float:
@@ -350,12 +352,12 @@ def address_geo(db, location_ids: list[int], spec: dict) -> tuple[dict[int, Geo]
             last = max(raw_pos, max_pos.get(a, raw_pos))
             x = _start(key, last + 1) - x
         n = int(re.sub(r"\D", "", lvl or "") or 0)
-        st = st_of.get((br, wh, a, bay)) or st_of.get((br, None, a, bay))
+        link, st = st_of.get((br, wh, a, bay)) or st_of.get((br, None, a, bay)) or (None, None)
         golden = None
         if gold_real.get(lid) is not None:  # pelo nível onde as bins estão (nível extra, excedente, genérico)
             golden = gold_real[lid]
         elif st is not None and st.golden_from is not None and st.golden_to is not None and n:
-            pitch = float(st.height) / max(1, st.levels)
+            pitch = float(st.height) / max(1, len(vaos_of(link, st)))
             mid = (n - 1) * pitch + float(st.level_height) / 2
             golden = float(st.golden_from) - EPS <= mid <= float(st.golden_to) + EPS
         elif spec.get("golden_levels") and n:

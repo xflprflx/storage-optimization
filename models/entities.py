@@ -896,6 +896,10 @@ class BayStructure(TenantMixin, TimestampMixin, Base):
     # folgas usadas no cálculo da capacidade dos níveis: {"top_gap": cm, "side_gap": cm, "fill": 0–1}
     # (vazio = 5 cm acima da bin, sem folga lateral, frente inteira)
     cap_params: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    # palete no chão: paletes lado a lado na frente da estante (a frente útil é a do modelo × esta quantidade) e
+    # camadas de paletes empilhados (vazio = os níveis do modelo)
+    pallets_wide: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    pallet_layers: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
 
     structure_type: Mapped[StructureType] = relationship()
 

@@ -13,6 +13,7 @@ um tipo de bin mudam (e na inicialização). O limite manual (LevelCapacity.manu
 from __future__ import annotations
 
 import math
+import re
 from collections import defaultdict
 from decimal import Decimal
 from typing import Iterable, Optional
@@ -295,6 +296,24 @@ def _level_codes(existing: list[str], n: int) -> list[str]:
     digits = [c for c in existing if c.isdigit()]
     pad = max((len(c) for c in digits), default=1)
     return [str(i).zfill(pad) for i in range(1, n + 1)]
+
+
+def missing_level_codes(have: list[str], n: int) -> list[str]:
+    """Códigos dos níveis que faltam para a estante ter os `n` do modelo. Os níveis dedicados ("01D1") não contam. Se os
+    códigos são todos de 1 a `n`, faltam os que não aparecem (01, 02, 04 de 4 -> 03); senão, os seguintes ao maior
+    (10, 20 de 3 -> 21), pois os níveis da estante ocupam os do modelo de baixo para cima."""
+    main = [c for c in have if not re.fullmatch(r"\d+D\d+", c.upper())]
+    nums = {int(c) for c in main if c.isdigit()}
+    n_have = len(nums) + sum(1 for c in main if not c.isdigit())
+    if n_have >= n:
+        return []
+    pad = max((len(c) for c in main if c.isdigit()), default=1)
+    if len(nums) == n_have and min(nums, default=1) >= 1 and max(nums, default=0) <= n:
+        codes = [i for i in range(1, n + 1) if i not in nums]
+    else:
+        first = max(nums, default=0) + 1
+        codes = list(range(first, first + n - n_have))
+    return [str(i).zfill(pad) for i in codes]
 
 
 def _drop_surplus(db: Session, keys: list, n: int) -> list:

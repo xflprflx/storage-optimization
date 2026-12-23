@@ -729,7 +729,9 @@ rotas `/layout/edit/*`):
   do endereço), **Excluir endereço** (pede confirmação; com saldo, o saldo é preservado sem endereço — veja abaixo) e
   o link para o cadastro;
 - **Clique num nível** (área vazia do nível): uso, capacidade por tipo (limite manual; vazio volta à calculada pela
-  estrutura), vão, observação, **Excluir nível** (só sem bins de outros endereços);
+  estrutura), vão, observação, **Excluir nível** (só sem bins de outros endereços). Um nível que o modelo de estrutura
+  tem e a estante ainda não aparece como **nível do modelo** (como no 3D), se couber na altura do modelo; o clique nele
+  oferece **Criar nível**;
 - **Clique no nome da estante** (abaixo do piso) ou num montante: painel da estante — modelo de estrutura atual,
   travas e níveis (de cima para baixo), com as mesmas operações de *Capacidade dos níveis*:
   - **Modelo de estrutura**: aplicar (folga acima da bin, altura do 1º nível, vão dos níveis = o do modelo, criar os

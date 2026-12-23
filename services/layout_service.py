@@ -255,12 +255,16 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
     levels_info: dict[tuple, dict] = {}
 
     # ---- Modelos de estrutura das estantes ----
-    from services.structure_service import bay_links, front_of, vaos_of
+    from services.site_planner import level_top
+    from services.structure_kinds import beam_of
+    from services.structure_service import bay_links, front_of, missing_level_codes, vaos_of
 
+    links = {k: ln for k, ln in ((norm(k), ln) for k, ln in bay_links(db, branch_id, warehouse_id).items())
+             if not aisle or k[0] == aisle}
+    beams: dict = {}
     bay_st = {k: {"code": st.code, "name": st.name, "width": front_of(ln, st), "depth": float(st.depth),
                   "height": float(st.height), "levels": len(vaos_of(ln, st)), "level_h": float(st.level_height)}
-              for k, ln, st in ((norm(k), ln, ln.structure_type) for k, ln in bay_links(db, branch_id, warehouse_id).items())
-              if not aisle or k[0] == aisle}
+              for k, ln, st in ((k, ln, ln.structure_type) for k, ln in links.items())}
 
     def linfo(key: tuple) -> dict:
         return levels_info.setdefault(key, {"sl_id": None, "notes": "", "caps": {}, "used": {}, "extra": [],
@@ -322,6 +326,28 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
             node = node["children"].setdefault(s, {"code": s, "depth": depth, "children": {}})
             if depth == 2 and created:
                 node["reserved"] = True
+    # Níveis do modelo de estrutura que a estante ainda não tem no cadastro: aparecem no mapa, como no 3D (o modelo tem 6
+    # níveis e só 5 foram cadastrados), desde que caibam na altura do modelo — uma estante recomposta com menos níveis e
+    # vãos maiores não ganha nível.
+    for (a, bay), ln in links.items():
+        node = (root["children"].get(a) or {"children": {}})["children"].get(bay)
+        if node is None or "leaf" in node or not node["children"]:
+            continue  # sem nada cadastrado ou endereço sem nível: a estante não é desenhada em níveis
+        st, model = ln.structure_type, vaos_of(ln, ln.structure_type)
+        missing = missing_level_codes(list(node["children"]), len(model))
+        codes = sorted([*node["children"], *missing], key=level_order_key)
+        vao = {}
+        for i, c in enumerate(codes):
+            h = (levels_info.get((a, bay, c)) or {}).get("height")
+            vao[c] = h if h is not None else model[min(i, len(model) - 1)]
+        base = float((ln.first_level_cm if ln.first_level_cm is not None else st.first_level_cm) or 0)
+        for c in node["children"]:  # nível sem vão próprio: o do modelo naquela posição
+            linfo((a, bay, c))["model_h"] = vao[c]
+        if missing and level_top(base, list(vao.values()), beam_of(db, st, cache=beams)) > float(st.height) + 1e-6:
+            continue
+        for c in missing:
+            node["children"][c] = {"code": c, "depth": 2, "children": {}, "reserved": True}
+            linfo((a, bay, c)).update(height=vao[c], model=True)
 
     stats = {"locations": len(leaves), "occupied": 0, "no_dims": 0, "with_bins": 0,
              "bin_volume_l": 0.0, "used_volume_l": 0.0, "over": 0, "levels_over": 0, "extra_blocks": 0,
@@ -472,8 +498,9 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
                 "caps": {str(t): m for t, m in caps.items()}, "used": {str(t): n for t, n in used.items() if n},
                 "fraction": None if fraction is None else round(fraction, 4), "unknown": unknown,
                 "usable_w": max(widths) if widths else None, "usable_h": max(heights) if heights else None,
-                "height": li["height"] if li["height"] is not None else (st["level_h"] if st else None),
-                "tall": tall, "extra": li["extra"], "direct": bool(li.get("direct"))}
+                "height": li["height"] if li["height"] is not None else li.get("model_h") or (st["level_h"] if st else None),
+                "tall": tall, "extra": li["extra"], "direct": bool(li.get("direct")),
+                "model": bool(li.get("model"))}
 
     def to_json(node: dict, path: tuple = ()) -> dict:
         out = {"code": node["code"], "depth": node["depth"]}

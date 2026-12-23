@@ -332,8 +332,9 @@
     if (lv.usable_w || lv.reserved) {
       const aw = lv.usable_w ? lv.usable_w * S : s.w;
       out.push(`<rect x="${x}" y="${bottom - s.h}" width="${aw}" height="${s.h}" fill="${lv.reserved ? '#f1f3f5' : lv.direct ? '#fdf3e1' : '#f4f7f9'}" stroke="${over ? COLORS.over : '#aeb8c0'}" stroke-width="${over ? 1.5 : 1}" stroke-dasharray="4 3" pointer-events="none"/>`);
-      if (lv.direct) out.push('<text x="' + (x + aw - 3) + '" y="' + (bottom - s.h + 8) + '" font-size="7" text-anchor="end" fill="#9a6b16" pointer-events="none"><title>' + _t('Nível direto na estrutura (sem bin): o produto fica solto no nível, cada SKU numa faixa da frente') + '<\/title>' + _t('direto na estrutura') + '<\/text>');
-      if (lv.reserved && !lv.extra.length) out.push('<text x="' + (x + aw / 2) + '" y="' + (bottom - s.h / 2) + '" font-size="9" text-anchor="middle" dominant-baseline="central" fill="#8a96a0" font-style="italic" pointer-events="none">' + _t('nível reservado') + '<\/text>');
+      // só quando cabe na largura do nível (fonte 7, ~4 px por letra): num zoom menor, a cor do fundo já indica
+      if (lv.direct && aw >= _t('direto na estrutura').length * 4 + 6) out.push('<text x="' + (x + aw - 3) + '" y="' + (bottom - s.h + 8) + '" font-size="7" text-anchor="end" fill="#9a6b16" pointer-events="none"><title>' + _t('Nível direto na estrutura (sem bin): o produto fica solto no nível, cada SKU numa faixa da frente') + '<\/title>' + _t('direto na estrutura') + '<\/text>');
+      if (lv.reserved && !lv.extra.length) out.push('<text x="' + (x + aw / 2) + '" y="' + (bottom - s.h / 2) + '" font-size="9" text-anchor="middle" dominant-baseline="central" fill="#8a96a0" font-style="italic" pointer-events="none">' + (lv.model ? _t('nível do modelo') : _t('nível reservado')) + '<\/text>');
     }
     let cx = x;
     // 1) Bins de endereços de outros níveis desta estante (ex.: transbordo do nível de baixo).
@@ -718,6 +719,12 @@
     if (!lv) { closePanel(); return; }
     panelOpen = { kind: 'level', bay, code };
     const [aisle, bayCode] = bay.split('|'), name = nkAddrJoin([aisle, bayCode, code]);
+    if (lv.model) {   // o modelo de estrutura tem o nível, mas a estante ainda não: dá para criar daqui
+      openPanel(`<i class="bi bi-layers"></i> ${_t('Nível {n}', { n: esc(name) })}`, `<div class="text-muted mb-2">${_t('Este nível está no modelo de estrutura, mas ainda não foi cadastrado nesta estante. Crie-o para guardar bins ou produtos nele.')}</div>
+        <button class="btn btn-sm btn-accent" id="nkLvlNew"><i class="bi bi-plus-lg"></i> ${_t('Criar nível')}</button>`);
+      $('nkLvlNew').addEventListener('click', () => api('/bay/level', { ...scopeBody([bay]), code }));
+      return;
+    }
     if (!lv.sl_id) {
       openPanel(`<i class="bi bi-layers"></i> ${_t('Nível {n}', { n: esc(name) })}`, `<div class="text-muted">${_t('Este nível ainda não tem cadastro (capacidade e vão). Cadastre em Capacidade dos níveis.')}</div>
         <a class="btn btn-sm btn-outline-secondary mt-2" href="/levels" target="_blank">${_t('Capacidade dos níveis')}</a>`);

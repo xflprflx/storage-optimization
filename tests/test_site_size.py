@@ -6,13 +6,13 @@ import re
 from models import SiteProject
 from services.site_service import has_building, merged, parse_config, run_project, suggest_size
 from tests.test_form_roundtrip import _Forms, _post
-from tests.test_objectives import project  # noqa: F401  (fixture)
+from tests.test_objectives import NO_LIMIT, project  # noqa: F401  (fixture)
 from tests.test_rearrange import _wait_job
 
 
-def _cfg(db, pid, **building):
+def _cfg(db, pid, time_limit=10, **building):
     cfg = merged(copy.deepcopy(db.get(SiteProject, pid).config))
-    cfg["params"]["time_limit"] = "10"
+    cfg["params"]["time_limit"] = str(time_limit)
     cfg["building"].update(building)
     return cfg
 
@@ -47,8 +47,8 @@ def test_without_the_building_the_size_is_required_from_the_search(db, project):
 
 
 def test_suggest_size_finds_the_smallest_building_that_fits(db, project):
-    cfg = _cfg(db, project, have_building="", length_m="", width_m="", ratio="2")
-    r = suggest_size(db, cfg)
+    cfg = _cfg(db, project, NO_LIMIT, have_building="", length_m="", width_m="", ratio="2")
+    r = suggest_size(db, cfg, per_run_s=NO_LIMIT)
     assert r["fits"] and r["mode"] == "ratio", r
     L, W = r["length_m"], r["width_m"]
     assert abs(L / W - 2) < 0.25 and L * W < 48 * 30  # bem menor que o galpão do exemplo
@@ -56,12 +56,12 @@ def test_suggest_size_finds_the_smallest_building_that_fits(db, project):
     plan, errs = run_project(db, {**cfg, "building": {**cfg["building"], "suggested": {"length_m": L, "width_m": W}}})
     assert not errs and plan.shortage == 0  # e no tamanho sugerido a demanda inteira cabe
     # uma medida fixa: a outra é buscada
-    r2 = suggest_size(db, _cfg(db, project, have_building="", length_m="", width_m="30"))
+    r2 = suggest_size(db, _cfg(db, project, NO_LIMIT, have_building="", length_m="", width_m="30"), per_run_s=NO_LIMIT)
     assert r2["mode"] == "width" and r2["width_m"] == 30 and r2["length_m"] < 48
     # as duas: o limite do terreno; pequeno demais, avisa que não cabe
-    r3 = suggest_size(db, _cfg(db, project, have_building="", length_m="48", width_m="30"))
+    r3 = suggest_size(db, _cfg(db, project, NO_LIMIT, have_building="", length_m="48", width_m="30"), per_run_s=NO_LIMIT)
     assert r3["mode"] == "limit" and r3["fits"] and r3["length_m"] <= 48 and r3["width_m"] <= 30
-    r4 = suggest_size(db, _cfg(db, project, have_building="", length_m="10", width_m="8"))
+    r4 = suggest_size(db, _cfg(db, project, NO_LIMIT, have_building="", length_m="10", width_m="8"), per_run_s=NO_LIMIT)
     assert r4["fits"] is False and (r4["length_m"], r4["width_m"]) == (10, 8)
 
 

@@ -39,6 +39,11 @@ def _cfg(db, pid, **params):
     return cfg
 
 
+# s: na prática, sem limite. O solver só para ao provar o ótimo de cada critério (poucos segundos), e o resultado não
+# depende da velocidade do computador: com 10 s ou 30 s, o runner do GitHub às vezes parava antes
+NO_LIMIT = 3600
+
+
 def _levels(plan):
     return sum(s.struct.levels * s.qty for s in plan.structs)
 
@@ -51,12 +56,38 @@ def test_max_fill_is_the_same_calculation_as_min_volume():
 
 
 def test_project_capacity_fills_the_building(db, project):
-    base, errs = run_project(db, _cfg(db, project, objective="modules"))
-    cap, errs2 = run_project(db, _cfg(db, project, objective="capacity"))
+    base, errs = run_project(db, _cfg(db, project, objective="modules", time_limit=str(NO_LIMIT)))
+    cap, errs2 = run_project(db, _cfg(db, project, objective="capacity", time_limit=str(NO_LIMIT)))
+    assert base.solver["optimal"] and cap.solver["optimal"]
     assert not errs and not errs2 and base.shortage == 0 and cap.shortage == 0  # a demanda continua atendida
     assert _levels(cap) > 2 * _levels(base)  # enche o imóvel em vez de usar só o necessário
     stage = next(s for s in cap.solver["stages"] if s["criterion"] == "capacity")
     assert stage["display"] == _levels(cap) > 0 and stage["unit"] == "níveis"  # mostrado positivo (o solver minimiza o negativo)
+
+
+def test_stage_summary_follows_the_final_plan(db, project, monkeypatch):
+    """Um critério que parou no tempo limite pode melhorar enquanto os seguintes são otimizados (o plano tinha 4703
+    níveis e o resumo mostrava 4702): o resumo mostra o valor do plano final."""
+    from ortools.sat.python import cp_model
+
+    original, minimize, found, goals = cp_model.CpSolver.Solve, cp_model.CpModel.minimize, [], []
+
+    def solve(self, model, *args):
+        p = self.parameters
+        p.random_seed, p.num_workers, p.max_deterministic_time, p.max_time_in_seconds = 1, 1, 60, 10 ** 9
+        p.stop_after_first_solution = len(found) >= 1  # a capacidade para na 1ª solução, como no fim do tempo
+        if len(found) == 2:  # e a etapa seguinte acha um plano com pelo menos 1 nível a mais
+            model.Add(goals[1] <= int(found[1]) - 1)
+        st = original(self, model, *args)
+        found.append(self.ObjectiveValue())
+        return st
+
+    monkeypatch.setattr(cp_model.CpSolver, "Solve", solve)
+    monkeypatch.setattr(cp_model.CpModel, "minimize", lambda self, expr: (goals.append(expr), minimize(self, expr))[1])
+    cap, errs = run_project(db, _cfg(db, project, objective="capacity", time_limit=str(NO_LIMIT)))
+    stage = next(s for s in cap.solver["stages"] if s["criterion"] == "capacity")
+    assert not errs and _levels(cap) > -found[1]
+    assert stage["display"] == stage["value"] == _levels(cap)
 
 
 def test_project_time_objective_reports_seconds_per_pick(db, project):
@@ -72,15 +103,12 @@ def test_project_time_objective_reports_seconds_per_pick(db, project):
 
 
 def test_growth_suggestion(client, db, project):
-    cfg = _cfg(db, project, objective="modules")
-    g = suggest_growth(db, cfg)
+    cfg = _cfg(db, project, objective="modules", time_limit=str(NO_LIMIT))
+    g = suggest_growth(db, cfg, per_run_s=NO_LIMIT)
     assert not g.get("error") and g["shortage"] == 0 and g["max_factor"] >= g["factor"]
     cfg["demand"]["factor"] = f"{g['max_factor']:.4f}"
-    # conferência com folga de tempo: o solver para no limite de tempo, e num computador lento (o runner do GitHub)
-    # 6 s chegaram a não bastar para achar o plano que cabe (falta de 424 un. num run; aqui passa sempre)
-    cfg["params"]["time_limit"] = "30"
     plan, errs = run_project(db, cfg)
-    assert not errs and plan.shortage == 0  # no limite sugerido ainda cabe
+    assert not errs and plan.solver["optimal"] and plan.shortage == 0  # no limite sugerido ainda cabe
 
 
 def _wait_job(client, project, page):

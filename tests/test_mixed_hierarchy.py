@@ -80,7 +80,11 @@ def _upload(client, kind, name, text, extra):
     token = re.search(r'name="token" value="([^"]+)"', r.text).group(1)
     assert 'name="mixed_hierarchy"' in r.text and 'value="ask"' in r.text
     form = {"token": token, "has_header": "1", "filename": name, **extra}
-    return client.post(f"/imports/{kind}/process", data=form)
+    r = client.post(f"/imports/{kind}/process", data=form)
+    if kind == "stock":  # a 1ª resposta é a prévia; gravar com a base vista nela
+        seen = re.search(r'name="seen" value="(\w+)"', r.text).group(1)
+        r = client.post(f"/imports/{kind}/process", data={**form, "seen": seen, "step": "save"})
+    return r
 
 
 def _pending_url(html):

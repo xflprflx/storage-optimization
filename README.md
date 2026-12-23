@@ -220,6 +220,14 @@ Os tipos de bin também importam *Aberta em cima (sim/não)* e *Máximo acima da
 
 **Endereço genérico junto com sub-endereços** (importação de saldos e de endereços): por padrão, a hierarquia é estrita. Um endereço que para antes do último nível (ex.: `H.06.09`) e os sub-endereços dele (`H.06.09.01`) não convivem, e a linha que criaria o segundo dá *conflito de hierarquia*. A opção tem três escolhas: **Não permitir** (o padrão, com o conflito), **Permitir** (cria os dois, e cada um recebe o próprio saldo) e **Analisar caso a caso**. No caso a caso, essas linhas não são gravadas na hora: aparecem numa tabela no fim da importação, com os botões Permitir e Não permitir em cada linha e uma caixa de marcar por linha (e uma para todas) para decidir várias de uma vez. Permitir importa só aquelas linhas; Não permitir as descarta. Enquanto houver linhas esperando, a sincronização (zerar saldos ausentes ou excluir endereços) não roda. As pendências ficam guardadas por até 24 h. Endereço igual (o mesmo código, com qualquer separador ou sem zeros à esquerda) continua sendo o mesmo endereço. No 3D e na capacidade, as bins do genérico ocupam a estante (ou o nível) de baixo para cima, junto com as dos sub-endereços. Editar um desses endereços sem mudar o código continua possível. Mudar o código ou cadastrar um novo na tela segue a regra estrita.
 
+**Prévia da importação de saldos:** depois de mapear as colunas, a tela mostra o que vai mudar **antes de gravar**. A prévia roda a própria importação e desfaz tudo no fim, então o que ela mostra é o que será gravado:
+- os itens que mudam de posição, os saldos que vão a zero, as quantidades que mudam, os saldos novos, os cadastros criados (filiais, armazéns, endereços e produtos) e as posições liberadas;
+- os avisos: linhas com erro, item que ficaria com saldo também numa posição que não veio no arquivo (provável posição antiga) e armazém da filial com saldo que não aparece no arquivo.
+
+*Gravar importação* confirma; *Voltar e ajustar* reabre as colunas e as opções. Se a base mudar entre a prévia e a gravação, nada é gravado e a prévia é refeita.
+
+**Liberar as posições que esvaziaram** (opção da importação de saldos, ligada por padrão): o item que ficou sem saldo sai do endereço, em vez de ficar com quantidade 0, que mantém a posição ocupada. Vale para os saldos ausentes (com *Zerar saldos ausentes*, inclusive os registros com 0 de importações anteriores) e para as linhas do arquivo com quantidade 0 de um item que tem saldo em outra posição da filial. O endereço padrão de um item sem nenhum saldo continua reservado para ele.
+
 *Nota: Ao sincronizar dados na importação, os registros que não constarem na nova planilha e que não estiverem em uso serão removidos automaticamente.*
 
 ---

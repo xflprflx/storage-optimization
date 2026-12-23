@@ -525,6 +525,56 @@ def test_branch_insights_page(client, db):
     assert page.status_code == 200 and "Raio-X da filial" in page.text and "A-01-1-2" in page.text
     assert client.get("/insights").status_code == 200
 
+    # cada insight traz os casos que contou, com o endereço/SKU de cada um
+    rows = {k: [[getattr(c, "text", c) for c in r] for r in t["rows"]] for k, t in d["cases"].items()}
+    assert rows["over"] == [["A-01-1-2", 200.0, 48.0, 24.0, "1× PKX-B",
+                             "PKX-2: 2 un. (20×30×40 cm); PKX-3: 1 un. (sem medidas)"]]
+    assert [(r[0], r[1]) for r in rows["low"]] == [("B-01-1-1", 2.6), ("A-01-1-1", 5.2)]
+    assert rows["idle"] == [["A-01-1-3", 1, "1× PKX-B"]]
+    assert rows["no_dims"] == [["PKX-3", "Sem medidas", "altura, largura, comprimento", 1.0, "A-01-1-2"]]
+    assert rows["above"] == [["PKX-1", "Pequeno", 15.0, 10.0, 5.0, "A-01-1-1, B-01-1-1"]]
+    assert rows["frag"] == [["PKX-1", "Pequeno", 15.0, 2, "A-01-1-1, B-01-1-1"]]
+    assert [r[0] for r in rows["no_policy"]] == ["PKX-2", "PKX-3"] and [r[0] for r in rows["dead"]] == ["PKX-3"]
+    for i in d["insights"]:  # o número do texto é o número de casos
+        if i["case"] and i["case"] != "a_out":
+            assert i["text"].startswith(f"{len(rows[i['case']])} "), i["text"]
+    assert f'href="/locations/{locs[1].id}/edit"' in page.text and "Ver os casos (1)" in page.text
+
+
+def test_insight_cases_page(client, db):
+    """Lista completa dos casos: paginada, com busca (separadores do endereço não contam) e exportação de todas as
+    linhas."""
+    import csv
+    import io
+
+    from models import BinType, Branch, LocationBin, StorageLocation
+
+    br = Branch(code="PKC", name="Casos")
+    bt = BinType(code="PKC-B", name="B", height=Decimal(20), width=Decimal(30), length=Decimal(40))
+    db.add_all([br, bt])
+    db.flush()
+    locs = [StorageLocation(branch_id=br.id, aisle="C", bay=f"{i:03d}", level="1", position="1", compartment="",
+                            address=f"C-{i:03d}-1-1") for i in range(1, 121)]
+    db.add_all(locs)
+    db.flush()
+    db.add_all([LocationBin(location_id=l.id, bin_type_id=bt.id, quantity=1) for l in locs])
+    db.commit()
+    page = client.get(f"/insights?branch_id={br.id}").text  # no insight, só os primeiros
+    assert "C-010-1-1" in page and "C-011-1-1" not in page and "Ver todos os 120" in page
+    url = f"/insights/cases?kind=idle&branch_id={br.id}"
+    p1, p2 = client.get(url).text, client.get(url + "&page=2").text
+    assert "C-100-1-1" in p1 and "C-101-1-1" not in p1 and "C-101-1-1" in p2 and "C-100-1-1" not in p2
+    found = client.get(url + "&q=c0071").text
+    assert "C-007-1-1" in found and "C-008-1-1" not in found
+    assert "Nenhum caso encontrado." in client.get(url + "&q=nada").text
+    r = client.get(url + "&_export=csv&_t=0")
+    data = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig")), delimiter=";"))
+    assert data[0] == ["Endereço", "Quantidade de bins", "Bins"] and len(data) == 121
+    assert data[120] == ["C-120-1-1", "1", "1× PKC-B"]
+    # tipo desconhecido ou já resolvido: volta ao Raio-X da mesma filial
+    r = client.get(f"/insights/cases?kind=over&branch_id={br.id}", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith(f"/insights?branch_id={br.id}&")
+
 
 def test_occupancy_plan(client, db):
     """Plano de ocupação X%: max level = o que cabe nas bins atuais do SKU a X% do volume (nunca abaixo do saldo; com

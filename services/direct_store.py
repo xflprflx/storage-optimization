@@ -596,22 +596,23 @@ def plan_view(arranger, p: DirectPlan, size: int = 46) -> Optional[dict]:
                  p.branch_id, p.space, p.front if free else None)[0]
 
 
-def handling_issues(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict:
-    """SKUs com saldo guardados contra o acondicionamento: "exige bin" num nível direto na estrutura e "só direto"
-    fora dos níveis diretos. {"bin_on_direct": [sku], "direct_off": [sku]}."""
+def handling_cases(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict:
+    """SKUs com saldo guardados contra o acondicionamento, com os endereços em que isso acontece: "exige bin" num nível
+    direto na estrutura e "só direto" fora dos níveis diretos. {"bin_on_direct": {produto: [endereço]}, "direct_off": …}
+    (ids)."""
     from models import Product, StockItem, StorageLocation
     from services.addressing import scope_filter
 
     levels, _n = direct_levels(db, branch_id, warehouse_id)
     dlocs = {lid for lv in levels for lid, _a in lv.locs}
-    bad_bin, bad_direct = set(), set()
-    stmt = (select(StockItem.location_id, Product.sku, Product.handling)
+    out: dict[str, dict[int, list[int]]] = {"bin_on_direct": {}, "direct_off": {}}
+    stmt = (select(StockItem.location_id, Product.id, Product.handling)
             .join(StorageLocation, StorageLocation.id == StockItem.location_id)
             .join(Product, Product.id == StockItem.product_id)
-            .where(StockItem.quantity > 0, Product.handling.in_(("bin", "direct"))))
-    for lid, sku, hd in db.execute(scope_filter(stmt, branch_id, warehouse_id)):
-        if hd == "bin" and lid in dlocs:
-            bad_bin.add(sku)
-        elif hd == "direct" and lid not in dlocs:
-            bad_direct.add(sku)
-    return {"bin_on_direct": sorted(bad_bin), "direct_off": sorted(bad_direct)}
+            .where(StockItem.quantity > 0, Product.handling.in_(("bin", "direct"))).order_by(Product.sku))
+    for lid, pid, hd in db.execute(scope_filter(stmt, branch_id, warehouse_id)):
+        kind = "bin_on_direct" if hd == "bin" and lid in dlocs else "direct_off" if hd == "direct" and lid not in dlocs \
+            else None
+        if kind and lid not in out[kind].setdefault(pid, []):
+            out[kind][pid].append(lid)
+    return out

@@ -418,7 +418,7 @@ def conformity(db: Session, branch_id: int, warehouse_id: Optional[int], cl: Opt
         if (res is True and req is not None and (req.t_min is not None or req.t_max is not None)
                 and st[0] == "ok" and st[1].adj and sp_of.get((st[1], st[2]), ()) is None):
             res, why = False, [_("faixa sem sobreposição com a de outros produtos da mesma cerca ajustável")]
-        row = {"loc": lid, "address": cl.addr.get(lid, ""), "aisle": cl.aisle.get(lid, ""), "sku": sku, "name": name, "qty": float(qty),
+        row = {"loc": lid, "address": cl.addr.get(lid, ""), "aisle": cl.aisle.get(lid, ""), "pid": pid, "sku": sku, "name": name, "qty": float(qty),
                "req": req.text() if req else "", "where": st[1].text() if st[1] else "", "why": why,
                "fences": ", ".join(st[2])}
         if res is True:

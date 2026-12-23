@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "insights/_cases.html" import cases_table %}
 {% block title %}{{ _("Raio-X da filial") }}{% endblock %}
 {% block content %}
 {% macro bar(pct, cls='bg-primary') -%}
@@ -33,10 +34,18 @@
   <div class="card-header bg-white"><strong><i class="bi bi-lightbulb"></i> {{ _("Insights") }}</strong></div>
   <ul class="list-group list-group-flush">
     {% for i in d.insights %}
-    <li class="list-group-item d-flex align-items-start gap-2">
+    <li class="list-group-item d-flex flex-wrap align-items-start gap-2">
       <i class="bi bi-{{ i.icon }} text-{{ {'danger': 'danger', 'warning': 'warning', 'success': 'success'}.get(i.level, 'primary') }} fs-5"></i>
-      <div class="flex-grow-1">{{ i.text }}</div>
+      <div style="flex:1 1 0; min-width:0">{{ i.text }}</div>
       {% if i.link %}<a class="btn btn-sm btn-outline-secondary text-nowrap" href="{{ i.link }}">{{ i.label }} <i class="bi bi-arrow-right"></i></a>{% endif %}
+      {% set case = d.cases.get(i.case) if i.case else none %}
+      {% if case %}
+      <details class="w-100" data-case="{{ i.case }}">
+        <summary class="small text-primary">{{ _("Ver os casos ({n})", n=case.rows|length|dec) }}</summary>
+        <div class="nk-noexport small mt-1">{{ cases_table(case.cols, case.rows[:preview]) }}</div>
+        <a class="small" href="/insights/cases?kind={{ i.case }}&branch_id={{ bid }}{% if wid %}&warehouse_id={{ wid }}{% endif %}">{% if case.rows|length > preview %}{{ _("Ver todos os {n}, buscar e exportar", n=case.rows|length|dec) }}{% else %}{{ _("Abrir a lista para buscar e exportar") }}{% endif %} <i class="bi bi-arrow-right"></i></a>
+      </details>
+      {% endif %}
     </li>
     {% endfor %}
   </ul>

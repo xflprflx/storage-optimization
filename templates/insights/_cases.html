@@ -1,0 +1,15 @@
+{# Tabela dos casos de um insight (services/insight_cases.py). `cols` = Col(label, kind); `rows` = células: texto,
+   número ou Link(text, href) #}
+{% macro cases_table(cols, rows) -%}
+<div class="table-responsive"><table class="table table-sm mb-1 align-middle" style="min-width:640px">
+  <thead><tr>{% for c in cols %}<th{% if c.kind != 'text' %} class="text-end"{% endif %}>{{ c.label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for r in rows %}<tr>{% for v in r %}{% set k = cols[loop.index0].kind -%}
+    <td{% if k != 'text' %} class="text-end text-nowrap"{% endif %}>
+    {%- if k == 'num' %}{{ v|dec }}{% elif k == 'pct' %}{{ v|dec }}%{% elif v.href is defined %}<a class="mono text-nowrap" href="{{ v.href }}">{{ v.text }}</a>{% else %}{{ v or '—' }}{% endif -%}
+    </td>{% endfor %}</tr>
+  {% else %}<tr><td colspan="{{ cols|length }}" class="text-center text-muted py-4">{{ _("Nenhum caso encontrado.") }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{%- endmacro %}

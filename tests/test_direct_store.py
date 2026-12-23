@@ -161,15 +161,19 @@ def test_recompose_keeps_the_gap_of_a_direct_level_with_stock(client, db):
 def test_handling_issues_and_insights(client, db):
     from models import StockItem
     from services import branch_insights
-    from services.direct_store import handling_issues
+    from services.direct_store import handling_cases
 
     br, locs, prods = _site(db, "DSI")
     db.add_all([StockItem(location_id=locs[("2", "1")], product_id=prods["bin"].id, quantity=Decimal(3)),
                 StockItem(location_id=locs[("1", "1")], product_id=prods["d1"].id, quantity=Decimal(3)),
                 StockItem(location_id=locs[("2", "2")], product_id=prods["d2"].id, quantity=Decimal(3))])
     db.commit()
-    assert handling_issues(db, br.id, None) == {"bin_on_direct": ["DSI-bin"], "direct_off": ["DSI-d1"]}
-    txt = " ".join(i["text"] for i in branch_insights.build(db, br.id, None)["insights"])
+    assert handling_cases(db, br.id, None) == {"bin_on_direct": {prods["bin"].id: [locs[("2", "1")]]},
+                                               "direct_off": {prods["d1"].id: [locs[("1", "1")]]}}
+    d = branch_insights.build(db, br.id, None)
+    txt = " ".join(i["text"] for i in d["insights"])
+    assert [r[0].text for r in d["cases"]["bin_on_direct"]["rows"]] == ["DSI-bin"]
+    assert [(r[0].text, r[2], r[3]) for r in d["cases"]["direct_off"]["rows"]] == [("DSI-d1", 3.0, 1)]
     assert "exigem bin" in txt and "DSI-d1" in txt
     # mapa: o nível 2 é direto e o endereço com produto solto vira a faixa da frente que ele ocupa
     import json

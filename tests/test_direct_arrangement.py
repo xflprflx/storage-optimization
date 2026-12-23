@@ -90,3 +90,26 @@ def test_layout_3d_has_the_space_of_the_direct_address(client, db, code, space, 
            "bins": [{"bt": 0, "space": dv["space"], "i": [[f"{code}-any", 30]]}, {"bt": 0, "space": [0, 1, 1], "i": [["x", 1]]}]}
     r = client.post("/packing/many", json=req).json()
     assert r["boxes"] == 30 and r["bins"][0]["w"] == width and r["bins"][1] is None
+
+
+def test_3d_has_the_volume_of_the_direct_stock_and_tells_the_units_that_do_not_fit(client, db):
+    """O bloco sólido do saldo usa os litros do saldo; no arranjo, a peça mais alta que o vão volta sem caixas e com o
+    excedente (o 3D mantém o bloco e avisa)."""
+    from models import Product, StockItem
+    from services.branch_layout import auto_layout, build, clean, layout_3d, scope_bays
+
+    br, locs = _stock(db, "DS8")
+    big = Product(sku="DS8-big", name="big", height=Decimal(80), width=Decimal(10), length=Decimal(10), handling="direct")
+    db.add(big)
+    db.flush()
+    db.add(StockItem(location_id=locs[("2", "3")], product_id=big.id, quantity=Decimal(2)))
+    db.commit()
+    bays = scope_bays(db, br.id, None)
+    raw = layout_3d(db, build(clean(auto_layout(bays)), bays, with_net=True), br.id, None)
+    assert raw["stock"]["DS8-S-01-2-1"]["items"] == [["DS8-any", 30.0, 30.0]]
+    e = raw["stock"]["DS8-S-01-2-3"]
+    assert e["items"] == [["DS8-big", 2.0, 16.0]] and [b[9] for b in raw["bins"] if b[9] == "DS8-S-01-2-3"]
+    r = client.post("/packing/many", json={"br": br.id, "bins": [{"bt": 0, "space": e["direct"]["space"],
+                                                                "i": [["DS8-big", 2]]}]}).json()
+    (item,) = r["bins"][0]["items"]
+    assert item["boxes"] == [] and item["overflow"] == 2

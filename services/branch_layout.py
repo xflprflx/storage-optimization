@@ -1160,6 +1160,9 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     tidx = {t: i for i, t in enumerate(used_types)}
     DIRECT = -1  # "tipo" dos blocos de produto dos níveis direto na estrutura (sem bin)
     tidx[DIRECT] = len(used_types)
+    CHECK = -2  # "tipo" do saldo sem onde ser desenhado (sem bin em nível não marcado, ou bin sem medidas): alerta
+    tidx[CHECK] = tidx[DIRECT] + 1
+    whys: dict = {}  # endereço com esse alerta -> motivo ("level" | "bin")
     n_direct = 0
     # zona de ouro da caminhada: as 20% estantes mais perto da referência
     ref = g.ref_node()
@@ -1368,6 +1371,31 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                                  wgold])
                 bin_seq.append(None)
                 n_direct += 1
+        # saldo com medidas sem nada desenhado: o endereço não tem bin e o nível não é direto na estrutura, ou as bins
+        # dele não têm medidas. Vira um bloco de alerta no nível, com o motivo no painel. Os do mesmo nível ficam lado
+        # a lado no que sobra da frente (estreitados se não couberem); com a frente tomada, por cima do que há nela
+        c_rows: dict[int, list] = {}
+        for r in sorted(rows_here, key=lambda r: (natural_key(r.level or ""), natural_key(r.position or ""), r.address)):
+            n = lv["index"].get(level_id(r.level)) if r.level and not r.is_generic else None
+            if n is None or not vol_of.get(r.id) or r.address in seen_addr or (n in d_rows and r in d_rows[n]):
+                continue
+            c_rows.setdefault(n, []).append(r)
+        for n, rs in c_rows.items():
+            x_ = lv_of[n]
+            lh = max(1.0, x_["h"] - 2.0)
+            cur = state[n][0] if state[n][1] <= 0 and front - state[n][0] >= 1.0 else 0.0
+            wants = [max(1.0, vol_of[r.id] * 1000.0 / (depth * lh) if depth > 0 else 1.0) for r in rs]
+            k = min(1.0, (front - cur) / sum(wants))
+            for r, want in zip(rs, wants):
+                lane = want * k
+                bx, by, bwx, bdy = rect(cur, 0.0, lane, depth)
+                sku = sku_of.get(r.id, ("", ""))[0]
+                out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + 2.0, 1), round(bwx, 1), round(bdy, 1),
+                                 round(lh, 1), tidx[CHECK], None, mi, r.address, sku, x_["gold"], abc.get(sku, ""),
+                                 wgold])
+                bin_seq.append(None)
+                whys[r.address] = "bin" if bins_of.get(r.id) else "level"
+                cur += lane
     g.back_addrs = back
     out_types = []
     shell_set = set(shells)
@@ -1382,6 +1410,12 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     if n_direct:
         out_types.append({"id": DIRECT, "code": _("Direto na estrutura"), "color": "#d9a441", "placed": n_direct,
                           "fill": None, "direct": True})
+    if whys:
+        for b in out_bins:  # o índice do tipo é a posição dele na lista (sem o direto, uma a menos)
+            if b[6] == tidx[CHECK]:
+                b[6] = len(out_types)
+        out_types.append({"id": CHECK, "code": _("Saldo a conferir"), "color": "#f97316", "placed": len(whys),
+                          "fill": None, "direct": True, "check": True})
     allf = [b[7] for b in out_bins if b[7] is not None]
     areas = []
     for c in g.corridors:
@@ -1404,12 +1438,14 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     for addr, v in dbox.items():
         if addr in stock_3d:
             stock_3d[addr]["direct"] = v
+    for addr, v in whys.items():
+        stock_3d[addr]["why"] = v
     return {"building": {"L": d["L"], "W": d["W"], "H": hmax + 60, "name": ""}, "areas": areas,
             "obstacles": [{**o, "h": min(300.0, hmax)} for o in d["obstacles"]], "sectors": [], "zones": [],
             "structs": list(structs.values()), "types": out_types, "modules": out_mods, "bins": out_bins,
             "pbins": out_pbins,
             "aisles": aisles, "skus": names, "ref": d["ref"], "stock": stock_3d, "bin_seq": bin_seq, "arr": list(arr_options()[:2]), "branch": branch_id,
-            "kpis": {"modules": len(out_mods), "bins": len(out_bins) - n_direct, "bin_fill": sum(allf) / len(allf) if allf else None,
+            "kpis": {"modules": len(out_mods), "bins": len(out_bins) - n_direct - len(whys), "bin_fill": sum(allf) / len(allf) if allf else None,
                      "level_fill": None}}
 
 

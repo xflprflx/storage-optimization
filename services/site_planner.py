@@ -1601,6 +1601,7 @@ def _solve(floor: Layout, active: list[StructureSpec], need: dict[int, int], cap
     all_optimal, ok = True, False
     skipped: list[str] = []
     sol: dict = {"qty": {}, "z": {}, "seg_mods": [], "picks": [], "caps": []}
+    shown: list[tuple] = []  # (resumo da etapa, expressão, divisor, sinal)
     for i, (label, expr) in enumerate(stages):
         if isinstance(expr, int):  # critério que não depende de nenhuma decisão (ex.: bins já definidas)
             unit, div = CRIT_UNITS.get(label, ("bins", 1))
@@ -1637,6 +1638,11 @@ def _solve(floor: Layout, active: list[StructureSpec], need: dict[int, int], cap
         sgn = -1 if label == "capacity" else 1  # critério de maximizar: mostra o valor positivo
         info["stages"].append({"criterion": label, "label": SITE_CRITERIA.get(label, _("Falta de bins (guardar toda a demanda)")),
                                "value": sgn * val, "display": sgn * val / div, "unit": unit, "optimal": st == cp_model.OPTIMAL})
+        # uma etapa que parou no tempo limite ainda pode melhorar nas seguintes: o resumo mostra o valor do plano final
+        for entry, e_, div_, sgn_ in shown:
+            v_ = sgn_ * int(solver.Value(e_))
+            entry.update(value=v_, display=v_ / div_)
+        shown.append((info["stages"][-1], expr, div, sgn))
         m.Add(expr <= val)
         # guarda a solução desta etapa (a próxima pode estourar o tempo)
         sol = {"qty": {s.id: solver.Value(x[s.id]) for s in active},

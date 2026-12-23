@@ -144,7 +144,7 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
     existentes em conflito."""
     L = StorageLocation
     stmt = scope_filter(select(L.id, L.address, L.aisle, L.bay, L.level, L.position, L.compartment, L.is_occupied,
-                               L.is_generic),
+                               L.is_generic, L.direct_levels),
                         branch_id, warehouse_id)
     if aisle:
         stmt = stmt.where(_aisle_eq(L.aisle, aisle))
@@ -168,12 +168,15 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
                 "aisles": [], "bin_types": [], "stats": {}}
 
     leaves: dict[int, LeafData] = {}
+    spanning: list[int] = []  # endereços diretos que ocupam também outros níveis
     for r in db.execute(stmt):
         if preview and r.id in preview["removed"]:
             continue
         leaves[r.id] = LeafData(r.id, r.address, segments((r.aisle, r.bay, r.level, r.position, r.compartment)),
                                 bool(r.is_occupied), generic=bool(r.is_generic),
                                 raw=(r.aisle, r.bay or "", r.level or "", r.position or "", r.compartment or ""))
+        if r.direct_levels:
+            spanning.append(r.id)
     ids = list(leaves)
 
     # Tipos de bin (todos, para legenda e cores estáveis)
@@ -318,6 +321,20 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
                 li["extra"].append({"owner_id": leaf.id, "owner": leaf.address, "type": tid, "qty": qty,
                                     "w": phys_width(info, qty) or DEFAULT_SIZE_CM[0] / 2,
                                     "h": info.get("h") or DEFAULT_SIZE_CM[1], "dims": bool(info.get("w"))})
+    # Direto na estrutura em mais de um nível: a parte de cada endereço nos outros níveis que ele ocupa
+    span: dict[int, tuple] = {}
+    if spanning:
+        from services.direct_store import spans
+
+        span = spans(db, branch_id, warehouse_id, [i for i in spanning if not leaves[i].bins])
+        for lid, (parts, rest) in span.items():
+            for k, (lv, limit, its, used) in enumerate(parts[1:], 1):
+                more = rest if k == len(parts) - 1 else []
+                if lv.sl_id in sl_key:
+                    linfo(sl_key[lv.sl_id])["extra"].append({
+                        "owner_id": lid, "owner": leaves[lid].address, "type": 0, "direct": True,
+                        "qty": float(sum(q for _p, q in [*its, *more])),
+                        "w": max(limit if used is None or more else used, 1.0), "h": lv.height, "dims": True})
     # Níveis reservados (sem endereços) também entram na árvore
     for key in levels_info:
         node = root
@@ -410,6 +427,9 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
             vol = sum((q or 0) * (uv or 0) for _s, _n, q, uv, _w in leaf.items)
             if st_ and lh and st_["depth"] and vol > 0:
                 lane = min(st_["width"], vol * 1000.0 / (st_["depth"] * lh))
+                if leaf.id in span:  # o resto do saldo está nos outros níveis que o endereço ocupa
+                    lv_, limit, _its, used = span[leaf.id][0][0]
+                    lane = min(lane, limit) if used is None else used
                 width, height, depth, has_dims = max(lane, 1.0), lh, st_["depth"], True
             elif st_ and lh and not leaf.items:  # endereço vazio do nível direto: marcador estreito na altura do vão
                 mark_w = (DEFAULT_SIZE_CM[0] / 4, lh * 0.6, st_["depth"])
@@ -464,6 +484,8 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
             "fill_partial": not (vol_complete and w_complete),
             "cap_vol": round(cap_vol, 2), "used_vol": round(used_vol, 2), "mark": leaf.mark, "raw": list(leaf.raw),
             "clim": clim.get(leaf.id), "lane": None if lane is None else round(lane, 1),
+            "up": [{"level": lv.key[4], "qty": float(sum(q for _p, q in its))} for lv, _l, its, _u in span[leaf.id][0][1:]]
+            if leaf.id in span else [],
         }
 
     def level_json(key: tuple, reserved: bool) -> dict:

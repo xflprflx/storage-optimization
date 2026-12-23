@@ -198,12 +198,12 @@ def _bays(db: Session, branch_id: int, wid: Optional[int]) -> list[dict]:
     if dlv:
         from models import StockItem
 
-        lids = sorted({lid for lv in dlv for lid, _a in lv.locs})
+        lids = sorted({lid for lv in dlv for lid in [*(i for i, _a in lv.locs), *lv.guests]})
         for i in range(0, len(lids), 900):
             stocked |= set(db.scalars(select(StockItem.location_id).where(StockItem.location_id.in_(lids[i:i + 900]),
                                                                           StockItem.quantity > 0)))
     dset = {lv.sl_id for lv in dlv}
-    dfull = {lv.sl_id for lv in dlv if any(lid in stocked for lid, _a in lv.locs)}
+    dfull = {lv.sl_id for lv in dlv if any(lid in stocked for lid in [*(i for i, _a in lv.locs), *lv.guests])}
     out = []
     for link, st in links:
         levels = bay_levels(db, branch_id, wid, link.aisle, link.bay)

@@ -191,6 +191,8 @@ def _add_missing_columns(conn) -> None:
         conn.execute(text("ALTER TABLE packaging_models ADD COLUMN appearance JSON"))
     if "storage_locations" in tables and "arranged_sig" not in {c["name"] for c in insp.get_columns("storage_locations")}:
         conn.execute(text("ALTER TABLE storage_locations ADD COLUMN arranged_sig VARCHAR(16)"))
+    if "storage_locations" in tables and "direct_levels" not in {c["name"] for c in insp.get_columns("storage_locations")}:
+        conn.execute(text("ALTER TABLE storage_locations ADD COLUMN direct_levels JSON"))
     pcols = {c["name"] for c in insp.get_columns("products")} if "products" in tables else set()
     # min/max level ficavam no produto (versões anteriores; agora na política de estoque por filial): a coluna é
     # criada em bancos bem antigos só para a migração de políticas encontrar o formato esperado

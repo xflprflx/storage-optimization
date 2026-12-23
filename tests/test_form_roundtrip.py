@@ -21,7 +21,8 @@ IGNORED_TABLES = {"user_sessions", "app_settings"}  # sessão do login; Configur
 REWRITTEN = {"location_bins", "packaging_model_contents", "structure_kind_pieces", "packaging_pallets"}  # lista regravada
 # colunas opcionais que só fazem sentido em outro tipo de registro, já coberto por outra linha da tabela
 # storage_locations.arranged_sig: assinatura do saldo arranjado, gravada pelo rearranjo (não é campo de tela)
-OPTIONAL_OK = {"users.last_login_at", "storage_locations.arranged_sig"}
+# storage_locations.direct_levels: os outros níveis que o endereço direto ocupa, gravados no mapa do estoque
+OPTIONAL_OK = {"users.last_login_at", "storage_locations.arranged_sig", "storage_locations.direct_levels"}
 
 
 # --------------------------------------------------------------------------- #

@@ -165,6 +165,9 @@ class StorageLocation(TenantMixin, TimestampMixin, Base):
     # nível direto na estrutura (sem bin): assinatura do saldo quando a pessoa marcou "arranjado" no ajuste do arranjo
     # (vale enquanto o saldo do endereço continuar o mesmo)
     arranged_sig: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # nível direto na estrutura: os outros níveis da estante (ids de shelf_levels, na ordem de uso) que o endereço também
+    # ocupa — o que não cabe no nível dele vai para o 1º, depois para o 2º… (services/direct_store.py)
+    direct_levels: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
 
     branch: Mapped[Branch] = relationship(back_populates="locations")
     warehouse: Mapped[Optional[Warehouse]] = relationship(back_populates="locations")

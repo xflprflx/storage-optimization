@@ -505,7 +505,9 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
                 # nível direto na estrutura: o arranjo de hoje no espaço do endereço
                 for lid, c in direct_cards(db, [r.id for r in page_rows if r.status == "direto"], arranger, 46).items():
                     qty = "+".join(f"{i['qty']:g}" for i in c["items"])
-                    arr_views[lid]["before"] = [(f"{c['tag']} · {qty}", c["items"], c["pack"])]
+                    arr_views[lid]["before"] = [(f"{c['tag']} · {qty}", c["items"], c["pack"])] + [
+                        (f"{u['tag']} · " + "+".join(f"{i['qty']:g}" for i in u["items"]), u["items"], u["pack"])
+                        for u in c["ups"] if u["items"]]
                 # indicadores (mesmos cartões do pool)
                 changed = [r for r in results if r.applicable and r.status != "ok"]
                 changed_ids = {r.id for r in changed}

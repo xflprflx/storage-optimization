@@ -1057,7 +1057,8 @@ def bin_cap_rows(db: Session, branch_id: int, vaos: dict, btypes: dict):
 
 def _direct_needs(db: Session, branch_id: int, warehouse_id: Optional[int], ids: list) -> dict:
     """Endereços de níveis diretos com saldo: {id: (faixa da frente de que o saldo precisa ou None, (largura,
-    profundidade, vão) do desenho do arranjo)} — o mesmo espaço da tela Ajuste do arranjo."""
+    profundidade, vão) do desenho do arranjo, os outros níveis que ele ocupa)} — o mesmo espaço da tela Ajuste do arranjo.
+    Outros níveis: [(código, faixa, espaço, itens)], com a parte do saldo em cada um; o 1º é o próprio nível."""
     from models import Product, StockItem
     from routers.packing import Arranger
     from services.app_settings import arr_options
@@ -1076,11 +1077,16 @@ def _direct_needs(db: Session, branch_id: int, warehouse_id: Optional[int], ids:
     out = {}
     for lid, items in rows.items():
         lv = spaces[lid]
-        if lv.free:  # a faixa do desenho depende do arranjo
+        if lid in lv.ups:
+            c = direct_card(arranger, lv, items, "", branch_id, lid=lid)
+            out[lid] = (c["need"], list(c["space"]), [
+                (x.key[4], k["need"], list(k["space"]), [[i["sku"], i["qty"]] for i in k["items"]], x.limit(lid))
+                for x, k in zip([lv, *lv.ups[lid]], [c, *c["ups"]])])
+        elif lv.free:  # a faixa do desenho depende do arranjo
             c = direct_card(arranger, lv, items, "", branch_id)
-            out[lid] = (c["need"], list(c["space"]))
+            out[lid] = (c["need"], list(c["space"]), [])
         else:
-            out[lid] = (need_width(arranger, lv, items, branch_id)[0], [round(lv.slot, 1), lv.depth, lv.height])
+            out[lid] = (need_width(arranger, lv, items, branch_id)[0], [round(lv.slot, 1), lv.depth, lv.height], [])
     return out
 
 
@@ -1175,6 +1181,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     from services.site_3d import pbin_entry
     fills_by_type: dict[int, list] = {}
     dspace: dict = {}  # endereço direto -> (faixa de que o saldo precisa, espaço do desenho do arranjo)
+    dparts: dict = {}  # endereço direto em mais de um nível -> {nº do bloco: espaço, lugar e a parte do saldo nele}
     dbox: dict = {}  # endereço direto -> o espaço e o lugar dele na planta (as unidades, sob demanda)
     from services.app_settings import canon
 
@@ -1338,9 +1345,16 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 continue
             n = lv["index"].get(level_id(r.level))
             if n is not None and (ckey[0], ckey[1], level_id(r.level)) in sh["direct"]:
-                d_rows.setdefault(n, []).append(r)
+                d_rows.setdefault(n, []).append((r, 0))
                 if (ckey[0], ckey[1], level_id(r.level)) in sh["free"]:
                     d_free.add(n)
+        for r in [x for rs in list(d_rows.values()) for x, _k in rs]:  # os outros níveis que o endereço ocupa
+            for k, part in enumerate(dspace.get(r.id, (None, None, []))[2]):
+                n = lv["index"].get(level_id(part[0]))
+                if k and n is not None:
+                    d_rows.setdefault(n, []).append((r, k))
+                    if (ckey[0], ckey[1], level_id(part[0])) in sh["free"]:
+                        d_free.add(n)
         for n, rs in d_rows.items():
             start = state[n][0]
             free_lv = n in d_free
@@ -1349,11 +1363,19 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 state[n][0] = start + slot * len(rs)
             x_ = lv_of[n]
             lh = max(1.0, x_["h"] - 2.0)
-            for k, r in enumerate(rs):
+            for k, (r, pi) in enumerate(rs):
                 if not vol_of.get(r.id):
                     continue
-                need, space = dspace.get(r.id, (None, None))
-                want = need or (vol_of[r.id] * 1000.0 / (depth * lh) if depth > 0 else 1.0)
+                need, space, parts = dspace.get(r.id, (None, None, []))
+                vol, its = vol_of[r.id], None
+                if parts:
+                    _c, need, space, its, _lim = parts[pi]
+                    if not its:
+                        continue
+                    uv = {s: v / q for s, q, v in stock_of[r.id] if v is not None}
+                    its = [[s, q, round(uv[s] * q, 3) if s in uv else None] for s, q in its]
+                    vol = sum(v or 0.0 for _s, _q, v in its)
+                want = need or (vol * 1000.0 / (depth * lh) if depth > 0 else 1.0)
                 if free_lv:
                     cur = state[n][0]
                     lane = room = max(1.0, min(front - cur, want))
@@ -1363,7 +1385,11 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 else:
                     cur, lane, room = start + k * slot, max(1.0, min(slot, want)), slot
                 if space:  # o arranjo das unidades: o espaço do endereço e onde ele fica na planta (x, y, larg., prof.)
-                    dbox[r.address] = {"space": space, "box": [round(v, 1) for v in rect(cur, 0.0, room, depth)]}
+                    where = {"space": space, "box": [round(v, 1) for v in rect(cur, 0.0, room, depth)]}
+                    if its is None:
+                        dbox[r.address] = where
+                    else:
+                        dparts.setdefault(r.address, {})[len(out_bins)] = {**where, "items": its}
                 bx, by, bwx, bdy = rect(cur, 0.0, lane, depth)
                 sku = sku_of.get(r.id, ("", ""))[0]
                 out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + 2.0, 1), round(bwx, 1), round(bdy, 1),
@@ -1377,7 +1403,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         c_rows: dict[int, list] = {}
         for r in sorted(rows_here, key=lambda r: (natural_key(r.level or ""), natural_key(r.position or ""), r.address)):
             n = lv["index"].get(level_id(r.level)) if r.level and not r.is_generic else None
-            if n is None or not vol_of.get(r.id) or r.address in seen_addr or (n in d_rows and r in d_rows[n]):
+            if n is None or not vol_of.get(r.id) or r.address in seen_addr or any(r is x for x, _k in d_rows.get(n, [])):
                 continue
             c_rows.setdefault(n, []).append(r)
         for n, rs in c_rows.items():
@@ -1438,6 +1464,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     for addr, v in dbox.items():
         if addr in stock_3d:
             stock_3d[addr]["direct"] = v
+    for addr, v in dparts.items():
+        stock_3d[addr]["direct_at"] = v
     for addr, v in whys.items():
         stock_3d[addr]["why"] = v
     return {"building": {"L": d["L"], "W": d["W"], "H": hmax + 60, "name": ""}, "areas": areas,

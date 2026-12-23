@@ -13,6 +13,10 @@ máximo), na profundidade da estrutura e no vão do nível. O espaço dos endere
     "direct"  só direto na estrutura: vai para os níveis diretos
     "any"     bin ou direto: vai para bins, mas o que já está num nível direto fica nesse tipo de nível
     "bin"     exige bin: nunca vai para um nível direto (e é apontado se estiver num)
+
+Um endereço pode ocupar também outros níveis diretos da estante (StorageLocation.direct_levels), como as bins em outro
+nível: o que não cabe no nível dele vai para o 1º desses níveis, depois para o 2º… A capacidade do endereço é a soma. No
+nível de destino ele conta como mais um endereço: divide a frente (espaço fixo) ou usa o que sobra dela (livre).
 """
 from __future__ import annotations
 
@@ -39,7 +43,10 @@ class DLevel:
     height: float
     locs: list = field(default_factory=list)  # [(location_id, endereço)]
     free: bool = False  # espaço livre (faixas de largura variável); False = espaço fixo por endereço
-    n_locs: int = 0  # endereços do nível (todos, mesmo fora do escopo): divide a frente no espaço fixo
+    n_locs: int = 0  # os que dividem a frente no espaço fixo: os endereços do nível (todos, mesmo fora do escopo) e guests
+    guests: dict = field(default_factory=dict)  # endereço de outro nível que também ocupa este -> frente usada (cm)
+    ups: dict = field(default_factory=dict)  # endereço deste nível -> [DLevel] dos outros níveis que ele ocupa
+    limits: dict = field(default_factory=dict)  # endereço -> frente que ele pode usar aqui (sem entrada: `slot`)
 
     @property
     def label(self) -> str:
@@ -50,6 +57,10 @@ class DLevel:
         """Largura (cm) do espaço de cada endereço: no espaço fixo, a frente dividida igualmente entre os endereços do
         nível; no livre, a frente toda (o limite de uma faixa)."""
         return self.width if self.free else self.width / max(1, self.n_locs or len(self.locs))
+
+    def limit(self, lid) -> float:
+        """Frente (cm) que o endereço pode usar neste nível."""
+        return self.limits.get(lid, self.slot)
 
 
 @dataclass
@@ -67,6 +78,7 @@ class DirectPlan:
     space: Optional[tuple] = None  # (frente, profundidade, vão) do desenho: o espaço do endereço ou, no livre, a faixa
     front: Optional[float] = None  # frente útil do nível de destino
     branch_id: Optional[int] = None
+    own_qty: Optional[float] = None  # endereço que ocupa mais de um nível: as unidades no nível dele
 
     @property
     def short(self) -> bool:
@@ -116,20 +128,31 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
         structs[(canon(link.aisle), canon(link.bay))] = (link, st)
     locs: dict[tuple, list] = {}
     L = StorageLocation
-    for lid, a, b, lv, pos, addr, gen in db.execute(scope_filter(select(L.id, L.aisle, L.bay, L.level, L.position, L.address,
-                                                                        L.is_generic), branch_id, warehouse_id)):
+    ups_of: dict[int, tuple] = {}  # endereço que também ocupa outros níveis -> (corredor, estante, ids dos níveis)
+    for lid, a, b, lv, pos, addr, gen, ups in db.execute(scope_filter(select(L.id, L.aisle, L.bay, L.level, L.position, L.address,
+                                                                        L.is_generic, L.direct_levels), branch_id, warehouse_id)):
         if gen:
             continue
+        if ups:
+            ups_of[lid] = (canon(a), canon(b), list(ups))
         locs.setdefault((canon(a), canon(b), canon(lv or "")), []).append((pos or "", addr, lid))
     from services.layout_service import natural_key
 
+    hosted: dict[int, list] = {}  # nível -> endereços de outros níveis que o ocupam
+    sl_of = {sl.id: sl for sl in sls}
+    for lid, (a, b, ids) in ups_of.items():
+        for i in dict.fromkeys(ids):
+            sl = sl_of.get(i)
+            if sl is not None and (canon(sl.aisle), canon(sl.bay)) == (a, b):
+                hosted.setdefault(i, []).append(lid)
     out, notes, no_struct = [], [], []
     for sl in sls:
         k = (canon(sl.aisle), canon(sl.bay))
         link, st = structs.get(k, (None, None))
         every = locs.get(k + (canon(sl.level),), [])
         lst = sorted((r for r in every if scope_ids is None or r[2] in scope_ids), key=lambda r: (natural_key(r[0]), r[1]))
-        if not lst:
+        guests = [i for i in hosted.get(sl.id, []) if i not in {r[2] for r in every}]
+        if not lst and not guests:
             continue
         if st is None or not st.width or not st.depth:
             no_struct.append(join_parts((sl.aisle, sl.bay, sl.level)))
@@ -145,7 +168,17 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
             continue
         out.append(DLevel((branch_id, warehouse_id, sl.aisle, sl.bay, sl.level), sl.id, front_of(link, st),
                           float(st.depth), float(h), [(lid, addr) for _p, addr, lid in lst],
-                          free=(sl.direct_space or "fixed") == "free", n_locs=len(every)))
+                          free=(sl.direct_space or "fixed") == "free", n_locs=len(every) + len(guests),
+                          guests=dict.fromkeys(guests, 0.0)))
+    if hosted:
+        by_sl = {lv.sl_id: lv for lv in out}
+        for lv in out:
+            for lid, _a in lv.locs:
+                ups = [by_sl[i] for i in dict.fromkeys(ups_of[lid][2]) if i in by_sl and lid in by_sl[i].guests] \
+                    if lid in ups_of else []
+                if ups:
+                    lv.ups[lid] = ups
+        _share_front(db, out, branch_id)
     if no_struct:
         notes.append(_("{n} nível(is) direto(s) sem estrutura ou sem vão cadastrado (ficam de fora): {v}",
                        n=len(no_struct), v=", ".join(no_struct[:8]) + ("…" if len(no_struct) > 8 else "")) + ".")
@@ -177,6 +210,103 @@ def lane_width(unit, qty: float, lv: DLevel, params) -> Optional[float]:
     return float(lo)
 
 
+def _fill(arranger, lv: DLevel, limit: float, items: list,
+          branch_id: int) -> tuple[list, list, Optional[float]]:
+    """Enche até `limit` cm da frente do nível com os `items` [(produto, quantidade)], na ordem. Retorna (o que fica, o
+    que sobra, a frente usada ou None se algum produto não tem medidas — ele fica aqui)."""
+    from services.bin_optimizer import capacity
+    from services.packaging import unit_of
+
+    prm = _params(arranger)
+    mode = arranger._mode(branch_id)
+    here, rest, used, known = [], [], 0.0, True
+    for p, q in items:
+        u = unit_of(p, 0, mode, branch_id)
+        if not u.has_dims:
+            here.append((p, q))
+            known = False
+            continue
+        w = math.floor(limit - used + EPS)
+        n = min(q, type(q)(capacity(u, _spec(lv, w), prm))) if w > 0 else type(q)(0)
+        if n > 0:
+            here.append((p, n))
+            used += lane_width(u, float(n), lv, prm) or 0.0
+        if q > n:
+            rest.append((p, q - n))
+    return here, rest, (used if known else None)
+
+
+def spread(arranger, lv: DLevel, lid: int, items: list, branch_id: int) -> tuple[list[tuple], list]:
+    """O saldo de um endereço pelos níveis que ele ocupa: ([(nível, frente que pode usar, itens nele, frente usada ou
+    None)], o que não cabe em nenhum). O primeiro é o nível do endereço."""
+    rest = sorted(items, key=lambda it: it[0].sku)
+    parts = []
+    for x in [lv, *lv.ups.get(lid, [])]:
+        here, rest, used = _fill(arranger, x, x.limit(lid), rest, branch_id)
+        parts.append((x, x.limit(lid), here, used))
+    return parts, rest
+
+
+def fit_units(arranger, lv: DLevel, product, limit: float, branch_id: int) -> Optional[int]:
+    """Quantas unidades do produto, sozinho, cabem em `limit` cm da frente do nível. None = sem medidas."""
+    from services.bin_optimizer import capacity
+    from services.packaging import unit_of
+
+    u = unit_of(product, 0, arranger._mode(branch_id), branch_id)
+    if not u.has_dims:
+        return None
+    w = math.floor(limit + EPS)
+    return int(capacity(u, _spec(lv, w), _params(arranger))) if w > 0 else 0
+
+
+def _params(arranger):
+    from services.bin_optimizer import Params
+
+    return Params(fill_limit=1.0, rotation=arranger.rotation, combine=arranger.combine, volume_cap=False)
+
+
+def _share_front(db: Session, levels: list[DLevel], branch_id: int) -> None:
+    """Quanto da frente cada endereço pode usar, nos níveis de estantes com endereço em mais de um nível. Espaço fixo: a
+    parte igual de sempre. Livre: primeiro os endereços do próprio nível (os que só têm ele, depois os outros), depois os
+    de outros níveis, cada um com o que sobra."""
+    from models import Product, StockItem
+    from routers.packing import Arranger
+    from services.app_settings import arr_options
+
+    span = [lv for lv in levels if lv.ups or lv.guests]
+    ids = sorted({lid for lv in span for lid in [*(i for i, _a in lv.locs), *lv.guests]})
+    stock: dict[int, list] = {}
+    for i in range(0, len(ids), 900):
+        for lid, q, p in db.execute(select(StockItem.location_id, StockItem.quantity, Product)
+                                    .join(Product, Product.id == StockItem.product_id)
+                                    .where(StockItem.location_id.in_(ids[i:i + 900]), StockItem.quantity > 0)):
+            stock.setdefault(lid, []).append((p, q))
+    arr = Arranger(db, *arr_options()[:2])
+    left: dict[int, float] = {}  # espaço livre: a frente que sobra em cada nível
+    rest: dict[int, list] = {}  # o que não coube no nível do endereço
+    for lv in span:
+        left[lv.sl_id] = lv.width
+        for lid, _a in sorted(lv.locs, key=lambda r: r[0] in lv.ups):
+            items = sorted(stock.get(lid, []), key=lambda it: it[0].sku)
+            if lid not in lv.ups:
+                if lv.free and items:
+                    w = need_width(arr, lv, items, branch_id)[0]
+                    left[lv.sl_id] -= min(lv.width, w if w is not None else lv.width)
+                continue
+            lim = max(0.0, left[lv.sl_id]) if lv.free else lv.slot
+            lv.limits[lid] = lim
+            _here, rest[lid], used = _fill(arr, lv, lim, items, branch_id)
+            left[lv.sl_id] -= lim if used is None else used
+    for lv in span:
+        for lid, _a in lv.locs:
+            for up in lv.ups.get(lid, []):
+                lim = max(0.0, left[up.sl_id]) if up.free else up.slot
+                up.limits[lid] = lim
+                _here, rest[lid], used = _fill(arr, up, lim, rest[lid], branch_id)
+                up.guests[lid] = (lim if used is None else used) if up.free else lim
+                left[up.sl_id] -= up.guests[lid]
+
+
 def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, float],
                 allowed: Optional[Callable] = None) -> list[DirectPlan]:
     """Distribui os SKUs nos níveis diretos. `demands` = SkuDemand (unidade + quantidade + saldo de hoje);
@@ -186,10 +316,12 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
     quando a faixa cabe no que sobra da frente do nível. 1º os SKUs que já estão num nível direto e cabem ali ficam onde
     estão; depois os demais, dos mais largos para os mais estreitos, onde sobra menos largura (melhor encaixe), no 1º
     endereço livre."""
+    from services.bin_optimizer import capacity
+
     allowed = allowed or (lambda _d, _l: True)
     by_loc = {lid: lv for lv in levels for lid, _a in lv.locs}
     addr = {lid: a for lv in levels for lid, a in lv.locs}
-    used_w = {lv.sl_id: sum(blocked.get(lid, 0.0) for lid, _a in lv.locs) for lv in levels}  # espaço livre
+    used_w = {lv.sl_id: sum(blocked.get(lid, 0.0) for lid, _a in lv.locs) + sum(lv.guests.values()) for lv in levels}  # livre
     taken = {lid for lid in blocked if lid in by_loc}
     plans = {d.sku: DirectPlan(d.sku, d.product_id, float(d.qty), dict(d.current)) for d in demands}
     widths: dict[tuple, Optional[float]] = {}
@@ -225,6 +357,15 @@ def plan_direct(levels: list[DLevel], demands: list, params, blocked: dict[int, 
             if fits(w, lv) and allowed(d, l):
                 put(d, lv, l, w)
                 done = True
+            elif l in lv.ups and allowed(d, l):  # ocupa também outros níveis: vale a soma deles
+                caps = [capacity(d.unit, _spec(x, math.floor(x.limit(l) + EPS)), params) if x.limit(l) >= 1 else 0
+                        for x in (lv, *lv.ups[l])]
+                if sum(caps) >= float(d.qty) - EPS and caps[0] > 0:
+                    put(d, lv, l, min(lane_width(d.unit, caps[0], lv, params) or lv.limit(l), room(lv)))
+                    p = plans[d.sku]
+                    p.own_qty = float(caps[0])
+                    p.note = _("ocupa também: {v}", v=", ".join(x.label for x in lv.ups[l]))
+                    done = True
         if not done:
             rest.append(d)
     order = {lv.sl_id: i for i, lv in enumerate(levels)}
@@ -333,18 +474,45 @@ def _view(arranger, items: list, title: str, size: int, branch_id, space: tuple,
     return pack, space
 
 
-def direct_card(arranger, lv: DLevel, items: list, address: str, branch_id: int, size: int = 130) -> dict:
+def direct_card(arranger, lv: DLevel, items: list, address: str, branch_id: int, size: int = 130,
+                lid: Optional[int] = None) -> dict:
+    """O cartão do endereço (`_card`). Endereço que ocupa também outros níveis: o cartão do nível dele, com `ups` = os
+    dos outros níveis, e a ocupação sobre a soma dos espaços (o que não cabe em nenhum fica no último)."""
+    if lid is None or lid not in lv.ups:
+        return {**_card(arranger, lv, items, address, branch_id, size), "ups": []}
+    parts, rest = spread(arranger, lv, lid, items, branch_id)
+    cards = []
+    for k, (x, limit, its, _u) in enumerate(parts):
+        if rest and k == len(parts) - 1:
+            more = {p.id: q for p, q in rest}
+            its = [(p, q + more.pop(p.id, 0)) for p, q in its] + [(p, q) for p, q in rest if p.id in more]
+        c = _card(arranger, x, its, address, branch_id, size, limit)
+        c["tag"] = _("Direto na estrutura · nível {l}", l=x.key[4])
+        c["url"] = c["url"] if its else ""
+        cards.append(c)
+    out = cards[0]
+    vol = lambda w, x: w * x.depth * x.height  # noqa: E731
+    total = sum(vol(limit, x) for x, limit, _i, _u in parts)
+    needs = [c["need"] for c in cards]
+    over = bool(rest) or any(c["over"] for c in cards)
+    fill = round(sum(vol(n, x[0]) for n, x in zip(needs, parts)) / total * 100, 1) if None not in needs and total > 0 else None
+    out.update(ups=cards[1:], over=over, fill=fill)
+    return out
+
+
+def _card(arranger, lv: DLevel, items: list, address: str, branch_id: int, size: int = 130,
+          limit: Optional[float] = None) -> dict:
     """O endereço de um nível direto como um "cartão de bin": o espaço do endereço (a frente do nível ÷ os endereços do
     nível) × a profundidade × o vão, com o desenho do arranjo. `items` = [(produto, quantidade)]. Ocupação = a faixa
     de que o saldo precisa ÷ a largura do espaço."""
     items = sorted(items, key=lambda it: it[0].sku)
     n = max(1, lv.n_locs or len(lv.locs))
-    space = lv.slot  # espaço fixo: todos os endereços do nível com o mesmo espaço; livre: a frente toda
+    space = lv.slot if limit is None else limit  # espaço fixo: todos os endereços do nível com o mesmo espaço; livre: a frente toda
     need, too_big = need_width(arranger, lv, items, branch_id)
     known = need is not None
     over = too_big or (known and need > space + EPS)
     fill = round(need / space * 100, 1) if known and space > 0 and not lv.free else None
-    draw = min(need, lv.width) if lv.free and need else space  # livre: o desenho na faixa de que o saldo precisa
+    draw = min(need, lv.width) if lv.free and need else max(space, 1.0)  # livre: o desenho na faixa de que o saldo precisa
     tag = _("Direto na estrutura")
     pack, drawn = _view(arranger, [(p.sku, float(q)) for p, q in items], f"{address} · {tag}", size, branch_id,
                         (round(draw, 1), lv.depth, lv.height), lv.width if lv.free else None)
@@ -380,7 +548,38 @@ def direct_cards(db: Session, location_ids, arranger, size: int = 130) -> dict[i
                 .where(StorageLocation.id.in_(ch), StockItem.quantity > 0)):
             if lid not in binned:
                 rows.setdefault(lid, [addr, br, []])[2].append((p, q))
-    return {lid: direct_card(arranger, spaces[lid], items, addr, br, size) for lid, (addr, br, items) in rows.items()}
+    return {lid: direct_card(arranger, spaces[lid], items, addr, br, size, lid) for lid, (addr, br, items) in rows.items()}
+
+
+def spans(db: Session, branch_id: int, warehouse_id: Optional[int], location_ids) -> dict[int, tuple[list, list]]:
+    """Os endereços que ocupam mais de um nível, entre os `location_ids`: o mesmo retorno de `spread`."""
+    from models import Product, StockItem
+    from routers.packing import Arranger
+    from services.app_settings import arr_options
+
+    want = set(location_ids)
+    at = {lid: lv for lv in direct_levels(db, branch_id, warehouse_id)[0] for lid in lv.ups if lid in want}
+    if not at:
+        return {}
+    stock: dict[int, list] = {lid: [] for lid in at}
+    ids = sorted(at)
+    for i in range(0, len(ids), 900):
+        for lid, q, p in db.execute(select(StockItem.location_id, StockItem.quantity, Product)
+                                    .join(Product, Product.id == StockItem.product_id)
+                                    .where(StockItem.location_id.in_(ids[i:i + 900]), StockItem.quantity > 0)):
+            stock[lid].append((p, q))
+    arr = Arranger(db, *arr_options()[:2])
+    return {lid: spread(arr, lv, lid, stock[lid], branch_id) for lid, lv in at.items()}
+
+
+def guests_of(db: Session, sl) -> list[str]:
+    """Endereços de outros níveis da estante que também ocupam este nível (direto na estrutura)."""
+    from models import StorageLocation
+
+    q = select(StorageLocation.address, StorageLocation.direct_levels).where(
+        StorageLocation.branch_id == sl.branch_id, StorageLocation.aisle == sl.aisle, StorageLocation.bay == sl.bay,
+        StorageLocation.warehouse_id.is_(None) if sl.warehouse_id is None else StorageLocation.warehouse_id == sl.warehouse_id)
+    return sorted(a for a, ups in db.execute(q) if sl.id in (ups or []))
 
 
 def plan_view(arranger, p: DirectPlan, size: int = 46) -> Optional[dict]:
@@ -388,8 +587,12 @@ def plan_view(arranger, p: DirectPlan, size: int = 46) -> Optional[dict]:
     if p.space is None or p.qty <= 0:
         return None
     here = min(p.qty, sum(q for q in p.current.values() if q > 0))
+    qty = p.qty
+    if p.own_qty is not None:  # ocupa também outros níveis: aqui, só o que fica no nível do endereço
+        qty = min(qty, p.own_qty)
+        here = min(here, qty)
     free = p.level_width is not None and p.front is not None and p.level_width >= round(p.front, 1)
-    return _view(arranger, [(p.sku, here, p.qty - here)], f"{p.dst_address} · {_('Direto na estrutura')}", size,
+    return _view(arranger, [(p.sku, here, qty - here)], f"{p.dst_address} · {_('Direto na estrutura')}", size,
                  p.branch_id, p.space, p.front if free else None)[0]
 
 

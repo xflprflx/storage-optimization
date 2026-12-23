@@ -469,10 +469,10 @@ data.bins.forEach((b, i) => {
   const e = STOCK[b[9]];
   if (!e) return;
   // direto na estrutura: o bloco do endereço (faixa da frente × profundidade × vão) no papel da bin
-  const c = binContent(i), cap = data.types[b[6]]?.direct ? b[3] * b[4] * b[5] / 1000 : c ? c.v : e.cap, its = c ? c.items : e.items;
+  const c = binContent(i), cap = data.types[b[6]]?.direct ? b[3] * b[4] * b[5] / 1000 : c ? c.v : e.cap, its = c && !data.types[b[6]]?.direct ? c.items : e.items;
   let f = 0;
   its.forEach(it => {
-    const x = c ? itFrac(it, c) : (it[2] && cap ? it[2] / cap : null);
+    const x = c && !data.types[b[6]]?.direct ? itFrac(it, c) : (it[2] && cap ? it[2] / cap : null);
     if (!x || f >= 1) return;
     const f1 = Math.min(1, f + x);
     SEG.push([i, f, f1, it[0]]); f = f1;
@@ -956,7 +956,7 @@ function rebuild() {
     const b = data.bins[bi], m = mods[b[8]], H = Math.max(b[5] - 2, 0.5);
     const vis = stockOn && showMod(m) && b[2] + b[5] <= cut + 0.1 && !PACKS.done.has(bi);  // embalagens no lugar
     setBox(stockMesh, k, b[0] + 2, b[1] + 2, b[2] + 1 + H * f0, b[3] - 4, b[4] - 4, Math.max(H * (f1 - f0), 0.3), vis);
-    stockMesh.setColorAt(k, findSet ? (findSet.has(b) && (b[9].toUpperCase().includes(findQ) || sku.toUpperCase().includes(findQ)) ? col.set('#e11d48') : col.set('#d5dade')) : stockColor(sku));
+    stockMesh.setColorAt(k, findSet ? (findSet.has(b) && (b[9].toUpperCase().includes(findQ) || sku.toUpperCase().includes(findQ)) ? col.set('#e11d48') : col.set('#d5dade')) : data.types[b[6]]?.check ? col.set(data.types[b[6]].color) : stockColor(sku));
   });
   const overOn = stockOn && $('nkOver').checked;
   $('nkOver').disabled = !stockOn;
@@ -1065,7 +1065,9 @@ function select(i) {
   const b = data.bins[i], m = mods[b[8]], t = data.types[b[6]], s = structById[m.s];
   selBox.scale.set(M(b[3]), M(b[5]), M(b[4])); selBox.position.set(M(b[0] + b[3] / 2), M(b[2] + b[5] / 2), M(b[1] + b[4] / 2)); selBox.visible = true;
   const same = data.bins.filter(x => x[9] === b[9]).length;
-  info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + (t?.direct ? '<i class="bi bi-bookshelf"><\/i> ' + _t('Direto na estrutura (sem bin) · faixa de {fmt} cm da frente', {fmt: fmt(m.fx ? b[3] : b[4])}) + '<\/div>' : _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>') + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
+  info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + (t?.check ? '<div class="text-danger" id="nkWhy"><i class="bi bi-exclamation-triangle"><\/i> ' + (STOCK[b[9]]?.why === 'bin'
+    ? _t('As bins deste endereço não têm medidas. Informe as medidas em Tipos de bin.')
+    : _t('Saldo sem bin, e o nível não está marcado como direto na estrutura. Cadastre a bin do endereço ou marque o nível em Capacidade dos níveis.')) + '<\/div><\/div>' : t?.direct ? '<i class="bi bi-bookshelf"><\/i> ' + _t('Direto na estrutura (sem bin) · faixa de {fmt} cm da frente', {fmt: fmt(m.fx ? b[3] : b[4])}) + '<\/div>' : _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>') + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
   info.insertAdjacentHTML('beforeend', levelHtml(i) + stockHtml(b, t, same));
   if (data.bins.some((x, k) => x[8] === b[8] && hasPacks(k))) {
     const on = PACKS.mods.has(b[8]);
@@ -1102,7 +1104,7 @@ function levelHtml(i) {
 function stockHtml(b, t, same) {
   const e = STOCK[b[9]];
   if (!e || !e.items.length) return '';
-  const bi = data.bins.indexOf(b), c = binContent(bi);
+  const bi = data.bins.indexOf(b), c = t?.direct ? null : binContent(bi);
   let inBin = '';
   if (c) {
     const fill = binFill(c);

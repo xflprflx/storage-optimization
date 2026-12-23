@@ -1586,6 +1586,9 @@ profundidade menores que os atuais.
   bloco, na cor do SKU, com a altura pelo volume. *Ver embalagens desta estante* desenha as unidades no espaço do
   endereço; quando nenhuma pode ser desenhada (não cabe no espaço ou o SKU não tem medidas), o bloco do saldo continua
   no lugar, e o painel lista os endereços com unidades sem desenho.
+- **3D, saldo a conferir**: o endereço de um nível com saldo e medidas, mas sem nada para desenhar, vira um bloco laranja
+  com o motivo no painel: o endereço não tem bin e o nível não está marcado como direto, ou as bins dele não têm
+  medidas. A largura é estimada pelo volume. O endereço genérico (sem nível) sem bin continua sem desenho.
 - **Raio-X**: alerta para SKUs *Exige bin* soltos num nível direto e para SKUs *Só direto* fora dos níveis diretos.
 
 **Arranjo das unidades** (`direct_store.direct_card`): o espaço do endereço (frente × profundidade × vão) faz o papel da

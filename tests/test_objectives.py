@@ -13,9 +13,16 @@ from services.site_planner import SITE_CRITERIA
 from services.site_service import merged, run_project, suggest_growth
 
 
+SAMPLE_BINS = ["BIN-3", "BIN-5", "BIN-7", "BIN-8", "CX-50"]
+
+
 @pytest.fixture(scope="module")
 def project(client):
-    """Projeto de filial nova criado do exemplo "galpão médio" (importação com o mapeamento automático)."""
+    """Projeto de filial nova criado do exemplo "galpão médio" (importação com o mapeamento automático), só com os
+    tipos de bin do exemplo: sem escolher os tipos, o projeto usa todos os do cadastro, e os criados por outros testes
+    (o banco é o mesmo na suíte) mudavam o problema e o deixavam muito mais difícil para o solver."""
+    from database import SessionLocal
+    from models import BinType
     from services.file_reader import token_path
     from services.site_import import auto_mapping, read_sheets
 
@@ -30,6 +37,12 @@ def project(client):
     r = client.post(action.group(1), content=urlencode(fields), headers={"Content-Type": "application/x-www-form-urlencoded"},
                     follow_redirects=False)
     assert "level=danger" not in r.headers["location"], r.headers["location"]
+    with SessionLocal() as db:
+        pr = db.get(SiteProject, int(action.group(2)))
+        types = [str(t.id) for t in db.query(BinType).filter(BinType.code.in_(SAMPLE_BINS))]
+        assert len(types) == len(SAMPLE_BINS)
+        pr.config = {**pr.config, "params": {**pr.config["params"], "types": types}}
+        db.commit()
     return int(action.group(2))
 
 
@@ -44,10 +57,8 @@ NO_LIMIT = 3600  # s: na prática, sem limite pelo relógio (com 10 s ou 30 s, o
 
 @pytest.fixture()
 def steady_solver(monkeypatch):
-    """O solver com um trabalhador e semente fixa faz sempre a mesma busca, em qualquer computador. Com os 8 em paralelo
-    a busca muda a cada rodada e, sem o relógio, uma delas às vezes demora muito a provar o ótimo (os testes foram de 9
-    para 21 min no GitHub). O limite é de trabalho feito, não de tempo: 30 é ~30 vezes o maior uso destes testes. Use
-    com `NO_LIMIT`."""
+    """O solver com um trabalhador e semente fixa faz sempre a mesma busca, em qualquer computador. O limite é de
+    trabalho feito, não de tempo: 30 é ~30 vezes o maior uso destes testes. Use com `NO_LIMIT`."""
     from ortools.sat.python import cp_model
 
     original = cp_model.CpSolver.Solve

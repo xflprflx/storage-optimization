@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ _h("{title} - Prévia", title=(title)) }}{% endblock %}
+{% block content %}
+{% set r = result %}
+{% set LIMIT = 500 %}
+{% macro where(x) %}<span class="mono">{{ x.address }}</span>{% if x.warehouse %} <small class="text-muted">{{ x.warehouse }}</small>{% endif %}{% endmacro %}
+{% macro delta(v) %}<span class="{{ 'text-success' if v > 0 else ('text-danger' if v < 0) }}">{{ '+' if v > 0 }}{{ v|dec }}</span>{% endmacro %}
+{% macro more(rows) %}{% if rows|length > LIMIT %}<div class="card-footer bg-white small text-muted">{{ _h("Mostrando {n} de {total}. Todos entram na gravação.", n=LIMIT, total=(rows|length)) }}</div>{% endif %}{% endmacro %}
+{% macro qty_table(id, title, rows, color) %}{% if rows %}
+<div class="card mb-3" id="{{ id }}">
+  <div class="card-header bg-white {{ color }}"><strong>{{ title }}</strong> <span class="badge text-bg-light border">{{ rows|length|dec }}</span></div>
+  <div class="table-responsive" style="max-height: 400px"><table class="table table-sm table-hover mb-0 small">
+    <thead class="sticky-top bg-white"><tr><th>SKU</th><th>{{ _("Produto") }}</th><th>{{ _("Filial") }}</th><th>{{ _("Armazém") }}</th><th>{{ _("Endereço") }}</th>
+      <th class="text-end">{{ _("Antes") }}</th><th class="text-end">{{ _("Depois") }}</th><th class="text-end">{{ _("Diferença") }}</th></tr></thead>
+    <tbody>{% for x in rows[:LIMIT] %}<tr><td class="mono fw-semibold">{{ x.sku }}</td><td>{{ x.name }}</td><td>{{ x.branch }}</td><td>{{ x.warehouse or '—' }}</td>
+      <td class="mono">{{ x.address }}</td><td class="text-end">{{ x.before|dec }}</td><td class="text-end fw-semibold">{{ x.after|dec }}</td><td class="text-end">{{ delta(x.delta) }}</td></tr>{% endfor %}</tbody>
+  </table></div>{{ more(rows) }}
+</div>{% endif %}{% endmacro %}
+{% macro place_list(id, title, rows, hint='') %}{% if rows %}
+<div class="card mb-3" id="{{ id }}">
+  <div class="card-header bg-white"><strong>{{ title }}</strong> <span class="badge text-bg-light border">{{ rows|length|dec }}</span>{% if hint %}<div class="small text-muted">{{ hint }}</div>{% endif %}</div>
+  <div class="card-body py-2 small" style="max-height: 220px; overflow:auto">{% for x in rows[:LIMIT] %}<span class="d-inline-block me-3">{{ x.branch }} · {{ where(x) }}</span>{% endfor %}</div>{{ more(rows) }}
+</div>{% endif %}{% endmacro %}
+
+<div class="page-header"><h1><i class="bi bi-eye"></i> {{ _h("{title} — Prévia", title=(title)) }}</h1></div>
+<div class="mb-3">
+  <span class="badge rounded-pill text-bg-success">{{ _("1. Arquivo enviado") }}</span>
+  <span class="badge rounded-pill text-bg-success">{{ _("2. Colunas mapeadas") }}</span>
+  <span class="badge rounded-pill text-bg-primary">{{ _("3. Prévia") }}</span>
+  <span class="badge rounded-pill text-bg-light border">{{ _("4. Resultado") }}</span>
+</div>
+
+{% if stale %}<div class="alert alert-warning" id="pvStale"><i class="bi bi-arrow-repeat"></i> {{ _("Os dados mudaram depois da prévia anterior, e nada foi gravado. Confira a prévia atualizada abaixo.") }}</div>{% endif %}
+
+<form method="post" action="/imports/stock/process" id="previewForm" class="card mb-3 border-primary">
+  {% for k, v in hidden %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <input type="hidden" name="seen" value="{{ pv.signature }}">
+  <div class="card-body d-flex flex-wrap gap-3 align-items-center">
+    <div class="me-auto">
+      <div><b>{{ _("Nada foi gravado ainda.") }}</b> {{ _h("<strong>{filename}</strong>: {rows_read} linha(s) lida(s), {rows_ok} válida(s), {error_count} com erro.", filename=(filename), rows_read=(r.rows_read|dec), rows_ok=(r.rows_ok|dec), error_count=(r.error_count|dec)) }}</div>
+      <div class="small text-muted">{{ _h("Quantidade = soma de: <b>{qty_labels}</b>", qty_labels=(qty_labels|join(' + '))) }}</div>
+      <div>{{ _h("Total de unidades: <b>{a}</b> → <b>{b}</b>", a=(pv.units_before|dec), b=(pv.units_after|dec)) }} ({{ delta(pv.units_after - pv.units_before) }})</div>
+    </div>
+    <button class="btn btn-outline-secondary" name="step" value="edit"><i class="bi bi-arrow-left"></i> {{ _("Voltar e ajustar") }}</button>
+    <button class="btn btn-accent" name="step" value="save" id="saveBtn" {% if not pv.has_changes %}disabled{% endif %}><i class="bi bi-check-lg"></i> {{ _("Gravar importação") }}</button>
+  </div>
+</form>
+
+{% if not pv.has_changes %}<div class="alert alert-info">{{ _("Nada a gravar: a base já está igual ao arquivo ou nenhuma linha é válida.") }}</div>{% endif %}
+{% if r.errors %}
+<div class="alert alert-danger" id="pvErrors"><i class="bi bi-x-circle"></i> {{ _h("<b>{n} linha(s) com erro</b> não serão gravadas.", n=(r.error_count|dec)) }}{% if opts.zero_missing %} <b>{{ _("Por isso, nenhum saldo ausente será zerado, e as posições antigas continuam com saldo.") }}</b>{% endif %}
+  <ul class="mb-0 mt-1 small" style="max-height: 200px; overflow:auto">{% for line, msg in r.errors %}<li>{{ _h("Linha {n}", n=line) }}: {{ msg }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if r.pending %}<div class="alert alert-warning">{{ _h("{n} linha(s) vão esperar a sua decisão sobre o endereço genérico, na tela de resultado.", n=(r.pending|length)) }}{% if opts.zero_missing %} {{ _("Até lá, nenhum saldo ausente é zerado.") }}{% endif %}</div>{% endif %}
+{% if pv.duplicated %}
+<div class="alert alert-warning" id="pvDuplicated"><i class="bi bi-exclamation-triangle"></i> {{ _h("<b>{n} item(ns) podem ficar com saldo duplicado:</b> entram numa posição nova e continuam com saldo em outra que não está no arquivo.", n=(pv.duplicated|length|dec)) }}
+  {% if not opts.zero_missing %}{{ _h("Se o arquivo tem todas as posições, volte e marque <b>Zerar saldos ausentes</b>.") }}{% endif %}
+  <ul class="mb-0 mt-1 small" style="max-height: 200px; overflow:auto">{% for d in pv.duplicated[:LIMIT] %}<li><b class="mono">{{ d.sku }}</b> ({{ d.branch }}): {{ _("nova") }} {% for x in d.new %}{{ where(x) }} ({{ x.qty|dec }}){{ ', ' if not loop.last }}{% endfor %} · {{ _("fora do arquivo") }} {% for x in d.kept %}{{ where(x) }} ({{ x.qty|dec }}){{ ', ' if not loop.last }}{% endfor %}</li>{% endfor %}</ul>
+  {% if pv.duplicated|length > LIMIT %}<div class="small">{{ _h("Mostrando {n} de {total}. Todos entram na gravação.", n=LIMIT, total=(pv.duplicated|length)) }}</div>{% endif %}
+</div>
+{% endif %}
+{% if pv.absent %}
+<div class="alert alert-warning" id="pvAbsent"><i class="bi bi-exclamation-triangle"></i> {{ _("Há armazéns com saldo que não aparecem no arquivo. O saldo deles não muda:") }}
+  <ul class="mb-0 mt-1 small">{% for a in pv.absent %}<li>{{ a.branch }} · {{ a.warehouse or _("sem armazém") }}: {{ _h("{n} saldo(s), {q} un.", n=(a['items']|dec), q=(a.qty|dec)) }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-3">
+  {% for label, value, href in [(_('Mudam de posição'), pv.moves|length, 'pvMoves'), (_('Ficam sem saldo'), pv.zeroed|length, 'pvZeroed'),
+      (_('Mudam de quantidade'), pv.changed|length, 'pvChanged'), (_('Saldos novos'), pv.added|length, 'pvAdded'),
+      (_('Endereços criados'), pv.created|length, 'pvCreated'), (_('Posições liberadas'), pv.freed|length, 'pvFreed'),
+      (_('Produtos criados'), r.products_created, ''), (_('Filiais criadas'), r.branches_created, ''), (_('Armazéns criados'), r.warehouses_created, '')] %}
+  <div class="col-6 col-md-3 col-xl-2"><div class="card stat-card"><div class="card-body py-2">
+    <div class="label">{{ label }}</div><div class="value fs-3">{% if href and value %}<a href="#{{ href }}" class="text-reset">{{ value|dec }}</a>{% else %}{{ value|dec }}{% endif %}</div>
+  </div></div></div>
+  {% endfor %}
+</div>
+
+{% if pv.moves %}
+<div class="card mb-3" id="pvMoves">
+  <div class="card-header bg-white"><strong><i class="bi bi-arrow-left-right"></i> {{ _("Mudam de posição") }}</strong> <span class="badge text-bg-light border">{{ pv.moves|length|dec }}</span></div>
+  <div class="table-responsive" style="max-height: 400px"><table class="table table-sm table-hover mb-0 small">
+    <thead class="sticky-top bg-white"><tr><th>SKU</th><th>{{ _("Produto") }}</th><th>{{ _("Filial") }}</th><th>{{ _("Sai de") }}</th><th>{{ _("Vai para") }}</th><th class="text-end">{{ _("Diferença no total") }}</th></tr></thead>
+    <tbody>{% for m in pv.moves[:LIMIT] %}<tr><td class="mono fw-semibold">{{ m.sku }}</td><td>{{ m.name }}</td><td>{{ m.branch }}</td>
+      <td>{% for x in m.src %}<div>{{ where(x) }}: {{ x.before|dec }} → {{ x.after|dec }}</div>{% endfor %}</td>
+      <td>{% for x in m.dst %}<div>{{ where(x) }}: {{ x.before|dec }} → <b>{{ x.after|dec }}</b></div>{% endfor %}</td>
+      <td class="text-end">{{ delta(m.delta) }}</td></tr>{% endfor %}</tbody>
+  </table></div>{{ more(pv.moves) }}
+</div>
+{% endif %}
+{{ qty_table('pvZeroed', _('Ficam sem saldo'), pv.zeroed, 'text-danger') }}
+{{ qty_table('pvChanged', _('Mudam de quantidade'), pv.changed, '') }}
+{{ qty_table('pvAdded', _('Saldos novos'), pv.added, 'text-success') }}
+{{ place_list('pvCreated', _('Endereços criados'), pv.created, _('Confira se não há código digitado errado: endereço que não existe é criado.')) }}
+{{ place_list('pvFreed', _('Posições liberadas'), pv.freed) }}
+{{ place_list('pvReserved', _('Esvaziam, mas continuam reservadas'), pv.reserved, _('São o endereço padrão de um item que ficou sem saldo.')) }}
+{% if r.notes or r.warnings %}
+<div class="card"><div class="card-header bg-white text-warning-emphasis"><strong><i class="bi bi-exclamation-circle"></i> {{ _("Avisos") }}</strong></div>
+  <ul class="small my-2" style="max-height: 300px; overflow:auto">{% for n in r.notes[:LIMIT] %}<li>{{ n }}</li>{% endfor %}{% for line, msg in r.warnings %}<li>{{ _h("Linha {n}", n=line) }}: {{ msg }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+document.getElementById('previewForm').addEventListener('submit', e => {
+  const b = document.getElementById('saveBtn');
+  if (e.submitter === b) setTimeout(() => { b.disabled = true; b.innerHTML = _t('<span class="spinner-border spinner-border-sm"><\/span> Gravando...'); });
+});
+</script>
+{% endblock %}

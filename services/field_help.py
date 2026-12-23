@@ -477,6 +477,7 @@ R(PIMP, "default_warehouse_code", "Armazém padrão", "Usado quando a coluna Arm
 R(PIMP, "duplicate_mode", "Linhas repetidas", "Mesmo SKU e endereço em mais de uma linha: somar as linhas ou valer a última.", "sheet:dup")
 R(PIMP, "create_missing_products", "Criar produtos inexistentes", "SKUs do arquivo que não estão no catálogo são cadastrados.", "prod:sku")
 R(PIMP, "zero_missing", "Zerar saldos ausentes", "Saldos que não vieram no arquivo são zerados nas filiais/armazéns do arquivo (sincronização completa).", "stock:qty")
+R(PIMP, "release_empty", "Liberar as posições que esvaziaram", "Ligado: o item que ficou sem saldo sai do endereço, e a posição fica livre se não tiver outro item. Desligado: fica um registro com quantidade 0, e a posição continua ocupada. O endereço padrão de um item sem saldo continua reservado para ele.", "addr:all")
 R(PIMP, "mixed_hierarchy", "Genérico junto com sub-endereços", "Um endereço genérico (H.06.09, que para antes do último nível) e os sub-endereços dele (H.06.09.01). Não permitir: a linha que criaria o segundo dá conflito de hierarquia. Permitir: os dois são criados. Caso a caso: essas linhas esperam a sua decisão numa tabela no fim da importação. Endereço igual (o mesmo código) continua sendo o mesmo endereço.", "sheet:neg")
 R(PIMP, "lines", "Selecionar linha", "Marque as linhas para Permitir ou Não permitir várias de uma vez.", "find:check")
 R(PIMP, "allow_negative", "Permitir quantidades negativas", "Aceita linhas com quantidade negativa em vez de recusá-las.", "sheet:neg")

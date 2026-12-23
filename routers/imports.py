@@ -244,7 +244,7 @@ async def process_file(kind: str, request: Request, form: FormData = Depends(for
     has_header = f_bool(form, "has_header")
     fields = KINDS[kind]["fields"]
 
-    def _rerender(error: str):
+    def _rerender(error: str = "", status_code: int = 422):
         headers, rows = read_preview(token_path(token), has_header)
         db = SessionLocal()
         try:
@@ -253,13 +253,15 @@ async def process_file(kind: str, request: Request, form: FormData = Depends(for
             db.close()
         mapping = {k: to_int(form.get(f"map_{k}")) for k in fields}
         qty_cols = [i for i in (to_int(v) for v in form.getlist("qty_columns")) if i is not None]
-        return render(request, _mapping_template(kind), status_code=422, kind=kind, title=KINDS[kind]["title"],
+        return render(request, _mapping_template(kind), status_code=status_code, kind=kind, title=KINDS[kind]["title"],
                       token=token, filename=f_str(form, "filename"), has_header=has_header, headers=headers, rows=rows,
                       fields=fields, mapping=mapping, qty_columns=qty_cols, errors=error, form_values=form,
                       master=MASTER_KINDS.get(kind), **lookups)
 
     try:
         path = token_path(token)
+        if kind == "stock" and f_str(form, "step") == "edit":  # da prévia, de volta às colunas e opções
+            return _rerender(status_code=200)
         headers, _x = read_preview(path, has_header, limit=1)
         mapping = {k: resolve_column(form.get(f"map_{k}"), headers) for k in fields}
         missing = [fields[k][0] for k, (_x, required, _x) in fields.items() if required and mapping.get(k) is None]
@@ -338,15 +340,32 @@ async def process_file(kind: str, request: Request, form: FormData = Depends(for
             duplicate_mode="last" if f_str(form, "duplicate_mode") == "last" else "sum",
             zero_missing=f_bool(form, "zero_missing"),
             allow_negative=f_bool(form, "allow_negative"),
+            release_empty=f_bool(form, "release_empty"),
             mixed_hierarchy=_mixed(form),
         )
 
+        # 1º a prévia; só grava o que foi visto: se a base mudou depois dela, a prévia é refeita
+        from services.stock_preview import base_signature, preview_stock
+
+        seen = f_str(form, "seen") if f_str(form, "step") == "save" else ""
+
         def job():
             with SessionLocal() as db:
-                return import_stock(db, path, mapping, qty_cols, opts)
+                if seen and seen == base_signature(db):
+                    return import_stock(db, path, mapping, qty_cols, opts)
+            return None
+
+        def preview_job():
+            return preview_stock(path, mapping, qty_cols, opts)
 
     try:
         result = await run_in_threadpool(job)
+        if result is None:
+            preview = await run_in_threadpool(preview_job)
+            hidden = [(k, v) for k, v in form.multi_items() if k not in ("step", "seen") and isinstance(v, str)]
+            return render(request, "imports/preview_stock.html", kind=kind, title=KINDS[kind]["title"], pv=preview,
+                          result=preview.result, filename=f_str(form, "filename"), hidden=hidden, opts=opts,
+                          qty_labels=[headers[i] for i in qty_cols], stale=bool(seen))
     except ValueError as exc:
         return _rerender(str(exc))
     remove_upload(token)

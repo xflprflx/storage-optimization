@@ -117,6 +117,9 @@ class ImportResult:
     bin_contents_set: int = 0
     products_deleted: int = 0
     elapsed_ms: int = 0
+    freed_ids: set[int] = field(default_factory=set)  # endereços que estavam ocupados e ficaram livres (saldos)
+    touched_pairs: set[tuple[int, int]] = field(default_factory=set)  # (produto, endereço) que vieram no arquivo (saldos)
+    scopes: set[tuple] = field(default_factory=set)  # (filial, armazém) do arquivo (saldos)
     pending: list[dict] = field(default_factory=list)  # linhas aguardando decisão (endereço genérico + sub-endereços)
 
     MAX_LISTED = 500

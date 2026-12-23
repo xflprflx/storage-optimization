@@ -8,6 +8,9 @@ Importação / sincronização de Saldos de Estoque via CSV/XLSX.
   anterior do banco). Linhas repetidas do mesmo SKU+endereço no arquivo podem ser
   somadas entre si (padrão) ou a última prevalecer.
 - Opcional: zerar saldos não presentes no arquivo (dentro das filiais/armazéns do arquivo).
+- "Liberar as posições que esvaziaram" (padrão): o que fica sem saldo sai do endereço, em vez de ficar um registro
+  com quantidade 0, que o manteria ocupado. O endereço padrão de um item sem saldo continua reservado.
+- A prévia (services/stock_preview.py) roda esta mesma importação e desfaz tudo no fim.
 - Processamento em lotes com commit e expunge_all por lote.
 """
 from __future__ import annotations
@@ -49,6 +52,7 @@ class StockImportOptions:
     duplicate_mode: str = "sum"  # "sum" | "last"
     zero_missing: bool = False
     allow_negative: bool = False
+    release_empty: bool = True  # tira do endereço o que ficou sem saldo (senão, fica o registro com quantidade 0)
     # endereço genérico (H-06-09) junto com os sub-endereços dele (H-06-09-01):
     # "deny" = conflito de hierarquia | "allow" = cria os dois | "ask" = a linha fica pendente para decidir no fim
     mixed_hierarchy: str = "deny"
@@ -72,6 +76,7 @@ def import_stock(
         raise ValueError(_("Selecione ao menos uma coluna de quantidade."))
 
     result = ImportResult()
+    occupied = _occupied_ids(db)
     master = MasterDataCache(db)
     resolver = LocationResolver(db, allow_mixed=opts.mixed_hierarchy == "allow", ask_mixed=opts.mixed_hierarchy == "ask")  # índices de endereços por depósito (persistentes entre lotes)
     touched_pairs: set[tuple[int, int]] = set()  # (product_id, location_id) já gravados nesta importação
@@ -155,21 +160,28 @@ def import_stock(
     if opts.zero_missing and scopes and not why:
         for branch_id, warehouse_id in scopes:
             stmt = scope_filter(
-                select(StockItem.id, StockItem.product_id, StockItem.location_id).join(
+                select(StockItem.id, StockItem.product_id, StockItem.location_id, StockItem.quantity).join(
                     StorageLocation, StorageLocation.id == StockItem.location_id
                 ),
                 branch_id,
                 warehouse_id,
-            ).where(StockItem.quantity != Decimal("0"))
+            )
+            if not opts.release_empty:
+                stmt = stmt.where(StockItem.quantity != Decimal("0"))
             to_zero = [r for r in db.execute(stmt).all() if (r.product_id, r.location_id) not in touched_pairs]
             for i in range(0, len(to_zero), CHUNK):
                 part = to_zero[i : i + CHUNK]
-                db.query(StockItem).filter(StockItem.id.in_([r.id for r in part])).update(
-                    {StockItem.quantity: Decimal("0")}, synchronize_session=False
-                )
+                q = db.query(StockItem).filter(StockItem.id.in_([r.id for r in part]))
+                if opts.release_empty:  # inclusive os registros zerados que sobraram de importações anteriores
+                    q.delete(synchronize_session=False)
+                else:
+                    q.update({StockItem.quantity: Decimal("0")}, synchronize_session=False)
                 touched_locations.update(r.location_id for r in part)
                 touched_products.update(r.product_id for r in part)
-            result.stock_items_zeroed += len(to_zero)
+            result.stock_items_zeroed += sum(1 for r in to_zero if r.quantity)
+        db.commit()
+    if opts.release_empty and touched_pairs:
+        _release_zero_rows(db, touched_pairs)
         db.commit()
 
     # ---- Consistência: ocupação dos endereços ----
@@ -188,12 +200,36 @@ def import_stock(
         result.default_locations_set = sync_default_locations(db, touched_products)
         db.commit()
 
+    result.freed_ids = occupied - _occupied_ids(db)
+    result.touched_pairs, result.scopes = touched_pairs, scopes
     result.notes = list(dict.fromkeys(master.notes + result.notes))
     result.branches_created = master.created_branches
     result.warehouses_created = master.created_warehouses
     result.branch_warehouse_links_created = master.created_links
     result.elapsed_ms = int((time.perf_counter() - t0) * 1000)
     return result
+
+
+def _occupied_ids(db: Session) -> set[int]:
+    return set(db.scalars(select(StorageLocation.id).where(StorageLocation.is_occupied.is_(True))))
+
+
+def _release_zero_rows(db: Session, pairs: set[tuple[int, int]]) -> None:
+    """Linhas do arquivo com quantidade 0: se o produto tem saldo em outro endereço da mesma filial, ele saiu desta
+    posição e o registro é excluído. Sem saldo em nenhum endereço da filial, o registro fica (é a atribuição do
+    produto ao endereço)."""
+    pids = sorted({p for p, _l in pairs})
+    for i in range(0, len(pids), CHUNK):
+        rows = db.execute(
+            select(StockItem.id, StockItem.product_id, StockItem.location_id, StockItem.quantity, StorageLocation.branch_id)
+            .join(StorageLocation, StorageLocation.id == StockItem.location_id)
+            .where(StockItem.product_id.in_(pids[i : i + CHUNK]))
+        ).all()
+        stocked = {(r.product_id, r.branch_id) for r in rows if r.quantity > 0}
+        gone = [r.id for r in rows if r.quantity == 0 and (r.product_id, r.location_id) in pairs
+                and (r.product_id, r.branch_id) in stocked]
+        for j in range(0, len(gone), CHUNK):
+            db.query(StockItem).filter(StockItem.id.in_(gone[j : j + CHUNK])).delete(synchronize_session=False)
 
 
 def _process_chunk(

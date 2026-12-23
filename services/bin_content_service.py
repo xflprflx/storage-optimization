@@ -21,7 +21,7 @@ from typing import Iterable, Optional
 from sqlalchemy import delete, insert, select
 from sqlalchemy.orm import Session
 
-from models import BinContent, BinType, LocationBin, Product, ShelfLevel, StockItem, StorageLocation
+from models import BinContent, BinType, Branch, LocationBin, Product, ShelfLevel, StockItem, StorageLocation
 from services.i18n import _
 
 EPS = Decimal("0.0001")
@@ -259,6 +259,10 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
 
     over = arr_options()[2] if prm is None else "in"
     vaos = location_vaos(db, ids)
+    # o _loc_mode de cada endereço lê o endereço e a filial com db.get: carregados em lote e mantidos aqui, ele os acha
+    # na sessão em vez de fazer 2 consultas por endereço
+    loaded = [x for ch in _chunks(ids) for x in db.scalars(select(StorageLocation).where(StorageLocation.id.in_(ch)))]
+    loaded += db.scalars(select(Branch).where(Branch.id.in_({x.branch_id for x in loaded})))
     dropped: list[int] = []
     to_insert = []
     to_delete = []

@@ -11,7 +11,9 @@
 <div class="mb-3">
   <span class="badge rounded-pill text-bg-success">{{ _("1. Arquivo enviado") }}</span>
   <span class="badge rounded-pill text-bg-success">{{ _("2. Colunas mapeadas") }}</span>
-  <span class="badge rounded-pill text-bg-primary">{{ _("3. Resultado") }}</span>
+  {% if kind == "stock" %}<span class="badge rounded-pill text-bg-success">{{ _("3. Prévia") }}</span>
+  <span class="badge rounded-pill text-bg-primary">{{ _("4. Resultado") }}</span>
+  {% else %}<span class="badge rounded-pill text-bg-primary">{{ _("3. Resultado") }}</span>{% endif %}
 </div>
 
 {% set r = result %}
@@ -31,6 +33,7 @@
                     (_('Endereços padrão definidos'), r.default_locations_set), (_('Produtos excluídos'), r.products_deleted)] %}
   {% else %}
     {% set cards = [(_('Saldos gravados'), r.stock_items_written), (_('Saldos zerados (ausentes)'), r.stock_items_zeroed),
+                    (_('Posições liberadas'), r.freed_ids|length),
                     (_('Endereços criados'), r.locations_created), (_('Produtos criados'), r.products_created),
                     (_('Filiais criadas'), r.branches_created), (_('Armazéns criados'), r.warehouses_created),
                     (_('Filial×Armazém associados'), r.branch_warehouse_links_created),

@@ -453,6 +453,9 @@ const binContent = i => {  // {v: litros, items} da bin i, ou null (sem conteúd
   if (!e || !e.per) return null;
   return e.per[data.bins[i][6] + ':' + BSEQ[i]] || { v: null, items: [] };
 };
+// nível direto na estrutura: {space: [frente, profundidade, vão] do endereço, box: [x, y, larg., prof.] na planta}
+const directOf = i => (data.types[data.bins[i][6]]?.direct && STOCK[data.bins[i][9]]?.direct) || null;
+const hasPacks = i => directOf(i) ? STOCK[data.bins[i][9]].items.length > 0 : (binContent(i)?.items || []).length > 0;
 // ocupação de um item da bin: quantidade ÷ unidades que cabem nela (encaixe e peso, a mesma conta do conteúdo);
 // sem essa capacidade, litros do item ÷ litros da bin
 const itFrac = (it, c) => it[3] ? it[1] / it[3] : (it[2] != null && c && c.v ? it[2] / c.v : null);
@@ -786,12 +789,16 @@ function packsClear() {
 }
 async function packsShow(mi) {
   if (PACKS.busy) return;
-  const list = data.bins.map((b, i) => [b, i]).filter(([b, i]) => b[8] === mi && !data.types[b[6]]?.direct && data.types[b[6]]?.id >= 0
-    && (binContent(i)?.items || []).length);
+  const list = data.bins.map((b, i) => [b, i]).filter(([b, i]) => b[8] === mi && hasPacks(i)
+    && (directOf(i) || (!data.types[b[6]]?.direct && data.types[b[6]]?.id >= 0)));
   if (!list.length) return { n: 0 };
   PACKS.busy = true;
   try {
     const req = list.map(([b, i]) => {
+      const dv = directOf(i);
+      if (dv) {  // direto na estrutura: o espaço do endereço no lugar da bin
+        return { bt: 0, space: [mods[mi].fx ? dv.box[2] : dv.box[3], dv.space[1], dv.space[2]], i: STOCK[b[9]].items.map(it => [it[0], it[1]]) };
+      }
       const e = STOCK[b[9]] || {}, x = { bt: data.types[b[6]].id, seq: BSEQ[i], i: binContent(i).items.map(it => [it[0], it[1]]) };
       if ('vao' in e) x.vao = e.vao;
       return x;
@@ -802,12 +809,20 @@ async function packsShow(mi) {
     const groups = {}, m = mods[mi];
     r.bins.forEach((a, k) => {
       if (!a) return;
-      const b = list[k][0];
-      const it = { x: b[0] + 0.5, y: b[1] + 0.5, z: b[2], W: (m.fx ? b[3] : b[4]) - 1, D: (m.fx ? b[4] : b[3]) - 1, H: a.h || b[5], fx: m.fx, ff: !!m.ff };
+      const b = list[k][0], dv = directOf(list[k][1]);
+      const it = dv ? { x: dv.box[0], y: dv.box[1], z: b[2], W: m.fx ? dv.box[2] : dv.box[3], D: m.fx ? dv.box[3] : dv.box[2], H: a.h || b[5], fx: m.fx, ff: !!m.ff }
+        : { x: b[0] + 0.5, y: b[1] + 0.5, z: b[2], W: (m.fx ? b[3] : b[4]) - 1, D: (m.fx ? b[4] : b[3]) - 1, H: a.h || b[5], fx: m.fx, ff: !!m.ff };
+      // no espaço do endereço, as unidades encostam no mesmo lado do bloco do produto
+      let flip = false;
+      if (dv) {
+        const ax = m.fx ? 0 : 1, lo = b[ax] - dv.box[ax], hi = dv.box[ax] + dv.box[ax + 2] - b[ax] - b[ax + 3];
+        flip = (lo <= hi) !== (m.fx ? !!m.ff : !m.ff);  // lado em que o `place` põe o x = 0 do arranjo
+      }
       a.items.forEach(item => {
         const look = item.look || PLAIN, key = item.look ? JSON.stringify(item.look) : 'plain';
         const real = item.real !== undefined ? item.boxes.slice(0, item.real) : item.boxes;
         real.forEach(([x, y, z, dx, dy, dz]) => {
+          if (flip) x = a.w - x - dx;
           const o = place({ x: x / a.w, w: dx / a.w, y: y / a.h, h: dy / a.h, z: (a.l - z - dz) / a.l, d: dz / a.l }, it);
           const inner = { x: o.x, y: o.y, z: o.z, W: m.fx ? o.w : o.d, D: m.fx ? o.d : o.w, H: o.h, fx: m.fx, ff: !!m.ff };
           look.parts.forEach((p, pi) => {
@@ -877,7 +892,7 @@ function rebuild() {
     const pb = PB[CELL[i]];
     if (pb && shellLook(pb, lookB)) {  // compartimento dentro da bin pai desenhada: o fundo da célula, na cor
       setBox(bins, i, b[0] + 1, b[1] + 1, b[2] + 0.5, b[3] - 2, b[4] - 2, Math.min(b[5], 1.2), vis);
-    } else setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && !HL.set.has(i) && (pb || !(lookB && data.types[b[6]]?.look)));
+    } else setBox(bins, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis && !(directOf(i) && PACKS.mods.has(b[8])) && !HL.set.has(i) && (pb || !(lookB && data.types[b[6]]?.look)));
     setBox(binsPick, i, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis);  // clique: vale também com a aparência
     bins.setColorAt(i, binColor(b, mode));
   });
@@ -996,7 +1011,7 @@ function select(i) {
   const same = data.bins.filter(x => x[9] === b[9]).length;
   info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + (t?.direct ? '<i class="bi bi-bookshelf"><\/i> ' + _t('Direto na estrutura (sem bin) · faixa de {fmt} cm da frente', {fmt: fmt(m.fx ? b[3] : b[4])}) + '<\/div>' : _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>') + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
   info.insertAdjacentHTML('beforeend', stockHtml(b, t, same));
-  if (data.bins.some((x, k) => x[8] === b[8] && (binContent(k)?.items || []).length)) {
+  if (data.bins.some((x, k) => x[8] === b[8] && hasPacks(k))) {
     const on = PACKS.mods.has(b[8]);
     info.insertAdjacentHTML('beforeend', '<div class="mt-1"><button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-outline-primary') + '" id="nkPacks" title="'
       + esc(_t('Desenha as caixas e as unidades de cada bin desta estante, com a aparência do modelo de embalagem. Só esta estante: a filial inteira seria pesada demais.')) + '"><i class="bi bi-boxes"><\/i> '
@@ -1046,6 +1061,13 @@ function stockHtml(b, t, same) {
     else e.items.forEach(([sku, q]) => qs.append('i', `${sku}:${Math.ceil(q / n)}`));
     const tip = c ? _t('O conteúdo desta bin; abre em outra aba.') : _t('O saldo do endereço dividido igualmente entre as {n} bin(s); abre em outra aba.', { n });
     link = c && !c.items.length ? '' : '<a class="btn btn-sm btn-outline-primary mt-1" target="_blank" href="/packing/3d?' + qs + '" title="' + esc(tip) + '"><i class="bi bi-box-seam"><\/i> ' + _t('Arranjo das unidades') + '<\/a>';
+  }
+  if (t?.direct && e.direct) {  // o arranjo no espaço do endereço (o mesmo da tela Ajuste do arranjo)
+    const qs = new URLSearchParams({ bt: 0, rot: ARR[0], title: b[9] + ' · ' + t.code, space: e.direct.space.join(',') });
+    if (!ARR[1]) qs.append('mix', '0');
+    if (data.branch) qs.append('br', data.branch);
+    e.items.forEach(([sku, q]) => qs.append('i', `${sku}:${q}`));
+    link = '<a class="btn btn-sm btn-outline-primary mt-1" id="nkDirectArr" target="_blank" href="/packing/3d?' + qs + '" title="' + esc(_t('As unidades no espaço do endereço; abre em outra aba.')) + '"><i class="bi bi-box-seam"><\/i> ' + _t('Arranjo das unidades') + '<\/a>';
   }
   return inBin + '<hr class="my-1"><div class="fw-semibold">' + _t('Saldos no endereço') + '<\/div>' + rows + more + over + noCap + link;
 }

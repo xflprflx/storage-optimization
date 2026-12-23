@@ -726,12 +726,16 @@ rotas `/layout/edit/*`):
   nível de cima ou de baixo da estante), **Pôr bins** (tipo, nível e quantidade), **Código do endereço** (corredor,
   estante, nível, posição e compartimento — **Renomear** com as regras do cadastro: hierarquia, até 20 caracteres, sem
   conflito; com saldo, o sistema pede confirmação e o saldo continua no endereço; mudando de estante, as bins que estavam em outros níveis da estante antiga voltam para o nível
-  do endereço), **Excluir endereço** (pede confirmação; com saldo, o saldo é preservado sem endereço — veja abaixo) e
+  do endereço), **Adicionar produto** (veja abaixo), **Excluir endereço** (pede confirmação; com saldo, o saldo é preservado sem endereço — veja abaixo) e
   o link para o cadastro;
 - **Clique num nível** (área vazia do nível): uso, capacidade por tipo (limite manual; vazio volta à calculada pela
-  estrutura), vão, observação, **Excluir nível** (só sem bins de outros endereços). Um nível que o modelo de estrutura
+  estrutura), vão, observação, **Direto na estrutura**, **Adicionar produto**, **Excluir nível** (só sem bins de outros endereços). Um nível que o modelo de estrutura
   tem e a estante ainda não aparece como **nível do modelo** (como no 3D), se couber na altura do modelo; o clique nele
   oferece **Criar nível**;
+- **Adicionar produto** (painel do endereço e do nível): SKU e a quantidade em um ou mais níveis da estante. Soma ao
+  saldo que o produto já tem no endereço. Nível sem endereço ganha um, com a posição usada nos outros níveis. Grava tudo
+  ou nada; avisa se o acondicionamento do produto não combina com o nível e pede confirmação fora da faixa de
+  armazenagem. Desfazer tira o saldo, o endereço criado e volta o endereço padrão;
 - **Clique no nome da estante** (abaixo do piso) ou num montante: painel da estante — modelo de estrutura atual,
   travas e níveis (de cima para baixo), com as mesmas operações de *Capacidade dos níveis*:
   - **Modelo de estrutura**: aplicar (folga acima da bin, altura do 1º nível, vão dos níveis = o do modelo, criar os

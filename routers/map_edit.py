@@ -60,7 +60,8 @@ async def edit_location_rename(request: Request, db: Session = Depends(get_db)):
 async def edit_level(request: Request, db: Session = Depends(get_db)):
     d = await _body(request)
     caps = d.get("caps") if isinstance(d.get("caps"), dict) else {}
-    return _out(map_edit.update_level(db, d.get("sl_id"), caps, d.get("height", "__keep__"), d.get("notes")))
+    return _out(map_edit.update_level(db, d.get("sl_id"), caps, d.get("height", "__keep__"), d.get("notes"),
+                                      d["direct"] if isinstance(d.get("direct"), bool) else None))
 
 
 @router.post("/level/delete")
@@ -114,6 +115,15 @@ async def edit_bay_level(request: Request, db: Session = Depends(get_db)):
     if not bays:
         return _out((_("Estante não encontrada."), "danger"))
     return _out(map_edit.add_level(db, bays[0], str(d.get("code") or ""), d.get("height"), str(d.get("notes") or "")))
+
+
+@router.post("/bay/product")
+async def edit_bay_product(request: Request, db: Session = Depends(get_db)):
+    d = await _body(request)
+    bays = _bays(db, d)
+    if not bays:
+        return _out((_("Estante não encontrada."), "danger"))
+    return _out(map_edit.add_product(db, bays[0], str(d.get("sku") or ""), d.get("items"), bool(d.get("confirm_range"))))
 
 
 @router.post("/bay/save-model")

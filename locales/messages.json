@@ -45,7 +45,7 @@
  " ATENÇÃO: ": {
   "src": [
    "routers/locations.py:184",
-   "services/map_edit.py:230"
+   "services/map_edit.py:242"
   ]
  },
  " Antes e depois medido e Desfazer: aplicação nº {n} (Otimização › Aplicações).": {
@@ -634,13 +634,13 @@
  },
  "({n} com saldo: pede confirmação)": {
   "src": [
-   "templates/layout/index.html:774"
+   "templates/layout/index.html:818"
   ],
   "js": true
  },
  "({n} estantes)": {
   "src": [
-   "templates/layout/index.html:808"
+   "templates/layout/index.html:852"
   ],
   "js": true
  },
@@ -663,7 +663,7 @@
  },
  "+ capacidade de outro tipo…": {
   "src": [
-   "templates/layout/index.html:741"
+   "templates/layout/index.html:781"
   ],
   "js": true
  },
@@ -714,7 +714,7 @@
  },
  ", vão {v} cm": {
   "src": [
-   "services/map_edit.py:875"
+   "services/map_edit.py:1013"
   ]
  },
  ", {defaults} endereço(s) padrão definido(s)": {
@@ -730,7 +730,7 @@
  ", {n} criados": {
   "src": [
    "routers/levels.py:387",
-   "services/map_edit.py:785"
+   "services/map_edit.py:923"
   ]
  },
  ", {stock_units} unidade(s) de saldo lançadas": {
@@ -898,7 +898,7 @@
  },
  "1º nível (cm do piso)": {
   "src": [
-   "templates/layout/index.html:813"
+   "templates/layout/index.html:857"
   ],
   "js": true
  },
@@ -2134,12 +2134,12 @@
  },
  "A estante {aisle}-{bay} não tem modelo de estrutura: aplique um modelo antes (ele dá a frente e a profundidade do módulo).": {
   "src": [
-   "services/map_edit.py:922"
+   "services/map_edit.py:1060"
   ]
  },
  "A estante {aisle}-{bay} não tem níveis.": {
   "src": [
-   "services/map_edit.py:934"
+   "services/map_edit.py:1072"
   ]
  },
  "A exclusão não pode ser desfeita.": {
@@ -2629,7 +2629,7 @@
  },
  "Abrir cadastro": {
   "src": [
-   "templates/layout/index.html:691"
+   "templates/layout/index.html:729"
   ],
   "js": true
  },
@@ -2735,6 +2735,12 @@
   ],
   "lazy": true
  },
+ "Adicionar": {
+  "src": [
+   "templates/layout/index.html:676"
+  ],
+  "js": true
+ },
  "Adicionar bin": {
   "src": [
    "templates/_macros.html:100"
@@ -2748,6 +2754,11 @@
  "Adicionar medida": {
   "src": [
    "templates/products/measures_walk.html:79"
+  ]
+ },
+ "Adicionar mesmo assim?": {
+  "src": [
+   "services/map_edit.py:690"
   ]
  },
  "Adicionar modelo": {
@@ -2776,6 +2787,12 @@
   "src": [
    "templates/structure_kinds/form.html:89"
   ]
+ },
+ "Adicionar produto": {
+  "src": [
+   "templates/layout/index.html:672"
+  ],
+  "js": true
  },
  "Adicionar setor": {
   "src": [
@@ -3170,7 +3187,7 @@
  "Altura do 1º nível não pode ser negativa.": {
   "src": [
    "routers/levels.py:383",
-   "services/map_edit.py:771"
+   "services/map_edit.py:909"
   ]
  },
  "Altura do nível inválida: {part}.": {
@@ -3226,8 +3243,8 @@
  },
  "Altura fora do intervalo (0–5000 cm): {v}": {
   "src": [
-   "services/map_edit.py:854",
-   "services/map_edit.py:546"
+   "services/map_edit.py:992",
+   "services/map_edit.py:560"
   ]
  },
  "Altura interna": {
@@ -3314,7 +3331,7 @@
  },
  "Altura total ajustada para {h} cm (1º nível + vãos).": {
   "src": [
-   "services/map_edit.py:959"
+   "services/map_edit.py:1097"
   ]
  },
  "Altura vazia = o vão do modelo dividido entre as camadas. O saldo é do endereço, somando todos os paletes; para um saldo por palete, use um endereço para cada (botão Duplicar).": {
@@ -3585,7 +3602,7 @@
  "Apagar os limites manuais": {
   "src": [
    "services/field_help.py:249",
-   "templates/layout/index.html:817"
+   "templates/layout/index.html:861"
   ],
   "help": true,
   "js": true
@@ -3775,7 +3792,7 @@
  },
  "Aplicar modelo": {
   "src": [
-   "templates/layout/index.html:818",
+   "templates/layout/index.html:862",
    "templates/levels/index.html:118",
    "templates/locations/list.html:144"
   ],
@@ -3806,7 +3823,7 @@
  },
  "Aplicar o modelo {code} em {n} estante(s)? Vão e capacidade dos níveis são recalculados. Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:829"
+   "templates/layout/index.html:873"
   ],
   "js": true
  },
@@ -4474,7 +4491,7 @@
  },
  "As estantes {list} não têm modelo de estrutura.": {
   "src": [
-   "services/map_edit.py:754"
+   "services/map_edit.py:892"
   ]
  },
  "As estruturas candidatas. Para cada uma: deixar o sistema escolher a quantidade (com mínimo e máximo opcionais), fixar uma quantidade ou não usar.": {
@@ -4594,7 +4611,7 @@
  "Atenção: {extra_levels} nível(is) além dos {levels} da estrutura.": {
   "src": [
    "routers/levels.py:394",
-   "services/map_edit.py:788"
+   "services/map_edit.py:926"
   ]
  },
  "Atenção: {n} item(ns) ficaram fora da faixa de armazenagem exigida ({v}).": {
@@ -4611,6 +4628,21 @@
  "Atenção: {sku} em {address} fica fora da faixa de armazenagem exigida: {v}.": {
   "src": [
    "services/climate.py:501"
+  ]
+ },
+ "Atenção: {sku} exige bin e {v} é direto na estrutura.": {
+  "src": [
+   "services/map_edit.py:710"
+  ]
+ },
+ "Atenção: {sku} é só direto na estrutura e o nível de {v} não está marcado assim.": {
+  "src": [
+   "services/map_edit.py:712"
+  ]
+ },
+ "Atenção: {v} não tem bin, e o nível não está marcado como direto na estrutura.": {
+  "src": [
+   "services/map_edit.py:715"
   ]
  },
  "Atingiu o máximo de {max_bins} bin(s) por SKU.": {
@@ -4874,7 +4906,7 @@
  "Ação inválida.": {
   "src": [
    "routers/site.py:534",
-   "services/map_edit.py:601"
+   "services/map_edit.py:739"
   ]
  },
  "Ações": {
@@ -5571,7 +5603,7 @@
  },
  "Cabem": {
   "src": [
-   "templates/layout/index.html:740",
+   "templates/layout/index.html:780",
    "templates/packaging_models/form.html:49"
   ],
   "js": true
@@ -5590,7 +5622,7 @@
  },
  "Cabem = limite manual; vazio volta à capacidade calculada pela estrutura (quando houver).": {
   "src": [
-   "templates/layout/index.html:746"
+   "templates/layout/index.html:787"
   ],
   "js": true
  },
@@ -5794,7 +5826,7 @@
  },
  "Cadastre uma filial e endereços para ver o mapa.": {
   "src": [
-   "templates/layout/index.html:1014"
+   "templates/layout/index.html:1058"
   ],
   "js": true
  },
@@ -6247,7 +6279,7 @@
    "templates/bin_types/form.html:143",
    "templates/branches/form.html:50",
    "templates/imports/mapping_history.html:43",
-   "templates/layout/index.html:888",
+   "templates/layout/index.html:932",
    "templates/locations/form.html:95",
    "templates/locations/list.html:209"
   ],
@@ -6393,7 +6425,7 @@
  },
  "Capacidade inválida: {v}": {
   "src": [
-   "services/map_edit.py:540"
+   "services/map_edit.py:554"
   ]
  },
  "Capacidade nesta orientação: {per_bin} embalagem(ns) ({units} un.) ({nx} × {nz} × {ny})": {
@@ -6416,7 +6448,7 @@
  "Capacidades do nível {code} removidas (o nível continua existindo pelos seus endereços).": {
   "src": [
    "routers/levels.py:314",
-   "services/map_edit.py:586"
+   "services/map_edit.py:602"
   ]
  },
  "Capacidades removidas": {
@@ -7165,7 +7197,7 @@
  },
  "Com o modelo {code}, {n} bin(s) de {m} endereço(s) não cabem mais no nível delas e sobem para o nível de cima ou para um nível dedicado. Aplicar mesmo assim?": {
   "src": [
-   "services/map_edit.py:780"
+   "services/map_edit.py:918"
   ]
  },
  "Com o tempo limite, o solver não encontrou solução melhor que a da heurística, que foi a usada. Para a solução do solver a qualquer custo, marque \"Sem limite de tempo\" (pode demorar bastante em escopos grandes).": {
@@ -7452,9 +7484,9 @@
    "services/batch_generator.py:52",
    "services/batch_generator.py:55",
    "services/field_help.py:34",
-   "services/map_edit.py:470",
+   "services/map_edit.py:482",
    "services/master_importer.py:98",
-   "templates/layout/index.html:687"
+   "templates/layout/index.html:725"
   ],
   "lazy": true,
   "js": true
@@ -8145,7 +8177,7 @@
    "services/field_help.py:568",
    "services/field_help.py:30",
    "services/level_service.py:404",
-   "services/map_edit.py:469"
+   "services/map_edit.py:481"
   ],
   "lazy": true,
   "help": true,
@@ -8291,7 +8323,7 @@
  "Corredor é obrigatório.": {
   "src": [
    "routers/locations.py:244",
-   "services/map_edit.py:468"
+   "services/map_edit.py:480"
   ]
  },
  "Corredor → Estante": {
@@ -8439,7 +8471,7 @@
  },
  "Cria um modelo com a estante como está — {n} níveis: {v} cm (de cima para baixo) —, com frente e profundidade do {code}; a estante passa a usá-lo.": {
   "src": [
-   "templates/layout/index.html:861"
+   "templates/layout/index.html:905"
   ],
   "js": true
  },
@@ -8462,7 +8494,7 @@
  },
  "Criado a partir da estante {aisle}-{bay} (modelo {src}).": {
   "src": [
-   "services/map_edit.py:945"
+   "services/map_edit.py:1083"
   ]
  },
  "Criados": {
@@ -8473,7 +8505,7 @@
  "Criar": {
   "src": [
    "templates/companies/list.html:13",
-   "templates/layout/index.html:857"
+   "templates/layout/index.html:901"
   ],
   "js": true
  },
@@ -8513,14 +8545,14 @@
  },
  "Criar nível": {
   "src": [
-   "templates/layout/index.html:724"
+   "templates/layout/index.html:763"
   ],
   "js": true
  },
  "Criar os níveis que faltam": {
   "src": [
    "services/field_help.py:248",
-   "templates/layout/index.html:816"
+   "templates/layout/index.html:860"
   ],
   "help": true,
   "js": true
@@ -8784,7 +8816,7 @@
  },
  "Código com até 30 caracteres e nome com até 150.": {
   "src": [
-   "services/map_edit.py:929"
+   "services/map_edit.py:1067"
   ]
  },
  "Código com mais de 30 caracteres": {
@@ -8902,7 +8934,7 @@
  "Código do endereço": {
   "src": [
    "services/field_help.py:242",
-   "templates/layout/index.html:686"
+   "templates/layout/index.html:724"
   ],
   "help": true,
   "js": true
@@ -8921,7 +8953,7 @@
  },
  "Código do modelo novo": {
   "src": [
-   "templates/layout/index.html:863"
+   "templates/layout/index.html:907"
   ],
   "js": true
  },
@@ -8933,7 +8965,7 @@
  },
  "Código do nível; vazio = o próximo acima do último": {
   "src": [
-   "templates/layout/index.html:855"
+   "templates/layout/index.html:899"
   ],
   "js": true
  },
@@ -9035,7 +9067,7 @@
  "Códigos com no máximo 20 caracteres.": {
   "src": [
    "routers/levels.py:278",
-   "services/map_edit.py:846"
+   "services/map_edit.py:984"
   ]
  },
  "Códigos das estruturas que podem ser usadas nesta zona; vazio = todas.": {
@@ -9146,7 +9178,7 @@
  },
  "De <b class=\"mono\">{a}</b> (nível {l}) para {w}.": {
   "src": [
-   "templates/layout/index.html:884"
+   "templates/layout/index.html:928"
   ],
   "js": true
  },
@@ -9278,7 +9310,7 @@
  },
  "Deixar cada um só com N bins do tipo": {
   "src": [
-   "templates/layout/index.html:772"
+   "templates/layout/index.html:816"
   ],
   "js": true
  },
@@ -9684,7 +9716,7 @@
  },
  "Desfeito: {label}.": {
   "src": [
-   "services/map_edit.py:209"
+   "services/map_edit.py:221"
   ]
  },
  "Desfeito: {sku} voltou às embalagens de antes.": {
@@ -9906,7 +9938,7 @@
  },
  "Dica: arraste o endereço (ou as bins dele em outro nível) para outro nível da estante ou para outro endereço.": {
   "src": [
-   "templates/layout/index.html:693"
+   "templates/layout/index.html:731"
   ],
   "js": true
  },
@@ -9932,8 +9964,10 @@
  },
  "Digite SKU ou nome": {
   "src": [
+   "templates/layout/index.html:673",
    "templates/stock/form.html:30"
-  ]
+  ],
+  "js": true
  },
  "Digite a senha nova de novo, para evitar erro de digitação.": {
   "src": [
@@ -10027,9 +10061,10 @@
    "services/direct_store.py:348",
    "services/direct_store.py:392",
    "services/field_help.py:592",
-   "templates/optimization/page.html:805"
+   "templates/layout/index.html:668"
   ],
-  "help": true
+  "help": true,
+  "js": true
  },
  "Direto na estrutura (sem bin)": {
   "src": [
@@ -11105,7 +11140,8 @@
    "services/field_help.py:754"
   ],
   "lazy": true,
-  "help": true
+  "help": true,
+  "js": true
  },
  "Endereço (da mesma filial e armazém) que recebe o saldo; ele soma ao saldo que já estiver lá.": {
   "src": [
@@ -11146,7 +11182,7 @@
  },
  "Endereço com saldo: ao renomear, o sistema pede confirmação; o saldo continua neste endereço.": {
   "src": [
-   "templates/layout/index.html:690"
+   "templates/layout/index.html:728"
   ],
   "js": true
  },
@@ -11242,7 +11278,7 @@
  },
  "Endereço ocupado: o sistema pede confirmação e o saldo vai para Saldos sem endereço": {
   "src": [
-   "templates/layout/index.html:692"
+   "templates/layout/index.html:730"
   ],
   "js": true
  },
@@ -11311,7 +11347,7 @@
  "Endereço {address} excluído.": {
   "src": [
    "routers/locations.py:1024",
-   "services/map_edit.py:444"
+   "services/map_edit.py:456"
   ]
  },
  "Endereço {address} existe em mais de um depósito; informe a filial/armazém.": {
@@ -11341,7 +11377,7 @@
  },
  "Endereço {old} agora é {new}.": {
   "src": [
-   "services/map_edit.py:512"
+   "services/map_edit.py:524"
   ]
  },
  "Endereço {text} associado ao existente {address}": {
@@ -11357,6 +11393,11 @@
  "Endereço(s)": {
   "src": [
    "services/slotting.py:565"
+  ]
+ },
+ "Endereço(s) criado(s): {v}.": {
+  "src": [
+   "services/map_edit.py:720"
   ]
  },
  "Endereços": {
@@ -11830,8 +11871,8 @@
    "routers/levels.py:372",
    "routers/locations.py:108",
    "routers/locations.py:511",
-   "services/map_edit.py:762",
-   "templates/layout/index.html:827",
+   "services/map_edit.py:900",
+   "templates/layout/index.html:871",
    "templates/locations/list.html:266"
   ],
   "js": true
@@ -11850,7 +11891,7 @@
  },
  "Escolha o tipo de bin.": {
   "src": [
-   "services/map_edit.py:607"
+   "services/map_edit.py:745"
   ]
  },
  "Escolha o tipo de estrutura (cadastre em Tipos de estrutura).": {
@@ -12220,7 +12261,7 @@
    "services/field_help.py:569",
    "services/field_help.py:31",
    "services/level_service.py:404",
-   "services/map_edit.py:469"
+   "services/map_edit.py:481"
   ],
   "lazy": true,
   "help": true,
@@ -12277,10 +12318,11 @@
  },
  "Estante não encontrada.": {
   "src": [
-   "routers/map_edit.py:90",
-   "routers/map_edit.py:115",
-   "routers/map_edit.py:124",
-   "templates/layout/index.html:846"
+   "routers/map_edit.py:91",
+   "routers/map_edit.py:116",
+   "routers/map_edit.py:125",
+   "routers/map_edit.py:134",
+   "templates/layout/index.html:890"
   ],
   "js": true
  },
@@ -12303,7 +12345,7 @@
  },
  "Estante {b}": {
   "src": [
-   "templates/layout/index.html:851"
+   "templates/layout/index.html:895"
   ],
   "js": true
  },
@@ -12477,13 +12519,13 @@
  },
  "Este nível ainda não tem cadastro (capacidade e vão). Cadastre em Capacidade dos níveis.": {
   "src": [
-   "templates/layout/index.html:729"
+   "templates/layout/index.html:768"
   ],
   "js": true
  },
  "Este nível está no modelo de estrutura, mas ainda não foi cadastrado nesta estante. Crie-o para guardar bins ou produtos nele.": {
   "src": [
-   "templates/layout/index.html:723"
+   "templates/layout/index.html:762"
   ],
   "js": true
  },
@@ -13080,7 +13122,7 @@
  },
  "Excluir endereço": {
   "src": [
-   "templates/layout/index.html:692",
+   "templates/layout/index.html:730",
    "templates/locations/form.html:105",
    "templates/locations/list.html:216",
    "templates/locations/list.html:318"
@@ -13118,7 +13160,7 @@
  },
  "Excluir nível": {
   "src": [
-   "templates/layout/index.html:748"
+   "templates/layout/index.html:789"
   ],
   "js": true
  },
@@ -13146,7 +13188,7 @@
  },
  "Excluir o endereço {a}? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:712"
+   "templates/layout/index.html:751"
   ],
   "js": true
  },
@@ -13172,7 +13214,7 @@
  },
  "Excluir o nível {n}? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:758"
+   "templates/layout/index.html:802"
   ],
   "js": true
  },
@@ -13205,7 +13247,7 @@
  },
  "Excluir os endereços": {
   "src": [
-   "templates/layout/index.html:774"
+   "templates/layout/index.html:818"
   ],
   "js": true
  },
@@ -13314,7 +13356,7 @@
  },
  "Excluir {n} endereço(s)? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:780"
+   "templates/layout/index.html:824"
   ],
   "js": true
  },
@@ -14478,7 +14520,7 @@
    "services/field_help.py:321",
    "services/field_help.py:582",
    "services/structure_importer.py:421",
-   "templates/layout/index.html:811",
+   "templates/layout/index.html:855",
    "templates/site/project.html:366"
   ],
   "help": true,
@@ -14493,7 +14535,7 @@
  "Folga acima da bin inválida.": {
   "src": [
    "routers/levels.py:377",
-   "services/map_edit.py:769"
+   "services/map_edit.py:907"
   ]
  },
  "Folga entre as paredes e as estruturas.": {
@@ -15046,7 +15088,7 @@
  },
  "Grava exatamente o que está marcado (desmarcado = sem essa trava)": {
   "src": [
-   "templates/layout/index.html:824"
+   "templates/layout/index.html:868"
   ],
   "js": true
  },
@@ -15864,6 +15906,13 @@
    "services/structure_importer.py:232"
   ]
  },
+ "Informe a quantidade em pelo menos um nível.": {
+  "src": [
+   "services/map_edit.py:666",
+   "templates/layout/index.html:689"
+  ],
+  "js": true
+ },
  "Informe altura, largura e comprimento da caixa.": {
   "src": [
    "routers/packaging_models.py:47",
@@ -15922,6 +15971,12 @@
    "routers/site.py:805"
   ]
  },
+ "Informe o SKU.": {
+  "src": [
+   "templates/layout/index.html:688"
+  ],
+  "js": true
+ },
  "Informe o apelido da medida.": {
   "src": [
    "services/standard_measures.py:59"
@@ -15929,7 +15984,7 @@
  },
  "Informe o código e o nome do modelo novo.": {
   "src": [
-   "services/map_edit.py:927"
+   "services/map_edit.py:1065"
   ]
  },
  "Informe o endereço completo (A-01-02-03) OU as colunas Corredor, Estante, Nível, Posição e Compartimento (só o corredor é obrigatório). Se as duas formas forem mapeadas, valem as colunas separadas.": {
@@ -16206,7 +16261,7 @@
  },
  "Já existe um modelo de estrutura com o código {code}.": {
   "src": [
-   "services/map_edit.py:931"
+   "services/map_edit.py:1069"
   ]
  },
  "Já existe um motivo com o nome {name}.": {
@@ -16670,21 +16725,21 @@
  },
  "Levar": {
   "src": [
-   "templates/layout/index.html:887"
+   "templates/layout/index.html:931"
   ],
   "js": true
  },
  "Levar 1 bin para o nível {l}": {
   "src": [
-   "templates/layout/index.html:673",
-   "templates/layout/index.html:674"
+   "templates/layout/index.html:710",
+   "templates/layout/index.html:711"
   ],
   "js": true
  },
  "Levar bins": {
   "src": [
    "services/field_help.py:254",
-   "templates/layout/index.html:883"
+   "templates/layout/index.html:927"
   ],
   "help": true,
   "js": true
@@ -16971,7 +17026,7 @@
  },
  "Limpar a seleção": {
   "src": [
-   "templates/layout/index.html:775"
+   "templates/layout/index.html:819"
   ],
   "js": true
  },
@@ -17139,7 +17194,7 @@
    "templates/_macros.html:85",
    "templates/layout/index.html:525",
    "templates/layout/index.html:571",
-   "templates/layout/index.html:679",
+   "templates/layout/index.html:716",
    "templates/levels/index.html:202"
   ],
   "js": true
@@ -18489,7 +18544,7 @@
    "services/field_help.py:534",
    "services/field_help.py:581",
    "services/onboarding.py:77",
-   "templates/layout/index.html:809",
+   "templates/layout/index.html:853",
    "templates/locations/form.html:59"
   ],
   "help": true,
@@ -18543,13 +18598,13 @@
   "src": [
    "routers/levels.py:369",
    "routers/locations.py:507",
-   "services/map_edit.py:758"
+   "services/map_edit.py:896"
   ]
  },
  "Modelo {code} aplicado a {bays} estante(s) ({levels} níveis": {
   "src": [
    "routers/levels.py:386",
-   "services/map_edit.py:784"
+   "services/map_edit.py:922"
   ]
  },
  "Modelo {code} aplicado a {len} estante(s).": {
@@ -18570,7 +18625,7 @@
  },
  "Modelo {code} criado a partir da estante {aisle}-{bay} ({n} níveis: {v} cm) e aplicado a ela.": {
   "src": [
-   "services/map_edit.py:956"
+   "services/map_edit.py:1094"
   ]
  },
  "Modelo {code} criado.": {
@@ -19331,7 +19386,7 @@
  },
  "Máximo de 20 caracteres por segmento.": {
   "src": [
-   "services/map_edit.py:475"
+   "services/map_edit.py:487"
   ]
  },
  "Máximo de 20 caracteres.": {
@@ -19602,10 +19657,10 @@
  },
  "Nada mudou.": {
   "src": [
-   "services/map_edit.py:337",
-   "services/map_edit.py:371",
-   "services/map_edit.py:477",
-   "services/map_edit.py:814",
+   "services/map_edit.py:349",
+   "services/map_edit.py:383",
+   "services/map_edit.py:489",
+   "services/map_edit.py:952",
    "services/stock_move.py:117"
   ]
  },
@@ -19617,7 +19672,7 @@
  },
  "Nada para desfazer.": {
   "src": [
-   "services/map_edit.py:202"
+   "services/map_edit.py:214"
   ]
  },
  "Nada é gravado ainda: a próxima tela mostra o que vai mudar.": {
@@ -19808,7 +19863,7 @@
    "routers/locations.py:495",
    "routers/locations.py:806",
    "routers/optimization.py:650",
-   "services/map_edit.py:604"
+   "services/map_edit.py:742"
   ]
  },
  "Nenhum histórico para a filial selecionada.": {
@@ -20150,8 +20205,8 @@
  },
  "Nenhuma estante selecionada.": {
   "src": [
-   "services/map_edit.py:747",
-   "services/map_edit.py:806"
+   "services/map_edit.py:885",
+   "services/map_edit.py:944"
   ]
  },
  "Nenhuma estrutura ativa que caiba no imóvel. Cadastre estruturas e marque ao menos uma como \"Otimizar quantidade\" ou \"Quantidade fixa\".": {
@@ -20506,7 +20561,7 @@
  },
  "Nome do modelo novo": {
   "src": [
-   "templates/layout/index.html:862"
+   "templates/layout/index.html:906"
   ],
   "js": true
  },
@@ -20969,7 +21024,7 @@
  },
  "Não foi possível levar {n} bin(s) {code} para {w}: não cabe(m) (capacidade do nível cheia). Nada foi alterado.": {
   "src": [
-   "services/map_edit.py:400"
+   "services/map_edit.py:412"
   ]
  },
  "Não foi possível montar um plano com essas restrições (confira as quantidades fixas/mínimas e o tamanho do imóvel).": {
@@ -20991,13 +21046,13 @@
  },
  "Não há nível abaixo": {
   "src": [
-   "templates/layout/index.html:674"
+   "templates/layout/index.html:711"
   ],
   "js": true
  },
  "Não há nível acima": {
   "src": [
-   "templates/layout/index.html:673"
+   "templates/layout/index.html:710"
   ],
   "js": true
  },
@@ -21037,7 +21092,7 @@
  },
  "Não recompor (níveis e estrutura)": {
   "src": [
-   "templates/layout/index.html:822"
+   "templates/layout/index.html:866"
   ],
   "js": true
  },
@@ -21104,7 +21159,7 @@
  },
  "Níveis (de cima para baixo):": {
   "src": [
-   "templates/layout/index.html:853"
+   "templates/layout/index.html:897"
   ],
   "js": true
  },
@@ -21205,7 +21260,7 @@
    "services/field_help.py:570",
    "services/field_help.py:32",
    "services/level_service.py:405",
-   "services/map_edit.py:469"
+   "services/map_edit.py:481"
   ],
   "lazy": true,
   "help": true,
@@ -21253,7 +21308,8 @@
  },
  "Nível direto na estrutura (sem bin): o produto fica solto no nível, cada SKU numa faixa da frente": {
   "src": [
-   "templates/layout/index.html:336"
+   "templates/layout/index.html:336",
+   "templates/layout/index.html:786"
   ],
   "js": true
  },
@@ -21307,7 +21363,7 @@
  "Nível novo (reservado)": {
   "src": [
    "services/field_help.py:251",
-   "templates/layout/index.html:854"
+   "templates/layout/index.html:898"
   ],
   "help": true,
   "js": true
@@ -21315,13 +21371,13 @@
  "Nível não encontrado.": {
   "src": [
    "routers/levels.py:295",
-   "services/map_edit.py:531",
-   "services/map_edit.py:567"
+   "services/map_edit.py:545",
+   "services/map_edit.py:583"
   ]
  },
  "Nível onde as bins ficam": {
   "src": [
-   "templates/layout/index.html:683"
+   "templates/layout/index.html:720"
   ],
   "js": true
  },
@@ -21380,17 +21436,17 @@
  },
  "Nível {code} criado (reservado, sem endereços){h}.": {
   "src": [
-   "services/map_edit.py:874"
+   "services/map_edit.py:1012"
   ]
  },
  "Nível {code} excluído.": {
   "src": [
-   "services/map_edit.py:587"
+   "services/map_edit.py:603"
   ]
  },
  "Nível {code} salvo.": {
   "src": [
-   "services/map_edit.py:553"
+   "services/map_edit.py:569"
   ]
  },
  "Nível {code} tem bins de tipo sem capacidade cadastrada ({v}).": {
@@ -21406,9 +21462,9 @@
  },
  "Nível {n}": {
   "src": [
-   "templates/layout/index.html:723",
-   "templates/layout/index.html:729",
-   "templates/layout/index.html:738"
+   "templates/layout/index.html:762",
+   "templates/layout/index.html:768",
+   "templates/layout/index.html:778"
   ],
   "js": true
  },
@@ -21436,8 +21492,8 @@
  },
  "Número inválido.": {
   "src": [
-   "services/map_edit.py:767",
-   "services/map_edit.py:852"
+   "services/map_edit.py:905",
+   "services/map_edit.py:990"
   ]
  },
  "Número inválido: {value}": {
@@ -21648,7 +21704,7 @@
  },
  "O endereço {address} não tem {n} bin(s) {code} nesse nível.": {
   "src": [
-   "services/map_edit.py:382"
+   "services/map_edit.py:394"
   ]
  },
  "O endereço {address} tem itens: escolha o que fazer com eles.": {
@@ -21658,17 +21714,17 @@
  },
  "O endereço {address} tem saldo ou é o endereço padrão de algum produto. Excluir mesmo assim? O saldo vai para Saldos sem endereço (Pendências de cadastro) e os produtos ficam sem endereço padrão.": {
   "src": [
-   "services/map_edit.py:433"
+   "services/map_edit.py:445"
   ]
  },
  "O endereço {address} tem saldo. Mudar o código mesmo assim? Só o código muda: o saldo, as bins e o conteúdo continuam neste endereço (confira se a etiqueta física e outros sistemas acompanham).": {
   "src": [
-   "services/map_edit.py:479"
+   "services/map_edit.py:491"
   ]
  },
  "O endereço {a} não tem bins no próprio nível para levar.": {
   "src": [
-   "templates/layout/index.html:880"
+   "templates/layout/index.html:924"
   ],
   "js": true
  },
@@ -21839,20 +21895,35 @@
   ],
   "help": true
  },
+ "O nível não existe na estante {aisle}-{bay}.": {
+  "src": [
+   "services/map_edit.py:618"
+  ]
+ },
  "O nível {code} guarda bins de outros endereços ({n_bins} linha(s)). Mova-as antes de excluir.": {
   "src": [
    "routers/levels.py:298",
-   "services/map_edit.py:570"
+   "services/map_edit.py:586"
+  ]
+ },
+ "O nível {code} guarda bins de outros endereços: não dá para criar um endereço nele por aqui.": {
+  "src": [
+   "services/map_edit.py:624"
   ]
  },
  "O nível {code} já existe na estante {aisle}-{bay}.": {
   "src": [
-   "services/map_edit.py:848"
+   "services/map_edit.py:986"
+  ]
+ },
+ "O nível {code} já tem endereço: escolha um deles.": {
+  "src": [
+   "services/map_edit.py:621"
   ]
  },
  "O nível {code} não existe na estante {aisle}-{bay}.": {
   "src": [
-   "services/map_edit.py:264"
+   "services/map_edit.py:276"
   ]
  },
  "O objetivo de caminhada/zona de ouro usa o histórico de saídas da filial: envie a aba Pedidos (ou a coluna Saída) na etapa Posição pela saída.": {
@@ -22340,7 +22411,7 @@
    "services/site_report.py:350",
    "services/site_report.py:604",
    "services/structure_importer.py:65",
-   "templates/layout/index.html:745"
+   "templates/layout/index.html:785"
   ],
   "lazy": true,
   "js": true
@@ -22493,7 +22564,7 @@
    "templates/_macros.html:84",
    "templates/layout/index.html:525",
    "templates/layout/index.html:571",
-   "templates/layout/index.html:679"
+   "templates/layout/index.html:716"
   ],
   "js": true
  },
@@ -22987,7 +23058,7 @@
  },
  "Os níveis da estante não são numéricos: informe o código do nível novo.": {
   "src": [
-   "services/map_edit.py:843"
+   "services/map_edit.py:981"
   ]
  },
  "Os níveis sem vão informado (os de cima) usam o vão útil. Entre um nível e o de cima entra a espessura do nível do tipo de estrutura; nada é repartido: o que sobrar da altura fica acima do último nível. Cada nível só recebe bins que cabem no seu vão (projeto de filial nova e Capacidade dos níveis).": {
@@ -23453,7 +23524,7 @@
  },
  "Para levar bins a outra estante, solte sobre um endereço dela (as bins de um endereço só vão para níveis da estante dele).": {
   "src": [
-   "templates/layout/index.html:955"
+   "templates/layout/index.html:999"
   ],
   "js": true
  },
@@ -24929,9 +25000,9 @@
   "src": [
    "services/batch_generator.py:54",
    "services/field_help.py:33",
-   "services/map_edit.py:469",
+   "services/map_edit.py:481",
    "services/master_importer.py:97",
-   "templates/layout/index.html:687",
+   "templates/layout/index.html:725",
    "templates/locations/form.html:32"
   ],
   "lazy": true,
@@ -25038,7 +25109,7 @@
  },
  "Posição fixa (não sai do lugar no rearranjo)": {
   "src": [
-   "templates/layout/index.html:821"
+   "templates/layout/index.html:865"
   ],
   "js": true
  },
@@ -25136,6 +25207,12 @@
   "src": [
    "templates/simulator/index.html:33"
   ]
+ },
+ "Preencha a quantidade em um ou mais níveis. Ela soma ao saldo que já estiver no endereço.": {
+  "src": [
+   "templates/layout/index.html:675"
+  ],
+  "js": true
  },
  "Preencha as medidas acima e clique em Copiar prompt (ele já leva as medidas).": {
   "src": [
@@ -25880,19 +25957,19 @@
  },
  "Pôr": {
   "src": [
-   "templates/layout/index.html:685"
+   "templates/layout/index.html:722"
   ],
   "js": true
  },
  "Pôr N bins do tipo em cada um": {
   "src": [
-   "templates/layout/index.html:770"
+   "templates/layout/index.html:814"
   ],
   "js": true
  },
  "Pôr bins": {
   "src": [
-   "templates/layout/index.html:681"
+   "templates/layout/index.html:718"
   ],
   "js": true
  },
@@ -25904,7 +25981,7 @@
  },
  "Pôr mais 1 bin": {
   "src": [
-   "templates/layout/index.html:672"
+   "templates/layout/index.html:709"
   ],
   "js": true
  },
@@ -26163,7 +26240,8 @@
    "routers/stock.py:145"
   ],
   "lazy": true,
-  "help": true
+  "help": true,
+  "js": true
  },
  "Quantidade *": {
   "src": [
@@ -26322,7 +26400,12 @@
  },
  "Quantidade inválida.": {
   "src": [
-   "services/map_edit.py:363"
+   "services/map_edit.py:375"
+  ]
+ },
+ "Quantidade inválida: informe um número maior que zero.": {
+  "src": [
+   "services/map_edit.py:663"
   ]
  },
  "Quantidade mostrada": {
@@ -26356,6 +26439,12 @@
   "src": [
    "services/stock_importer.py:117"
   ]
+ },
+ "Quantidade no nível {l}": {
+  "src": [
+   "templates/layout/index.html:669"
+  ],
+  "js": true
  },
  "Quantidade não calculada: {why}.": {
   "src": [
@@ -26942,7 +27031,7 @@
  },
  "Remover modelo": {
   "src": [
-   "templates/layout/index.html:819"
+   "templates/layout/index.html:863"
   ],
   "js": true
  },
@@ -26971,7 +27060,7 @@
  },
  "Remover o modelo de estrutura de {n} estante(s)? As capacidades ficam como limites manuais. Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:835"
+   "templates/layout/index.html:879"
   ],
   "js": true
  },
@@ -27008,7 +27097,7 @@
  },
  "Renomear": {
   "src": [
-   "templates/layout/index.html:689"
+   "templates/layout/index.html:727"
   ],
   "js": true
  },
@@ -27385,7 +27474,8 @@
  },
  "SKU não encontrado.": {
   "src": [
-   "routers/stock.py:255"
+   "routers/stock.py:255",
+   "services/map_edit.py:655"
   ]
  },
  "SKU ou nome": {
@@ -27824,7 +27914,7 @@
  "Salvar como novo modelo": {
   "src": [
    "services/field_help.py:252",
-   "templates/layout/index.html:859"
+   "templates/layout/index.html:903"
   ],
   "help": true,
   "js": true
@@ -27859,7 +27949,7 @@
  },
  "Salvar nível": {
   "src": [
-   "templates/layout/index.html:747"
+   "templates/layout/index.html:788"
   ],
   "js": true
  },
@@ -27872,7 +27962,7 @@
  },
  "Salvar travas": {
   "src": [
-   "templates/layout/index.html:824",
+   "templates/layout/index.html:868",
    "templates/levels/index.html:140"
   ],
   "js": true
@@ -28026,7 +28116,7 @@
  },
  "Selecionar os endereços": {
   "src": [
-   "templates/layout/index.html:865"
+   "templates/layout/index.html:909"
   ],
   "js": true
  },
@@ -28195,7 +28285,7 @@
  },
  "Sem bins.": {
   "src": [
-   "templates/layout/index.html:680"
+   "templates/layout/index.html:717"
   ],
   "js": true
  },
@@ -28348,7 +28438,7 @@
  },
  "Sem modelo de estrutura": {
   "src": [
-   "templates/layout/index.html:852"
+   "templates/layout/index.html:896"
   ],
   "js": true
  },
@@ -28831,13 +28921,13 @@
  },
  "Shift + clique no nome da estante soma os endereços dela à seleção (lote em várias estantes).": {
   "src": [
-   "templates/layout/index.html:867"
+   "templates/layout/index.html:911"
   ],
   "js": true
  },
  "Shift + clique soma ou tira um endereço; Shift + arrastar seleciona uma área; Esc limpa.": {
   "src": [
-   "templates/layout/index.html:777"
+   "templates/layout/index.html:821"
   ],
   "js": true
  },
@@ -29091,6 +29181,11 @@
  "Soma dos max levels (un.)": {
   "src": [
    "templates/occupancy/plan.html:55"
+  ]
+ },
+ "Somado ao saldo que já havia: {v}.": {
+  "src": [
+   "services/map_edit.py:722"
   ]
  },
  "Somado no simulador de trajeto a cada porta aberta: uma vez por pedido ou, no lote, uma vez por trajeto.": {
@@ -30134,7 +30229,7 @@
    "services/field_help.py:615",
    "services/site_import.py:366",
    "services/site_import.py:1351",
-   "templates/layout/index.html:740",
+   "templates/layout/index.html:780",
    "templates/layout/plan.html:155"
   ],
   "help": true,
@@ -30224,8 +30319,8 @@
    "routers/bin_types.py:202",
    "routers/bin_types.py:213",
    "routers/bin_types.py:237",
-   "services/map_edit.py:327",
-   "services/map_edit.py:360",
+   "services/map_edit.py:339",
+   "services/map_edit.py:372",
    "templates/packing/view3d.html:18"
   ]
  },
@@ -30484,13 +30579,13 @@
  },
  "Tirar 1 bin": {
   "src": [
-   "templates/layout/index.html:671"
+   "templates/layout/index.html:708"
   ],
   "js": true
  },
  "Tirar N bins do tipo de cada um": {
   "src": [
-   "templates/layout/index.html:771"
+   "templates/layout/index.html:815"
   ],
   "js": true
  },
@@ -30517,13 +30612,13 @@
  },
  "Tirar todas as bins": {
   "src": [
-   "templates/layout/index.html:773"
+   "templates/layout/index.html:817"
   ],
   "js": true
  },
  "Tirar todas as bins de {n} endereço(s)? Dá para desfazer.": {
   "src": [
-   "templates/layout/index.html:780"
+   "templates/layout/index.html:824"
   ],
   "js": true
  },
@@ -30820,7 +30915,7 @@
  },
  "Travas": {
   "src": [
-   "templates/layout/index.html:820"
+   "templates/layout/index.html:864"
   ],
   "js": true
  },
@@ -30839,7 +30934,7 @@
  "Travas salvas: {n} estante(s) alterada(s).": {
   "src": [
    "routers/levels.py:347",
-   "services/map_edit.py:821"
+   "services/map_edit.py:959"
   ]
  },
  "Trazer bin": {
@@ -31552,7 +31647,7 @@
  },
  "Uso: <b>{p}</b> da capacidade": {
   "src": [
-   "templates/layout/index.html:739"
+   "templates/layout/index.html:779"
   ],
   "js": true
  },
@@ -31779,7 +31874,7 @@
  },
  "Vazio = o do modelo de estrutura (ou o do nível de baixo)": {
   "src": [
-   "templates/layout/index.html:856"
+   "templates/layout/index.html:900"
   ],
   "js": true
  },
@@ -32223,7 +32318,7 @@
   "src": [
    "services/master_importer.py:111",
    "services/site_report.py:333",
-   "templates/layout/index.html:743"
+   "templates/layout/index.html:783"
   ],
   "lazy": true,
   "js": true
@@ -32272,7 +32367,7 @@
  "Vão dos níveis = o do modelo": {
   "src": [
    "services/field_help.py:247",
-   "templates/layout/index.html:815"
+   "templates/layout/index.html:859"
   ],
   "help": true,
   "js": true
@@ -33249,7 +33344,7 @@
  },
  "bins": {
   "src": [
-   "templates/layout/index.html:742"
+   "templates/layout/index.html:782"
   ],
   "js": true
  },
@@ -33296,7 +33391,7 @@
  },
  "bins tiradas de {n} endereço(s)": {
   "src": [
-   "services/map_edit.py:657"
+   "services/map_edit.py:795"
   ]
  },
  "bloqueia por 5 min": {
@@ -33690,7 +33785,7 @@
  },
  "difere do modelo": {
   "src": [
-   "templates/layout/index.html:860"
+   "templates/layout/index.html:904"
   ],
   "js": true
  },
@@ -33901,8 +33996,14 @@
  },
  "endereço excluído no mapa do estoque": {
   "src": [
-   "services/map_edit.py:415"
+   "services/map_edit.py:427"
   ]
+ },
+ "endereço novo": {
+  "src": [
+   "templates/layout/index.html:667"
+  ],
+  "js": true
  },
  "endereço padrão de {sku}": {
   "src": [
@@ -33923,12 +34024,12 @@
  },
  "endereço {address} excluído": {
   "src": [
-   "services/map_edit.py:441"
+   "services/map_edit.py:453"
   ]
  },
  "endereço {old} renomeado para {new}": {
   "src": [
-   "services/map_edit.py:511"
+   "services/map_edit.py:523"
   ]
  },
  "endereços": {
@@ -34856,17 +34957,17 @@
  },
  "modelo de estrutura removido de {list}": {
   "src": [
-   "services/map_edit.py:755"
+   "services/map_edit.py:893"
   ]
  },
  "modelo {code} aplicado em {list}": {
   "src": [
-   "services/map_edit.py:783"
+   "services/map_edit.py:921"
   ]
  },
  "modelo {code} criado da estante {aisle}-{bay}": {
   "src": [
-   "services/map_edit.py:954"
+   "services/map_edit.py:1092"
   ]
  },
  "mostrado no menu": {
@@ -35203,7 +35304,7 @@
  },
  "não recompor": {
   "src": [
-   "templates/layout/index.html:849",
+   "templates/layout/index.html:893",
    "templates/levels/index.html:131",
    "templates/levels/index.html:146",
    "templates/levels/index.html:184"
@@ -35313,22 +35414,22 @@
  },
  "nível {code} alterado": {
   "src": [
-   "services/map_edit.py:552"
+   "services/map_edit.py:568"
   ]
  },
  "nível {code} criado": {
   "src": [
-   "services/map_edit.py:871"
+   "services/map_edit.py:1009"
   ]
  },
  "nível {code} excluído": {
   "src": [
-   "services/map_edit.py:583"
+   "services/map_edit.py:599"
   ]
  },
  "nível {l}": {
   "src": [
-   "templates/layout/index.html:670"
+   "templates/layout/index.html:707"
   ],
   "js": true
  },
@@ -35381,7 +35482,7 @@
  },
  "o do modelo": {
   "src": [
-   "templates/layout/index.html:814"
+   "templates/layout/index.html:858"
   ],
   "js": true
  },
@@ -35397,7 +35498,7 @@
  },
  "o endereço {a} (no nível dele)": {
   "src": [
-   "templates/layout/index.html:882"
+   "templates/layout/index.html:926"
   ],
   "js": true
  },
@@ -35426,12 +35527,12 @@
  },
  "o nível {l}": {
   "src": [
-   "services/map_edit.py:399"
+   "services/map_edit.py:411"
   ]
  },
  "o nível {l} da estante": {
   "src": [
-   "templates/layout/index.html:882"
+   "templates/layout/index.html:926"
   ],
   "js": true
  },
@@ -35953,7 +36054,7 @@
  },
  "posição fixa": {
   "src": [
-   "templates/layout/index.html:849",
+   "templates/layout/index.html:893",
    "templates/levels/index.html:130"
   ],
   "js": true
@@ -36010,7 +36111,7 @@
  },
  "próximo acima": {
   "src": [
-   "templates/layout/index.html:855"
+   "templates/layout/index.html:899"
   ],
   "js": true
  },
@@ -36161,7 +36262,7 @@
  },
  "reservado (sem endereços)": {
   "src": [
-   "templates/layout/index.html:850"
+   "templates/layout/index.html:894"
   ],
   "js": true
  },
@@ -36440,7 +36541,7 @@
  },
  "sem saldo": {
   "src": [
-   "templates/layout/index.html:676",
+   "templates/layout/index.html:713",
    "templates/locations/delete.html:19",
    "templates/optimization/page.html:740",
    "templates/optimization/pool.html:214",
@@ -36655,7 +36756,7 @@
  },
  "tem {n}": {
   "src": [
-   "templates/layout/index.html:885"
+   "templates/layout/index.html:929"
   ],
   "js": true
  },
@@ -36823,7 +36924,7 @@
  },
  "travas de {list}": {
   "src": [
-   "services/map_edit.py:816"
+   "services/map_edit.py:954"
   ]
  },
  "trocar a estrutura": {
@@ -36949,7 +37050,7 @@
  },
  "usa {n}": {
   "src": [
-   "templates/layout/index.html:735"
+   "templates/layout/index.html:775"
   ],
   "js": true
  },
@@ -37112,7 +37213,7 @@
  },
  "vão (cm)": {
   "src": [
-   "templates/layout/index.html:856",
+   "templates/layout/index.html:900",
    "templates/levels/index.html:92"
   ],
   "js": true
@@ -37182,6 +37283,11 @@
    "templates/locations/arrange_walk.html:228"
   ],
   "js": true
+ },
+ "{address} ficou com {q}": {
+  "src": [
+   "services/map_edit.py:698"
+  ]
  },
  "{address} não atende a faixa de armazenagem exigida por {sku}:": {
   "src": [
@@ -37409,7 +37515,7 @@
  },
  "{cur} exige {prev} preenchido (hierarquia estrita).": {
   "src": [
-   "services/map_edit.py:473"
+   "services/map_edit.py:485"
   ]
  },
  "{c} de {t} níveis com capacidade": {
@@ -37453,7 +37559,7 @@
  },
  "{d} bin(s) {code} a menos em {n} endereço(s)": {
   "src": [
-   "services/map_edit.py:642"
+   "services/map_edit.py:780"
   ]
  },
  "{d} · horizontal {h} · vertical {v}": {
@@ -37926,7 +38032,7 @@
  },
  "{name} (estante {b})": {
   "src": [
-   "templates/layout/index.html:862"
+   "templates/layout/index.html:906"
   ],
   "js": true
  },
@@ -38109,7 +38215,7 @@
  "{n} SKU(s) com saldo ficaram em Saldos sem endereço.": {
   "src": [
    "routers/locations.py:1011",
-   "services/map_edit.py:446"
+   "services/map_edit.py:458"
   ]
  },
  "{n} SKU(s) com saldo não saíram no período do histórico (sem giro): candidatos a níveis altos ou ao fundo.": {
@@ -38144,7 +38250,7 @@
  },
  "{n} SKU(s) no endereço": {
   "src": [
-   "templates/layout/index.html:676"
+   "templates/layout/index.html:713"
   ],
   "js": true
  },
@@ -38182,27 +38288,27 @@
  },
  "{n} bin(s) que estavam em outros níveis da estante antiga voltaram para o nível do endereço.": {
   "src": [
-   "services/map_edit.py:514"
+   "services/map_edit.py:526"
   ]
  },
  "{n} bin(s) {code} a mais em {address}": {
   "src": [
-   "services/map_edit.py:340"
+   "services/map_edit.py:352"
   ]
  },
  "{n} bin(s) {code} a menos em {address}": {
   "src": [
-   "services/map_edit.py:341"
+   "services/map_edit.py:353"
   ]
  },
  "{n} bin(s) {code} de {address} para o nível {level}": {
   "src": [
-   "services/map_edit.py:388"
+   "services/map_edit.py:400"
   ]
  },
  "{n} bin(s) {code} de {src} para {dst}": {
   "src": [
-   "services/map_edit.py:394"
+   "services/map_edit.py:406"
   ]
  },
  "{n} bins": {
@@ -38291,7 +38397,7 @@
  },
  "{n} dos endereços têm saldo ou são endereço padrão de produtos ({list}). Excluir todos mesmo assim? O saldo vai para Saldos sem endereço (Pendências de cadastro).": {
   "src": [
-   "services/map_edit.py:617"
+   "services/map_edit.py:755"
   ]
  },
  "{n} em endereços sem saldo": {
@@ -38321,12 +38427,12 @@
  },
  "{n} endereço(s) excluído(s)": {
   "src": [
-   "services/map_edit.py:627"
+   "services/map_edit.py:765"
   ]
  },
  "{n} endereço(s) selecionado(s)": {
   "src": [
-   "templates/layout/index.html:765"
+   "templates/layout/index.html:809"
   ],
   "js": true
  },
@@ -38347,7 +38453,7 @@
  },
  "{n} endereço(s) só com {q} bin(s) {code}": {
   "src": [
-   "services/map_edit.py:656"
+   "services/map_edit.py:794"
   ]
  },
  "{n} endereço(s) usam menos de {p}% do volume das bins: candidatos a bins menores ou a juntar com outros.": {
@@ -38382,7 +38488,7 @@
   "src": [
    "routers/levels.py:338",
    "routers/levels.py:346",
-   "services/map_edit.py:820"
+   "services/map_edit.py:958"
   ]
  },
  "{n} estante(s) fora das cercas de condição (endereços sem faixa): {list}": {
@@ -38454,7 +38560,7 @@
  },
  "{n} grupo(s) de bins de outros endereços": {
   "src": [
-   "templates/layout/index.html:739"
+   "templates/layout/index.html:779"
   ],
   "js": true
  },
@@ -38536,7 +38642,7 @@
  },
  "{n} níveis × {h} cm": {
   "src": [
-   "templates/layout/index.html:807"
+   "templates/layout/index.html:851"
   ],
   "js": true
  },
@@ -38627,7 +38733,7 @@
  },
  "{n} saldo(s) ficaram em Saldos sem endereço.": {
   "src": [
-   "services/map_edit.py:630"
+   "services/map_edit.py:768"
   ]
  },
  "{n} saldo(s), {q} un.": {
@@ -38851,7 +38957,7 @@
  },
  "{q} bin(s) {code} a mais em {n} endereço(s)": {
   "src": [
-   "services/map_edit.py:655"
+   "services/map_edit.py:793"
   ]
  },
  "{q} un. de {sku} endereçada(s) em {a}.": {
@@ -38919,6 +39025,16 @@
    "templates/locations/form.html:172"
   ],
   "html": true
+ },
+ "{sku} adicionado em {n} endereço(s)": {
+  "src": [
+   "services/map_edit.py:723"
+  ]
+ },
+ "{sku} adicionado em {v}.": {
+  "src": [
+   "services/map_edit.py:718"
+  ]
  },
  "{sku}: a soma nas bins ({get}) precisa ser igual ao saldo do endereço ({q}).": {
   "src": [
@@ -39745,7 +39861,7 @@
  "— escolha —": {
   "src": [
    "templates/imports/history.html:21",
-   "templates/layout/index.html:810",
+   "templates/layout/index.html:854",
    "templates/packagings/apply.html:23",
    "templates/product_packagings/form.html:17"
   ],
@@ -39770,7 +39886,7 @@
  },
  "— motivo —": {
   "src": [
-   "templates/layout/index.html:823",
+   "templates/layout/index.html:867",
    "templates/levels/index.html:135"
   ],
   "js": true

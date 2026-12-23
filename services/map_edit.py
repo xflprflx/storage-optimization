@@ -142,6 +142,18 @@ def restore(db: Session, snap: dict) -> None:
         pol = db.get(StockPolicy, pid)
         if pol is not None:
             pol.default_location_id = lid
+    # produto adicionado pelo mapa: o endereço padrão volta ao de antes e os endereços criados na ação saem
+    old_defaults = []
+    for pid, bid, existed, lid in snap.get("product_policies") or []:
+        pol = db.scalar(select(StockPolicy).where(StockPolicy.product_id == pid, StockPolicy.branch_id == bid))
+        if pol is not None and not existed and pol.min_level is None and pol.max_level is None:
+            db.delete(pol)
+        elif pol is not None:
+            pol.default_location_id = lid if lid and db.get(StorageLocation, lid) else None
+        old_defaults.append(lid)
+    db.flush()
+    if snap.get("new_locs"):
+        db.execute(delete(StorageLocation).where(StorageLocation.id.in_(snap["new_locs"])))
     # 4) estrutura da estante
     snap_st = {r["id"]: r for r in snap["structs"]}
     for x in cur_structs:
@@ -178,7 +190,7 @@ def restore(db: Session, snap: dict) -> None:
         if snap["locks"]:
             db.execute(insert(BayLock), snap["locks"])
         db.flush()
-    refresh_occupancy(db, [r["id"] for r in snap["locs"]])
+    refresh_occupancy(db, [r["id"] for r in snap["locs"]] + old_defaults)
 
 
 def _push(label: str, snap: dict) -> None:
@@ -518,8 +530,10 @@ def rename_location(db: Session, loc_id, fields: dict, confirm_stock: bool = Fal
     return res
 
 
-def update_level(db: Session, sl_id, caps: dict, height, notes: Optional[str]) -> tuple[str, str]:
-    """Capacidade por tipo (limite manual; vazio/0 = sem limite manual), vão e observação de um nível."""
+def update_level(db: Session, sl_id, caps: dict, height, notes: Optional[str],
+                 direct: Optional[bool] = None) -> tuple[str, str]:
+    """Capacidade por tipo (limite manual; vazio/0 = sem limite manual), vão, observação e "direto na estrutura" de um
+    nível (`direct` None = fica como está)."""
     from decimal import Decimal
 
     from models import BinType, ShelfLevel
@@ -547,6 +561,8 @@ def update_level(db: Session, sl_id, caps: dict, height, notes: Optional[str]) -
         sl.height_cm = h
     if notes is not None:
         sl.notes = str(notes).strip()[:200]
+    if direct is not None:
+        sl.direct = bool(direct)
     db.flush()
     recalc_capacities(db, [bay])
     lbl = _("nível {code} alterado", code=sl.code)
@@ -585,6 +601,128 @@ def delete_level(db: Session, sl_id) -> tuple[str, str]:
     if n_locs:
         return _("Capacidades do nível {code} removidas (o nível continua existindo pelos seus endereços).", code=code), "success"
     return _("Nível {code} excluído.", code=code), "success"
+
+
+def _new_address_in(db: Session, bk: tuple, code: str) -> tuple[Optional[object], str]:
+    """Cria o endereço de um nível da estante que ainda não tem nenhum: a posição segue a dos outros níveis (a primeira
+    deles; sem posição se os outros não têm; "01" se a estante não tem outro nível com endereço). (endereço, erro)."""
+    from models import LocationBin, ShelfLevel, StorageLocation
+    from services.addressing import build_address, check_location_conflict
+    from services.app_settings import canon
+    from services.layout_service import natural_key
+    from services.level_service import bay_levels
+
+    b, w, a, bay = bk
+    code = next((lv["level"] for lv in bay_levels(db, b, w, a, bay) if canon(lv["level"]) == canon(code)), None)
+    if code is None:
+        return None, _("O nível não existe na estante {aisle}-{bay}.", aisle=a, bay=bay)
+    locs = [x for x in db.scalars(_bay_filter(StorageLocation, b, w, a, bay)) if x.level and not x.is_generic]
+    if any(canon(x.level) == canon(code) for x in locs):
+        return None, _("O nível {code} já tem endereço: escolha um deles.", code=code)
+    sl = next((x for x in db.scalars(_bay_filter(ShelfLevel, b, w, a, bay)) if canon(x.level) == canon(code)), None)
+    if sl is not None and db.scalar(select(LocationBin.id).where(LocationBin.shelf_level_id == sl.id).limit(1)):
+        return None, _("O nível {code} guarda bins de outros endereços: não dá para criar um endereço nele por aqui.", code=code)
+    pos = min((x.position or "" for x in locs), key=natural_key) if locs else "01"
+    parts = (a, bay, code, pos, "")
+    conflict = check_location_conflict(db, b, w, parts)
+    if conflict:
+        return None, conflict
+    loc = StorageLocation(branch_id=b, warehouse_id=w, aisle=a, bay=bay, level=code, position=pos, compartment="",
+                          address=build_address(*parts))
+    db.add(loc)
+    db.flush()
+    return loc, ""
+
+
+def add_product(db: Session, bk: tuple, sku: str, items, confirm_range: bool = False) -> tuple[str, str]:
+    """Lança saldo de um produto em um ou mais níveis da estante. `items` = [{"location_id" ou "level", "qty"}]: com
+    `level`, o nível ainda não tem endereço e ele é criado. A quantidade soma ao saldo que o produto já tem no endereço.
+    Fora da faixa de armazenagem: pede confirmação. Ou grava tudo, ou nada."""
+    from decimal import Decimal
+
+    from models import LocationBin, Product, ShelfLevel, StockItem, StockPolicy
+    from services.addressing import normalize_code
+    from services.app_settings import canon
+    from services.bin_content_service import refresh_contents
+    from services.climate import range_problems, range_warning
+    from services.file_reader import parse_decimal
+    from services.stock_move import _num
+    from services.stock_service import refresh_occupancy, sync_default_locations
+
+    code = normalize_code(sku or "")
+    prod = db.scalar(select(Product).where(Product.sku == code)) if code else None
+    if prod is None:
+        return _("SKU não encontrado."), "danger"
+    rows = []
+    for it in items if isinstance(items, list) else []:
+        try:
+            q = parse_decimal(it.get("qty"))
+        except (ValueError, AttributeError):
+            q = None
+        if q is None or not 0 < q < Decimal(10) ** 12:
+            return _("Quantidade inválida: informe um número maior que zero."), "danger"
+        rows.append((it.get("location_id"), str(it.get("level") or ""), q))
+    if not rows:
+        return _("Informe a quantidade em pelo menos um nível."), "danger"
+    snap = snapshot(db, {bk})
+    pol = db.scalar(select(StockPolicy).where(StockPolicy.product_id == prod.id, StockPolicy.branch_id == bk[0]))
+    snap["product_policies"] = [[prod.id, bk[0], pol is not None, pol.default_location_id if pol else None]]
+    snap["new_locs"] = []
+    qty: dict[int, Decimal] = {}
+    locs = {}
+    for lid, level, q in rows:
+        if lid not in (None, ""):
+            loc = _loc(db, lid)
+            err = "" if loc is not None and bay_of(loc) == bk else _("Endereço não encontrado.")
+        else:
+            loc, err = _new_address_in(db, bk, level)
+            if loc is not None:
+                snap["new_locs"].append(loc.id)
+        if err:
+            db.rollback()
+            return err, "danger"
+        locs[loc.id] = loc
+        qty[loc.id] = qty.get(loc.id, Decimal(0)) + q
+    out = {lid: why for lid in locs if (why := range_problems(db, prod.id, lid))}
+    warns = [range_warning(prod.sku, locs[lid].address, why) for lid, why in out.items()]
+    if warns and not confirm_range:
+        db.rollback()
+        return " ".join(warns) + " " + _("Adicionar mesmo assim?"), "confirm"
+    summed = []
+    for lid, q in qty.items():
+        si = db.scalar(select(StockItem).where(StockItem.product_id == prod.id, StockItem.location_id == lid))
+        if si is None:
+            db.add(StockItem(product_id=prod.id, location_id=lid, quantity=q))
+        else:
+            if si.quantity > 0:
+                summed.append(_("{address} ficou com {q}", address=locs[lid].address, q=_num(si.quantity + q)))
+            si.quantity = si.quantity + q
+    db.flush()
+    refresh_occupancy(db, list(qty))
+    sync_default_locations(db, [prod.id])
+    refresh_contents(db, list(qty))
+    # acondicionamento do produto e nível sem bin
+    direct = {canon(sl.level) for sl in db.scalars(_bay_filter(ShelfLevel, *bk)) if sl.direct}
+    binned = set(db.scalars(select(LocationBin.location_id).where(LocationBin.location_id.in_(list(qty)))))
+    on_direct = [x.address for x in locs.values() if canon(x.level or "") in direct]
+    off = [x for x in locs.values() if canon(x.level or "") not in direct]
+    if prod.handling == "bin" and on_direct:
+        warns.append(_("Atenção: {sku} exige bin e {v} é direto na estrutura.", sku=prod.sku, v=", ".join(on_direct)))
+    if prod.handling == "direct" and off:
+        warns.append(_("Atenção: {sku} é só direto na estrutura e o nível de {v} não está marcado assim.", sku=prod.sku,
+                       v=", ".join(x.address for x in off)))
+    elif any(x.id not in binned for x in off):
+        warns.append(_("Atenção: {v} não tem bin, e o nível não está marcado como direto na estrutura.",
+                       v=", ".join(x.address for x in off if x.id not in binned)))
+    where = ", ".join(f"{locs[lid].address} ({_num(q)})" for lid, q in qty.items())
+    msg = _("{sku} adicionado em {v}.", sku=prod.sku, v=where)
+    if snap["new_locs"]:
+        msg += " " + _("Endereço(s) criado(s): {v}.", v=", ".join(locs[i].address for i in snap["new_locs"]))
+    if summed:
+        msg += " " + _("Somado ao saldo que já havia: {v}.", v="; ".join(summed))
+    _push(_("{sku} adicionado em {n} endereço(s)", sku=prod.sku, n=len(qty)), snap)
+    db.commit()
+    return " ".join([msg, *warns]), ("warning" if warns else "success")
 
 
 BATCH_ACTIONS = ("add", "remove", "set", "clear", "delete")

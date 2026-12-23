@@ -656,6 +656,43 @@
     document.querySelectorAll(`.nk-leaf[data-id="${id}"]`).forEach(e => e.classList.add('nk-cur'));
   }
 
+  // ---- adicionar produto: saldo em um ou mais níveis da estante; nível sem endereço ganha um ao salvar ----
+  function productForm(bay, own, ownId) {
+    const rows = (bayLevels[bay] || []).slice().reverse().map(l => {
+      const locs = Object.values(leafIndexAll).filter(x => x.id > 0 && leafBay[x.id] === bay && leafLevel[x.id] === l.code);
+      if (l.lvl.model || (!locs.length && l.lvl.extra.length)) return '';  // ainda não existe, ou só guarda bins de outros
+      const where = locs.length > 1
+        ? `<select class="form-select form-select-sm mono nk-pr-loc">${locs.map(x => `<option value="${x.id}" ${String(x.id) === String(ownId) ? 'selected' : ''}>${esc(x.address)}</option>`).join('')}</select>`
+        : locs.length ? `<span class="mono">${esc(locs[0].address)}</span><input type="hidden" class="nk-pr-loc" value="${locs[0].id}">`
+          : `<span class="text-muted">${_t('endereço novo')}</span>`;
+      return `<tr class="nk-pr-row" data-level="${esc(l.code)}"><td class="mono ${l.code === own ? 'fw-bold' : ''}">${esc(l.code)}${l.lvl.direct ? ` <i class="bi bi-bookshelf" style="color:#9a6b16" title="${_t('Direto na estrutura')}"></i>` : ''}</td>
+        <td>${where}</td><td style="width:80px"><input class="form-control form-control-sm text-end nk-pr-qty" inputmode="decimal" aria-label="${_t('Quantidade no nível {l}', { l: esc(l.code) })}"></td></tr>`;
+    }).join('');
+    if (!rows) return '';
+    return `<div class="border rounded p-2 mb-2" id="nkProd"><div class="fw-semibold mb-1"><i class="bi bi-plus-square"></i> ${_t('Adicionar produto')}</div>
+      <div class="mb-1"><input class="form-control form-control-sm mono text-uppercase" id="nkPrSku" data-autocomplete="/api/products/search" data-value-field="sku" autocomplete="off" placeholder="${_t('Digite SKU ou nome')}"></div>
+      <div style="max-height:220px;overflow:auto"><table class="table table-sm mb-1 nk-noexport"><thead><tr><th>${_t('Nível')}</th><th>${_t('Endereço')}</th><th class="text-end">${_t('Quantidade')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="d-flex gap-2 align-items-start"><span class="text-muted" style="font-size:.72rem">${_t('Preencha a quantidade em um ou mais níveis. Ela soma ao saldo que já estiver no endereço.')}</span>
+        <button class="btn btn-sm btn-accent ms-auto" id="nkPrGo">${_t('Adicionar')}</button></div></div>`;
+  }
+  function bindProduct(bay, own) {
+    if (!$('nkProd')) return;
+    nkAutocomplete();
+    const cur = [...document.querySelectorAll('.nk-pr-row')].find(r => r.dataset.level === own);
+    if (cur) cur.parentElement.closest('div').scrollTop = cur.offsetTop - 60;
+    $('nkPrGo').addEventListener('click', async () => {
+      const items = [...document.querySelectorAll('.nk-pr-row')].filter(r => r.querySelector('.nk-pr-qty').value.trim()).map(r => {
+        const loc = r.querySelector('.nk-pr-loc'), qty = r.querySelector('.nk-pr-qty').value.trim();
+        return loc ? { location_id: +loc.value, qty } : { level: r.dataset.level, qty };
+      });
+      if (!$('nkPrSku').value.trim()) { toast(_t('Informe o SKU.'), 'danger'); return; }
+      if (!items.length) { toast(_t('Informe a quantidade em pelo menos um nível.'), 'danger'); return; }
+      const btn = $('nkPrGo'); btn.disabled = true;  // a quantidade soma: um clique duplo lançaria duas vezes
+      await api('/bay/product', { ...scopeBody([bay]), sku: $('nkPrSku').value, items }, 'confirm_range');
+      btn.disabled = false;
+    });
+  }
+
   function openLeaf(id) {
     const lf = leafIndexAll[id]; if (!lf) return;
     panelOpen = { kind: 'leaf', id: String(id) }; mark(id);
@@ -683,6 +720,7 @@
            <select class="form-select form-select-sm" style="max-width:90px" id="nkAddLvl" title="${_t('Nível onde as bins ficam')}">${codes.map(c => `<option ${c === own ? 'selected' : ''}>${esc(c)}</option>`).join('') || `<option>${esc(own)}</option>`}</select>
            <input class="form-control form-control-sm text-end" style="max-width:60px" id="nkAddQty" type="number" min="1" value="1">
            <button class="btn btn-sm btn-accent" id="nkAddBtn">${_t('Pôr')}</button></div></div>
+       ${productForm(leafBay[id], own, id)}
        <div class="border rounded p-2 mb-2"><div class="fw-semibold mb-1">${_t('Código do endereço')}</div>
          <div class="d-flex gap-1">${['aisle', 'bay', 'level', 'position', 'compartment'].map((k, i) => `<input class="form-control form-control-sm mono text-uppercase px-1 nk-seg" id="nkSeg_${k}" data-k="${k}" maxlength="20" value="${esc((lf.raw || [])[i] || '')}" title="${[_t('Corredor'), _t('Estante'), _t('Nível'), _t('Posição'), _t('Compartimento')][i]}" placeholder="${[_t('Corredor'), _t('Estante'), _t('Nível'), _t('Posição'), _t('Compartimento')][i].slice(0, 4)}">`).join('')}</div>
          <div class="d-flex align-items-center gap-2 mt-1"><span class="text-muted">→ <b class="mono" id="nkSegPrev">${esc(lf.address)}</b></span>
@@ -691,6 +729,7 @@
        <div class="d-flex gap-2"><a class="btn btn-sm btn-outline-secondary" href="/locations/${lf.id}/edit" target="_blank"><i class="bi bi-box-arrow-up-right"></i> ${_t('Abrir cadastro')}</a>
          <button class="btn btn-sm btn-outline-danger ms-auto" id="nkDelLoc" ${lf.occupied ? 'title="' + _t('Endereço ocupado: o sistema pede confirmação e o saldo vai para Saldos sem endereço') + '"' : ''}><i class="bi bi-trash"></i> ${_t('Excluir endereço')}</button></div>
        <div class="text-muted mt-2" style="font-size:.72rem">${_t('Dica: arraste o endereço (ou as bins dele em outro nível) para outro nível da estante ou para outro endereço.')}</div>`);
+    bindProduct(leafBay[id], own);
     const lvlParam = l => (l === own ? '' : l);
     $('nkPanelBody').querySelectorAll('.nk-b').forEach(btn => btn.addEventListener('click', () => {
       const r = rows[+btn.closest('tr').dataset.i], act = btn.dataset.act;
@@ -727,7 +766,8 @@
     }
     if (!lv.sl_id) {
       openPanel(`<i class="bi bi-layers"></i> ${_t('Nível {n}', { n: esc(name) })}`, `<div class="text-muted">${_t('Este nível ainda não tem cadastro (capacidade e vão). Cadastre em Capacidade dos níveis.')}</div>
-        <a class="btn btn-sm btn-outline-secondary mt-2" href="/levels" target="_blank">${_t('Capacidade dos níveis')}</a>`);
+        <a class="btn btn-sm btn-outline-secondary mt-2" href="/levels" target="_blank">${_t('Capacidade dos níveis')}</a><div class="mt-2">${productForm(bay, code)}</div>`);
+      bindProduct(bay, code);
       return;
     }
     const types = [...new Set([...Object.keys(lv.caps || {}), ...Object.keys(lv.used || {})])];
@@ -743,9 +783,12 @@
        <div class="row g-1 mb-2"><div class="col-5"><label class="form-label mb-0">${_t('Vão (cm)')}</label>
          <input class="form-control form-control-sm text-end" id="nkHeight" type="number" min="0" step="0.5" value="${lv.height ?? ''}" data-orig="${lv.height ?? ''}"></div>
          <div class="col-7"><label class="form-label mb-0">${_t('Observação')}</label><input class="form-control form-control-sm" id="nkNotes" maxlength="200" value="${esc(lv.notes || '')}"></div></div>
+       <div class="form-check mb-1"><input class="form-check-input" type="checkbox" id="nkDirect" ${lv.direct ? 'checked' : ''}><label class="form-check-label" for="nkDirect" title="${_t('Nível direto na estrutura (sem bin): o produto fica solto no nível, cada SKU numa faixa da frente')}">${_t('Direto na estrutura')}</label></div>
        <div class="text-muted mb-2" style="font-size:.72rem">${_t('Cabem = limite manual; vazio volta à capacidade calculada pela estrutura (quando houver).')}</div>
-       <div class="d-flex gap-2"><button class="btn btn-sm btn-accent" id="nkLvlSave"><i class="bi bi-check-lg"></i> ${_t('Salvar nível')}</button>
-         <button class="btn btn-sm btn-outline-danger ms-auto" id="nkLvlDel"><i class="bi bi-trash"></i> ${_t('Excluir nível')}</button></div>`);
+       <div class="d-flex gap-2 mb-2"><button class="btn btn-sm btn-accent" id="nkLvlSave"><i class="bi bi-check-lg"></i> ${_t('Salvar nível')}</button>
+         <button class="btn btn-sm btn-outline-danger ms-auto" id="nkLvlDel"><i class="bi bi-trash"></i> ${_t('Excluir nível')}</button></div>
+       ${productForm(bay, code)}`);
+    bindProduct(bay, code);
     $('nkLvlSave').addEventListener('click', () => {
       const caps = {};
       $('nkPanelBody').querySelectorAll('.nk-cap').forEach(i => { if (i.value !== i.dataset.orig) caps[i.dataset.t] = i.value === '' ? null : +i.value; });
@@ -753,6 +796,7 @@
       const body = { sl_id: lv.sl_id, caps };
       if ($('nkHeight').value !== $('nkHeight').dataset.orig) body.height = $('nkHeight').value;
       if ($('nkNotes').value !== (lv.notes || '')) body.notes = $('nkNotes').value;
+      if ($('nkDirect').checked !== !!lv.direct) body.direct = $('nkDirect').checked;
       api('/level', body);
     });
     $('nkLvlDel').addEventListener('click', () => { if (confirm(_t('Excluir o nível {n}? Dá para desfazer.', { n: name }))) { closePanel(); api('/level/delete', { sl_id: lv.sl_id }); } });

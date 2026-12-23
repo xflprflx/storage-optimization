@@ -912,6 +912,12 @@ O mapa do estoque, o **3D** e a **zona de ouro da pega** (posição pela saída 
 
 **Por estante:** em *Capacidade dos níveis → Aplicar modelo*, o campo *1º nível* define a altura do 1º nível nessas estantes, quando foram montadas diferente da estrutura (vazio = a da estrutura). Aplicar a estrutura grava o vão de cada nível (de baixo para cima), e a capacidade de cada nível passa a ser calculada pelo seu vão (ver 7.1).
 
+**Direto no endereço:** o cadastro do endereço tem a seção *Estrutura da estante*. Escolher o *Modelo de estrutura* cria os níveis que faltam e recalcula vão e capacidade ao salvar; vale para a estante inteira. Num modelo de palete no chão aparecem também:
+- **Paletes lado a lado:** a frente da estante é a do modelo × a quantidade. O mesmo modelo serve estantes com 1, 2 ou 5 paletes.
+- **Camadas empilhadas** e **Altura de cada camada (cm):** cada camada é um nível; sem altura, o vão do modelo é dividido entre as camadas.
+
+O saldo é do endereço, somando os paletes; para um saldo por palete, use um endereço para cada. *Duplicar* leva o modelo e as quantidades. Para muitos endereços, a lista de Endereços tem **Aplicar modelo** (nos marcados ou em todos os do filtro).
+
 **Onde vale:**
 - **3D** (projeto e filial): a base de cada nível sai da altura do 1º nível + vãos (+ longarinas); no palete no chão, um palete de madeira por camada e as bins em cima dele.
 - **Zona de ouro da pega:** o meio de cada nível na altura real (projeto, filial e posição pela saída).

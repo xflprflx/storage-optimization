@@ -288,7 +288,7 @@ def address_climate(db: Session, branch_id: int, warehouse_id: Optional[int], lo
             continue
         b = p.bay
         lv = level_stack(b.struct, [r[3] for r in rows], sh["levels"].get(key, {}), b.base,
-                         beam_of(db, b.struct, cache=beams))
+                         beam_of(db, b.struct, cache=beams), b.levels)
         zs = {n: x["z"] for x in lv["levels"] for n in (x["n"],)}
         cx, cy = p.x + p.w / 2, p.y + p.d / 2
         memo: dict = {}

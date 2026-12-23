@@ -52,6 +52,37 @@
         </div>
       </div>
       <hr class="my-4">
+      {% set bf = data.get('bay_form') or {} %}
+      <h6 class="text-muted text-uppercase small mb-2"><i class="bi bi-bookshelf"></i> {{ _("Estrutura da estante") }}</h6>
+      <div class="row g-3" id="bayForm">
+        <div class="col-12">
+          <label class="form-label" for="bfStruct">{{ _("Modelo de estrutura") }}</label>
+          <select class="form-select {{ invalid(errors, 'structure_type_id') }}" name="structure_type_id" id="bfStruct">
+            <option value="">{{ _("— sem modelo —") if location else _("— não alterar a estante —") }}</option>
+            {% for st in structures %}<option value="{{ st.id }}" {% if st.id in floor_structs %}data-floor="1" data-levels="{{ st.levels }}" data-width="{{ st.width|float }}"{% endif %} {% if bf.get('structure_type_id') == st.id %}selected{% endif %}>{{ _h("{code} — {levels} níveis × {level_height} cm, frente {width} cm", code=(st.code), levels=(st.levels), level_height=(st.level_height|dec), width=(st.width|dec)) }}</option>{% endfor %}
+          </select>
+          {{ field_error(errors, 'structure_type_id') }}
+          <div class="form-text">{{ _("Vale para a estante inteira: todos os endereços dela seguem o mesmo modelo. Ao salvar, os níveis que faltam são criados e a planta e o 3D acompanham.") }}</div>
+        </div>
+        <div class="col-md-4 bf-floor">
+          <label class="form-label" for="bfWide">{{ _("Paletes lado a lado") }}</label>
+          <input class="form-control text-end {{ invalid(errors, 'pallets_wide') }}" type="number" min="1" max="{{ max_pallets }}" step="1" name="pallets_wide" id="bfWide" value="{{ bf.get('pallets_wide') or 1 }}">
+          {{ field_error(errors, 'pallets_wide') }}
+        </div>
+        <div class="col-md-4 bf-floor">
+          <label class="form-label" for="bfLayers">{{ _("Camadas empilhadas") }}</label>
+          <input class="form-control text-end {{ invalid(errors, 'pallet_layers') }}" type="number" min="1" max="{{ max_pallets }}" step="1" name="pallet_layers" id="bfLayers" value="{{ bf.get('pallet_layers') or '' }}">
+          {{ field_error(errors, 'pallet_layers') }}
+        </div>
+        <div class="col-md-4 bf-floor">
+          <label class="form-label" for="bfLayerCm">{{ _("Altura de cada camada (cm)") }}</label>
+          <input class="form-control text-end {{ invalid(errors, 'layer_cm') }}" name="layer_cm" id="bfLayerCm" data-u="cm" inputmode="decimal" value="{{ bf.get('layer_cm')|dec_input }}" placeholder="{{ _("automática") }}">
+          {{ field_error(errors, 'layer_cm') }}
+        </div>
+        <div class="col-12 bf-floor form-text mt-1" id="bfSum"></div>
+        <div class="col-12 bf-floor form-text mt-1">{{ _("Altura vazia = o vão do modelo dividido entre as camadas. O saldo é do endereço, somando todos os paletes; para um saldo por palete, use um endereço para cada (botão Duplicar).") }}</div>
+      </div>
+      <hr class="my-4">
       <h6 class="text-muted text-uppercase small mb-2"><i class="bi bi-inboxes"></i> {{ _("Bins neste endereço") }}</h6>
       <div class="form-text mb-2">{{ _("Um endereço pode ter várias bins, inclusive de tipos diferentes (ex.: 2× Caixa P + 1× Caixa G).") }}
         {% if level_options and location and (location.is_generic or not location.level) %}{{ _h("Este endereço é <b>genérico</b>") }}{% if not location.level %} {{ _("(sem nível)") }}{% endif %}{{ _(": ele ocupa os níveis da estante, não o próprio nível. Escolha na coluna \"Nível\" em qual nível fica cada linha de bins; sem nível escolhido, o 3D preenche a estante de baixo para cima e a zona de ouro da pega considera os níveis onde as bins ficam.") }}
@@ -157,4 +188,24 @@
 </div>
 {% endif %}
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+/* paletes no chão: quantidade lado a lado e camadas só aparecem com um modelo desse tipo */
+(function () {
+  const sel = document.getElementById('bfStruct'), wide = document.getElementById('bfWide'), lay = document.getElementById('bfLayers');
+  if (!sel) return;
+  const sync = changed => {
+    const o = sel.selectedOptions[0], floor = !!o && o.dataset.floor === '1';
+    document.querySelectorAll('.bf-floor').forEach(e => { e.hidden = !floor; });
+    if (!floor) return;
+    if (changed || !lay.value) lay.value = o.dataset.levels;
+    const w = Math.max(1, parseInt(wide.value, 10) || 1), n = Math.max(1, parseInt(lay.value, 10) || 1);
+    document.getElementById('bfSum').textContent = _t('Total: {n} palete(s), ocupando {w} de frente.', { n: w * n, w: nkNum(Math.round(w * o.dataset.width * 10) / 10) + ' cm' });
+  };
+  sel.addEventListener('change', () => sync(true));
+  [wide, lay].forEach(e => e.addEventListener('input', () => sync(false)));
+  sync(false);
+})();
+</script>
 {% endblock %}

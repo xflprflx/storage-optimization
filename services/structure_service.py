@@ -12,6 +12,7 @@ um tipo de bin mudam (e na inicialização). O limite manual (LevelCapacity.manu
 """
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 from decimal import Decimal
 from typing import Iterable, Optional
@@ -21,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from models import BayStructure, BinType, LevelCapacity, StructureType
 from services.bin_type_service import outer_kw
-from services.level_service import (bay_levels, effective_capacity, ensure_level, fit_structure, matching_levels,
+from services.level_service import (bay_levels, effective_capacity, ensure_level, fit_structure, get_level, matching_levels,
                                     spill_overflow)
 from services.site_planner import SiteParams, StructureSpec, level_capacity
 from services.i18n import _
@@ -45,6 +46,44 @@ def _beam(st: StructureType) -> float:
 
     db = object_session(st)
     return beam_of(db, st) if db is not None else 0.0
+
+
+MAX_PALLETS = 100  # paletes lado a lado ou camadas numa estante (limite do cadastro)
+
+
+def pallets_wide(link: Optional[BayStructure], st: StructureType) -> int:
+    """Paletes lado a lado na estante (só no palete no chão; nas outras estruturas, 1)."""
+    from services.site_planner import is_floor
+
+    return max(1, int(link.pallets_wide or 1)) if link is not None and is_floor(st.kind) else 1
+
+
+def front_of(link: Optional[BayStructure], st: StructureType) -> float:
+    """Frente útil da estante (cm): a do modelo × os paletes lado a lado."""
+    return float(st.width) * pallets_wide(link, st)
+
+
+def layer_vaos(vaos: list[float], beam: float, layers: Optional[int]) -> list[float]:
+    """Vão de cada camada de paletes: o espaço dos níveis do modelo dividido por igual entre as camadas (sem
+    quantidade informada, ou igual à do modelo, os vãos do modelo)."""
+    if not layers or layers == len(vaos):
+        return list(vaos)
+    usable = sum(vaos) + beam * (len(vaos) - 1)
+    return [math.floor((usable - beam * (layers - 1)) / layers * 100 + 1e-6) / 100] * layers
+
+
+def vaos_of(link: Optional[BayStructure], st: StructureType, vaos: Optional[list[float]] = None) -> list[float]:
+    """Vão de cada nível que a estante segue: os do modelo ou, no palete no chão com camadas próprias, os das camadas."""
+    from services.site_planner import is_floor
+
+    vaos = st.vaos() if vaos is None else vaos
+    n = link.pallet_layers if link is not None and is_floor(st.kind) else None
+    return layer_vaos(vaos, _beam(st), n) if n else list(vaos)
+
+
+def bay_links(db: Session, branch_id: int, warehouse_id: Optional[int]) -> dict[tuple, BayStructure]:
+    """(corredor, estante) -> vínculo com o modelo (paletes lado a lado, camadas, 1º nível), no depósito."""
+    return {(ln.aisle, ln.bay): ln for ln in db.scalars(_scope(select(BayStructure), BayStructure, branch_id, warehouse_id))}
 
 
 def _scope(stmt, model, branch_id, warehouse_id):
@@ -96,8 +135,17 @@ def usage_counts(db: Session) -> dict[int, int]:
 
 
 def matching_bays(db: Session, branch_id: int, warehouse_id: Optional[int], aisle_expr: str, bay_expr: str) -> list[BayKey]:
-    keys = matching_levels(db, branch_id, warehouse_id, aisle_expr, bay_expr, "")
-    return sorted({k[:4] for k in keys})
+    """Estantes que atendem às condições, inclusive as que só têm endereço sem nível (ex.: "H-10")."""
+    from models import StorageLocation
+    from services.batch_generator import ValueMatcher
+
+    keys = {k[:4] for k in matching_levels(db, branch_id, warehouse_id, aisle_expr, bay_expr, "")}
+    ma, mb = ValueMatcher(aisle_expr, _("Corredor")), ValueMatcher(bay_expr, _("Estante"))
+    for a, bay in db.execute(_scope(select(StorageLocation.aisle, StorageLocation.bay).distinct(), StorageLocation,
+                                    branch_id, warehouse_id).where(StorageLocation.bay != "")):
+        if ma.matches(a) and mb.matches(bay):
+            keys.add((branch_id, warehouse_id, a, bay))
+    return sorted(keys)
 
 
 def capacities_for(st: StructureType, bin_types: Iterable[BinType], top_gap_cm: float = 5.0,
@@ -161,13 +209,13 @@ def recalc_capacities(db: Session, bays: Optional[Iterable[BayKey]] = None, *, s
     changed = 0
     for link, st in links:
         prm = cap_params_of(link)
-        spec = spec_of(st)
+        spec = replace(spec_of(st), width=front_of(link, st), level_hs=vaos_of(link, st))
         levels = sorted(bay_levels(db, link.branch_id, link.warehouse_id, link.aisle, link.bay),
                         key=lambda lv: natural_key(lv["level"]))
         for i, lv in enumerate(levels):
             sl = ensure_level(db, lv["key"])
-            vao = float(sl.height_cm) if sl.height_cm is not None else spec.vao(min(i + 1, spec.levels))
-            ck = (st.id, round(vao, 2), prm.top_gap_cm, prm.side_gap_cm, prm.level_fill)
+            vao = float(sl.height_cm) if sl.height_cm is not None else spec.vao(min(i + 1, len(spec.level_hs)))
+            ck = (st.id, spec.width, round(vao, 2), prm.top_gap_cm, prm.side_gap_cm, prm.level_fill)
             if ck not in cache:
                 one = replace(spec, level_hs=[vao])
                 cache[ck] = {t.id: n for t in specs if (n := level_capacity(t, one, prm, None, 1)) > 0}
@@ -281,15 +329,20 @@ def _drop_surplus(db: Session, keys: list, n: int) -> list:
 
 def apply_structure(db: Session, bays: list[BayKey], st: StructureType, *, create_levels: bool = True,
                     set_heights: bool = True, clear_manual: bool = False,
-                    top_gap_cm: float = 5.0, first_level_cm="keep") -> dict:
+                    top_gap_cm: float = 5.0, first_level_cm="keep", wide: Optional[int] = None, layers="keep",
+                    layer_cm: Optional[float] = None) -> dict:
     """Aplica a estrutura às estantes. Com vão por nível na estrutura, cada nível (de baixo para cima) recebe o seu
     vão, e a capacidade de cada nível é calculada (recalc_capacities, com a folga `top_gap_cm` gravada na estante).
     `clear_manual` apaga os limites manuais dessas estantes. `first_level_cm` = altura do 1º nível nessas estantes,
-    quando foram montadas diferente da estrutura (None = a da estrutura; "keep" = não mexe). Retorna estatísticas."""
+    quando foram montadas diferente da estrutura (None = a da estrutura; "keep" = não mexe). Palete no chão: `wide` =
+    paletes lado a lado (None = não mexe), `layers` = camadas empilhadas (None = os níveis do modelo; "keep" = não
+    mexe) e `layer_cm` = altura de cada camada (None = o espaço do modelo dividido entre elas). Estante sem nenhum
+    nível (endereço sem nível) ganha sempre os do modelo. Retorna estatísticas."""
+    from services.site_planner import is_floor
     from services.layout_service import level_order_key as natural_key  # níveis: ordem física
 
     stats = {"bays": 0, "levels_created": 0, "levels": 0, "caps": 0, "extra_levels": 0}
-    vaos = st.vaos()
+    floor = is_floor(st.kind)
     all_keys = []
     by_bay = defaultdict(list)
     for b, w, a, bay in bays:
@@ -308,17 +361,28 @@ def apply_structure(db: Session, bays: list[BayKey], st: StructureType, *, creat
             link.structure_type_id = st.id
             if first_level_cm != "keep":
                 link.first_level_cm = first_level_cm
+        if not floor:  # estante com montantes: uma por endereço, com os níveis do modelo
+            link.pallets_wide, link.pallet_layers = 1, None
+        else:
+            if wide is not None:
+                link.pallets_wide = wide
+            if layers != "keep":
+                link.pallet_layers = None if layers == st.levels else layers
+        vaos = vaos_of(link, st)
+        if floor and layer_cm is not None:
+            vaos = [float(layer_cm)] * len(vaos)
+        n_levels = len(vaos)
         link.cap_params = {**(link.cap_params or {}), "top_gap": float(top_gap_cm)}
         stats["bays"] += 1
         keys = list(by_bay.get(bk, []))
-        if create_levels:
+        if create_levels or not keys:
             # os níveis que a estante já tem (dos endereços ou cadastrados) ocupam os da estrutura de baixo para cima,
             # qualquer que seja o código (ex.: endereço no nível "99" = o 1º nível): só os que faltam são criados
-            keys = _drop_surplus(db, keys, st.levels)
+            keys = _drop_surplus(db, keys, n_levels)
             have = {k[4] for k in keys}
             norm = {h.lstrip("0") or "0" for h in have}
-            missing = st.levels - len(keys)
-            for code in _level_codes(sorted(have), st.levels + len(keys)):
+            missing = n_levels - len(keys)
+            for code in _level_codes(sorted(have), n_levels + len(keys)):
                 if missing <= 0:
                     break
                 if code not in have and (code.lstrip("0") or "0") not in norm:
@@ -326,8 +390,8 @@ def apply_structure(db: Session, bays: list[BayKey], st: StructureType, *, creat
                     keys.append((b, w, a, bay, code))
                     stats["levels_created"] += 1
                     missing -= 1
-        if len(keys) > st.levels:
-            stats["extra_levels"] += len(keys) - st.levels
+        if len(keys) > n_levels:
+            stats["extra_levels"] += len(keys) - n_levels
         stats["levels"] += len(keys)
         all_keys += keys
         keys.sort(key=lambda k: natural_key(k[4]))
@@ -345,6 +409,72 @@ def apply_structure(db: Session, bays: list[BayKey], st: StructureType, *, creat
         LevelCapacity.calc_bins.is_not(None))) if all_keys else 0
     stats["spill"] = spill_overflow(db, {k[:4] for k in all_keys}) if all_keys else []
     return stats
+
+
+def bay_form(db: Session, branch_id: int, warehouse_id: Optional[int], aisle: str, bay: str) -> dict:
+    """Modelo e paletes da estante para o cadastro do endereço: {"structure_type_id", "pallets_wide", "pallet_layers",
+    "layer_cm"}. `layer_cm` só vem quando as camadas têm todas a mesma altura e ela não é a que sai do modelo."""
+    from services.site_planner import is_floor
+
+    out = {"structure_type_id": None, "pallets_wide": 1, "pallet_layers": None, "layer_cm": None}
+    link = db.scalar(_scope(select(BayStructure), BayStructure, branch_id, warehouse_id)
+                     .where(BayStructure.aisle == aisle, BayStructure.bay == bay)) if bay else None
+    if link is None:
+        return out
+    st = link.structure_type
+    out["structure_type_id"] = st.id
+    if is_floor(st.kind):
+        vaos = vaos_of(link, st)
+        out["pallets_wide"], out["pallet_layers"] = pallets_wide(link, st), len(vaos)
+        hs = {float(sl.height_cm) for lv in bay_levels(db, branch_id, warehouse_id, aisle, bay)
+              if (sl := get_level(db, lv["key"])) is not None and sl.height_cm is not None}
+        if len(hs) == 1 and any(abs(v - next(iter(hs))) > 0.01 for v in vaos):
+            out["layer_cm"] = hs.pop()
+    return out
+
+
+def same_value(a, b) -> bool:
+    """Igualdade dos campos de bay_form (a altura passa pela tela, em cm ou polegadas: tolera o arredondamento)."""
+    if isinstance(a, float) or isinstance(b, float):
+        return a is not None and b is not None and abs(float(a) - float(b)) < 0.06
+    return a == b
+
+
+def layers_error(st: StructureType, layers: int, layer_cm: Optional[float]) -> str:
+    """As camadas na altura informada passam da altura total do modelo? (vazia = divide o espaço: sempre cabe)"""
+    from services.site_planner import level_top
+
+    if layer_cm is None:
+        return ""
+    base, H = float(st.first_level_cm or 0), float(st.height)
+    top = level_top(base, [layer_cm] * layers, _beam(st))
+    if top <= H + 1e-6:
+        return ""
+    return _("{n} camada(s) de {h} cm chegam a {top} cm: passa da altura total do modelo ({height} cm).",
+             n=layers, h=f"{layer_cm:g}", top=f"{top:g}", height=f"{H:g}")
+
+
+def save_bay_form(db: Session, bk: BayKey, cur: dict, new: dict) -> Optional[dict]:
+    """Aplica à estante o que mudou no cadastro do endereço (`cur` = bay_form antes, `new` = o enviado). Nada mudou =
+    não mexe (os vãos ajustados à mão ficam). Só a quantidade lado a lado mudou = os vãos também ficam. Retorna as
+    estatísticas de apply_structure, {"removed": n} ou None."""
+    from services.site_planner import is_floor
+
+    keys = ("structure_type_id", "pallets_wide", "pallet_layers", "layer_cm")
+    st = db.get(StructureType, new["structure_type_id"]) if new.get("structure_type_id") else None
+    if st is None:
+        return {"removed": remove_structure(db, [bk])} if cur.get("structure_type_id") else None
+    floor = is_floor(st.kind)
+    want = {**new, "pallets_wide": new.get("pallets_wide") or 1, "pallet_layers": new.get("pallet_layers") or st.levels}
+    if not floor:
+        want.update(pallets_wide=1, pallet_layers=None, layer_cm=None)
+    changed = {k for k in keys if not same_value(want.get(k), cur.get(k))}
+    if not changed:
+        return None
+    numeric = all(str(lv["level"]).isdigit() for lv in bay_levels(db, *bk))
+    return apply_structure(db, [bk], st, create_levels=numeric, set_heights=changed != {"pallets_wide"},
+                           wide=want["pallets_wide"], layers=want["pallet_layers"] if floor else "keep",
+                           layer_cm=want.get("layer_cm"))
 
 
 def remove_structure(db: Session, bays: list[BayKey]) -> int:
@@ -399,15 +529,14 @@ def sync_structure(db: Session, st: StructureType, old_vaos: list[float], old_de
     from services.layout_service import level_order_key as natural_key
 
     stats = {"bays": 0, "updated": 0, "created": 0, "removed": 0, "kept": 0, "extra": 0, "caps": 0}
-    vaos = st.vaos()
     links = list(db.scalars(select(BayStructure).where(BayStructure.structure_type_id == st.id)))
     if not links:
         return stats
 
     def follows(sl, i: int) -> bool:
-        if sl.height_cm is None or not old_vaos:
+        if sl.height_cm is None or not olds:
             return True
-        old = old_vaos[i] if i < len(old_vaos) else old_vaos[-1]
+        old = olds[i] if i < len(olds) else olds[-1]
         return abs(float(sl.height_cm) - float(old)) < 0.01
 
     bays = []
@@ -415,9 +544,10 @@ def sync_structure(db: Session, st: StructureType, old_vaos: list[float], old_de
         b, w, a, bay = ln.branch_id, ln.warehouse_id, ln.aisle, ln.bay
         bays.append((b, w, a, bay))
         stats["bays"] += 1
+        vaos, olds = vaos_of(ln, st), vaos_of(ln, st, old_vaos) if old_vaos else []
         lvs = bay_levels(db, b, w, a, bay)
         have = [lv["level"] for lv in lvs]
-        for code in _level_codes(sorted(have), st.levels):
+        for code in _level_codes(sorted(have), len(vaos)):
             if code not in have and not (code.lstrip("0") or "0") in {h.lstrip("0") or "0" for h in have}:
                 sl = ensure_level(db, (b, w, a, bay, code))
                 sl.notes = _("Estrutura {code}", code=st.code)
@@ -426,7 +556,7 @@ def sync_structure(db: Session, st: StructureType, old_vaos: list[float], old_de
         lvs.sort(key=lambda lv: natural_key(lv["level"]))
         for i, lv in enumerate(lvs):
             sl = ensure_level(db, lv["key"])
-            if i >= st.levels:
+            if i >= len(vaos):
                 empty = not lv["has_locations"] and not db.scalar(
                     select(func.count()).select_from(LocationBin).where(LocationBin.shelf_level_id == sl.id))
                 if empty and follows(sl, i) and (sl.notes or "").startswith(_("Estrutura {code}", code="").strip()):

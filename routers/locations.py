@@ -27,6 +27,7 @@ from routers.common import (
     FormErrors,
     apply_sort,
     f_bool,
+    f_dec,
     f_int,
     f_str,
     form_data,
@@ -38,7 +39,7 @@ from routers.common import (
     to_int,
 )
 from services.file_reader import parse_decimal
-from services.addressing import build_address, check_location_conflict, normalize_code
+from services.addressing import build_address, check_location_conflict, join_parts, normalize_code
 from services.batch_generator import (
     LEVEL_LABELS,
     LEVELS,
@@ -68,6 +69,7 @@ from services.level_service import (
     validate_bin_levels,
 )
 from services.stock_service import has_items_expr, location_has_items, refresh_occupancy
+from services.structure_service import MAX_PALLETS, bay_form, layers_error, same_value, save_bay_form
 from services.i18n import N_, _
 
 router = APIRouter(prefix="/locations", tags=[N_("Endereços")])
@@ -82,10 +84,72 @@ def _lookups(db: Session) -> dict:
         wh_branches.setdefault(w, []).append(b)
     bin_types = list(db.scalars(select(BinType).order_by(BinType.code)))
     from models import StructureType
+    from services.site_planner import is_floor
 
     structures = list(db.scalars(select(StructureType).order_by(StructureType.code)))
     return {"branches": branches, "warehouses": warehouses, "wh_branches": wh_branches, "bin_types": bin_types,
-            "structures": structures}
+            "structures": structures, "max_pallets": MAX_PALLETS,
+            "floor_structs": {st.id for st in structures if is_floor(st.kind)}}
+
+
+def _parse_bay_form(db: Session, form: FormData, errors: FormErrors, bay: str, cur: Optional[dict] = None) -> Optional[dict]:
+    """Modelo de estrutura e paletes da estante no cadastro do endereço. None = o formulário não trouxe o campo.
+    `cur` = como a estante está: sem mudança, a altura das camadas não é conferida de novo."""
+    from models import StructureType
+    from services.site_planner import is_floor
+
+    if "structure_type_id" not in form:
+        return None
+    out = {"structure_type_id": f_int(form, "structure_type_id"), "pallets_wide": 1, "pallet_layers": None, "layer_cm": None}
+    if not out["structure_type_id"]:
+        return out
+    st = db.get(StructureType, out["structure_type_id"])
+    if st is None:
+        errors.add("structure_type_id", _("Escolha o modelo de estrutura."))
+        return out
+    if not bay:
+        errors.add("structure_type_id", _("O modelo de estrutura vale para a estante: informe a Estante."))
+    if not is_floor(st.kind):
+        return out
+    for key, label in (("pallets_wide", _("Paletes lado a lado")), ("pallet_layers", _("Camadas empilhadas"))):
+        raw = f_str(form, key)
+        val = to_int(raw)
+        if raw and (val is None or not 1 <= val <= MAX_PALLETS):
+            errors.add(key, _("{label}: informe um número de 1 a {max}.", label=label, max=MAX_PALLETS))
+        out[key] = val or (1 if key == "pallets_wide" else st.levels)
+    h = f_dec(form, "layer_cm", errors, _("Altura de cada camada"))
+    if h is not None and h == 0:
+        errors.add("layer_cm", _("{label}: deve ser maior que zero.", label=_("Altura de cada camada")))
+    out["layer_cm"] = float(h) if h else None
+    if cur is not None and all(same_value(out[k], cur[k]) for k in ("structure_type_id", "pallet_layers", "layer_cm")):
+        return out
+    err = "" if errors.get("pallet_layers") else layers_error(st, out["pallet_layers"], out["layer_cm"])
+    if err:
+        errors.add("layer_cm", err)
+    return out
+
+
+def _apply_bay_form(db: Session, loc, new: Optional[dict], cur: dict) -> str:
+    """Grava o modelo e os paletes da estante do endereço; devolve o texto para a mensagem."""
+    if new is None or not loc.bay:
+        return ""
+    bk = (loc.branch_id, loc.warehouse_id, loc.aisle, loc.bay)
+    res = save_bay_form(db, bk, cur, new)
+    if res is None:
+        return ""
+    name = join_parts(bk[2:])
+    if "removed" in res:
+        return " " + _("Modelo de estrutura removido da estante {bay}.", bay=name)
+    from models import StructureType
+
+    st = db.get(StructureType, new["structure_type_id"])
+    msg = " " + _("Modelo {code} aplicado à estante {bay} ({levels} nível(is)).", code=st.code, bay=name, levels=res["levels"])
+    if res["extra_levels"]:
+        msg += " " + _("Atenção: {n} nível(is) além dos do modelo ficaram, por terem endereços ou bins.", n=res["extra_levels"])
+    for extra in (structure_message(res["fit"]), spill_message(db, res["spill"])):
+        if extra:
+            msg += " " + extra
+    return msg
 
 
 def _affected_levels(db: Session, loc, bin_items) -> set:
@@ -193,6 +257,8 @@ def _validate(db: Session, form: FormData, location_id: int | None):
     if bin_err:
         errors.add("bins", bin_err)
     data["bins"] = bin_items
+    data["bay_form"] = _parse_bay_form(db, form, errors, data["bay"],
+                                       bay_form(db, data["branch_id"], data["warehouse_id"], data["aisle"], data["bay"]))
     if not errors:
         seg = (data["aisle"], data["bay"], data["level"], data["position"], data["compartment"])
         old = db.get(StorageLocation, location_id) if location_id else None
@@ -411,6 +477,59 @@ def assign_bins(form: FormData = Depends(form_data), db: Session = Depends(get_d
     return redirect(back, (msgs[mode] + " " + adj).strip())
 
 
+@router.post("/structure")
+def assign_structure(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Modelo de estrutura (e paletes) nas estantes dos endereços selecionados ou de todos os do filtro."""
+    from models import StructureType
+    from services.structure_service import apply_structure, remove_structure
+
+    back = f_str(form, "back") or "/locations"
+    if not back.startswith("/locations"):
+        back = "/locations"
+    if f_str(form, "st_scope") == "filtered":
+        filters = {k: f_str(form, f"f_{k}") for k in FILTER_KEYS}
+        ids = list(db.scalars(_apply_filters(select(StorageLocation.id), filters)))
+    else:
+        ids = [i for i in (to_int(v) for v in form.getlist("ids")) if i]
+    if not ids:
+        return redirect(back, _("Nenhum endereço selecionado."), "warning")
+    L, found = StorageLocation, set()
+    for i in range(0, len(ids), 900):  # inclusive os endereços sem nível
+        found |= {tuple(r) for r in db.execute(select(L.branch_id, L.warehouse_id, L.aisle, L.bay)
+                                               .where(L.id.in_(ids[i:i + 900]), L.bay != "").distinct())}
+    bays = sorted(found, key=lambda b: (b[0], b[1] or 0, b[2], b[3]))
+    if not bays:
+        return redirect(back, _("Os endereços escolhidos não têm Estante: o modelo de estrutura vale para a estante."), "warning")
+    sid = f_str(form, "structure_type_id")
+    if sid == "remove":
+        n = remove_structure(db, bays)
+        db.commit()
+        return redirect(back, _("Modelo removido de {n} estante(s). Vão e capacidades dos níveis foram mantidos (as capacidades passam a ser limites manuais).", n=n))
+    errors = FormErrors()
+    new = _parse_bay_form(db, form, errors, "*")
+    if errors or not new or not new["structure_type_id"]:
+        return redirect(back, " ".join(errors.values()) or _("Escolha o modelo de estrutura."), "danger")
+    st = db.get(StructureType, new["structure_type_id"])
+    # campos de paletes em branco: cada estante fica com a quantidade que já tem
+    keep_wide, keep_layers = not f_str(form, "pallets_wide"), not f_str(form, "pallet_layers")
+    alpha = {bk for bk in bays if not all(str(lv["level"]).isdigit() for lv in bay_levels(db, *bk))}
+    total = {"levels": 0, "extra_levels": 0, "fit": [], "spill": []}
+    for group, create in (([b for b in bays if b not in alpha], True), (sorted(alpha, key=str), False)):
+        if group:
+            s = apply_structure(db, group, st, create_levels=create, wide=None if keep_wide else new["pallets_wide"],
+                                layers="keep" if keep_layers else new["pallet_layers"])
+            for k in total:
+                total[k] += s[k]
+    msg = _("Modelo {code} aplicado a {len} estante(s).", code=st.code, len=len(bays))
+    if total["extra_levels"]:
+        msg += " " + _("Atenção: {n} nível(is) além dos do modelo ficaram, por terem endereços ou bins.", n=total["extra_levels"])
+    for extra in (structure_message(total["fit"]), spill_message(db, total["spill"])):
+        if extra:
+            msg += " " + extra
+    db.commit()
+    return redirect(back, msg, "warning" if total["extra_levels"] or total["spill"] else "success")
+
+
 @router.get("/new")
 def new_location(request: Request, copy: int = 0, db: Session = Depends(get_db)):
     src = db.get(StorageLocation, copy) if copy else None
@@ -418,6 +537,7 @@ def new_location(request: Request, copy: int = 0, db: Session = Depends(get_db))
         data = {k: getattr(src, k) for k in ("branch_id", "warehouse_id", "aisle", "bay", "level", "position",
                                              "compartment", "is_generic")}
         data["bins"] = [(lb.bin_type_id, lb.quantity, None) for lb in src.bins]
+        data["bay_form"] = bay_form(db, src.branch_id, src.warehouse_id, src.aisle, src.bay)
         return render(request, "locations/form.html", location=None, data=data, errors={}, level_options=[],
                       copy_of=src.address, **_lookups(db))
     return render(request, "locations/form.html", location=None, data={"bins": []}, errors={}, level_options=[],
@@ -430,13 +550,17 @@ def create_location(request: Request, form: FormData = Depends(form_data), db: S
     if errors:
         return render(request, "locations/form.html", status_code=422, location=None, data=data, errors=errors,
                       level_options=[], **_lookups(db))
-    bin_items = data.pop("bins")
+    bin_items, new_bay = data.pop("bins"), data.pop("bay_form")
     loc = StorageLocation(**data, address=build_address(data["aisle"], data["bay"], data["level"], data["position"], data["compartment"]))
     db.add(loc)
     db.flush()
     set_location_bins(db, loc.id, bin_items)
+    if new_bay is not None and new_bay["structure_type_id"]:  # vazio num endereço novo: a estante fica como está
+        extra = _apply_bay_form(db, loc, new_bay, bay_form(db, loc.branch_id, loc.warehouse_id, loc.aisle, loc.bay))
+    else:
+        extra = ""
     db.commit()
-    msg, lvl = _with_capacity_warnings(db, _("Endereço {address} criado.", address=loc.address), _affected_levels(db, loc, bin_items))
+    msg, lvl = _with_capacity_warnings(db, _("Endereço {address} criado.", address=loc.address) + extra, _affected_levels(db, loc, bin_items))
     if f_bool(form, "add_another"):
         return redirect("/locations/new", msg, lvl)
     return redirect("/locations", msg, lvl)
@@ -726,6 +850,7 @@ def edit_location(location_id: int, request: Request, db: Session = Depends(get_
     data = {k: getattr(loc, k) for k in ("branch_id", "warehouse_id", "aisle", "bay", "level", "position", "compartment",
                                          "is_generic")}
     data["bins"] = [(lb.bin_type_id, lb.quantity, lb.shelf_level_id) for lb in loc.bins]
+    data["bay_form"] = bay_form(db, loc.branch_id, loc.warehouse_id, loc.aisle, loc.bay)
     items = location_contents(db, [location_id]).get(location_id, [])
     return render(request, "locations/form.html", location=loc, data=data, errors={}, items=items,
                   **_bin_context(db, loc), **_level_context(db, loc), **_lookups(db))
@@ -820,14 +945,18 @@ def update_location(location_id: int, request: Request, form: FormData = Depends
         items = location_contents(db, [location_id]).get(location_id, [])
         return render(request, "locations/form.html", status_code=422, location=loc, data=data, errors=errors, items=items,
                       **_bin_context(db, loc), **_level_context(db, loc), **_lookups(db))
-    bin_items = data.pop("bins")
+    bin_items, new_bay = data.pop("bins"), data.pop("bay_form")
+    moved = any(data[k] != getattr(loc, k) for k in ("branch_id", "warehouse_id", "aisle", "bay"))
     for k, v in data.items():
         setattr(loc, k, v)
     loc.address = build_address(loc.aisle, loc.bay, loc.level, loc.position, loc.compartment)
     set_location_bins(db, loc.id, bin_items)
     refresh_occupancy(db, [loc.id])
+    extra = ""
+    if not (moved and new_bay is not None and not new_bay["structure_type_id"]):  # outra estante, sem modelo: não mexe nela
+        extra = _apply_bay_form(db, loc, new_bay, bay_form(db, loc.branch_id, loc.warehouse_id, loc.aisle, loc.bay))
     db.commit()
-    msg, lvl = _with_capacity_warnings(db, _("Endereço {address} atualizado.", address=loc.address), _affected_levels(db, loc, bin_items))
+    msg, lvl = _with_capacity_warnings(db, _("Endereço {address} atualizado.", address=loc.address) + extra, _affected_levels(db, loc, bin_items))
     return redirect("/locations", msg, lvl)
 
 

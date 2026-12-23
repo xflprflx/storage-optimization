@@ -293,7 +293,7 @@
     bs.forEach(b => {
       const w = b.w || r.bay_w, c = b.c || 0;
       cur += prev && b.k && b.k === prev.k ? Math.max(prev.c || 0, c) : (prev ? prev.c || 0 : 0) + c;
-      out.push({ bay: b.bay, off: cur, w, f: b.f, lock: b.lock }); cur += w; prev = b;
+      out.push({ bay: b.bay, off: cur, w, f: b.f, n: b.n, lock: b.lock }); cur += w; prev = b;
     });
     if (prev) cur += prev.c || 0;
     const len = cur || r.bay_w;
@@ -406,6 +406,10 @@
         const a = r.orient === 'h' ? { x: r.x + b.off, y: r.y, width: b.w, height: r.depth } : { x: r.x, y: r.y + b.off, width: r.depth, height: b.w };
         const on = sel && sel.kind === 'row' && sel.i === i && pick.has(b.bay);
         el('rect', { ...a, fill: on ? '#fde68a' : (b.f ? 'url(#nkPalletE)' : (b.lock ? 'rgba(31,45,51,.18)' : 'transparent')), stroke: on ? '#e11d48' : (b.lock ? '#1f2d33' : '#7b8a95'), 'stroke-width': sw * (on ? 1.5 : (b.lock ? 1.2 : 0.6)), 'data-bay': b.bay }, g);
+        for (let i = 1; i < (b.n || 1); i++) {  // paletes lado a lado: a divisa entre eles
+          const h = r.orient === 'h', p = (h ? a.x : a.y) + b.w * i / b.n;
+          el('line', { ...(h ? { x1: p, x2: p, y1: a.y, y2: a.y + a.height } : { y1: p, y2: p, x1: a.x, x2: a.x + a.width }), stroke: '#7a5528', 'stroke-width': sw * 0.6, 'pointer-events': 'none' }, g);
+        }
         if (b.lock) {  // posição fixa: cadeado
           const lk = el('text', { x: a.x + a.width / 2, y: a.y + a.height / 2 - fs * 0.25, 'font-size': fs * 0.7, 'text-anchor': 'middle', 'pointer-events': 'none' }, g);
           lk.textContent = '🔒';

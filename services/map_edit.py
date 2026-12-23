@@ -831,7 +831,7 @@ def add_level(db: Session, bk: tuple, code: str = "", height=None, notes: str = 
     from services.app_settings import canon
     from services.layout_service import level_order_key
     from services.level_service import bay_levels, ensure_level, get_level
-    from services.structure_service import _level_codes, recalc_capacities
+    from services.structure_service import _level_codes, recalc_capacities, vaos_of
 
     b, w, a, bay = bk
     levels = sorted(bay_levels(db, b, w, a, bay), key=lambda lv: level_order_key(lv["level"]))
@@ -858,7 +858,7 @@ def add_level(db: Session, bk: tuple, code: str = "", height=None, notes: str = 
         st = db.get(StructureType, link.structure_type_id) if link else None
         pos = sorted(codes + [code], key=level_order_key).index(code)
         if st is not None:
-            v = st.vaos()
+            v = vaos_of(link, st)
             h = Decimal(str(v[min(pos, len(v) - 1)]))
         elif levels:
             below = get_level(db, levels[max(0, pos - 1)]["key"])
@@ -895,11 +895,12 @@ def _bay_vaos(db: Session, bk: tuple, st) -> list[float]:
 def _differs(db: Session, bk: tuple, link) -> bool:
     """A estante saiu do modelo (nº de níveis, vão de algum nível ou altura do 1º nível)?"""
     from models import StructureType
+    from services.structure_service import vaos_of
 
     st = db.get(StructureType, link.structure_type_id) if link else None
     if st is None:
         return False
-    mine, model = _bay_vaos(db, bk, st), st.vaos()
+    mine, model = _bay_vaos(db, bk, st), vaos_of(link, st)
     return (len(mine) != len(model) or any(abs(x - y) > 0.01 for x, y in zip(mine, model))
             or link.first_level_cm is not None and float(link.first_level_cm) != float(st.first_level_cm or 0))
 
@@ -946,7 +947,7 @@ def save_as_structure(db: Session, bk: tuple, code: str, name: str) -> tuple[str
     db.add(st)
     db.flush()
     link.structure_type_id = st.id
-    link.first_level_cm = None  # agora faz parte do modelo
+    link.first_level_cm = link.pallet_layers = None  # agora fazem parte do modelo
     db.flush()
     recalc_capacities(db, [bk])
     snap["new_types"] = [st.id]

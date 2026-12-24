@@ -106,7 +106,7 @@ def _column_summary(rows: list[list[str]], cm: dict, to_abs: bool, name: str) ->
 def read_history(path: Path, to_abs: bool, mapping: Optional[dict] = None,
                  known: Optional[dict] = None) -> tuple[Optional[dict], str]:
     """Lê uma planilha (ou CSV) com o histórico de pedidos (pedido, SKU, quantidade[, data]) ou, na falta dela, uma
-    lista de SKUs com a coluna Saída. `mapping` = {"kind": "orders"|"column", "sheet": aba, "cols": {campo: índice}}
+    lista de SKUs com a coluna Saída. `mapping` = {"kind": "orders"|"column", "sheet": aba, "cols": {campo: índice}[, "tz": fusos]}
     escolhido na tela de confirmação; sem ele, aba e colunas são detectadas pelos nomes.
     `known` (known_days do histórico salvo): lê só o que falta nele, para somar com merge_history.
     Retorna (resumo, mensagem de erro)."""
@@ -143,7 +143,7 @@ def summarize_history(sheets: dict, to_abs: bool, mapping: dict,
     if len(used) != len(set(used)):
         return None, _("A mesma coluna foi escolhida para mais de um campo.")
     if kind == "orders":
-        res = _orders(sheets[name], {f: cols.get(f) for f in HISTORY_FIELDS["orders"]}, to_abs, known)
+        res = _orders(sheets[name], {f: cols.get(f) for f in HISTORY_FIELDS["orders"]}, to_abs, mapping.get("tz"), known)
         if res.get("error"):
             return None, f"Aba {name}: {res['error']}"
         res["sheet"], res["kind"] = name, "orders"

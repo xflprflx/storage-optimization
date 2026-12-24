@@ -879,6 +879,7 @@ async def upload_data(pid: int, request: Request, file: UploadFile = File(...), 
 def _mapping_page(request: Request, pr: SiteProject, token: str, filename: str):
     """Tela de mapeamento de abas/colunas de um arquivo já salvo em uploads (token)."""
     from services.file_reader import UPLOAD_DIR, remove_upload
+    from services.import_tz import DEFAULT_TO, options
     from services.site_import import FIELD_LABELS, KIND_LABELS, REQUIRED, auto_mapping, guess_columns, read_sheets
 
     try:
@@ -896,13 +897,15 @@ def _mapping_page(request: Request, pr: SiteProject, token: str, filename: str):
                for kind in KIND_LABELS}
     return render(request, "site/mapping.html", project=pr, token=token, filename=filename,
                   sheets=sheets, mapping=auto_mapping(preview, remembered), guesses=guesses,
-                  KIND_LABELS=KIND_LABELS, FIELD_LABELS=FIELD_LABELS, REQUIRED=REQUIRED)
+                  KIND_LABELS=KIND_LABELS, FIELD_LABELS=FIELD_LABELS, REQUIRED=REQUIRED,
+                  tz_options=options(), tz_default=DEFAULT_TO)
 
 
 @router.post("/{pid}/upload/confirm")
 def confirm_upload(pid: int, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     """2ª etapa: importa com as abas/colunas escolhidas."""
     from services.file_reader import remove_upload, token_path
+    from services.import_tz import parse_choice
     from services.site_import import FIELD_LABELS, KIND_LABELS, import_file
 
     pr = _get(db, pid)
@@ -928,6 +931,10 @@ def confirm_upload(pid: int, form: FormData = Depends(form_data), db: Session = 
         mapping[kind] = {"sheet": sheet, "cols": cols}
         if kind == "orders":
             mapping[kind]["abs"] = form.get("orders_abs") == "1"
+            try:
+                mapping[kind]["tz"] = parse_choice(form.get("tz_from"), form.get("tz_to"))
+            except ValueError as exc:
+                return redirect(f"/optimization/site/{pid}", str(exc), "danger")
     try:
         cfg, msgs, errs = import_file(db, path, merged(copy.deepcopy(pr.config)), mapping)
     except Exception as exc:

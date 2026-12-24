@@ -16,7 +16,7 @@ def _rows(*orders):
 
 
 def _read(rows, known=None):
-    return _orders(rows, _map(rows[0], ORDER_COLS), False, known)
+    return _orders(rows, _map(rows[0], ORDER_COLS), False, known=known)
 
 
 def _day(prefix, date, n, skus=None):
@@ -89,7 +89,7 @@ def test_gap_between_periods_does_not_dilute_the_daily_average():
 def test_release_time_only_in_one_file():
     old = _read(_rows(*_day("a", "2026-01-01", 2)))
     rows = [["Pedido", "Data", "SKU", "Quantidade", "Liberacao"], ["r1", "2026-01-02", "A", "1", "08:30"]]
-    new = _orders(rows, {"order": 0, "date": 1, "sku": 2, "qty": 3, "release": 4}, False, known_days(old))
+    new = _orders(rows, {"order": 0, "date": 1, "sku": 2, "qty": 3, "release": 4}, False, known=known_days(old))
     got = merge_history(old, new)
     assert got["has_release"] and got["release_missing"] == 2
     assert {e[0]: e[4] for e in got["sample"]} == {"a0": None, "a1": None, "r1": 30600}
@@ -152,3 +152,23 @@ def test_screen_asks_before_replacing(client, db, branch):
     page, r = _send(client, branch, p1, "add")  # o salvo ficou sem datas: só dá para substituir
     assert re.search(r'id="modeAdd"[^>]*disabled', page) and r.status_code == 422
     assert _saved(db, branch).data["orders"] == 2
+
+
+def test_two_parts_with_timezone_are_the_same_as_one_file():
+    """Arquivos em UTC divididos à meia-noite de UTC: os pedidos que voltam para 31/03 não se perdem nem se repetem."""
+    tz = {"from": "UTC", "to": "America/Sao_Paulo"}
+    p1 = _day("a", "2026-03-30 15:00", 2) + _day("b", "2026-03-31 15:00", 3)
+    p2 = _day("c", "2026-04-01 01:00", 2) + _day("d", "2026-04-01 15:00", 4)  # c: 22:00 de 31/03 no Brasil
+
+    def read(orders, known=None):
+        rows = _rows(*orders)
+        return _orders(rows, _map(rows[0], ORDER_COLS), False, tz, known)
+
+    whole = read(p1 + p2)
+    assert whole["days"] == {"2026-03-30": 2, "2026-03-31": 5, "2026-04-01": 4}
+    old = read(p1)
+    for second, repeated in ((p2, 0), (p1 + p2, 5)):  # sem e com o 1º período repetido
+        new = read(second, known_days(old))
+        assert new["repeated"] == repeated
+        got = merge_history(old, new)
+        assert {k: got[k] for k in COUNTS} == {k: whole[k] for k in COUNTS}

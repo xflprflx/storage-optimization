@@ -29,6 +29,7 @@
       <hr>
       <div class="row g-2" id="cols"></div>
       <div class="small text-muted mt-2" id="hint"></div>
+      {% with tz_choice = choice.tz %}{% include "imports/_timezone.html" %}{% endwith %}
     </div></div></div>
     <div class="col-lg-5"><div class="card"><div class="card-body">
       {% if saved %}
@@ -65,6 +66,7 @@
 <!--/nk-metric-->
 {% endblock %}
 {% block scripts %}
+{% include "imports/_timezone_js.html" %}
 <script>
 (function () {
   const SHEETS = {{ sheets|tojson }}, FIELDS = {{ fields|tojson }}, REQ = {{ required|tojson }};
@@ -93,6 +95,8 @@
     $('pv').innerHTML = '<thead><tr>' + sh.headers.map((h, i) => `<th class="${used[i] != null ? 'table-primary' : ''}"><span class="text-muted">#${i + 1}</span> ${esc(h)}` +
       (used[i] != null ? `<div class="small text-primary">→ ${esc(used[i])}</div>` : '') + '</th>').join('') + '</tr></thead><tbody>' +
       sh.rows.map(r => '<tr>' + sh.headers.map((_h, i) => `<td class="${used[i] != null ? 'table-primary' : ''}" title="${esc(r[i])}">${esc(r[i])}</td>`).join('') + '</tr>').join('') + '</tbody>';
+    const at = f => { const s = document.querySelector(`[name="col_${f}"]`); return s && s.value !== '' ? +s.value : null; };
+    nkTimezone(sh.rows, at('date'), at('release'));
     $('hint').innerHTML = dup ? '<span class="text-danger">' + _t('A mesma coluna está em mais de um campo.') + '<\/span>' : '';
   }
   // a lista com a coluna Saída não tem datas: só dá para substituir

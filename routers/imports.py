@@ -1,9 +1,11 @@
 """Telas de importação (Produtos e Saldos) via CSV/XLSX: upload -> mapeamento -> processamento."""
 from __future__ import annotations
 
+import json
+
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.datastructures import FormData
@@ -90,6 +92,7 @@ def _history_mapping_page(request: Request, db: Session, token: str, filename: s
                           back: str, chosen: dict | None = None, error: str = "", status_code: int = 200, mode: str = ""):
     from models import PickHistory
     from services.file_reader import token_path
+    from services.import_tz import DEFAULT_TO, options
     from services.site_import import read_sheets
     from services.slotting import (HISTORY_FIELDS, HISTORY_KINDS, detect_history, guess_history_cols, known_days,
                                    summary_text)
@@ -110,7 +113,21 @@ def _history_mapping_page(request: Request, db: Session, token: str, filename: s
                   branch=db.get(Branch, branch_id), to_abs=to_abs, back=back, sheets=info, choice=choice,
                   kinds=HISTORY_KINDS, fields={k: {f: lbl for f, (lbl, _r) in v.items()} for k, v in HISTORY_FIELDS.items()},
                   required={k: [f for f, (_l, r) in v.items() if r] for k, v in HISTORY_FIELDS.items()}, error=error,
-                  saved=saved, mode=mode)
+                  tz_options=options(), tz_default=DEFAULT_TO, saved=saved, mode=mode)
+
+
+@router.get("/timezone-example")
+def timezone_example(request: Request):
+    """Exemplo da conversão de fuso com a amostra da tela: [[Data, Liberação], …] -> um valor antes e depois."""
+    from services.import_tz import example, parse_choice
+
+    q = request.query_params
+    try:
+        tz = parse_choice(q.get("tz_from"), q.get("tz_to"))
+        rows = [(str(d or ""), str(r or "")) for d, r in json.loads(q.get("rows") or "[]")[:12]]
+    except (ValueError, TypeError):
+        return JSONResponse({"error": True}, status_code=422)
+    return {"example": example(rows, tz) if tz else None}
 
 
 @router.get("/history")
@@ -159,6 +176,7 @@ async def history_upload(request: Request):
 @router.post("/history/confirm")
 async def history_confirm(request: Request, form: FormData = Depends(form_data)):
     from models import PickHistory
+    from services.import_tz import note, parse_choice
     from services.slotting import HISTORY_FIELDS, known_days, merge_history, read_history, summary_text
 
     back = _safe_back(form.get("back"))
@@ -191,6 +209,10 @@ async def history_confirm(request: Request, form: FormData = Depends(form_data))
         elif h is not None and mode == "add" and known is None:
             err = _("o histórico salvo não tem a data dos pedidos e não pode receber outro período: escolha substituir.")
         try:
+            mapping["tz"] = parse_choice(form.get("tz_from"), form.get("tz_to"))
+        except ValueError as exc:
+            return _history_mapping_page(request, db, token, filename, bid, to_abs, back, mapping, str(exc), 422, mode)
+        try:
             data, err = (None, err) if err else await run_in_threadpool(read_history, path, to_abs, mapping, known)
         except Exception as exc:  # noqa: BLE001
             data, err = None, _("não foi possível ler o arquivo ({exc}).", exc=exc)
@@ -218,8 +240,8 @@ async def history_confirm(request: Request, form: FormData = Depends(form_data))
                                n=fmt_num(data["repeated"]))
             if data["undated"]:
                 msg += " " + _("{n} pedido(s) sem data ficaram de fora.", n=fmt_num(data["undated"]))
-            return redirect(back, msg + neg, "success")
-        return redirect(back, _("Histórico de saídas salvo para a filial {code}: {summary_text} (aba {sheet}).{neg}", code=br.code, summary_text=summary_text(data), sheet=data.get('sheet'), neg=neg), "success")
+            return redirect(back, msg + neg + note(data), "success")
+        return redirect(back, _("Histórico de saídas salvo para a filial {code}: {summary_text} (aba {sheet}).{neg}", code=br.code, summary_text=summary_text(data), sheet=data.get('sheet'), neg=neg) + note(data), "success")
     finally:
         db.close()
 

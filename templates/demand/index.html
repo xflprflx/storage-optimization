@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% from "_macros.html" import th, keep_params, pagination %}
+{% block title %}{{ _("Demanda") }}{% endblock %}
+{% block head %}<style>
+  .dm-cell { display: block; padding: .5rem .6rem; border-radius: .35rem; color: #24323a; text-decoration: none; border: 2px solid transparent; }
+  a.dm-cell:hover { border-color: #9fb3bd; }
+  .dm-cell.active { border-color: var(--nk-accent); }
+  .dm-matrix td, .dm-matrix th { padding: .2rem; }
+  .dm-key { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; }
+  #dmTip { position: absolute; display: none; pointer-events: none; background: #fff; border: 1px solid #c9d3da; border-radius: .35rem;
+    box-shadow: 0 4px 14px rgba(15,35,45,.15); padding: .3rem .5rem; font-size: .78rem; white-space: nowrap; }
+</style>{% endblock %}
+{% block content %}
+{% macro badge(c) -%}
+<span class="badge {{ {'A': 'text-bg-danger', 'B': 'text-bg-warning', 'P': 'text-bg-primary', 'Q': 'text-bg-info'}.get(c, 'text-bg-light border') }}">{{ c }}</span>
+{%- endmacro %}
+{% macro kpi(label, value, sub='') -%}
+<div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
+  <div class="small text-muted">{{ label }}</div><div class="fs-4 fw-semibold">{{ value }}</div>
+  {% if sub %}<div class="small text-muted">{{ sub }}</div>{% endif %}
+</div></div></div>
+{%- endmacro %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-graph-up"></i> {{ _("Demanda") }}</h1>
+    {% if d %}<div class="small text-muted">{{ d.filename }}{% if d.dates %} · {{ _("{a} a {b}", a=fmt_datetime(d.dates[0]|todate, false), b=fmt_datetime(d.dates[1]|todate, false)) }} · {{ _("{n} dias", n=d.days|dec) }}{% endif %}</div>{% endif %}
+  </div>
+  <form class="d-flex flex-wrap gap-2 align-items-center" method="get" id="dmScope">
+    <select class="form-select" name="branch_id" onchange="if (this.form.days) this.form.days.value = ''; this.form.submit()" style="min-width:220px" aria-label="{{ _("Filial") }}">
+      {% for b in branches %}<option value="{{ b.id }}" {% if br and b.id == br.id %}selected{% endif %}>{{ b.code }} — {{ b.name }}{% if b.id not in with_hist %} ({{ _("sem histórico") }}){% endif %}</option>{% endfor %}
+    </select>
+    {% if d and not d.dates %}<div class="input-group" style="width:auto"><span class="input-group-text">{{ _("Dias do histórico") }}</span>
+      <input class="form-control text-end" type="number" min="1" name="days" value="{{ d.days or '' }}" style="width:90px"><button class="btn btn-outline-secondary">{{ _("Aplicar") }}</button></div>{% endif %}
+  </form>
+</div>
+{% if not branches %}
+<div class="alert alert-info">{{ _h("Nenhuma filial cadastrada. <a href=\"/branches/new\">Cadastrar filial</a>") }}</div>
+{% elif not d %}
+<div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <span>{{ _("Esta filial ainda não tem histórico de pedidos. Importe os pedidos (pedido, SKU, quantidade e data) para ver a ABC por unidades, a PQR por frequência e a demanda de cada SKU.") }}</span>
+  <a class="btn btn-accent" href="/imports/history?branch_id={{ br.id }}"><i class="bi bi-upload"></i> {{ _("Importar histórico") }}</a>
+</div>
+{% else %}
+{% if not d.by_lines %}
+<div class="alert alert-warning">{{ _("Este histórico veio da coluna Saída, com um número só por SKU. Por isso há só a curva ABC, tratando a coluna como unidades. Para a PQR e a matriz, importe os pedidos (pedido, SKU, quantidade).") }}</div>
+{% endif %}
+<div class="row g-2 mb-3">
+  {{ kpi(_("SKUs com saída"), d.skus|dec, _("{n} fora do cadastro de produtos", n=d.no_product|dec) if d.no_product else '') }}
+  {% if d.by_lines %}{{ kpi(_("Pedidos"), d.orders|dec, _("{n} por dia", n=d.orders_day|dec(1)) if d.orders_day else '') }}
+  {{ kpi(_("Linhas de pedido"), d.lines|dec, _("{n} linhas por pedido", n=d.lines_per_order|dec(1)) if d.lines_per_order else '') }}{% endif %}
+  {{ kpi(_("Unidades"), d.units|dec, _("{n} por dia", n=d.units_day|dec(1)) if d.units_day else '') }}
+</div>
+{% if d.dead %}<div class="small mb-3"><i class="bi bi-moon"></i> {{ _("{n} SKU(s) com saldo não saíram no período.", n=d.dead|dec) }} <a href="/insights/cases?kind=dead&branch_id={{ br.id }}">{{ _("Ver quais são") }}</a></div>{% endif %}
+
+<div class="row g-3 mb-3">
+  <div class="col-xl-7">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>{{ _("Matriz ABC × PQR") if d.by_lines else _("Curva ABC por unidades") }}</strong></div>
+      <div class="card-body">
+        <div class="small mb-2">
+          <div>{{ _h("<b>ABC, por unidades:</b> A são os SKUs que somam 80% das unidades que saíram, B até 95% e C o resto.") }}</div>
+          {% if d.by_lines %}<div>{{ _h("<b>PQR, por frequência:</b> o mesmo corte pelas linhas de pedido. P são os SKUs mais pedidos, Q os intermediários e R os menos pedidos.") }}</div>{% endif %}
+        </div>
+        {% macro cell(c, href, on) -%}
+        <a class="dm-cell{% if on %} active{% endif %}" href="{{ href }}#dmSkus" style="background: rgba(15,118,110,{{ '%.3f'|format(0.04 + 0.36 * c.units / 100) }})"{% if on %} aria-current="true"{% endif %}>
+          <span class="fw-semibold">{{ _("{n} SKU(s)", n=c.n|dec) }}</span><br><span class="small">{{ _("{p}% das unidades", p=c.units|dec(1)) }}{% if d.by_lines %}<br>{{ _("{p}% das linhas", p=c.lines|dec(1)) }}{% endif %}</span></a>
+        {%- endmacro %}
+        {% if d.by_lines %}
+        <div class="table-responsive"><table class="table table-borderless mb-1 dm-matrix" data-no-resize style="min-width:520px">
+          <thead><tr><th></th>{% for p, t in d.pqr.items() %}<th>{{ badge(p) }}</th>{% endfor %}<th>{{ _("Total ABC") }}</th></tr></thead>
+          <tbody>
+          {% for a, cols in d.matrix.items() %}<tr><th class="align-middle">{{ badge(a) }}</th>
+            {% for p, c in cols.items() %}{% set on = abc == a and pqr == p %}<td>{{ cell(c, url_with(request, abc=none if on else a, pqr=none if on else p, page=none), on) }}</td>{% endfor %}
+            {% set on = abc == a and not pqr %}<td>{{ cell(d.abc[a], url_with(request, abc=none if on else a, pqr=none, page=none), on) }}</td></tr>
+          {% endfor %}
+          <tr><th class="align-middle">{{ _("Total PQR") }}</th>{% for p, c in d.pqr.items() %}{% set on = pqr == p and not abc %}<td>{{ cell(c, url_with(request, pqr=none if on else p, abc=none, page=none), on) }}</td>{% endfor %}<td></td></tr>
+          </tbody></table></div>
+        {% else %}
+        <div class="table-responsive"><table class="table table-borderless mb-1 dm-matrix" data-no-resize><thead><tr>{% for a in d.abc %}<th>{{ badge(a) }}</th>{% endfor %}</tr></thead>
+          <tbody><tr>{% for a, c in d.abc.items() %}{% set on = abc == a %}<td>{{ cell(c, url_with(request, abc=none if on else a, page=none), on) }}</td>{% endfor %}</tr></tbody></table></div>
+        {% endif %}
+        <div class="small text-muted">{{ _("Clique num quadro para filtrar a lista de SKUs. Quanto mais escuro, mais unidades.") }}</div>
+        {% if d.by_lines %}<div class="small text-muted mt-2"><i class="bi bi-info-circle"></i> {{ _("Nas outras telas (Relatório de SKUs, Raio-X e 3D), a curva ABC é por frequência: A, B e C de lá são P, Q e R daqui.") }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-xl-5">
+    <div class="card h-100">
+      <div class="card-header bg-white"><strong>{{ _("Concentração da demanda") }}</strong></div>
+      <div class="card-body">
+        <div class="small mb-1"><span class="me-3"><span class="dm-key" style="background:#257de0"></span> {{ _("Unidades (ABC)") }}</span>
+          {% if d.by_lines %}<span><span class="dm-key" style="background:#f47230"></span> {{ _("Linhas de pedido (PQR)") }}</span>{% endif %}</div>
+        {# x: 40–410, y: 10–230 #}
+        <div class="position-relative" id="dmCurve" data-curves="{{ d.curves|tojson|forceescape }}">
+          <svg viewBox="0 0 420 270" class="w-100" role="img" aria-label="{{ _("Curva acumulada das saídas pelos SKUs, do que mais sai para o que menos sai") }}">
+            {% for v in (0, 80, 95, 100) %}<line x1="40" x2="410" y1="{{ 230 - 2.2 * v }}" y2="{{ 230 - 2.2 * v }}" stroke="{{ '#e1e6ea' if v in (0, 100) else '#b9c4cb' }}"{% if v in (80, 95) %} stroke-dasharray="3 3"{% endif %}/>
+            {% if v != 100 %}<text x="35" y="{{ 233 - 2.2 * v }}" text-anchor="end" font-size="10" fill="#5b6770">{{ v }}%</text>{% endif %}{% endfor %}
+            {% for v in (0, 25, 50, 75, 100) %}<text x="{{ 40 + 3.7 * v }}" y="245" text-anchor="{{ 'end' if v == 100 else 'middle' }}" font-size="10" fill="#5b6770">{{ v }}%</text>{% endfor %}
+            <text x="225" y="263" text-anchor="middle" font-size="10" fill="#5b6770">{{ _("% dos SKUs, do que mais sai para o que menos sai") }}</text>
+            {% for k, color in (('lines', '#f47230'), ('units', '#257de0')) %}{% if d.curves[k] %}<polyline fill="none" stroke="{{ color }}" stroke-width="2" stroke-linejoin="round" points="{% for x, y in d.curves[k] %}{{ '%.1f,%.1f '|format(40 + 3.7 * x, 230 - 2.2 * y) }}{% endfor %}"/>{% endif %}{% endfor %}
+            <line id="dmCross" y1="10" y2="230" stroke="#7a8790" visibility="hidden"/>
+          </svg>
+          <div id="dmTip"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="dmSkus">
+  <div class="card-body border-bottom">
+    <form class="row g-2 align-items-center" method="get" data-autofilter>
+      {{ keep_params(request, ('sort', 'dir', 'branch_id', 'days')) }}
+      <div class="col-md-4"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _("Buscar SKU ou produto") }}"></div>
+      <div class="col-6 col-md-2"><select class="form-select" name="abc" aria-label="ABC"><option value="">{{ _("ABC: todas") }}</option>{% for a in 'ABC' %}<option {% if abc == a %}selected{% endif %}>{{ a }}</option>{% endfor %}</select></div>
+      {% if d.by_lines %}<div class="col-6 col-md-2"><select class="form-select" name="pqr" aria-label="PQR"><option value="">{{ _("PQR: todas") }}</option>{% for p in 'PQR' %}<option {% if pqr == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>{% endif %}
+      {% if q or abc or pqr %}<div class="col-auto"><a class="btn btn-link text-danger" href="{{ url_with(request, q=none, abc=none, pqr=none, page=none) }}"><i class="bi bi-x-circle"></i> {{ _("Limpar filtros") }}</a></div>{% endif %}
+    </form>
+  </div>
+  <div class="table-responsive"><table class="table table-sm table-hover mb-0 small">
+    <thead><tr>
+      {{ th(request, sort, 'sku', 'SKU') }}{{ th(request, sort, 'name', _("Produto")) }}{{ th(request, sort, 'abc', 'ABC') }}{% if d.by_lines %}{{ th(request, sort, 'pqr', 'PQR') }}{% endif %}
+      {{ th(request, sort, 'units', _("Unidades"), 'text-end') }}<th class="text-end">{{ _("% das unidades") }}</th><th class="text-end">{{ _("% acum.") }}</th>
+      {% if d.by_lines %}{{ th(request, sort, 'lines', _("Linhas"), 'text-end') }}<th class="text-end">{{ _("% das linhas") }}</th><th class="text-end">{{ _("% acum.") }}</th>{{ th(request, sort, 'per_line', _("Unidades por linha"), 'text-end') }}{% endif %}
+      {% if d.days %}{{ th(request, sort, 'daily', _("Unidades por dia"), 'text-end') }}{% endif %}
+      {{ th(request, sort, 'stock', _("Saldo"), 'text-end') }}{% if d.days %}{{ th(request, sort, 'coverage', _("Cobertura do saldo (dias)"), 'text-end') }}{{ th(request, sort, 'per_month', _("Reposições por mês"), 'text-end') }}{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for r in page.items %}<tr>
+      <td class="mono text-nowrap">{% if r.product_id %}<a href="/products/{{ r.product_id }}">{{ r.sku }}</a>{% else %}{{ r.sku }}{% endif %}</td><td>{% if r.product_id %}{{ r.name }}{% else %}<span class="text-muted">{{ _("fora do cadastro") }}</span>{% endif %}</td>
+      <td>{{ badge(r.abc) }}</td>{% if d.by_lines %}<td>{{ badge(r.pqr) }}</td>{% endif %}
+      <td class="text-end">{{ r.units|dec }}</td><td class="text-end">{{ r.units_pct|dec(2) }}%</td><td class="text-end text-muted">{{ r.units_cum|dec(1) }}%</td>
+      {% if d.by_lines %}<td class="text-end">{{ r.lines|dec }}</td><td class="text-end">{{ r.lines_pct|dec(2) }}%</td><td class="text-end text-muted">{{ r.lines_cum|dec(1) }}%</td><td class="text-end">{{ r.per_line|dec(1) }}</td>{% endif %}
+      {% if d.days %}<td class="text-end">{{ r.daily|dec(2) }}</td>{% endif %}
+      <td class="text-end">{{ r.stock|dec }}</td>{% if d.days %}<td class="text-end">{{ r.coverage|dec(1) }}</td><td class="text-end">{{ r.per_month|dec(2) }}</td>{% endif %}
+    </tr>{% else %}<tr><td colspan="15" class="text-center text-muted py-4">{{ _("Nenhum SKU com estes filtros.") }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{{ pagination(request, page) }}
+<div class="small text-muted mt-2">{% if d.days %}{{ _("Cobertura = saldo ÷ unidades por dia. Reposições por mês = unidades por dia × 30 ÷ (max − min level); sem max level cadastrado, fica vazio.") }}{% else %}{{ _("O histórico não tem datas: informe os dias do histórico, no alto da tela, para ver a saída por dia, a cobertura e as reposições.") }}{% endif %}</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {  // curva: linha vertical e valores no ponto do mouse
+  const box = document.getElementById('dmCurve');
+  if (!box) return;
+  const C = JSON.parse(box.dataset.curves), svg = box.querySelector('svg'), tip = document.getElementById('dmTip'), cross = document.getElementById('dmCross');
+  const at = (pts, x) => { let i = 1; while (i < pts.length - 1 && pts[i][0] < x) i++;
+    const [a, b] = [pts[i - 1], pts[i]]; return a[1] + (b[1] - a[1]) * Math.min(1, (x - a[0]) / (b[0] - a[0])); };
+  const f = v => v.toLocaleString(document.documentElement.lang, {maximumFractionDigits: 1});
+  const hide = () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); };
+  svg.addEventListener('pointermove', e => {
+    const r = svg.getBoundingClientRect(), x = ((e.clientX - r.left) * 420 / r.width - 40) / 3.7;
+    if (x < 0 || x > 100) return hide();
+    cross.setAttribute('x1', 40 + 3.7 * x); cross.setAttribute('x2', 40 + 3.7 * x); cross.setAttribute('visibility', 'visible');
+    const rows = [_t('{p}% dos SKUs', {p: f(x)}), _t('{p}% das unidades', {p: f(at(C.units, x))})];
+    if (C.lines.length) rows.push(_t('{p}% das linhas', {p: f(at(C.lines, x))}));
+    tip.replaceChildren(...rows.map(t => Object.assign(document.createElement('div'), {textContent: t})));
+    tip.style.display = 'block';
+    const px = e.clientX - r.left;
+    tip.style.left = Math.max(0, px > r.width / 2 ? px - tip.offsetWidth - 10 : px + 10) + 'px';
+    tip.style.top = r.height * .45 + 'px';
+  });
+  svg.addEventListener('pointerleave', hide);
+})();
+</script>
+{% endblock %}

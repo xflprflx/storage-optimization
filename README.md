@@ -147,7 +147,7 @@ Detalhes do login:
 
 - **Barra do topo:** a marca (volta ao Painel), o idioma e as unidades, o **Guia**, o usuário e a **ajuda nos campos**.
 - **Menu lateral** (sidenav), por assunto:
-  - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Saldos, Ajuste do arranjo e Conformidade;
+  - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Demanda, Saldos, Ajuste do arranjo e Conformidade;
   - *Planejamento*: **Otimização de bins** (Por endereço, Pool, Projeto de filial nova, Resultados salvos, Aplicações) e
     **Simulador** (Simular trajeto e 3D, Histórico de pedidos, Tempos padrão);
   - *Cadastros*, em grupos por assunto:
@@ -652,9 +652,20 @@ Cada pedido sai do ponto de referência, passa por um endereço de cada SKU (o m
 ### Horário de liberação dos pedidos
 
 - **Coluna opcional *Liberação*** no histórico de pedidos (Importações → Histórico e aba Pedidos do projeto): o horário
-  em que o pedido foi liberado para separação — hora (`08:30`), data e hora ou a hora do Excel. O pedido usa o menor
+  em que o pedido foi liberado para separação — hora (`08:30`), data e hora ou a hora do Excel; `8:30 PM` também vale. O pedido usa o menor
   horário entre as linhas dele; **pedido sem horário em nenhuma linha = disponível desde o início do dia**. Sem a coluna
   Data, a data que vier junto com a liberação vale como data do pedido.
+- **Fuso horário do relatório**: ao conferir as colunas (Importações → Histórico e aba Pedidos do projeto), escolha o
+  **Fuso do arquivo** e **Converter para**. Sem escolher o fuso do arquivo, nada é convertido. Vale para as colunas Data
+  e Liberação; a tela mostra um exemplo com a amostra, e a mensagem final diz quantos pedidos mudaram de data.
+  - **A data muda junto** quando a conversão passa da meia-noite: 05/10 01:30 em UTC = 04/10 22:30 em Brasília.
+  - **Data e hora em colunas separadas**: a hora da Liberação é lida junto com a Data da mesma linha (ou, sem ela, com
+    a data do pedido em outra linha), e a data do pedido é corrigida.
+  - **Liberação com data própria, diferente da coluna Data**: cada coluna é convertida sozinha.
+  - **Data sem horário** não muda: sem saber a hora, não há como dizer se o dia virou. Horário sem data nenhuma muda só
+    a hora, com a diferença entre os fusos no dia da importação.
+  - Os fusos por região seguem o horário de verão de cada data; os de deslocamento fixo (UTC−3 etc.), não.
+  - Pedido com várias linhas usa a primeira liberação, comparando data e hora já convertidas.
 - **Exemplos**: a aba Pedidos das planilhas de exemplo traz a Liberação (ondas das 7h às 17h, mais pedidos de manhã;
   ~8% sem horário). Projetos e históricos criados de um exemplo antes disso recebem os horários ao iniciar o app.
 - **Opção "Considerar o horário de liberação"** (simulador de trajeto, hoje × proposta e dia inteiro em 3D): só pode
@@ -1321,6 +1332,22 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
 - **Saídas** (com histórico de pedidos): linhas, curva A/B/C, % das saídas na zona de ouro, SKUs sem giro e os mais
   procurados com onde estão, a caminhada e se estão na zona de ouro;
 - **Unitização**: o modo da filial, as embalagens habilitadas nela e o que as bins guardam.
+
+## 6.0.11.1.1 Demanda: ABC, PQR e a matriz
+
+**Estoque → Demanda** (`/demand?branch_id=…`): as estatísticas do histórico de pedidos da filial numa tela só (nada é gravado):
+
+- **ABC por unidades**: A = os SKUs que somam 80% das unidades que saíram, B = até 95%, C = o resto;
+- **PQR por frequência**: o mesmo corte pelas linhas de pedido. É a mesma conta da "Curva ABC" do Relatório de SKUs, do
+  Raio-X e do 3D, que é por frequência: A, B e C de lá são P, Q e R daqui;
+- **Matriz ABC × PQR**: SKUs, % das unidades e % das linhas de cada cruzamento; clicar num quadro filtra a lista;
+- **Concentração da demanda**: a curva acumulada das unidades e das linhas pelos SKUs;
+- **Por SKU** (busca, ordenação e exportação para Excel/CSV): unidades, linhas, unidades por linha e por dia, saldo,
+  cobertura do saldo em dias e reposições por mês (do min ao max level, a mesma conta do Plano de ocupação).
+
+O período vem das datas dos pedidos. Sem datas, a tela pede os *Dias do histórico* e, até lá, não mostra o que é por dia.
+O histórico pela coluna Saída tem um número só por SKU: sai só a ABC, sem PQR nem matriz. Não há ABC por valor,
+tendência nem previsão.
 
 ## 6.0.11.2 Plano de ocupação X%
 

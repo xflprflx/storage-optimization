@@ -1352,6 +1352,10 @@ eliminar a ociosidade volumétrica e aumentar o lote de reposição — a filial
 - **Max level sugerido**: a soma das capacidades, arredondada para baixo para **embalagens inteiras** (a 1ª embalagem
   habilitada na filial — o lote que o CD envia), nunca abaixo do saldo; com **Só aumentar** (padrão), nunca abaixo do
   max level atual;
+- **Cobertura máxima (dias)** (opcional; vazio = sem limite): o max level sugerido passa a ser o menor entre o espaço e a
+  saída por dia × os dias informados. Com embalagens inteiras, arredonda para baixo, mas nunca a menos de uma
+  embalagem. O limite cede ao saldo, ao min level e, com **Só aumentar**, ao max level atual (desmarque para reduzir).
+  SKU sem saída no histórico continua calculado só pelo espaço. A tabela e a planilha dizem a regra aplicada em cada SKU;
 - **Impacto**: ocupação das bins com o max atual → com o novo, soma dos max levels e, com o histórico de pedidos da
   filial, **cobertura** (dias = max ÷ saída por dia) e **reposições por mês** (saída por dia × 30 ÷ lote, lote = max −
   min); o período vem das datas dos pedidos ou do campo *Dias do histórico*;

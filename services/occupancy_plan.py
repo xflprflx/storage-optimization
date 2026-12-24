@@ -9,6 +9,9 @@ Como calcula, por SKU, nos endereços do escopo:
   enchimento máximo = X%; numa bin com mais de um SKU, cada um fica com a parte proporcional ao volume que ocupa hoje;
 - novo max level = a soma das capacidades (arredondado para embalagens inteiras, se pedido), nunca abaixo do saldo; com
   "só aumentar", nunca abaixo do max level atual;
+- com a cobertura máxima (dias) informada, o max level também não passa da saída por dia × dias (`cover_limit`): vale o
+  menor entre o espaço e a demanda. O limite cede ao min level, a uma embalagem inteira, ao saldo e, com "só aumentar",
+  ao max level atual. SKU sem saída no histórico fica só pelo espaço;
 - com o histórico de saídas da filial: cobertura (dias) e reposições por mês antes e depois — reposição = repor do min
   ao max (lote = max − min; sem min, o max).
 """
@@ -44,6 +47,10 @@ class PlanRow:
     daily: Optional[float] = None  # unidades por dia (histórico)
     note: str = ""
     pack: int = 0
+    space_max: Optional[int] = None  # o que o espaço permite (em embalagens inteiras, se pedido)
+    cover_max: Optional[int] = None  # unidades que saem na cobertura máxima, só quando fica abaixo do espaço
+    limited: bool = False  # o limite pela cobertura reduziu o max level sugerido
+    rule: str = ""  # com a cobertura máxima: a regra que definiu o max level sugerido
 
     @property
     def delta(self) -> Optional[float]:
@@ -85,9 +92,25 @@ def history_days(data: Optional[dict], default: int = 30) -> int:
     return max(1, int(default or 30))
 
 
+def cover_limit(daily: float, cover_days: float, min_level: Optional[float] = None,
+                pack: int = 0) -> tuple[int, int, str]:
+    """Unidades que saem em `cover_days` dias, o max level com esse limite e a regra que o definiu: "days", "pack" (os
+    dias não chegam a uma embalagem) ou "min" (o max não fica abaixo do min level). Com `pack`, o max level vai em
+    embalagens inteiras."""
+    k = pack if pack > 1 else 1
+    units = int(math.floor(daily * cover_days + 1e-9))
+    limit, rule = (units // k) * k, "days"
+    if not limit:
+        limit, rule = k, "pack"
+    need = int(math.ceil((min_level or 0) / k - 1e-9)) * k
+    return (units, need, "min") if need > limit else (units, limit, rule)
+
+
 def build(db: Session, branch_id: int, location_ids: list[int], target: float, only_increase: bool = True,
-          round_packs: bool = True, days: int = 30, unit_run: str = "branch") -> dict:
-    """O plano de ocupação `target`% (1–100) nos endereços do escopo da filial."""
+          round_packs: bool = True, days: int = 30, unit_run: str = "branch",
+          cover_days: Optional[float] = None) -> dict:
+    """O plano de ocupação `target`% (1–100) nos endereços do escopo da filial; `cover_days` = por quantos dias, no
+    máximo, o max level deve durar (None = sem limite pela demanda)."""
     from models import BinContent, BinType, PickHistory, Product, StockItem, StockPolicy, StorageLocation
     from services.bin_content_service import _caps, refresh_contents
     from services.bin_optimizer import Params
@@ -178,12 +201,33 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
         if round_packs and pk is not None and pk.qty > 1:
             r.pack = pk.qty
             new = (new // pk.qty) * pk.qty or new  # embalagens inteiras (sem zerar)
-        new = max(new, int(math.ceil(r.stock - 1e-9)))  # nunca abaixo do saldo
-        if only_increase and r.max_level:
-            new = max(new, int(math.ceil(r.max_level - 1e-9)))
+        r.space_max = new
+        floor_stock = int(math.ceil(r.stock - 1e-9))  # nunca abaixo do saldo
+        floor_max = int(math.ceil(r.max_level - 1e-9)) if only_increase and r.max_level else 0
+        by_space = max(new, floor_stock, floor_max)
+        if cover_days and not r.daily:
+            r.rule = _("Sem saída no histórico: só pelo espaço")
+        elif cover_days:
+            units, limit, why = cover_limit(r.daily, cover_days, r.min_level, r.pack)
+            if units < new:
+                r.cover_max = units
+                new = limit = min(limit, new)
+                if max(floor_stock, floor_max) > limit:
+                    r.rule = (_("Acima do limite: mantido o max atual (Só aumentar)") if floor_max >= floor_stock
+                              else _("Acima do limite: mantido o saldo"))
+                elif why == "min":
+                    r.rule = _("Acima do limite: mantido o min level")
+                elif why == "pack":
+                    r.rule = _("Mínimo de uma embalagem ou unidade")
+                else:
+                    r.rule = _("Limitado pela cobertura")
+            else:
+                r.rule = _("Limitado pelo espaço")
+        new = max(new, floor_stock, floor_max)
+        r.limited = new < by_space
         r.new_max = new
         r.fill_new = pct(new)
-        if r.max_level and new < r.max_level:
+        if r.max_level and by_space < r.max_level:
             r.note = _("O max level atual não cabe nas bins com {p}%.", p=f"{target:g}")
         out_rows.append(r)
     out_rows.sort(key=lambda r: (-(r.delta or 0), r.sku))
@@ -212,7 +256,9 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
         "history": bool(daily), "days": ndays, "hist_skus": len(hist),
         "repl_now": round(sum(r.per_month(r.max_level) or 0 for r in hist if r.max_level), 1) if hist else None,
         "repl_new": round(sum(r.per_month(r.new_max) or 0 for r in hist), 1) if hist else None,
-        "unit_mode": mode,
+        "unit_mode": mode, "cover_days": cover_days, "limited": sum(1 for r in ok if r.limited),
+        "cover_kept": sum(1 for r in ok if r.cover_max is not None and r.new_max > r.cover_max),
+        "no_history": sum(1 for r in ok if not r.daily),
     }
     return {"rows": out_rows, "summary": summary}
 
@@ -250,7 +296,8 @@ def to_xlsx(plan: dict, title: str) -> bytes:
             _("Capacidade a {p}%", p=f"{plan['summary']['target']:g}"), _("Max level sugerido"), _("Variação"),
             _("Ocupação com o saldo (%)"), _("Ocupação com o max atual (%)"), _("Ocupação com o novo max (%)"),
             _("Saída por dia"), _("Cobertura atual (dias)"), _("Cobertura nova (dias)"), _("Reposições/mês atuais"),
-            _("Reposições/mês novas"), _("Observação")]
+            _("Reposições/mês novas"), _("Max pelo espaço"), _("Max pela cobertura"), _("Regra aplicada"),
+            _("Observação")]
     ws.append([title])
     ws["A1"].font = Font(bold=True, size=13)
     ws.append(head)
@@ -260,8 +307,8 @@ def to_xlsx(plan: dict, title: str) -> bytes:
         ws.append([r.sku, r.name, ", ".join(r.addresses), r.bins, r.stock, r.min_level, r.max_level, r.capacity,
                    r.new_max, r.delta, r.fill_now, r.fill_max_now, r.fill_new,
                    round(r.daily, 3) if r.daily else None, r.coverage(r.max_level), r.coverage(r.new_max),
-                   r.per_month(r.max_level), r.per_month(r.new_max), r.note])
-    for col, w in zip("ABCDEFGHIJKLMNOPQRS", (14, 36, 28, 7, 10, 10, 12, 14, 14, 10, 12, 12, 12, 10, 12, 12, 12, 12, 40)):
+                   r.per_month(r.max_level), r.per_month(r.new_max), r.space_max, r.cover_max, r.rule, r.note])
+    for col, w in zip("ABCDEFGHIJKLMNOPQRSTUV", (14, 36, 28, 7, 10, 10, 12, 14, 14, 10, 12, 12, 12, 10, 12, 12, 12, 12, 12, 12, 36, 40)):
         ws.column_dimensions[col].width = w
     ws.freeze_panes = "B3"
     buf = BytesIO()

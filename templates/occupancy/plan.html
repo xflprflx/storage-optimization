@@ -34,11 +34,13 @@
       <input class="form-control text-end fw-semibold" name="target" inputmode="decimal" value="{{ raw.target }}" required></div>
     <div class="col-md-2"><label class="form-label">{{ _("Dias do histórico") }}</label>
       <input class="form-control text-end" name="days" inputmode="numeric" value="{{ raw.days }}"></div>
+    <div class="col-md-2"><label class="form-label fw-semibold">{{ _("Cobertura máxima (dias)") }}</label>
+      <input class="form-control text-end fw-semibold" name="cover_days" inputmode="decimal" value="{{ raw.cover_days }}" placeholder="{{ _("sem limite") }}"></div>
     <div class="col-md-3"><label class="form-label">{{ _("Unitização") }}</label>
       <select class="form-select" name="unitization">
         {% for k, v in [('branch', _('Conforme a filial') ~ (' (' ~ unit_label(branch.unitization or 'off') ~ ')' if branch else '')), ('off', _('Desligada (tudo em unidades soltas)')), ('cases', _('Só caixas (sem palete fechado)')), ('full', _('Caixas e paletes'))] %}<option value="{{ k }}" {% if raw.unitization == k %}selected{% endif %}>{{ v }}</option>{% endfor %}
       </select></div>
-    <div class="col-md-5 d-flex flex-wrap gap-3">
+    <div class="col-md-3 d-flex flex-wrap column-gap-3">
       <div class="form-check"><input class="form-check-input" type="checkbox" name="only_increase" value="1" id="ocInc" {% if raw.only_increase %}checked{% endif %}>
         <label class="form-check-label" for="ocInc">{{ _("Só aumentar o max level") }}</label></div>
       <div class="form-check"><input class="form-check-input" type="checkbox" name="round_packs" value="1" id="ocPack" {% if raw.round_packs %}checked{% endif %}>
@@ -59,11 +61,19 @@
     <div>{{ _("Max level sobe") }}: <b class="text-success">{{ S.raised|dec }}</b>{% if S.lowered %} · {{ _("desce") }}: <b class="text-danger">{{ S.lowered|dec }}</b>{% endif %}</div>
     <div>{{ _("Sem max level hoje") }}: <b>{{ S.no_max|dec }}</b> · {{ _("fora do plano") }}: <b>{{ S.skipped|dec }}</b></div>
     <div>{{ _("Ocupação com o saldo atual") }}: <b>{{ (S.fill_stock|dec ~ '%') if S.fill_stock is not none else '—' }}</b></div>
+    {% if S.cover_days and S.history %}<div>{{ _("Reduzidos pela cobertura") }}: <b>{{ S.limited|dec }}</b> · {{ _("acima do limite") }}: <b>{{ S.cover_kept|dec }}</b></div>
+    <div>{{ _("Sem saída no histórico (só espaço)") }}: <b>{{ S.no_history|dec }}</b></div>{% endif %}
     <div class="text-muted">{{ _("Histórico: {d} dias", d=S.days) if S.history else _("Sem histórico de pedidos: sem reposições e cobertura.") }}</div>
   </div></div></div>
 </div>
 
 <div class="small text-muted mb-2"><i class="bi bi-info-circle"></i> {{ _("X% é o teto de ocupação por volume em cada bin; o arranjo físico das unidades (medidas, rotação, peso) também limita — por isso a ocupação final pode ficar abaixo de X% quando unidades rígidas não preenchem o volume.") }}</div>
+{% if S.cover_days and not S.history %}
+<div class="alert alert-warning small">{{ _("A cobertura máxima não foi aplicada: a filial não tem histórico de saídas. Importe o histórico de pedidos para limitar pela demanda.") }}</div>
+{% elif S.cover_days %}
+<div class="alert alert-info small">{{ _("O max sugerido é o menor entre o que cabe nas bins e a saída de {d} dias. Ele só passa desse limite para não ficar abaixo do saldo, do min level ou de uma embalagem inteira.", d=S.cover_days|dec) }}
+  {% if raw.only_increase %}<b>{{ _("Com “Só aumentar” marcado, o max atual que já passa do limite é mantido; desmarque para reduzi-lo.") }}</b>{% endif %}</div>
+{% endif %}
 <form method="post" action="/optimization/occupancy/apply" id="ocApply">
   {% for k, v in filters.items() %}<input type="hidden" name="p_{{ k }}" value="{{ v }}">{% endfor %}
   {% for k, v in raw.items() %}<input type="hidden" name="p_{{ k }}" value="{{ v }}">{% endfor %}
@@ -92,7 +102,7 @@
         <td class="text-end">{{ r.stock|dec }}</td>
         <td class="text-end">{{ r.min_level|dec if r.min_level is not none else '—' }}</td>
         <td class="text-end">{{ r.max_level|dec if r.max_level is not none else '—' }}</td>
-        <td class="text-end fw-semibold">{% if r.new_max is not none %}{{ r.new_max|dec }}{% if r.delta %} <span class="small {{ 'text-success' if r.delta > 0 else 'text-danger' }}">({{ '+' if r.delta > 0 else '' }}{{ r.delta|dec }})</span>{% endif %}{% if r.pack %}<div class="small text-muted fw-normal">{{ _("embalagem de {k} un.", k=r.pack) }}</div>{% endif %}{% else %}—{% endif %}</td>
+        <td class="text-end fw-semibold">{% if r.new_max is not none %}{{ r.new_max|dec }}{% if r.delta %} <span class="small {{ 'text-success' if r.delta > 0 else 'text-danger' }}">({{ '+' if r.delta > 0 else '' }}{{ r.delta|dec }})</span>{% endif %}{% if r.pack %}<div class="small text-muted fw-normal">{{ _("embalagem de {k} un.", k=r.pack) }}</div>{% endif %}{% if r.rule %}<div class="small text-muted fw-normal">{{ r.rule }}{% if r.cover_max is not none %}<br>{{ _("espaço: {a} · cobertura: {b}", a=r.space_max|dec, b=r.cover_max|dec) }}{% endif %}</div>{% endif %}{% else %}—{% endif %}</td>
         <td class="text-end small">{{ (r.fill_max_now|dec ~ '%') if r.fill_max_now is not none else '—' }} → <b>{{ (r.fill_new|dec ~ '%') if r.fill_new is not none else '—' }}</b></td>
         <td class="text-end small">{{ r.coverage(r.max_level)|dec if r.coverage(r.max_level) is not none else '—' }} → {{ r.coverage(r.new_max)|dec if r.coverage(r.new_max) is not none else '—' }}</td>
         <td class="text-end small">{{ r.per_month(r.max_level)|dec(2) if r.per_month(r.max_level) is not none else '—' }} → {{ r.per_month(r.new_max)|dec(2) if r.per_month(r.new_max) is not none else '—' }}</td>

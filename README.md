@@ -652,9 +652,20 @@ Cada pedido sai do ponto de referência, passa por um endereço de cada SKU (o m
 ### Horário de liberação dos pedidos
 
 - **Coluna opcional *Liberação*** no histórico de pedidos (Importações → Histórico e aba Pedidos do projeto): o horário
-  em que o pedido foi liberado para separação — hora (`08:30`), data e hora ou a hora do Excel. O pedido usa o menor
+  em que o pedido foi liberado para separação — hora (`08:30`), data e hora ou a hora do Excel; `8:30 PM` também vale. O pedido usa o menor
   horário entre as linhas dele; **pedido sem horário em nenhuma linha = disponível desde o início do dia**. Sem a coluna
   Data, a data que vier junto com a liberação vale como data do pedido.
+- **Fuso horário do relatório**: ao conferir as colunas (Importações → Histórico e aba Pedidos do projeto), escolha o
+  **Fuso do arquivo** e **Converter para**. Sem escolher o fuso do arquivo, nada é convertido. Vale para as colunas Data
+  e Liberação; a tela mostra um exemplo com a amostra, e a mensagem final diz quantos pedidos mudaram de data.
+  - **A data muda junto** quando a conversão passa da meia-noite: 05/10 01:30 em UTC = 04/10 22:30 em Brasília.
+  - **Data e hora em colunas separadas**: a hora da Liberação é lida junto com a Data da mesma linha (ou, sem ela, com
+    a data do pedido em outra linha), e a data do pedido é corrigida.
+  - **Liberação com data própria, diferente da coluna Data**: cada coluna é convertida sozinha.
+  - **Data sem horário** não muda: sem saber a hora, não há como dizer se o dia virou. Horário sem data nenhuma muda só
+    a hora, com a diferença entre os fusos no dia da importação.
+  - Os fusos por região seguem o horário de verão de cada data; os de deslocamento fixo (UTC−3 etc.), não.
+  - Pedido com várias linhas usa a primeira liberação, comparando data e hora já convertidas.
 - **Exemplos**: a aba Pedidos das planilhas de exemplo traz a Liberação (ondas das 7h às 17h, mais pedidos de manhã;
   ~8% sem horário). Projetos e históricos criados de um exemplo antes disso recebem os horários ao iniciar o app.
 - **Opção "Considerar o horário de liberação"** (simulador de trajeto, hoje × proposta e dia inteiro em 3D): só pode

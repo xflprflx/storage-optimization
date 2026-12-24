@@ -1,0 +1,18 @@
+{# Fuso horário das colunas Data e Liberação; aparece quando uma delas está mapeada (nkTimezone em _timezone_js.html) #}
+<div class="border rounded p-2 mt-3 d-none" id="tzBox">
+  <div class="small fw-semibold mb-1"><i class="bi bi-globe-americas"></i> {{ _("Fuso horário das colunas Data e Liberação") }}</div>
+  <div class="row g-2">
+    {% for name, lbl in [("tz_from", _("Fuso do arquivo")), ("tz_to", _("Converter para"))] %}
+    <div class="col-md-6"><label class="form-label small mb-1" for="{{ name }}">{{ lbl }}</label>
+      <select class="form-select form-select-sm" name="{{ name }}" id="{{ name }}">
+        {% if name == "tz_from" %}<option value="">{{ _("— não converter —") }}</option>{% endif %}
+        {% set cur = tz_choice[name[3:]] if tz_choice else (tz_default if name == "tz_to" else "") %}
+        {% for group, zones in tz_options %}<optgroup label="{{ group }}">
+          {% for z, zl in zones %}<option value="{{ z }}" {% if z == cur %}selected{% endif %}>{{ zl }}</option>{% endfor %}
+        </optgroup>{% endfor %}
+      </select></div>
+    {% endfor %}
+  </div>
+  <div class="small text-muted mt-1">{{ _("A data muda junto quando a conversão passa da meia-noite, mesmo com a hora em outra coluna. Sem horário, a data não muda.") }}</div>
+  <div class="small mt-1" id="tzExample" data-chosen="{{ 1 if tz_choice else '' }}"></div>
+</div>

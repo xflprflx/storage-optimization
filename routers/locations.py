@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
-from sqlalchemy import and_, delete, exists, func, select, union
+from sqlalchemy import and_, case, delete, exists, func, or_, select, union
 from sqlalchemy.orm import Session, joinedload
 from starlette.datastructures import FormData
 
@@ -384,8 +384,11 @@ def list_locations(
     first_default_sku = (select(func.min(Product.sku)).select_from(StockPolicy)
                          .join(Product, Product.id == StockPolicy.product_id)
                          .where(StockPolicy.default_location_id == L.id).correlate(L).scalar_subquery())
-    hi = "\U0010ffff"  # sentinela: endereços sem produto vão para o fim
-    first_sku = func.nullif(func.min(func.coalesce(first_stock_sku, hi), func.coalesce(first_default_sku, hi)), hi)
+
+    def first_of(a, b):  # o menor dos dois, ignorando nulo (min(a, b) só existe no SQLite; least, só no Postgres)
+        return case((or_(b.is_(None), a <= b), a), else_=b)
+
+    first_sku = first_of(first_stock_sku, first_default_sku)
     total_qty = select(func.sum(StockItem.quantity)).where(has_qty).correlate(L).scalar_subquery()
     mat_stock = (select(func.min(func.nullif(branch_material(L.branch_id), ""))).select_from(StockItem)
                  .join(Product, Product.id == StockItem.product_id)
@@ -393,7 +396,7 @@ def list_locations(
     mat_default = (select(func.min(func.nullif(branch_material(L.branch_id), ""))).select_from(StockPolicy)
                    .join(Product, Product.id == StockPolicy.product_id)
                    .where(StockPolicy.default_location_id == L.id).correlate(L).scalar_subquery())
-    first_material = func.nullif(func.min(func.coalesce(mat_stock, hi), func.coalesce(mat_default, hi)), hi)
+    first_material = first_of(mat_stock, mat_default)
     first_bin = (select(func.min(BinType.code)).select_from(LocationBin)
                  .join(BinType, BinType.id == LocationBin.bin_type_id)
                  .where(LocationBin.location_id == L.id).correlate(L).scalar_subquery())

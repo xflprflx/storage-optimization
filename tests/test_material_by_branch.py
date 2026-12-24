@@ -1,4 +1,5 @@
 """Tipo de material por filial: o geral do produto e o próprio de cada filial (política de estoque)."""
+import re
 from decimal import Decimal
 
 import pytest
@@ -76,6 +77,25 @@ def test_filters_and_lists(client, db):
                 "/locations?sku=MBF-SKU&sort=material&material=MBF+Obsoleto"):
         r = client.get(url)
         assert r.status_code == 200 and "MBF Obsoleto" in r.text, url
+
+
+def test_locations_sorted_by_product(client, db):
+    """Ordenar endereços por SKU ou tipo de material (saldo e endereço padrão) funciona no SQLite e no Postgres."""
+    _p, b1, _b2, _locs = _seed(db, "MBO")
+    for n, (sku, mat) in enumerate((("MBO-A", "MBO Zinco"), ("MBO-Z", "MBO Aco"), ("", "")), 2):
+        loc = StorageLocation(branch_id=b1.id, aisle="M", bay="01", level="1", position=str(n), compartment="",
+                              address=f"MBO1-01-1-{n}")
+        db.add(loc)
+        if sku:  # só o endereço padrão, sem saldo
+            p = Product(sku=sku, name=sku, material_type=mat)
+            db.add(p)
+            db.flush()
+            db.add(StockPolicy(branch_id=b1.id, product_id=p.id, default_location_id=loc.id))
+    db.commit()
+    for sort, want in (("sku", ["2", "1", "3", "4"]), ("material", ["3", "1", "2", "4"])):
+        r = client.get(f"/locations?branch_id={b1.id}&sort={sort}")
+        assert r.status_code == 200
+        assert list(dict.fromkeys(re.findall(r"MBO1-01-1-(\d)", r.text))) == want, sort
 
 
 def test_product_form_saves_type_by_branch(client, db):

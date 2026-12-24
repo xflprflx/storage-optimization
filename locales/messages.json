@@ -172,7 +172,7 @@
  },
  " {len} posição(ões) física(s) (nível) excluída(s): {few}.": {
   "src": [
-   "routers/locations.py:842"
+   "routers/locations.py:845"
   ]
  },
  " {skipped} ignorado(s) por terem registros relacionados (marque \"excluir também os relacionados\").": {
@@ -4426,7 +4426,7 @@
  },
  "Arranjo refeito: {changed} de {total} endereço(s) com bins mudaram.": {
   "src": [
-   "routers/locations.py:788"
+   "routers/locations.py:791"
   ]
  },
  "Arranjo — {title}": {
@@ -4720,7 +4720,7 @@
  "Atenção: {n} nível(is) além dos do modelo ficaram, por terem endereços ou bins.": {
   "src": [
    "routers/locations.py:148",
-   "routers/locations.py:528"
+   "routers/locations.py:531"
   ]
  },
  "Atenção: {sku} em {address} fica fora da faixa de armazenagem exigida: {v}.": {
@@ -5439,7 +5439,7 @@
  },
  "Bins removidas de {locations} endereço(s).": {
   "src": [
-   "routers/locations.py:478"
+   "routers/locations.py:481"
   ]
  },
  "Bins sem lugar": {
@@ -8216,12 +8216,12 @@
  },
  "Conteúdo das bins recalculado automaticamente.": {
   "src": [
-   "routers/locations.py:916"
+   "routers/locations.py:919"
   ]
  },
  "Conteúdo das bins salvo.": {
   "src": [
-   "routers/locations.py:935"
+   "routers/locations.py:938"
   ]
  },
  "Continue de onde parou": {
@@ -11445,7 +11445,7 @@
  },
  "Endereço com saldo não pode ter filial/armazém/coordenadas alterados. Transfira o saldo antes.": {
   "src": [
-   "routers/locations.py:946"
+   "routers/locations.py:949"
   ]
  },
  "Endereço com saldo: ao renomear, o sistema pede confirmação; o saldo continua neste endereço.": {
@@ -11531,12 +11531,12 @@
  },
  "Endereço não encontrado.": {
   "src": [
-   "routers/locations.py:852",
-   "routers/locations.py:911",
-   "routers/locations.py:942",
-   "routers/locations.py:973",
-   "routers/locations.py:991",
-   "routers/locations.py:757"
+   "routers/locations.py:855",
+   "routers/locations.py:914",
+   "routers/locations.py:945",
+   "routers/locations.py:976",
+   "routers/locations.py:994",
+   "routers/locations.py:760"
   ]
  },
  "Endereço não vinculado: {err}": {
@@ -11604,17 +11604,17 @@
  },
  "Endereço {address} atualizado.": {
   "src": [
-   "routers/locations.py:962"
+   "routers/locations.py:965"
   ]
  },
  "Endereço {address} criado.": {
   "src": [
-   "routers/locations.py:566"
+   "routers/locations.py:569"
   ]
  },
  "Endereço {address} excluído.": {
   "src": [
-   "routers/locations.py:1027",
+   "routers/locations.py:1030",
    "services/map_edit.py:456"
   ]
  },
@@ -12143,7 +12143,7 @@
   "src": [
    "routers/levels.py:383",
    "routers/locations.py:108",
-   "routers/locations.py:514",
+   "routers/locations.py:517",
    "services/map_edit.py:1027",
    "templates/layout/index.html:897",
    "templates/locations/list.html:266"
@@ -12194,7 +12194,7 @@
  },
  "Escolha um endereço de destino da mesma filial.": {
   "src": [
-   "routers/locations.py:1004"
+   "routers/locations.py:1007"
   ]
  },
  "Escolha, por estrutura, se o sistema <b>otimiza a quantidade</b> (com mínimo/máximo opcional) ou se a quantidade é <b>fixa</b>.": {
@@ -13260,12 +13260,12 @@
  },
  "Exceção {len}: escolha o nível afetado.": {
   "src": [
-   "routers/locations.py:607"
+   "routers/locations.py:610"
   ]
  },
  "Exceção {len}: tipo inválido.": {
   "src": [
-   "routers/locations.py:612"
+   "routers/locations.py:615"
   ]
  },
  "Exceção {v} ({v2})": {
@@ -13923,7 +13923,7 @@
  },
  "Falha ao gravar o lote (nenhuma alteração foi aplicada): {exc}": {
   "src": [
-   "routers/locations.py:699"
+   "routers/locations.py:702"
   ]
  },
  "Falta": {
@@ -17430,7 +17430,7 @@
  },
  "Linha de conteúdo inválida.": {
   "src": [
-   "routers/locations.py:923"
+   "routers/locations.py:926"
   ]
  },
  "Linha {i} da composição: a quantidade deve ser maior que zero.": {
@@ -19021,7 +19021,7 @@
  "Modelo removido de {n} estante(s). Vão e capacidades dos níveis foram mantidos (as capacidades passam a ser limites manuais).": {
   "src": [
    "routers/levels.py:380",
-   "routers/locations.py:510",
+   "routers/locations.py:513",
    "services/map_edit.py:1023"
   ]
  },
@@ -19033,8 +19033,8 @@
  },
  "Modelo {code} aplicado a {len} estante(s).": {
   "src": [
-   "routers/locations.py:526",
-   "routers/locations.py:687"
+   "routers/locations.py:529",
+   "routers/locations.py:690"
   ]
  },
  "Modelo {code} aplicado à estante {bay} ({levels} nível(is)).": {
@@ -20328,9 +20328,9 @@
  },
  "Nenhum endereço selecionado.": {
   "src": [
-   "routers/locations.py:457",
-   "routers/locations.py:498",
-   "routers/locations.py:809",
+   "routers/locations.py:460",
+   "routers/locations.py:501",
+   "routers/locations.py:812",
    "routers/optimization.py:652",
    "services/map_edit.py:869"
   ]
@@ -22059,7 +22059,7 @@
  },
  "O armazém selecionado não está vinculado à filial.": {
   "src": [
-   "routers/locations.py:665"
+   "routers/locations.py:668"
   ]
  },
  "O arquivo não possui linhas.": {
@@ -22227,7 +22227,7 @@
  },
  "O endereço {address} tem itens: escolha o que fazer com eles.": {
   "src": [
-   "routers/locations.py:996"
+   "routers/locations.py:999"
   ]
  },
  "O endereço {address} tem saldo ou é o endereço padrão de algum produto. Excluir mesmo assim? O saldo vai para Saldos sem endereço (Pendências de cadastro) e os produtos ficam sem endereço padrão.": {
@@ -23234,7 +23234,7 @@
  },
  "Ocupação de todos os endereços recalculada a partir dos saldos.": {
   "src": [
-   "routers/locations.py:727"
+   "routers/locations.py:730"
   ]
  },
  "Ocupação desejada (%)": {
@@ -23585,7 +23585,7 @@
  },
  "Os endereços escolhidos não têm Estante: o modelo de estrutura vale para a estante.": {
   "src": [
-   "routers/locations.py:505"
+   "routers/locations.py:508"
   ]
  },
  "Os endereços livres do trecho são refeitos pela regra nova; os ocupados ficam.": {
@@ -23686,7 +23686,7 @@
  },
  "Os saldos do endereço foram apagados.": {
   "src": [
-   "routers/locations.py:1016"
+   "routers/locations.py:1019"
   ]
  },
  "Os tempos padrão da separação (velocidade, parada, peça, fora do ouro) e as opções da caminhada 3D. Valem para todas as telas de simulação.": {
@@ -28836,7 +28836,7 @@
    "routers/levels.py:232",
    "routers/levels.py:338",
    "routers/levels.py:369",
-   "routers/locations.py:660"
+   "routers/locations.py:663"
   ]
  },
  "Selecione ao menos a filial do escopo.": {
@@ -28893,7 +28893,7 @@
  },
  "Selecione o tipo de bin.": {
   "src": [
-   "routers/locations.py:461",
+   "routers/locations.py:464",
    "services/bin_service.py:131"
   ]
  },
@@ -31199,7 +31199,7 @@
  },
  "Tipo inválido para {v}.": {
   "src": [
-   "routers/locations.py:647"
+   "routers/locations.py:650"
   ]
  },
  "Tipo {code}": {
@@ -31213,7 +31213,7 @@
  },
  "Tipo {label} removido de {rows_removed} endereço(s).": {
   "src": [
-   "routers/locations.py:477"
+   "routers/locations.py:480"
   ]
  },
  "Tipo(s) de bin": {
@@ -34821,7 +34821,7 @@
  },
  "endereço excluído": {
   "src": [
-   "routers/locations.py:1011"
+   "routers/locations.py:1014"
   ]
  },
  "endereço excluído no mapa do estoque": {
@@ -34848,7 +34848,7 @@
  },
  "endereço {address}": {
   "src": [
-   "routers/locations.py:877",
+   "routers/locations.py:880",
    "routers/optimization.py:893"
   ]
  },
@@ -38617,7 +38617,7 @@
  },
  "{kept} endereço(s) com conteúdo informado ficaram como estavam.": {
   "src": [
-   "routers/locations.py:790"
+   "routers/locations.py:793"
   ]
  },
  "{label} '{code}' associado(a) ao código existente '{v}'.": {
@@ -38816,7 +38816,7 @@
  },
  "{len} endereço(s) excluído(s)": {
   "src": [
-   "routers/locations.py:833"
+   "routers/locations.py:836"
   ]
  },
  "{len} endereço(s) fora do arquivo mantido(s) — ocupados ou com item atrelado: {few}.": {
@@ -38880,12 +38880,12 @@
  },
  "{locations} endereço(s) agora com {qty} bin(s) {label}.": {
   "src": [
-   "routers/locations.py:475"
+   "routers/locations.py:478"
   ]
  },
  "{locations} endereço(s) agora somente com {qty} bin(s) {label}.": {
   "src": [
-   "routers/locations.py:476"
+   "routers/locations.py:479"
   ]
  },
  "{max_factor}% — todos os SKUs crescendo na mesma proporção.": {
@@ -39122,7 +39122,7 @@
  },
  "{n} SKU(s) com saldo ficaram em Saldos sem endereço.": {
   "src": [
-   "routers/locations.py:1014",
+   "routers/locations.py:1017",
    "services/map_edit.py:458"
   ]
  },
@@ -39158,7 +39158,7 @@
  },
  "{n} SKU(s) levado(s) para {address}.": {
   "src": [
-   "routers/locations.py:1006"
+   "routers/locations.py:1009"
   ]
  },
  "{n} SKU(s) no endereço": {
@@ -39592,7 +39592,7 @@
  },
  "{n} nível(is) do modelo sem endereço ficaram reservados, para ajustar no mapa do estoque.": {
   "src": [
-   "routers/locations.py:689"
+   "routers/locations.py:692"
   ]
  },
  "{n} opção(ões) descartada(s): levariam o conteúdo de um nível para outra faixa de armazenagem (cercas da planta).": {
@@ -39914,7 +39914,7 @@
  },
  "{qty} bin(s) {label} adicionada(s) a {locations} endereço(s).": {
   "src": [
-   "routers/locations.py:474"
+   "routers/locations.py:477"
   ]
  },
  "{qty} × {code} não cabem neste pelas medidas: cabem até {fit}.": {

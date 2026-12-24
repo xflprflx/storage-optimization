@@ -386,8 +386,9 @@ R(PWORK, "idx|pick|token|fmt", "Opção da proposta", "A opção (ou as estantes
 POCC = r"/optimization/occupancy"
 R(POCC, "target", "Ocupação desejada (%)", "Teto de ocupação por volume de cada bin: o max level sugerido é o que cabe nas bins atuais do SKU com esse enchimento (e pelo arranjo físico das unidades). Ex.: 85 deixa 15% de folga para pegar.", "bin:h")
 R(POCC, "days", "Dias do histórico", "Período do histórico de pedidos para a saída por dia (cobertura e reposições por mês). Com as datas dos pedidos no histórico, vale o período delas.", "stock:basis")
+R(POCC, "cover_days", "Cobertura máxima (dias)", "Por quantos dias, no máximo, o max level deve durar com a saída média do histórico. O sugerido passa a ser o menor entre o espaço das bins e a saída por dia × estes dias. Vazio: sem limite pela demanda. SKU sem saída no histórico é calculado só pelo espaço.", "stock:basis")
 R(POCC, "unitization", "Unitização", "Conforme a filial (padrão) ou outro modo só para este plano: com caixas, a capacidade conta embalagens inteiras nas bins que guardam caixas.", "bin:h")
-R(POCC, "only_increase", "Só aumentar o max level", "Marcado: o plano nunca reduz o max level atual (só aproveita o espaço que sobra). Desmarcado: reduz quando o max atual não cabe nas bins com X%.", "stock:basis")
+R(POCC, "only_increase", "Só aumentar o max level", "Marcado: o plano nunca reduz o max level atual (só aproveita o espaço que sobra). Desmarcado: reduz quando o max atual não cabe nas bins com X% ou passa da cobertura máxima.", "stock:basis")
 R(POCC, "round_packs", "Arredondar para embalagens inteiras", "O max level sugerido vira múltiplo da 1ª embalagem habilitada na filial (o lote que o CD envia), arredondando para baixo para caber.", "bin:h")
 R(POCC, "branch_id|warehouse_id", "Escopo", "Filial (e armazém) do plano: os endereços com saldo e as bins de cada SKU.", "scope:link")
 R(POCC, "q", "Endereço contém", "Limita o plano aos endereços que contêm o texto (ex.: A-01 = corredor A, estante 01).", "scope:link")

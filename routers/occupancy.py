@@ -2,6 +2,8 @@
 (services/occupancy_plan.py)."""
 from __future__ import annotations
 
+import math
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from sqlalchemy import select
@@ -15,7 +17,7 @@ from services.i18n import N_, _
 
 router = APIRouter(prefix="/optimization/occupancy", tags=[N_("Plano de ocupação")])
 KEYS = ("branch_id", "warehouse_id", "q", "sku", "material")
-DEFAULTS = {"target": "85", "only_increase": "1", "round_packs": "1", "days": "30", "unitization": "branch"}
+DEFAULTS = {"target": "85", "only_increase": "1", "round_packs": "1", "days": "30", "cover_days": "", "unitization": "branch"}
 
 
 def _params(src) -> tuple[dict, dict, list[str]]:
@@ -28,9 +30,24 @@ def _params(src) -> tuple[dict, dict, list[str]]:
             raise ValueError
     except ValueError:
         errors.append(_("Ocupação desejada: informe um número de 1 a 100."))
+    try:
+        _cover(raw)
+    except ValueError:
+        errors.append(_("Cobertura máxima: informe um número de dias maior que zero ou deixe vazio."))
     if raw["unitization"] not in ("branch", "off", "cases", "full"):
         raw["unitization"] = "branch"
     return filters, raw, errors
+
+
+def _cover(raw: dict) -> float | None:
+    """Cobertura máxima em dias; vazio = sem limite pela demanda."""
+    text = raw["cover_days"].strip().replace(",", ".")
+    if not text:
+        return None
+    d = float(text)
+    if not (d > 0 and math.isfinite(d)):
+        raise ValueError
+    return d
 
 
 def _plan(db: Session, filters: dict, raw: dict):
@@ -41,7 +58,7 @@ def _plan(db: Session, filters: dict, raw: dict):
     on = lambda k: raw.get(k) in ("1", "on", "true")  # noqa: E731
     return build(db, int(filters["branch_id"]), ids, float(raw["target"].replace(",", ".")),
                  only_increase=on("only_increase"), round_packs=on("round_packs"), days=to_int(raw["days"]) or 30,
-                 unit_run=raw["unitization"])
+                 unit_run=raw["unitization"], cover_days=_cover(raw))
 
 
 @router.get("")

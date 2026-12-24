@@ -664,7 +664,9 @@ Cada pedido sai do ponto de referência, passa por um endereço de cada SKU (o m
   - **Liberação com data própria, diferente da coluna Data**: cada coluna é convertida sozinha.
   - **Data sem horário** não muda: sem saber a hora, não há como dizer se o dia virou. Horário sem data nenhuma muda só
     a hora, com a diferença entre os fusos no dia da importação.
-  - Os fusos por região seguem o horário de verão de cada data; os de deslocamento fixo (UTC−3 etc.), não.
+  - Os fusos por região seguem o horário de verão de cada data; os de deslocamento fixo (UTC−3 etc.), não. No dia em
+    que o relógio atrasa, a hora que se repete é lida como a primeira (ainda no horário de verão); no dia em que
+    adianta, a hora que não existe é lida com a diferença de antes da virada.
   - Pedido com várias linhas usa a primeira liberação, comparando data e hora já convertidas.
 - **Exemplos**: a aba Pedidos das planilhas de exemplo traz a Liberação (ondas das 7h às 17h, mais pedidos de manhã;
   ~8% sem horário). Projetos e históricos criados de um exemplo antes disso recebem os horários ao iniciar o app.

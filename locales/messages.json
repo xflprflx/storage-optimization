@@ -5043,6 +5043,12 @@
   ],
   "help": true
  },
+ "Basileia, Zurique": {
+  "src": [
+   "services/import_tz.py:28"
+  ],
+  "lazy": true
+ },
  "Bem-vindo ao Slotta": {
   "src": [
    "services/onboarding.py:28"
@@ -6901,7 +6907,7 @@
  },
  "China, Singapura": {
   "src": [
-   "services/import_tz.py:33"
+   "services/import_tz.py:34"
   ],
   "lazy": true
  },
@@ -10013,7 +10019,7 @@
  },
  "Deslocamento fixo": {
   "src": [
-   "services/import_tz.py:74"
+   "services/import_tz.py:75"
   ]
  },
  "Desmarcado (padrão): só os SKUs sem altura, largura ou comprimento. Marcado: todos os do filtro, para conferir ou corrigir.": {
@@ -10667,7 +10673,7 @@
  },
  "Dubai": {
   "src": [
-   "services/import_tz.py:31"
+   "services/import_tz.py:32"
   ],
   "lazy": true
  },
@@ -12113,7 +12119,7 @@
  },
  "Escolha o fuso do arquivo e o fuso para converter.": {
   "src": [
-   "services/import_tz.py:83"
+   "services/import_tz.py:84"
   ]
  },
  "Escolha o modelo de embalagem (Cadastros → Modelos de embalagem).": {
@@ -15137,7 +15143,7 @@
  },
  "Fuso horário convertido de {a} para {b}: {n} pedido(s), {m} com a data corrigida.": {
   "src": [
-   "services/import_tz.py:148"
+   "services/import_tz.py:149"
   ]
  },
  "Fuso horário das colunas Data e Liberação": {
@@ -15147,7 +15153,7 @@
  },
  "Fuso horário: nenhum horário encontrado nas colunas Data e Liberação; nada foi convertido.": {
   "src": [
-   "services/import_tz.py:147"
+   "services/import_tz.py:148"
   ]
  },
  "Gaiola aramada": {
@@ -15620,7 +15626,7 @@
  },
  "Helsinque, Atenas": {
   "src": [
-   "services/import_tz.py:29"
+   "services/import_tz.py:30"
   ],
   "lazy": true
  },
@@ -19140,7 +19146,7 @@
  },
  "Moscou": {
   "src": [
-   "services/import_tz.py:30"
+   "services/import_tz.py:31"
   ],
   "lazy": true
  },
@@ -24186,7 +24192,7 @@
  },
  "Paris, Madri, Berlim, Roma": {
   "src": [
-   "services/import_tz.py:28"
+   "services/import_tz.py:29"
   ],
   "lazy": true
  },
@@ -25489,7 +25495,7 @@
  },
  "Por região (com horário de verão)": {
   "src": [
-   "services/import_tz.py:73"
+   "services/import_tz.py:74"
   ]
  },
  "Por rua: o corredor entre as ruas X e Y tem X de um lado e Y do outro (comum em CDs). Por corredor: os dois lados têm a mesma letra.": {
@@ -29944,7 +29950,7 @@
  },
  "Sydney": {
   "src": [
-   "services/import_tz.py:35"
+   "services/import_tz.py:36"
   ],
   "lazy": true
  },
@@ -31661,7 +31667,7 @@
  },
  "Tóquio, Seul": {
   "src": [
-   "services/import_tz.py:34"
+   "services/import_tz.py:35"
   ],
   "lazy": true
  },
@@ -39465,7 +39471,7 @@
  },
  "{n} pedido(s) sem data: só o horário mudou.": {
   "src": [
-   "services/import_tz.py:151"
+   "services/import_tz.py:152"
   ]
  },
  "{n} pedidos": {
@@ -40484,7 +40490,7 @@
  },
  "Índia": {
   "src": [
-   "services/import_tz.py:32"
+   "services/import_tz.py:33"
   ],
   "lazy": true
  },

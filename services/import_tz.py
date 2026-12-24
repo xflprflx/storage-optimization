@@ -25,6 +25,7 @@ ZONES = {
     "America/Denver": N_("Denver (montanhas dos EUA)"),
     "America/Los_Angeles": N_("Los Angeles (Pacífico dos EUA)"),
     "Europe/London": N_("Londres, Lisboa"),
+    "Europe/Zurich": N_("Basileia, Zurique"),
     "Europe/Paris": N_("Paris, Madri, Berlim, Roma"),
     "Europe/Helsinki": N_("Helsinque, Atenas"),
     "Europe/Moscow": N_("Moscou"),

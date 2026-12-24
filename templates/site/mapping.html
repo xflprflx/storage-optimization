@@ -39,6 +39,7 @@
             </div>
             {% if kind == 'skus' %}<div class="small text-muted mt-2">{{ _("Informe ao menos uma quantidade (Saldo, Min level ou Max level). Dimensões vazias são completadas pelo cadastro de produtos.") }}</div>{% endif %}
             {% if kind == 'orders' %}
+            {% include "imports/_timezone.html" %}
             <div class="small text-muted mt-2">{{ _("Uma linha por item de pedido (pedido, SKU, quantidade). Serve para saber o que sai mais (linhas de pedido) e o que sai junto. Só o resumo fica no projeto.") }}</div>
             <div class="form-check mt-2">
               <input class="form-check-input" type="checkbox" name="orders_abs" value="1" id="ordersAbs">
@@ -63,6 +64,7 @@
 {% endblock %}
 
 {% block scripts %}
+{% include "imports/_timezone_js.html" %}
 <script>
 (function () {
   const SHEETS = {{ sheets|tojson }}, GUESS = {{ guesses|tojson }}, MAP = {{ mapping|tojson }};
@@ -107,6 +109,10 @@
     let h = '<thead><tr>' + sh.headers.map((c, i) => `<th class="${used[i] ? 'table-success' : 'text-muted'}" title="${esc(used[i] || _t('não usada'))}">${letter(i)} ${esc(c)}${used[i] ? '<div class="fw-normal text-success">→ ' + esc(used[i]) + '</div>' : ''}</th>`).join('') + '</tr></thead><tbody>';
     sh.rows.forEach(r => { h += '<tr>' + sh.headers.map((_, i) => `<td class="${used[i] ? '' : 'text-muted'}">${esc(r[i])}</td>`).join('') + '</tr>'; });
     card.querySelector('.preview').innerHTML = h + '</tbody>';
+    if (card.dataset.kind === 'orders') {
+      const at = f => { const s = card.querySelector(`[data-field="${f}"]`); return s && s.value !== '' ? +s.value : null; };
+      nkTimezone(sh.rows, at('date'), at('release'));
+    }
   }
   document.querySelectorAll('[data-kind]').forEach(card => {
     card.querySelector('.sheet-sel').addEventListener('change', () => render(card, false));

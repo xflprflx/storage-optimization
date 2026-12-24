@@ -351,6 +351,8 @@ R(PSITE, r"sheet_.*", "Aba da planilha", "Qual aba da planilha tem este tipo de 
 R(PSITE, "col_orders_release", "Liberação (horário)", "Coluna opcional com o horário em que o pedido foi liberado para separação (hora ou data e hora). Sem ela, a opção \"Considerar o horário de liberação\" das simulações fica desligada. Pedido sem horário em nenhuma linha = disponível desde o início do dia.", "sheet:col")
 R(PSITE, r"col_skus_(case_.*|pallet.*|store_pref)|col_bins_store_as|col_packaging_.*", "Coluna de embalagem (opcional)", "Unitização: caixa e palete do SKU (unidades por caixa, modelo de embalagem, medidas e peso da caixa, palete, caixas por camada, camadas, Guardar em), o Armazena em das bins e os modelos de caixa da aba Embalagens. Vazios = o cadastro do produto; sem unidades por caixa ou sem o padrão do palete, o sistema calcula pelas medidas.", "sheet:col")
 R(PSITE, r"col_.*", "Coluna da planilha", "Qual coluna da aba corresponde a este campo. Confira a sugestão feita pelo nome do cabeçalho.", "sheet:col")
+R(PSITE, "tz_from", "Fuso do arquivo", "Fuso em que o relatório foi gerado. Vale para as colunas Data e Liberação do arquivo. \"Não converter\": datas e horários entram como estão.", "sheet:col")
+R(PSITE, "tz_to", "Converter para", "Fuso em que a filial trabalha. O horário é convertido para ele, e a data muda junto quando a conversão passa da meia-noite (ex.: 05/10 01:30 em UTC = 04/10 22:30 em Brasília). Data sem horário não muda.", "sheet:col")
 R(PSITE, "orders_abs", "Converter quantidades negativas", "Relatórios que lançam a saída com sinal negativo: a quantidade vira positiva.", "sheet:neg")
 R(PSITE, r"#(pos|addr|step|sku)Filter", "Filtrar a tabela", "Mostra só as linhas que contêm o texto digitado.", "find:text")
 
@@ -472,6 +474,8 @@ R(PIMP, "branch_id", "Filial do histórico", "Filial a que o histórico de pedid
 R(PIMP, "abs", "Converter quantidades negativas", "Relatórios que lançam a saída com sinal negativo: a quantidade vira positiva.", "sheet:neg")
 R(PIMP, "kind", "Tipo do arquivo", "Pedidos (uma linha por item de pedido) ou lista de SKUs com a coluna Saída.", "sheet:tab")
 R(PIMP, "sheet", "Aba", "Aba da planilha que tem os dados.", "sheet:tab")
+R(PIMP, "tz_from", "Fuso do arquivo", "Fuso em que o relatório foi gerado. Vale para as colunas Data e Liberação do arquivo. \"Não converter\": datas e horários entram como estão.", "sheet:col")
+R(PIMP, "tz_to", "Converter para", "Fuso em que a filial trabalha. O horário é convertido para ele, e a data muda junto quando a conversão passa da meia-noite (ex.: 05/10 01:30 em UTC = 04/10 22:30 em Brasília). Data sem horário não muda.", "sheet:col")
 R(PIMP, "col_release", "Liberação (horário)", "Coluna opcional com o horário em que o pedido foi liberado para separação (hora ou data e hora). Sem ela, a opção \"Considerar o horário de liberação\" das simulações fica desligada. Pedido sem horário em nenhuma linha = disponível desde o início do dia.", "sheet:col")
 R(PIMP, r"map_.*|col_.*", "Coluna da planilha", "Qual coluna do arquivo corresponde a este campo. Confira a sugestão: ela vem do nome do cabeçalho.", "sheet:col")
 R(PIMP, "qty_columns", "Colunas de quantidade", "As colunas marcadas são somadas em cada linha (ex.: disponível + reservado).", "sheet:qty")

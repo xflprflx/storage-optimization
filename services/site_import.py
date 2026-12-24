@@ -24,6 +24,7 @@ from models import BinType, Product, StructureType
 from services.addressing import normalize_code
 from services.file_reader import cell_to_str, iter_rows, normalize_header, parse_decimal
 from services.i18n import N_, _
+from services.import_tz import note as tz_note
 
 MAX_ITEMS = 200_000
 
@@ -1026,14 +1027,15 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
 
     # ---- Pedidos (histórico de saídas) ----
     if "orders" in sheets:
-        res = _orders(sheets["orders"], cms["orders"], bool((mapping.get("orders") or {}).get("abs")))
+        res = _orders(sheets["orders"], cms["orders"], bool((mapping.get("orders") or {}).get("abs")),
+                      (mapping.get("orders") or {}).get("tz"))
         if res.get("error"):
             errs.append(res["error"])
         else:
             cfg["orders"] = res
             neg = (f" {res['neg']} quantidade(s) negativa(s) "
                    + ("convertida(s) para valor absoluto." if res["abs"] else _("ignorada(s) (sem a conversão)."))) if res["neg"] else ""
-            msgs.append(_("Pedidos: {orders} pedido(s), {lines} linha(s), {skus} SKU(s), {pairs} par(es) que saem juntos.{neg}", orders=res['orders'], lines=res['lines'], skus=len(res['skus']), pairs=len(res['pairs']), neg=neg))
+            msgs.append(_("Pedidos: {orders} pedido(s), {lines} linha(s), {skus} SKU(s), {pairs} par(es) que saem juntos.{neg}", orders=res['orders'], lines=res['lines'], skus=len(res['skus']), pairs=len(res['pairs']), neg=neg) + tz_note(res))
 
     # ---- Embalagens dos SKUs (várias por SKU, em hierarquia) ----
     if "sku_packs" in sheets and len(sheets["sku_packs"]) > 1:
@@ -1119,15 +1121,17 @@ def _iso_date(raw: str) -> str:
 
 def _time_of_day(raw: str) -> Optional[int]:
     """Horário (segundos desde 0h) de "08:30", "8:30:15", "2026-10-05 08:30", "2026-10-05T08:30:00",
-    "05/10/2026 08:30" ou da fração de dia do Excel (0,354 = 08:30). None se não reconhecer."""
+    "05/10/2026 08:30", "10/05/2026 8:30 PM" ou da fração de dia do Excel (0,354 = 08:30). None se não reconhecer."""
     import re
 
     raw = (raw or "").strip()
     if not raw:
         return None
-    m = re.search(r"(?:^|[\sT])(\d{1,2}):(\d{2})(?::(\d{2}))?", raw)
+    m = re.search(r"(?:^|[\sT])(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?(?:\s*([ap])\.?\s?m\b)?", raw, re.I)
     if m:
         h, mi, s = int(m.group(1)), int(m.group(2)), int(m.group(3) or 0)
+        if m.group(4) and 1 <= h <= 12:  # relógio de 12 horas: 12 AM = 0h, 12 PM = 12h
+            h = h % 12 + (12 if m.group(4).lower() == "p" else 0)
         return h * 3600 + mi * 60 + s if h < 24 and mi < 60 and s < 60 else None
     try:
         v = float(raw.replace(",", "."))
@@ -1137,10 +1141,23 @@ def _time_of_day(raw: str) -> Optional[int]:
     return int(round(frac * 86400)) % 86400 if 0 <= v and (frac > 0 or v == 0) else None
 
 
-def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool) -> dict:
+def _tz_collect(e: dict, row: list[str], cm: dict) -> None:
+    """Guarda a data e os horários da linha no pedido `e`, ainda no fuso do arquivo (ver import_tz.convert_orders)."""
+    raw_d, raw_r = _cell(row, cm.get("date")), _cell(row, cm.get("release"))
+    d, rd, t = _iso_date(raw_d), _iso_date(raw_r), _time_of_day(raw_r)
+    if d and not e["d"]:
+        e["d"], e["dt"] = d, _time_of_day(raw_d)
+    if t is not None:
+        e["rel"].append((t, rd, d))
+    if rd and not e["rd"]:
+        e["rd"] = rd
+
+
+def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool, tz: Optional[dict] = None) -> dict:
     """Resumo do histórico de pedidos (o arquivo bruto não fica no projeto): por SKU, linhas de pedido (em quantos
     pedidos aparece) e unidades; pares de SKUs que aparecem no mesmo pedido (os MAX_PAIRS mais frequentes).
-    Quantidade negativa = saída em alguns relatórios: com `to_abs` vira positiva; sem, a linha é ignorada."""
+    Quantidade negativa = saída em alguns relatórios: com `to_abs` vira positiva; sem, a linha é ignorada.
+    `tz` = {"from", "to"} (services/import_tz.py): converte o horário da Data e da Liberação e corrige a data."""
     from collections import Counter
     from itertools import combinations
 
@@ -1152,6 +1169,7 @@ def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool) -> dict:
     dates = []
     day_of: dict[str, str] = {}
     rel_of: dict[str, int] = {}  # pedido -> horário de liberação (segundos desde 0h)
+    seen: dict[str, dict] = {}  # com conversão de fuso: datas e horários de cada pedido, como vieram no arquivo
     for i, row in enumerate(rows, start=2):
         order, sku = _cell(row, cm["order"]), _cell(row, cm["sku"])
         if not order or not sku:
@@ -1172,6 +1190,9 @@ def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool) -> dict:
             continue
         key = (order[:60], sku[:60])
         lines[key] = lines.get(key, 0.0) + q
+        if tz:  # o fuso depende da data e do horário juntos: resolve por pedido, no fim
+            _tz_collect(seen.setdefault(order[:60], {"d": "", "dt": None, "rel": [], "rd": ""}), row, cm)
+            continue
         if cm.get("date") is not None:
             d = _iso_date(_cell(row, cm["date"]))
             if d:
@@ -1190,6 +1211,13 @@ def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool) -> dict:
         return {"error": _("Pedidos: nenhuma linha válida (pedido, SKU e quantidade)")
                          + (_("; {neg} quantidade(s) negativa(s) ignorada(s) — marque a conversão para valor absoluto.", neg=neg)
                             if ignored else ".")}
+    tz_info = None
+    if tz:
+        from services.import_tz import convert_orders
+
+        timed = {f: cm.get(f) is not None and any(_time_of_day(_cell(r, cm[f])) for r in rows) for f in ("date", "release")}
+        day_of, rel_of, tz_info = convert_orders(seen, tz, timed["date"], timed["release"])
+        dates = list(day_of.values())
     skus: dict[str, list] = {}
     orders: dict[str, list] = {}
     for (o, s), q in lines.items():
@@ -1239,7 +1267,8 @@ def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool) -> dict:
         if has_rel:
             e.append(rel_of.get(o))
         sample.append(e)
-    return {"orders": len(orders), "lines": len(lines), "units": round(sum(lines.values()), 3), "sample": sample,
+    return {**({"tz": tz_info} if tz_info else {}),
+            "orders": len(orders), "lines": len(lines), "units": round(sum(lines.values()), 3), "sample": sample,
             "skus": {s: [n, round(u, 3)] for s, (n, u) in skus.items()}, "pairs": top, "neg": neg, "abs": to_abs,
             "ignored": ignored, "bad": bad, "big_orders": big,
             "dates": [min(dates), max(dates)] if dates else None, "has_release": has_rel,

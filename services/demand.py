@@ -1,0 +1,174 @@
+"""
+Demanda da filial: o que o histórico de pedidos (PickHistory) diz de cada SKU, numa tela só.
+
+- **ABC por unidades**: A = os SKUs que somam 80% das unidades que saíram, B = até 95%, C = o resto (volume);
+- **PQR por frequência**: o mesmo corte pelas linhas de pedido (em quantos pedidos o SKU aparece): P, Q e R. É a mesma
+  conta da "Curva ABC" do Relatório de SKUs, do Raio-X e do 3D, que é por frequência: lá A, B e C são aqui P, Q e R;
+- **matriz ABC × PQR**: SKUs, % das unidades e % das linhas em cada cruzamento;
+- por SKU: unidades por linha, saída por dia, saldo, cobertura do saldo (dias) e reposições por mês (do min ao max, a
+  mesma conta do Plano de ocupação).
+
+O histórico pela coluna Saída tem um número só por SKU: não separa unidades de linhas, então sai só a ABC. A saída por
+dia precisa do período: o das datas dos pedidos ou, sem datas, os dias informados na tela (sem eles, fica vazia).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Optional
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from services.slotting import classify_abc, popularity
+
+ABC, PQR = "ABC", "PQR"
+_PQR = dict(zip(ABC, PQR))
+CURVE_POINTS = 200  # pontos do desenho da curva (a tabela tem todos os SKUs)
+
+
+@dataclass
+class Row:
+    sku: str
+    name: str
+    product_id: Optional[int]
+    units: float
+    lines: Optional[int]  # None = histórico pela coluna Saída (sem linhas de pedido)
+    abc: str
+    pqr: str
+    units_pct: float
+    units_cum: float
+    lines_pct: Optional[float] = None
+    lines_cum: Optional[float] = None
+    daily: Optional[float] = None  # unidades por dia
+    stock: float = 0.0
+    coverage: Optional[float] = None  # dias que o saldo dura (0 = sem saldo)
+    per_month: Optional[float] = None  # reposições por mês, do min ao max level
+
+    @property
+    def per_line(self) -> Optional[float]:
+        return self.units / self.lines if self.lines else None
+
+
+def _shares(pop: dict[str, float]) -> dict[str, tuple[float, float]]:
+    """SKU -> (% do total, % acumulado), na mesma ordem de `classify_abc`."""
+    total = sum(pop.values()) or 1.0
+    out, acc = {}, 0.0
+    for s, v in sorted(pop.items(), key=lambda kv: -kv[1]):
+        acc += v
+        out[s] = (v * 100.0 / total, acc * 100.0 / total)
+    return out
+
+
+def curve(pop: dict[str, float]) -> list[list[float]]:
+    """Pontos [% dos SKUs, % acumulado] da curva, do que mais sai para o que menos sai, a partir de [0, 0]."""
+    acc = [c for _p, c in _shares(pop).values()]
+    n = len(acc)
+    if not n:
+        return []
+    step = max(1, -(-n // CURVE_POINTS))
+    idx = sorted(set(range(0, n, step)) | {n - 1})
+    return [[0.0, 0.0]] + [[round((i + 1) * 100.0 / n, 2), round(acc[i], 2)] for i in idx]
+
+
+def period_days(data: dict, informed: Optional[int]) -> Optional[int]:
+    """Dias do histórico: pelas datas dos pedidos; sem datas, os informados (None = não dá para saber)."""
+    from services.occupancy_plan import history_days
+
+    if data.get("dates"):
+        return history_days(data)
+    return informed if informed and informed > 0 else None
+
+
+def build(db: Session, branch_id: int, days: Optional[int] = None) -> Optional[dict]:
+    """A demanda da filial (None = sem histórico de pedidos)."""
+    from models import PickHistory, Product, StockItem, StockPolicy, StorageLocation
+    from services.occupancy_plan import PlanRow
+
+    h = db.scalar(select(PickHistory).where(PickHistory.branch_id == branch_id))
+    data = (h.data or {}) if h is not None else {}
+    units = popularity(data, "units")
+    if not units:
+        return None
+    by_lines = data.get("kind") != "column"
+    lines = popularity(data, "lines") if by_lines else {}
+    abc, pqr = classify_abc(units), {s: _PQR[c] for s, c in classify_abc(lines).items()}
+    u_sh, l_sh = _shares(units), _shares(lines)
+    ndays = period_days(data, days)
+
+    prods: dict[str, tuple[int, str]] = {}
+    skus = list(units)
+    for i in range(0, len(skus), 900):
+        for pid, sku, name in db.execute(select(Product.id, Product.sku, Product.name)
+                                         .where(Product.sku.in_(skus[i:i + 900]))):
+            prods[sku] = (pid, name)
+    stock = {pid: float(q) for pid, q in db.execute(
+        select(StockItem.product_id, func.sum(StockItem.quantity))
+        .join(StorageLocation, StorageLocation.id == StockItem.location_id)
+        .where(StorageLocation.branch_id == branch_id, StockItem.quantity > 0).group_by(StockItem.product_id))}
+    levels = {pid: (mn, mx) for pid, mn, mx in db.execute(
+        select(StockPolicy.product_id, StockPolicy.min_level, StockPolicy.max_level)
+        .where(StockPolicy.branch_id == branch_id))}
+
+    rows = []
+    for sku in u_sh:
+        pid, name = prods.get(sku, (None, ""))
+        mn, mx = levels.get(pid, (None, None))
+        daily = units[sku] / ndays if ndays else None
+        calc = PlanRow(product_id=pid or 0, sku=sku, name=name, daily=daily, min_level=float(mn) if mn else None)
+        st = round(stock.get(pid, 0.0), 4)
+        rows.append(Row(
+            sku=sku, name=name, product_id=pid, units=units[sku], lines=int(lines[sku]) if sku in lines else None,
+            abc=abc[sku], pqr=pqr.get(sku, ""), units_pct=u_sh[sku][0], units_cum=u_sh[sku][1],
+            lines_pct=l_sh[sku][0] if sku in l_sh else None, lines_cum=l_sh[sku][1] if sku in l_sh else None,
+            daily=daily, stock=st, coverage=round(st / daily, 1) if daily and pid else None, per_month=calc.per_month(float(mx) if mx else None)))
+
+    n_orders = int(data.get("orders") or 0)
+    n_lines = int(sum(lines.values()))
+    n_units = sum(units.values())
+    moved = {r.product_id for r in rows}
+    return {
+        "filename": h.filename, "updated": h.updated_at, "dates": data.get("dates"), "days": ndays, "by_lines": by_lines,
+        "rows": rows, "matrix": matrix(rows) if by_lines else None,
+        "abc": totals(rows, "abc", ABC), "pqr": totals(rows, "pqr", PQR) if by_lines else None,
+        "curves": {"units": curve(units), "lines": curve(lines)},
+        "skus": len(rows), "orders": n_orders, "lines": n_lines, "units": n_units,
+        "lines_per_order": n_lines / n_orders if n_orders else None,
+        "units_per_line": n_units / n_lines if n_lines else None,
+        "orders_day": n_orders / ndays if ndays and n_orders else None, "units_day": n_units / ndays if ndays else None,
+        "no_product": sum(1 for r in rows if r.product_id is None),
+        "dead": sum(1 for pid in stock if pid not in moved),
+    }
+
+
+def _cell(rows: list[Row]) -> dict:
+    return {"n": len(rows), "units": sum(r.units_pct for r in rows), "lines": sum(r.lines_pct or 0.0 for r in rows)}
+
+
+def totals(rows: list[Row], attr: str, classes: str) -> dict[str, dict]:
+    """Classe -> SKUs, % das unidades e % das linhas."""
+    return {c: _cell([r for r in rows if getattr(r, attr) == c]) for c in classes}
+
+
+def matrix(rows: list[Row]) -> dict[str, dict[str, dict]]:
+    """ABC (linhas) × PQR (colunas)."""
+    return {a: {p: _cell([r for r in rows if r.abc == a and r.pqr == p]) for p in PQR} for a in ABC}
+
+
+SORTS = {
+    "sku": lambda r: r.sku, "name": lambda r: r.name.lower() or None, "abc": lambda r: r.abc, "pqr": lambda r: r.pqr or None,
+    "units": lambda r: r.units, "lines": lambda r: r.lines, "per_line": lambda r: r.per_line, "daily": lambda r: r.daily,
+    "stock": lambda r: r.stock, "coverage": lambda r: r.coverage, "per_month": lambda r: r.per_month,
+}
+
+
+def select_rows(rows: list[Row], q: str = "", abc: str = "", pqr: str = "", sort: str = "units",
+                desc: bool = True) -> list[Row]:
+    """Filtra (todas as palavras de `q` no SKU ou no nome, sem acento nem maiúsculas) e ordena; vazios no fim."""
+    from database import fold_text
+
+    words = fold_text(q).split()
+    out = [r for r in rows if (not abc or r.abc == abc) and (not pqr or r.pqr == pqr)
+           and all(w in fold_text(f"{r.sku} {r.name}") for w in words)]
+    key = SORTS[sort]
+    full = [r for r in out if key(r) is not None]
+    return sorted(full, key=key, reverse=desc) + [r for r in out if key(r) is None]

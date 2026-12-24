@@ -147,7 +147,7 @@ Detalhes do login:
 
 - **Barra do topo:** a marca (volta ao Painel), o idioma e as unidades, o **Guia**, o usuário e a **ajuda nos campos**.
 - **Menu lateral** (sidenav), por assunto:
-  - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Saldos, Ajuste do arranjo e Conformidade;
+  - *Estoque*: Mapa do estoque, Planta da filial, Raio-X da filial, Demanda, Saldos, Ajuste do arranjo e Conformidade;
   - *Planejamento*: **Otimização de bins** (Por endereço, Pool, Projeto de filial nova, Resultados salvos, Aplicações) e
     **Simulador** (Simular trajeto e 3D, Histórico de pedidos, Tempos padrão);
   - *Cadastros*, em grupos por assunto:
@@ -1332,6 +1332,22 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
 - **Saídas** (com histórico de pedidos): linhas, curva A/B/C, % das saídas na zona de ouro, SKUs sem giro e os mais
   procurados com onde estão, a caminhada e se estão na zona de ouro;
 - **Unitização**: o modo da filial, as embalagens habilitadas nela e o que as bins guardam.
+
+## 6.0.11.1.1 Demanda: ABC, PQR e a matriz
+
+**Estoque → Demanda** (`/demand?branch_id=…`): as estatísticas do histórico de pedidos da filial numa tela só (nada é gravado):
+
+- **ABC por unidades**: A = os SKUs que somam 80% das unidades que saíram, B = até 95%, C = o resto;
+- **PQR por frequência**: o mesmo corte pelas linhas de pedido. É a mesma conta da "Curva ABC" do Relatório de SKUs, do
+  Raio-X e do 3D, que é por frequência: A, B e C de lá são P, Q e R daqui;
+- **Matriz ABC × PQR**: SKUs, % das unidades e % das linhas de cada cruzamento; clicar num quadro filtra a lista;
+- **Concentração da demanda**: a curva acumulada das unidades e das linhas pelos SKUs;
+- **Por SKU** (busca, ordenação e exportação para Excel/CSV): unidades, linhas, unidades por linha e por dia, saldo,
+  cobertura do saldo em dias e reposições por mês (do min ao max level, a mesma conta do Plano de ocupação).
+
+O período vem das datas dos pedidos. Sem datas, a tela pede os *Dias do histórico* e, até lá, não mostra o que é por dia.
+O histórico pela coluna Saída tem um número só por SKU: sai só a ABC, sem PQR nem matriz. Não há ABC por valor,
+tendência nem previsão.
 
 ## 6.0.11.2 Plano de ocupação X%
 

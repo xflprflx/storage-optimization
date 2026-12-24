@@ -151,7 +151,7 @@
         {% if H %}
         <div class="row g-2 mb-2">
           <div class="col-6 col-md-3">{{ _("Linhas de pedido") }}: <b>{{ H.lines|dec }}</b></div>
-          <div class="col-6 col-md-3">{{ _("Curva A / B / C") }}: <b>{{ H.abc.get('A', 0) }} / {{ H.abc.get('B', 0) }} / {{ H.abc.get('C', 0) }}</b></div>
+          <div class="col-6 col-md-3">{{ _("Curva A / B / C por frequência") }}: <b>{{ H.abc.get('A', 0) }} / {{ H.abc.get('B', 0) }} / {{ H.abc.get('C', 0) }}</b></div>
           <div class="col-6 col-md-3">{{ _("Saídas na zona de ouro") }}: <b>{{ (H.golden_picks|dec(1) ~ '%') if H.golden_picks is not none else '—' }}</b></div>
           <div class="col-6 col-md-3">{{ _("Sem giro (com saldo)") }}: <b>{{ H.dead|dec }}</b></div>
         </div>
@@ -164,6 +164,7 @@
               <td class="text-center">{% if t.golden is none %}—{% elif t.golden %}<i class="bi bi-check-circle-fill text-success"></i>{% else %}<i class="bi bi-x-circle text-warning"></i>{% endif %}</td></tr>
           {% endfor %}</tbody>
         </table>
+        <a class="d-inline-block mt-1" href="/demand?branch_id={{ bid }}">{{ _("Ver a demanda: ABC por unidades e PQR por frequência") }} <i class="bi bi-arrow-right"></i></a>
         <div class="text-muted mt-1">{{ _("Caminhada estimada {how}; referência: corredor {ref}.", how=_('pela planta desenhada') if d.layout else _('pelo endereço (sem planta desenhada)'), ref=H.ref or '—') }}</div>
         {% else %}
         <div class="text-muted">{{ _h("Sem histórico de pedidos desta filial. <a href=\"/imports/history\">Importar histórico</a> para ver a curva ABC, a caminhada e a zona de ouro dos mais procurados.") }}</div>

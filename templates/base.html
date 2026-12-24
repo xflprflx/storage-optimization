@@ -220,6 +220,7 @@
       {{ nk_item("/layout", "bi-bricks", _("Mapa do estoque"), p == '/layout', tour="nav-map") }}
       {{ nk_item("/layout/plan", "bi-map", _("Planta da filial"), p.startswith('/layout/plan')) }}
       {{ nk_item("/insights", "bi-clipboard-data", _("Raio-X da filial"), p.startswith('/insights')) }}
+      {{ nk_item("/demand", "bi-graph-up", _("Demanda"), p.startswith('/demand')) }}
       {{ nk_item("/stock", "bi-boxes", _("Saldos"), p.startswith('/stock'), tour="nav-stock") }}
       {{ nk_item("/locations/arrange-walk", "bi-ui-checks-grid", _("Ajuste do arranjo"), p.startswith('/locations/arrange-walk')) }}
       {{ nk_item("/conformity", "bi-thermometer-half", _("Conformidade"), p.startswith('/conformity')) }}

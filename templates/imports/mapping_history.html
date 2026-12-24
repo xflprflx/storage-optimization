@@ -29,8 +29,22 @@
       <hr>
       <div class="row g-2" id="cols"></div>
       <div class="small text-muted mt-2" id="hint"></div>
+      {% with tz_choice = choice.tz %}{% include "imports/_timezone.html" %}{% endwith %}
     </div></div></div>
     <div class="col-lg-5"><div class="card"><div class="card-body">
+      {% if saved %}
+      <div class="border rounded p-2 mb-3" id="modeBox">
+        <div class="fw-semibold">{{ _("Esta filial já tem um histórico") }}</div>
+        <div class="small text-muted mb-2">{{ saved.text }} · {{ saved.filename }}</div>
+        <div class="form-check"><input class="form-check-input" type="radio" name="mode" value="add" id="modeAdd" required {% if not saved.can_add %}disabled{% elif mode == 'add' %}checked{% endif %}>
+          <label class="form-check-label" for="modeAdd"><b>{{ _("Somar ao histórico salvo") }}</b>
+            <span class="d-block small text-muted">{% if saved.can_add %}{{ _("Os dias que já estão no histórico não são contados de novo. O arquivo precisa ter a coluna Data; pedidos sem data ficam de fora.") }}{% else %}{{ _("Indisponível: o histórico salvo não tem a data dos pedidos.") }}{% endif %}</span></label></div>
+        <div class="form-check mt-1"><input class="form-check-input" type="radio" name="mode" value="replace" id="modeReplace" required {% if mode == 'replace' %}checked{% endif %}>
+          <label class="form-check-label" for="modeReplace"><b>{{ _("Substituir o histórico salvo") }}</b>
+            <span class="d-block small text-muted">{{ _("O histórico atual é apagado e fica só o deste arquivo.") }}</span></label></div>
+        {% if saved.can_add and saved.undated %}<div class="small text-warning-emphasis mt-2"><i class="bi bi-exclamation-triangle"></i> {{ _("{n} pedido(s) do histórico salvo estão sem data. Se também estiverem neste arquivo, serão contados duas vezes ao somar.", n=saved.undated) }}</div>{% endif %}
+      </div>
+      {% endif %}
       <div class="form-check mb-2"><input class="form-check-input" type="checkbox" name="abs" value="1" id="abs" {% if to_abs %}checked{% endif %}>
         <label class="form-check-label small" for="abs">{{ _("Converter quantidades negativas para valor absoluto") }}</label></div>
       <ul class="small text-muted mb-3">
@@ -52,6 +66,7 @@
 <!--/nk-metric-->
 {% endblock %}
 {% block scripts %}
+{% include "imports/_timezone_js.html" %}
 <script>
 (function () {
   const SHEETS = {{ sheets|tojson }}, FIELDS = {{ fields|tojson }}, REQ = {{ required|tojson }};
@@ -80,8 +95,19 @@
     $('pv').innerHTML = '<thead><tr>' + sh.headers.map((h, i) => `<th class="${used[i] != null ? 'table-primary' : ''}"><span class="text-muted">#${i + 1}</span> ${esc(h)}` +
       (used[i] != null ? `<div class="small text-primary">→ ${esc(used[i])}</div>` : '') + '</th>').join('') + '</tr></thead><tbody>' +
       sh.rows.map(r => '<tr>' + sh.headers.map((_h, i) => `<td class="${used[i] != null ? 'table-primary' : ''}" title="${esc(r[i])}">${esc(r[i])}</td>`).join('') + '</tr>').join('') + '</tbody>';
+    const at = f => { const s = document.querySelector(`[name="col_${f}"]`); return s && s.value !== '' ? +s.value : null; };
+    nkTimezone(sh.rows, at('date'), at('release'));
     $('hint').innerHTML = dup ? '<span class="text-danger">' + _t('A mesma coluna está em mais de um campo.') + '<\/span>' : '';
   }
+  // a lista com a coluna Saída não tem datas: só dá para substituir
+  const add = $('modeAdd'), canAdd = add && !add.disabled;
+  function mode() {
+    if (!canAdd) return;
+    add.disabled = $('kind').value === 'column';
+    if (add.disabled) add.checked = false;
+  }
+  $('kind').addEventListener('change', mode);
+  mode();
   $('kind').addEventListener('change', cols);
   $('sheet').addEventListener('change', cols);
   $('cols').addEventListener('change', preview);

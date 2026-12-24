@@ -103,10 +103,12 @@ def _column_summary(rows: list[list[str]], cm: dict, to_abs: bool, name: str) ->
             "abs": to_abs, "dates": None}
 
 
-def read_history(path: Path, to_abs: bool, mapping: Optional[dict] = None) -> tuple[Optional[dict], str]:
+def read_history(path: Path, to_abs: bool, mapping: Optional[dict] = None,
+                 known: Optional[dict] = None) -> tuple[Optional[dict], str]:
     """Lê uma planilha (ou CSV) com o histórico de pedidos (pedido, SKU, quantidade[, data]) ou, na falta dela, uma
-    lista de SKUs com a coluna Saída. `mapping` = {"kind": "orders"|"column", "sheet": aba, "cols": {campo: índice}}
+    lista de SKUs com a coluna Saída. `mapping` = {"kind": "orders"|"column", "sheet": aba, "cols": {campo: índice}[, "tz": fusos]}
     escolhido na tela de confirmação; sem ele, aba e colunas são detectadas pelos nomes.
+    `known` (known_days do histórico salvo): lê só o que falta nele, para somar com merge_history.
     Retorna (resumo, mensagem de erro)."""
     from services.site_import import read_sheets
 
@@ -122,10 +124,11 @@ def read_history(path: Path, to_abs: bool, mapping: Optional[dict] = None) -> tu
         if any(mapping["cols"].get(f) is None for f, (_l, req) in HISTORY_FIELDS[det["kind"]].items() if req):
             return None, (_("Nenhuma aba reconhecida: use uma aba Pedidos (pedido, SKU, quantidade) ou uma lista de SKUs "
                           "com a coluna Saída."))
-    return summarize_history(sheets, to_abs, mapping)
+    return summarize_history(sheets, to_abs, mapping, known)
 
 
-def summarize_history(sheets: dict, to_abs: bool, mapping: dict) -> tuple[Optional[dict], str]:
+def summarize_history(sheets: dict, to_abs: bool, mapping: dict,
+                      known: Optional[dict] = None) -> tuple[Optional[dict], str]:
     from services.site_import import _orders
 
     kind, name, cols = mapping.get("kind"), mapping.get("sheet"), dict(mapping.get("cols") or {})
@@ -140,13 +143,108 @@ def summarize_history(sheets: dict, to_abs: bool, mapping: dict) -> tuple[Option
     if len(used) != len(set(used)):
         return None, _("A mesma coluna foi escolhida para mais de um campo.")
     if kind == "orders":
-        res = _orders(sheets[name], {f: cols.get(f) for f in HISTORY_FIELDS["orders"]}, to_abs)
+        res = _orders(sheets[name], {f: cols.get(f) for f in HISTORY_FIELDS["orders"]}, to_abs, mapping.get("tz"), known)
         if res.get("error"):
             return None, f"Aba {name}: {res['error']}"
         res["sheet"], res["kind"] = name, "orders"
         return res, ""
+    if known is not None:
+        return None, _("A lista com a coluna Saída não tem datas e não pode ser somada: escolha substituir.")
     res = _column_summary(sheets[name], cols, to_abs, name)
     return (res, "") if res else (None, _("Aba {name}: nenhum SKU com saída maior que zero.", name=name))
+
+
+# --------------------------------------------------------------------------- #
+# Somar um novo período ao histórico salvo (só o resumo fica guardado: os repetidos saem do arquivo novo)
+# --------------------------------------------------------------------------- #
+PERIOD_GAP_DAYS = 7  # intervalo sem pedidos entre dois arquivos que ainda conta como período contínuo (feriados)
+
+
+def known_days(data: Optional[dict]) -> Optional[dict]:
+    """O que o histórico salvo já cobre: {"days": dias com pedidos, "edge": {dia da ponta de um arquivo: pedidos}}.
+    None = não dá para somar outro a ele (coluna Saída ou pedidos sem data)."""
+    if not data or data.get("kind") == "column" or not data.get("days") or not data.get("dates"):
+        return None
+    days = data["days"]
+    edge = {d: set(ids) for d, ids in (data.get("edge") or {}).items()}
+    if not edge:  # histórico salvo antes da soma: os pedidos do dia vêm da amostra, quando o dia está inteiro nela
+        by_day: dict[str, set] = {}
+        for e in data.get("sample") or []:
+            if len(e) > 3 and e[3] in (min(days), max(days)):
+                by_day.setdefault(e[3], set()).add(e[0])
+        edge = {d: ids for d, ids in by_day.items() if len(ids) == days[d]}
+    return {"days": set(days), "edge": edge}
+
+
+def history_periods(data: Optional[dict]) -> list[list[str]]:
+    """Períodos cobertos ([início, fim]): mais de um quando os arquivos somados deixam um intervalo entre eles."""
+    data = data or {}
+    return data.get("periods") or ([list(data["dates"])] if data.get("dates") else [])
+
+
+def _join_periods(periods: list[list[str]]) -> list[list[str]]:
+    from datetime import date
+
+    out: list[list[str]] = []
+    for a, b in sorted(periods):
+        try:
+            near = bool(out) and (date.fromisoformat(a) - date.fromisoformat(out[-1][1])).days <= PERIOD_GAP_DAYS + 1
+        except ValueError:  # data impossível no arquivo (31/02)
+            near = bool(out)
+        if near:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return out
+
+
+def merge_history(old: dict, new: dict) -> dict:
+    """Soma ao histórico salvo o resumo de um arquivo lido com `known_days(old)` (já sem os pedidos repetidos).
+    Os pares são aproximados: cada resumo guarda só os que saíram juntos 2 vezes ou mais, até MAX_PAIRS."""
+    from collections import Counter
+
+    from services import site_import as si
+
+    skus = {s: list(v) for s, v in old["skus"].items()}
+    for s, (n, u) in new["skus"].items():
+        e = skus.setdefault(s, [0, 0.0])
+        e[0], e[1] = e[0] + n, round(e[1] + u, 3)
+    pairs: Counter = Counter()
+    for a, b, c in (old.get("pairs") or []) + (new.get("pairs") or []):
+        pairs[(a, b)] += c
+    days = dict(old["days"])
+    for d, n in new["days"].items():
+        days[d] = days.get(d, 0) + n
+    known = known_days(old)
+    edge = {d: set(ids) for d, ids in known["edge"].items()}
+    for d, ids in new["edge"].items():
+        if d in edge or d not in known["days"]:
+            edge.setdefault(d, set()).update(ids)
+
+    # amostra do simulador: os dias mais recentes dos dois, só os que estão inteiros
+    has_rel = bool(old.get("has_release") or new.get("has_release"))
+    both, seen, count = [], set(), Counter()
+    for e in (old.get("sample") or []) + (new.get("sample") or []):
+        e = list(e) + [""] * (4 - len(e))
+        if has_rel and len(e) < 5:
+            e.append(None)
+        if e[0] in seen:  # o mesmo número em dias diferentes: são dois pedidos
+            e[0] = f"{e[0]} ({e[3]})"
+        seen.add(e[0])
+        count[e[3]] += 1
+        both.append(e)
+    keep = si.sample_days({d: n for d, n in days.items() if count.get(d) == n})
+    sample = [e for e in both if e[3] in keep] or random.Random(1).sample(both, min(si.MAX_SAMPLE, len(both)))
+
+    periods = _join_periods([list(p) for p in history_periods(old) + history_periods(new)])
+    total = {k: (old.get(k) or 0) + (new.get(k) or 0) for k in ("orders", "lines", "neg", "ignored", "bad", "big_orders")}
+    missing = sum((d.get("release_missing") or 0) if d.get("has_release") else d["orders"] for d in (old, new))
+    return {**new, **total, "units": round(sum(v[1] for v in skus.values()), 3), "skus": skus,
+            "pairs": [[a, b, c] for (a, b), c in pairs.most_common(si.MAX_PAIRS)],
+            "sample": sorted(sample, key=lambda e: e[0]), "days": dict(sorted(days.items())),
+            "edge": {d: sorted(ids) for d, ids in edge.items()}, "periods": periods,
+            "dates": [periods[0][0], max(p[1] for p in periods)], "has_release": has_rel,
+            "release_missing": missing if has_rel else 0, "repeated": 0, "undated": 0}
 
 
 def popularity(data: Optional[dict], metric: str = "lines") -> dict[str, float]:
@@ -489,7 +587,7 @@ def summary_text(data: Optional[dict]) -> str:
     txt = _("{orders} pedidos, {lines} linhas, {skus} SKUs", orders=fmt_num(data.get('orders', 0)),
             lines=fmt_num(data.get('lines', 0)), skus=fmt_num(len(data.get('skus') or {})))
     if data.get("dates"):
-        txt += ", " + _("{a} a {b}", a=data['dates'][0], b=data['dates'][1])
+        txt += ", " + " + ".join(_("{a} a {b}", a=a, b=b) for a, b in history_periods(data))
     if data.get("has_release"):
         txt += ", " + _("com horário de liberação")
     return txt

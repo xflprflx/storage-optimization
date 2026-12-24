@@ -82,14 +82,16 @@ def _bin_vol(bt) -> float:
 
 
 def history_days(data: Optional[dict], default: int = 30) -> int:
-    """Dias do período do histórico (pelas datas dos pedidos); sem datas, o informado."""
+    """Dias do período do histórico (pelas datas dos pedidos); sem datas, o informado. Com arquivos somados que deixam
+    um intervalo entre eles, o intervalo não conta."""
     from datetime import date
 
-    ds = (data or {}).get("dates")
-    if ds and len(ds) == 2:
+    from services.slotting import history_periods
+
+    ps = history_periods(data)
+    if ps:
         try:
-            a, b = date.fromisoformat(str(ds[0])[:10]), date.fromisoformat(str(ds[1])[:10])
-            return max(1, (b - a).days + 1)
+            return max(1, sum((date.fromisoformat(str(b)[:10]) - date.fromisoformat(str(a)[:10])).days + 1 for a, b in ps))
         except ValueError:
             pass
     return max(1, int(default or 30))

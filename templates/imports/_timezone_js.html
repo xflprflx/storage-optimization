@@ -1,0 +1,31 @@
+<script>
+/* nkTimezone(linhas da amostra, índice da Data, índice da Liberação): mostra a escolha de fuso e um exemplo convertido */
+const nkTimezone = (function () {
+  const box = document.getElementById('tzBox'), from = document.getElementById('tz_from'), to = document.getElementById('tz_to');
+  const out = document.getElementById('tzExample');
+  let rows = [], turn = 0;
+  if (!out.dataset.chosen) {  // destino sugerido: o fuso deste computador, se estiver na lista
+    const mine = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if ([...to.options].some(o => o.value === mine)) to.value = mine;
+  }
+  async function example() {
+    const mine = ++turn;
+    out.textContent = '';
+    if (!from.value || from.value === to.value || box.classList.contains('d-none')) return;
+    const q = new URLSearchParams({ tz_from: from.value, tz_to: to.value, rows: JSON.stringify(rows) });
+    const r = await fetch('/imports/timezone-example?' + q).then(x => x.ok ? x.json() : null).catch(() => null);
+    if (mine !== turn || !r) return;
+    const e = r.example;
+    out.className = 'small mt-1 ' + (e ? 'text-primary' : 'text-warning-emphasis');
+    out.textContent = !e ? _t('A amostra não tem horário nas colunas escolhidas.')
+      : _t('Exemplo: {a} → {b}', { a: e.before, b: e.after }) + (e.moved ? ' ' + _t('(a data muda)') : '');
+  }
+  from.addEventListener('change', example);
+  to.addEventListener('change', example);
+  return (sample, date, release) => {
+    box.classList.toggle('d-none', date == null && release == null);
+    rows = sample.map(r => [date == null ? '' : r[date] ?? '', release == null ? '' : r[release] ?? '']);
+    example();
+  };
+})();
+</script>

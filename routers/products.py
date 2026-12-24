@@ -27,7 +27,7 @@ from routers.common import (
     text_search,
 )
 from services.addressing import normalize_code
-from services.material_service import MaterialResolver, product_conditions
+from services.material_service import MaterialResolver, own_material, product_conditions
 from services.stock_service import refresh_occupancy, sync_default_locations
 from services.i18n import N_, _, seps
 
@@ -63,7 +63,7 @@ def _validate(db: Session, form: FormData, product_id: int | None):
     for key, label in DIM_FIELDS:
         data[key] = f_dec(form, key, errors, label)
     _pack_fields(db, form, errors, data)
-    data["policies"] = _policy_rows(db, form, errors)
+    data["policies"] = _policy_rows(db, form, errors, data["material_type"])
     return errors, data
 
 
@@ -97,9 +97,12 @@ def _climate_fields(form: FormData, errors: FormErrors, data: dict) -> None:
     data["hazard_class"] = f_str(form, "hazard_class", 20).upper()
 
 
-def _policy_rows(db: Session, form: FormData, errors: FormErrors) -> list[dict]:
-    """Linhas da tabela "Política de estoque por filial": filial, endereço padrão, min e max level."""
+def _policy_rows(db: Session, form: FormData, errors: FormErrors, general: str) -> list[dict]:
+    """Linhas da tabela "Política de estoque por filial": filial, tipo de material (vazio = o geral, `general`),
+    endereço padrão, min e max level."""
     from models import Branch
+
+    materials = MaterialResolver(db)
 
     rows, seen = [], set()
     for i in form.getlist("pol_idx"):
@@ -108,7 +111,9 @@ def _policy_rows(db: Session, form: FormData, errors: FormErrors) -> list[dict]:
                "location_label": f_str(form, f"pol_loc_label_{i}"), "delete": bool(form.get(f"pol_del_{i}"))}
         row["min_level"] = f_dec(form, f"pol_min_{i}", errors, _("Nível mínimo"))
         row["max_level"] = f_dec(form, f"pol_max_{i}", errors, _("Nível máximo"))
-        empty = not row["location_id"] and row["min_level"] is None and row["max_level"] is None
+        row["material_type"] = own_material(materials(f_str(form, f"pol_mat_{i}")), general)
+        empty = (not row["location_id"] and row["min_level"] is None and row["max_level"] is None
+                 and not row["material_type"])
         if not bid:
             if not empty:
                 errors.add("policies", _("Escolha a filial de cada política de estoque."))
@@ -150,7 +155,7 @@ def _save_policies(db: Session, prod: Product, rows: list[dict]) -> set:
             pol = StockPolicy(branch_id=r["branch_id"], product_id=prod.id)
             db.add(pol)
         pol.default_location_id = r["location_id"] or None
-        pol.min_level, pol.max_level = r["min_level"], r["max_level"]
+        pol.min_level, pol.max_level, pol.material_type = r["min_level"], r["max_level"], r["material_type"]
         touched.add(pol.default_location_id)
         keep.add(r["branch_id"])
     for bid, pol in current.items():
@@ -199,7 +204,7 @@ def _policy_form_rows(db: Session, prod: Optional[Product]) -> list[dict]:
                                                     joinedload(StockPolicy.branch)))):
             rows.append({"idx": str(i), "branch_id": pol.branch_id, "location_id": pol.default_location_id,
                          "location_label": pol.default_location.full_label if pol.default_location else "",
-                         "min_level": pol.min_level, "max_level": pol.max_level})
+                         "min_level": pol.min_level, "max_level": pol.max_level, "material_type": pol.material_type})
     rows.sort(key=lambda r: r["branch_id"])
     return rows
 
@@ -208,8 +213,17 @@ SEARCH_FIELDS = {"": N_("Tudo"), "sku": "SKU", "name": N_("Nome"), "material": N
 
 
 def _search_fields(default_addresses, stock_addresses) -> dict:
-    return {"sku": ((Product.sku,), ()), "name": ((Product.name,), ()), "material": ((Product.material_type,), ()),
+    return {"sku": ((Product.sku,), ()), "name": ((Product.name,), ()), "material": ((Product.material_type, _branch_material_names()), ()),
             "address": ((default_addresses, stock_addresses), (default_addresses, stock_addresses))}
+
+
+def _branch_material_names():
+    """Tipos de material próprios das filiais do produto, para a busca."""
+    from models import StockPolicy
+
+    P = aliased(StockPolicy)
+    return (select(func.aggregate_strings(P.material_type, " ")).where(P.product_id == Product.id, P.material_type != "")
+            .correlate_except(P).scalar_subquery())
 
 
 def _default_addresses(first: bool = False):
@@ -231,7 +245,7 @@ def _filtered(q: str, material: str, field: str = "", mode: str = "contains", pa
                        .where(StockItem.product_id == Product.id).correlate(Product).scalar_subquery())
     default_addresses = _default_addresses()
     stmt = select(Product.id)
-    stmt = text_search(stmt, q, Product.sku, Product.name, Product.material_type, default_addresses, stock_addresses,
+    stmt = text_search(stmt, q, Product.sku, Product.name, Product.material_type, _branch_material_names(), default_addresses, stock_addresses,
                        address_columns=(default_addresses, stock_addresses), mode=mode, only=field or None,
                        fields=_search_fields(default_addresses, stock_addresses))
     return stmt.where(*product_conditions(material, pack))
@@ -396,7 +410,7 @@ def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, fi
 
     from models import Branch, StockPolicy
 
-    stmt = filtered_products(q, material, field, mode, pack=pack)
+    stmt = filtered_products(q, material, field, mode, pack=pack, branch_id=branch_id)
     if not include_filled and need == "pack":
         stmt = stmt.where(~Product.packagings.any())
     elif not include_filled:
@@ -572,8 +586,10 @@ async def measures_walk_set(request: Request, db: Session = Depends(get_db)):
     db.refresh(prod)
     return {"prev": prev, "now": {k: float(getattr(prod, k)) if getattr(prod, k) is not None else None for k in WALK_KEYS}}
 
-def filtered_products(q: str = "", material: str = "", field: str = "", mode: str = "contains", pack: str = ""):
-    """select(Product) com a busca e os filtros de material e de embalagem da lista (também usado na exclusão de "todos do filtro")."""
+def filtered_products(q: str = "", material: str = "", field: str = "", mode: str = "contains", pack: str = "",
+                      branch_id: Optional[int] = None):
+    """select(Product) com a busca e os filtros de material e de embalagem da lista (também usado na exclusão de "todos do filtro").
+    Com `branch_id`, o filtro de material é pelo tipo na filial."""
     field = field if field in SEARCH_FIELDS else ""
     mode = mode if mode in SEARCH_MODES else "contains"
     default_addresses = _default_addresses()
@@ -582,10 +598,10 @@ def filtered_products(q: str = "", material: str = "", field: str = "", mode: st
     stock_addresses = (select(func.aggregate_strings(SL.address, " ")).select_from(StockItem)
                        .join(SL, SL.id == StockItem.location_id)
                        .where(StockItem.product_id == Product.id).correlate(Product).scalar_subquery())
-    stmt = text_search(select(Product), q, Product.sku, Product.name, Product.material_type, default_addresses,
+    stmt = text_search(select(Product), q, Product.sku, Product.name, Product.material_type, _branch_material_names(), default_addresses,
                        stock_addresses, address_columns=(default_addresses, stock_addresses), mode=mode, only=field or None,
                        fields=_search_fields(default_addresses, stock_addresses))
-    return stmt.where(*product_conditions(material, pack))
+    return stmt.where(*product_conditions(material, pack, branch_id))
 
 
 @router.get("")
@@ -621,17 +637,17 @@ def list_products(request: Request, q: str = "", material: str = "", sort: str =
 
 
 def _policies_summary(db: Session, ids: list[int]) -> dict[int, list[dict]]:
-    """Políticas de estoque (filial, min, max) dos produtos da página."""
+    """Políticas de estoque (filial, min, max, tipo de material próprio) dos produtos da página."""
     from models import Branch, StockPolicy
 
     out: dict[int, list[dict]] = {}
     if not ids:
         return out
-    for pid, code, mn, mx in db.execute(select(StockPolicy.product_id, Branch.code, StockPolicy.min_level,
-                                               StockPolicy.max_level)
+    for pid, code, mn, mx, mat in db.execute(select(StockPolicy.product_id, Branch.code, StockPolicy.min_level,
+                                               StockPolicy.max_level, StockPolicy.material_type)
                                         .join(Branch, Branch.id == StockPolicy.branch_id)
                                         .where(StockPolicy.product_id.in_(ids)).order_by(Branch.code)):
-        out.setdefault(pid, []).append({"branch": code, "min": mn, "max": mx})
+        out.setdefault(pid, []).append({"branch": code, "min": mn, "max": mx, "material": mat})
     return out
 
 

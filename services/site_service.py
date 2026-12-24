@@ -24,7 +24,7 @@ from models import (
 )
 from services.bin_optimizer import BASES, OBJECTIVES, BinSpec, ProductUnit, canonical_objective
 from services.file_reader import parse_decimal
-from services.material_service import NO_PACK, pack_condition, product_conditions
+from services.material_service import NO_PACK, branch_materials, own_material, pack_condition, product_conditions
 from services.optimization_service import load_types
 from services.site_planner import (
     CAP_ALIGN,
@@ -431,6 +431,7 @@ def load_uploaded_demand(db: Session, items: list[dict], dc: dict,
 
     mode = unit_mode(dc)
     ref = int(dc["branch_id"]) if str(dc.get("branch_id") or "").isdigit() else ALL  # embalagens da filial de referência
+    own = branch_materials(db, [p.id for p in cat.values()]) if ref != ALL else {}  # tipo de material na filial de referência
     models, pallets = catalogs(db)
     withpk = load_products(db, [p.id for p in cat.values()]) if mode != "off" else {}
     pack = str(dc.get("pack") or "").strip()
@@ -443,7 +444,7 @@ def load_uploaded_demand(db: Session, items: list[dict], dc: dict,
     for it in items:
         p = cat.get(it["sku"])
         name = it.get("name") or (p.name if p else "")
-        material = it.get("material") or (p.material_type if p else "") or ""
+        material = it.get("material") or (own.get(p.id, {}).get(ref) or p.material_type if p else "") or ""
         if term and term not in it["sku"].casefold() and term not in name.casefold():
             continue
         if mat and ((mat == "__none__" and material) or (mat != "__none__" and material != mat)):
@@ -502,7 +503,7 @@ def load_demand(db: Session, dc: dict) -> tuple[list[Demand], list[str]]:
             stock_q = stock_q.where(StorageLocation.warehouse_id == int(wid))
     stock = {pid: float(q or 0) for pid, q in db.execute(stock_q.group_by(StockItem.product_id))}
     stmt = select(Product)
-    stmt = stmt.where(*product_conditions(dc.get("material"), dc.get("pack")))
+    stmt = stmt.where(*product_conditions(dc.get("material"), dc.get("pack"), int(bid) if str(bid).isdigit() else None))
     term = (dc.get("sku") or "").strip()
     if term:
         like = f"%{term}%"
@@ -526,7 +527,9 @@ def load_demand(db: Session, dc: dict) -> tuple[list[Demand], list[str]]:
     mode = unit_mode(dc)
     ref = int(dc["branch_id"]) if str(dc.get("branch_id") or "").isdigit() else ALL  # embalagens da filial de referência
     withpk = load_products(db, db.scalars(stmt.with_only_columns(Product.id))) if mode != "off" else {}
-    for p in db.scalars(stmt.order_by(Product.sku)):
+    found = list(db.scalars(stmt.order_by(Product.sku)))
+    own = branch_materials(db, [p.id for p in found]) if scoped else {}  # tipo de material na filial de referência
+    for p in found:
         q = stock.get(p.id, 0.0)
         if basis != "stock":
             lvl = levels.get(p.id)
@@ -539,7 +542,7 @@ def load_demand(db: Session, dc: dict) -> tuple[list[Demand], list[str]]:
         if q <= 0:
             continue
         f = lambda v: float(v) if v is not None else None  # noqa: E731
-        out.append(Demand(p.sku, p.name, p.material_type or "",
+        out.append(Demand(p.sku, p.name, own.get(p.id, {}).get(ref) or p.material_type or "",
                           ProductUnit(p.sku, q * factor, f(p.height), f(p.width), f(p.length), f(p.weight),
                                       *product_packs(withpk.get(p.id), mode, ref)),
                           condition=p.storage_condition or ""))
@@ -994,6 +997,7 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
 
     pk_models, pk_pallets = catalogs(db)
     pending_levels: dict[str, dict] = {}  # sku -> min/max da filial nova (gravados na política depois)
+    pending_material: dict[str, str] = {}
     for sku in skus:
         it, d = by_item.get(sku, {}), demand.get(sku)
         vals = {"name": (it.get("name") or (d.name if d else "") or sku)[:255],
@@ -1020,16 +1024,18 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
             stats["unplaced"] += int(sku not in sku_set)
         elif update_products and it:
             changed = False
-            src = {"name": "name", "material_type": "material", "height": "h", "width": "w", "length": "l",
+            src = {"name": "name", "height": "h", "width": "w", "length": "l",
                    "weight": "wt", "storage_condition": "condition", "temp_min": "t_min", "temp_max": "t_max",
                    "rh_max": "rh_max", "light_protect": "light", "hazard_class": "haz"}
             for k, v in vals.items():
-                informed = it.get(src[k]) not in (None, "")  # só o que veio preenchido no arquivo
+                informed = k in src and it.get(src[k]) not in (None, "")  # só o que veio preenchido no arquivo
                 if informed and getattr(pr, k) != v:
                     setattr(pr, k, v)
                     changed = True
             changed = pack_into(pr, it, sku) or changed
             stats["products_updated"] += int(changed)
+        if vals["material_type"] and own_material(vals["material_type"], pr.material_type):
+            pending_material[sku] = vals["material_type"]  # o produto já existe com outro tipo: este é só da filial nova
         if any(v is not None for v in levels.values()):
             pending_levels[sku] = levels
     db.flush()
@@ -1049,6 +1055,9 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
             pol = policy_of(sku)
             pol.min_level, pol.max_level = lv["min_level"], lv["max_level"]
             stats["policies"] = stats.get("policies", 0) + 1
+
+    for sku, m in pending_material.items():
+        policy_of(sku).material_type = m
 
     # ---- estantes, níveis, endereços e bins ----
     new_ids: list[int] = []

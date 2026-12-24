@@ -536,7 +536,8 @@ class Product(TenantMixin, TimestampMixin, Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     sku: Mapped[str] = mapped_column(String(60), nullable=False)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
-    # Tipo de material (ex.: Eletrônico, Químico, Embalagem). Vazio = não informado.
+    # Tipo de material geral (ex.: Eletrônico, Químico, Embalagem). Vazio = não informado. A filial pode ter outro
+    # (StockPolicy.material_type).
     material_type: Mapped[str] = mapped_column(String(60), nullable=False, default="", server_default="", index=True)
     # condição de armazenagem que o produto exige ("" = ambiente; refrigerado, congelado, controlado)
     storage_condition: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
@@ -665,6 +666,8 @@ class StockPolicy(TenantMixin, TimestampMixin, Base):
     )
     min_level: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
     max_level: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    # Tipo de material do produto NESTA filial. Vazio = o tipo geral do produto (Product.material_type).
+    material_type: Mapped[str] = mapped_column(String(60), nullable=False, default="", server_default="")
 
     product: Mapped["Product"] = relationship(back_populates="policies")
     branch: Mapped[Branch] = relationship()
@@ -928,7 +931,7 @@ class LockReason(TenantMixin, TimestampMixin, Base):
 
 
 class MaterialTypeRule(TenantMixin, TimestampMixin, Base):
-    """Regra de um tipo de material (o texto de Product.material_type; "" = produtos sem tipo). Tipo sem regra
+    """Regra de um tipo de material (o texto do tipo no produto ou na filial; "" = sem tipo). Tipo sem regra
     gravada permite aumentar o max level (services.material_service.blocked_materials)."""
 
     __tablename__ = "material_type_rules"

@@ -264,7 +264,7 @@ def rich(client):
         db.add(k2)
         db.add_all([StockItem(product_id=pr.id, location_id=loc.id, quantity=D(48)),
                     StockPolicy(branch_id=br.id, product_id=pr.id, default_location_id=loc.id, min_level=D(12),
-                                max_level=D(96)),
+                                max_level=D(96), material_type="Material na filial"),
                     LockReason(name=f"{P} manutenção", notes="motivo com nota")])
         u = User(username=f"{P.lower()}_user", name="Usuário ida e volta", password_hash=hash_password("senhaIdaVolta1"),
                  active=True, tour_seen={"home": "done"}, prefs={"welcome_hidden": True})

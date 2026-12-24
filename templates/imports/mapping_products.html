@@ -73,6 +73,7 @@
             <div class="form-text">{{ _h("Produto com saldo é mantido. Só roda se <b>nenhuma linha</b> do arquivo der erro (senão nada é excluído).") }}</div>
           </div>
           <div class="form-text">{{ _h("Endereços são associados aos existentes mesmo com pequenas diferenças de escrita (<span class=\"mono\">A-1-1-1</span> = <span class=\"mono\">A-01-01-01</span>, <span class=\"mono\">A010101</span> = <span class=\"mono\">A-01-01-01</span>). Sem armazém, o endereço é procurado nos armazéns da filial; sem filial, em todos os depósitos.") }}</div>
+          <div class="form-text">{{ _("Tipo de material: numa linha com filial, vale só para essa filial se o produto também está em outras; numa linha sem filial, é o tipo geral do produto.") }}</div>
         </div>
         <div class="card-footer bg-white">
           <button class="btn btn-accent w-100" onclick="if (this.form.sync && this.form.sync.checked && !confirm(_t('Sincronizar: o que não está no arquivo (e não está em uso) será EXCLUÍDO. Continuar?'))) return false; this.disabled=true; this.innerHTML=_t('<span class=\'spinner-border spinner-border-sm\'><\/span> Processando...'); this.form.submit();">

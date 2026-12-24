@@ -12,7 +12,7 @@ Como calcula, por SKU, nos endereços do escopo:
 - com a cobertura máxima (dias) informada, o max level também não passa da saída por dia × dias (`cover_limit`): vale o
   menor entre o espaço e a demanda. O limite cede ao min level, a uma embalagem inteira, ao saldo e, com "só aumentar",
   ao max level atual. SKU sem saída no histórico fica só pelo espaço;
-- SKU cujo tipo de material não permite aumentar o max level (cadastro Tipos de material, ex.: obsoletos) nunca passa do
+- SKU cujo tipo de material na filial não permite aumentar o max level (cadastro Tipos de material, ex.: obsoletos) nunca passa do
   max level atual, nem para cobrir o saldo; sem max level atual, fica fora do plano;
 - com o histórico de saídas da filial: cobertura (dias) e reposições por mês antes e depois — reposição = repor do min
   ao max (lote = max − min; sem min, o max).
@@ -202,7 +202,8 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
             r.note = _("Não cabe nas bins atuais com {p}%: confira medidas ou troque a bin.", p=f"{target:g}")
             out_rows.append(r)
             continue
-        locked = (p.material_type or "").casefold() in no_increase
+        material = (pol.material_type if pol is not None else "") or p.material_type or ""  # o da filial ou o geral
+        locked = material.casefold() in no_increase
         if locked and r.max_level is None:
             r.blocked = True
             r.note = _("Sem max level e o tipo de material não permite aumentar: fica de fora.")

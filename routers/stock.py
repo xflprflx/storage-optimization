@@ -27,7 +27,7 @@ from routers.common import (
     to_int,
 )
 from services.addressing import normalize_code
-from services.material_service import product_conditions
+from services.material_service import branch_material, branch_materials, product_conditions
 from services.bin_content_service import refresh_contents
 from services.stock_service import refresh_occupancy, sync_default_locations
 from services.i18n import N_, _
@@ -58,7 +58,7 @@ def filtered_stock(p):
     if wid:
         base = base.where(L.warehouse_id == wid)
     base = text_search(base, p.get("sku") or "", Product.sku, Product.name, fields=sku_name_fields(Product))
-    base = base.where(*product_conditions(p.get("material") or "", p.get("pack") or ""))
+    base = base.where(*product_conditions(p.get("material") or "", p.get("pack") or "", L.branch_id))
     base = text_search(base, p.get("address") or "", L.address, address_columns=(L.address,))
     if (p.get("only_positive") if p.get("only_positive") is not None else "1") == "1":
         base = base.where(StockItem.quantity != Decimal("0"))
@@ -91,7 +91,7 @@ def list_stock(
     )
     stmt, srt = apply_sort(stmt, sort, dir, {
         "sku": (Product.sku, *physical), "name": (Product.name, Product.sku),
-        "material": (func.nullif(Product.material_type, ""), Product.sku, *physical),
+        "material": (func.nullif(branch_material(L.branch_id), ""), Product.sku, *physical),
         "branch": (Branch.code, Warehouse.code, *physical), "warehouse": (Warehouse.code, Branch.code, *physical),
         "address": (*physical, Product.sku),
         "quantity": StockItem.quantity, "updated": StockItem.updated_at,
@@ -101,7 +101,9 @@ def list_stock(
     from models import UnaddressedStock
 
     n_pending = db.scalar(select(func.count()).select_from(UnaddressedStock)) or 0
-    return render(request, "stock/list.html", page=pg, n_pending=n_pending, branch_id=to_int(branch_id), warehouse_id=to_int(warehouse_id), sku=sku, material=material, pack=pack, address=address,
+    own = branch_materials(db, [s.product_id for s in pg.items])
+    materials = {s.id: own.get(s.product_id, {}).get(s.location.branch_id) or s.product.material_type for s in pg.items}
+    return render(request, "stock/list.html", page=pg, materials=materials, n_pending=n_pending, branch_id=to_int(branch_id), warehouse_id=to_int(warehouse_id), sku=sku, material=material, pack=pack, address=address,
                   only_positive=only_positive, total_qty=total_qty, sort=srt, **_lookups(db))
 
 

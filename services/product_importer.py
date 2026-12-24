@@ -20,10 +20,11 @@ from sqlalchemy import select
 from services.policy_service import get_policy
 from sqlalchemy.orm import Session
 
-from models import BinType, Product
+from models import BinType, Product, StockItem, StockPolicy, StorageLocation
 from services.addressing import LocationResolver, normalize_code
 from services.file_reader import chunked, get_cell, iter_rows, parse_decimal
-from services.material_service import MaterialResolver
+from services.branch_scope import used_elsewhere
+from services.material_service import MaterialResolver, own_material
 from services.stock_service import MasterDataCache, refresh_occupancy, resolve_skus
 from services.i18n import N_, _
 
@@ -326,7 +327,7 @@ def _process_chunk(
     for p in parsed:
         prod = products.get(p["sku"])
         if prod is None:
-            prod = Product(sku=p["sku"], name=p["name"] or p["sku"], material_type=materials(p["material_type"]))
+            prod = Product(sku=p["sku"], name=p["name"] or p["sku"])
             for f in PRODUCT_DECIMALS:
                 setattr(prod, f, p[f])
             pack(prod, p)
@@ -336,8 +337,6 @@ def _process_chunk(
         elif p["sku"] in existing_skus and opts.update_existing:
             if p["name"]:
                 prod.name = p["name"]
-            if materials(p["material_type"]):
-                prod.material_type = materials(p["material_type"])
             for f in PRODUCT_DECIMALS:
                 if p[f] is not None:
                     setattr(prod, f, p[f])
@@ -349,8 +348,6 @@ def _process_chunk(
             # SKU repetido no mesmo lote (criado acima): complementa dados
             if p["name"]:
                 prod.name = p["name"]
-            if materials(p["material_type"]):
-                prod.material_type = materials(p["material_type"])
             for f in PRODUCT_DECIMALS:
                 if p[f] is not None:
                     setattr(prod, f, p[f])
@@ -369,6 +366,29 @@ def _process_chunk(
         for k in prod.packagings:
             for n_ in fill(k, prod) + check(k, prod):
                 result.warn(lines[sku], f"{sku}: {n_}")
+
+    # filiais em que cada produto já está (saldo ou política): decide se o tipo da linha é o geral ou só da filial
+    in_branches: dict[int, set] = {}
+    ids = [prod.id for prod in products.values()]
+    for stmt in (select(StockPolicy.product_id, StockPolicy.branch_id),
+                 select(StockItem.product_id, StorageLocation.branch_id).join(
+                     StorageLocation, StorageLocation.id == StockItem.location_id).distinct()):
+        for pid, bid in db.execute(stmt.where(stmt.selected_columns[0].in_(ids))):
+            in_branches.setdefault(pid, set()).add(bid)
+    for pid in used_elsewhere(db, ids):  # filiais que o usuário não acessa também contam
+        in_branches.setdefault(pid, set()).add(None)
+
+    def set_material(prod, branch_id, value: str) -> None:
+        """Linha sem filial: o tipo geral. Com filial: o tipo dela; só vira o geral se o produto não está em outra."""
+        if not branch_id:
+            prod.material_type = value
+            return
+        pol = get_policy(db, branch_id, prod.id, create=True)
+        seen = in_branches.setdefault(prod.id, set())
+        if not seen - {branch_id}:
+            prod.material_type = value
+        pol.material_type = own_material(value, prod.material_type)
+        seen.add(branch_id)
 
     # 3) Endereço padrão (filial/armazém, se informados, indicam o depósito do endereço)
     for p in parsed:
@@ -398,6 +418,9 @@ def _process_chunk(
                 branch_id = ref.branch_id
         elif w_code and not b_code:
             result.warn(p["line"], _("Armazém informado sem filial e sem endereço: nada a vincular ao produto."))
+        material = materials(p["material_type"])
+        if material and (opts.update_existing or p["sku"] not in existing_skus):
+            set_material(prod, branch_id, material)
         # min/max level: política de estoque do produto na filial da linha (ou do endereço)
         if any(p[f] is not None for f in POLICY_DECIMALS):
             if branch_id:

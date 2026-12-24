@@ -51,7 +51,7 @@ from services.batch_generator import (
     RangeType,
     run_batch,
 )
-from services.material_service import product_conditions
+from services.material_service import branch_material, product_conditions
 from services.bin_service import BULK_MODES, bulk_assign, capacity_of, parse_bin_rows, set_location_bins, validate_types
 from services.level_service import (
     capacity_warnings,
@@ -285,12 +285,14 @@ def location_contents(db: Session, ids: list[int]) -> dict[int, list[dict]]:
                                               "quantity": None, "tags": set()})
 
     for r in db.execute(
-        select(StockItem.location_id, Product.id, Product.sku, Product.name, Product.material_type, StockItem.quantity)
-        .join(Product, Product.id == StockItem.product_id).where(StockItem.location_id.in_(ids))
+        select(StockItem.location_id, Product.id, Product.sku, Product.name, branch_material(StorageLocation.branch_id),
+               StockItem.quantity)
+        .join(Product, Product.id == StockItem.product_id)
+        .join(StorageLocation, StorageLocation.id == StockItem.location_id).where(StockItem.location_id.in_(ids))
     ):
         item(r[0], r[1], r[2], r[3], r[4])["quantity"] = r[5]
     for r in db.execute(select(StockPolicy.default_location_id, Product.id, Product.sku, Product.name,
-                               Product.material_type)
+                               branch_material(StockPolicy.branch_id))
                         .join(Product, Product.id == StockPolicy.product_id)
                         .where(StockPolicy.default_location_id.in_(ids))):
         item(*r)["tags"].add(_("padrão"))
@@ -310,9 +312,10 @@ def linked_location_ids(sku_query: str = "", material: str = "", pack: str = "")
         select(StockPolicy.default_location_id.label("lid")).join(Product, Product.id == StockPolicy.product_id)
         .where(StockPolicy.default_location_id.is_not(None)),
         sku_query, Product.sku, Product.name, fields=sku_name_fields(Product))
-    conds = product_conditions(material, pack)
-    if conds:
-        via_stock, via_default = via_stock.where(*conds), via_default.where(*conds)
+    if material or pack:  # o tipo de material é o da filial do endereço
+        via_stock = (via_stock.join(StorageLocation, StorageLocation.id == StockItem.location_id)
+                     .where(*product_conditions(material, pack, StorageLocation.branch_id)))
+        via_default = via_default.where(*product_conditions(material, pack, StockPolicy.branch_id))
     return union(via_stock, via_default)
 
 
@@ -384,10 +387,10 @@ def list_locations(
     hi = "\U0010ffff"  # sentinela: endereços sem produto vão para o fim
     first_sku = func.nullif(func.min(func.coalesce(first_stock_sku, hi), func.coalesce(first_default_sku, hi)), hi)
     total_qty = select(func.sum(StockItem.quantity)).where(has_qty).correlate(L).scalar_subquery()
-    mat_stock = (select(func.min(func.nullif(Product.material_type, ""))).select_from(StockItem)
+    mat_stock = (select(func.min(func.nullif(branch_material(L.branch_id), ""))).select_from(StockItem)
                  .join(Product, Product.id == StockItem.product_id)
                  .where(StockItem.location_id == L.id).correlate(L).scalar_subquery())
-    mat_default = (select(func.min(func.nullif(Product.material_type, ""))).select_from(StockPolicy)
+    mat_default = (select(func.min(func.nullif(branch_material(L.branch_id), ""))).select_from(StockPolicy)
                    .join(Product, Product.id == StockPolicy.product_id)
                    .where(StockPolicy.default_location_id == L.id).correlate(L).scalar_subquery())
     first_material = func.nullif(func.min(func.coalesce(mat_stock, hi), func.coalesce(mat_default, hi)), hi)

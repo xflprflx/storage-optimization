@@ -42,7 +42,8 @@
           <td><input type="checkbox" class="form-check-input prod-check" name="ids" value="{{ p.id }}" form="bulkDims"></td>
           <td class="mono fw-semibold"><a href="/products/{{ p.id }}">{{ p.sku }}</a></td>
           <td>{{ p.name }}</td>
-          <td class="small">{% if p.material_type %}<a class="badge text-bg-light border text-decoration-none" href="{{ url_with(request, material=p.material_type, page=None) }}">{{ p.material_type }}</a>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td class="small">{% if p.material_type %}<a class="badge text-bg-light border text-decoration-none" href="{{ url_with(request, material=p.material_type, page=None) }}">{{ p.material_type }}</a>{% else %}<span class="text-muted">—</span>{% endif %}
+            {% for pol in policies.get(p.id, []) if pol.material %}<div class="nk-line"><span class="text-muted">{{ pol.branch }}</span> <a class="badge text-bg-light border text-decoration-none" href="{{ url_with(request, material=pol.material, page=None) }}">{{ pol.material }}</a></div>{% endfor %}</td>
           {% set pl = places.get(p.id, []) %}
           <td class="small">
             {% for x in pl[:3] %}<div class="nk-line {{ 'fw-semibold' if x.default else 'text-muted' }}">{% if not x.default and loop.index0 <= 1 %}<span style="font-size:.7rem">{{ _("também em") }} </span>{% endif %}<a class="mono" href="/locations/{{ x.id }}/edit" title="{{ x.scope }} / {{ x.address }}{{ _(' · endereço padrão') if x.default }}">{{ x.address }}</a>

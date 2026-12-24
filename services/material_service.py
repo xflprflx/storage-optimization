@@ -1,13 +1,16 @@
-"""Tipo de material do produto: normalização, opções para filtros e filtro reutilizável."""
+"""Tipo de material do produto: normalização, opções para filtros e filtro reutilizável.
+
+O produto tem um tipo geral (Product.material_type) e cada filial pode ter o seu (StockPolicy.material_type; vazio = o
+geral). O que vale numa filial é `branch_material` (SQL) ou `branch_materials` (Python)."""
 from __future__ import annotations
 
 import re
 from typing import Optional
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, select, union
+from sqlalchemy.orm import Session, aliased
 
-from models import MaterialTypeRule, Product
+from models import MaterialTypeRule, Product, StockPolicy
 
 NO_MATERIAL = "__none__"  # valor do filtro para "produtos sem tipo de material"
 MAX_LEN = 60
@@ -23,8 +26,9 @@ class MaterialResolver:
 
     def __init__(self, db: Session):
         self.known: dict[str, str] = {}
-        for (v,) in db.execute(select(Product.material_type).distinct().where(Product.material_type != "")):
-            self.known.setdefault(v.casefold(), v)
+        for col in (Product.material_type, StockPolicy.material_type):
+            for v in db.scalars(select(col).distinct().where(col != "")):
+                self.known.setdefault(v.casefold(), v)
 
     def __call__(self, raw) -> str:
         v = clean_material(raw)
@@ -33,9 +37,36 @@ class MaterialResolver:
         return self.known.setdefault(v.casefold(), v)
 
 
+def branch_material(branch):
+    """Expressão SQL do tipo de material de Product na filial (`branch` = id ou coluna com a filial da linha)."""
+    P = aliased(StockPolicy)
+    own = (select(P.material_type).where(P.product_id == Product.id, P.branch_id == branch, P.material_type != "")
+           .correlate_except(P).scalar_subquery())
+    return func.coalesce(own, Product.material_type)
+
+
+def branch_materials(db: Session, product_ids) -> dict[int, dict[int, str]]:
+    """{produto: {filial: tipo}} só das filiais com um tipo próprio, diferente do geral."""
+    out: dict[int, dict[int, str]] = {}
+    ids = list({i for i in product_ids if i})
+    for i in range(0, len(ids), 900):
+        for pid, bid, m in db.execute(select(StockPolicy.product_id, StockPolicy.branch_id, StockPolicy.material_type)
+                                      .where(StockPolicy.product_id.in_(ids[i:i + 900]), StockPolicy.material_type != "")):
+            out.setdefault(pid, {})[bid] = m
+    return out
+
+
+def own_material(value: str, general: Optional[str]) -> str:
+    """O que gravar como tipo da filial: vazio quando é o mesmo do geral."""
+    return "" if value.casefold() == (general or "").casefold() else value
+
+
 def material_types(db: Session) -> list[tuple[str, int]]:
-    """[(tipo, nº de produtos)] em ordem alfabética (inclui '' para os sem tipo, se houver)."""
-    rows = db.execute(select(Product.material_type, func.count()).group_by(Product.material_type)).all()
+    """[(tipo, nº de produtos)] em ordem alfabética (inclui '' para os sem tipo geral, se houver). O produto conta no
+    tipo geral e nos das filiais."""
+    pairs = union(select(Product.id.label("pid"), Product.material_type.label("mat")),
+                  select(StockPolicy.product_id, StockPolicy.material_type).where(StockPolicy.material_type != "")).subquery()
+    rows = [tuple(r) for r in db.execute(select(pairs.c.mat, func.count()).group_by(pairs.c.mat))]
     return sorted(rows, key=lambda r: (r[0] == "", r[0].casefold()))
 
 
@@ -76,14 +107,20 @@ def save_material_rules(db: Session, allow: dict[str, bool]) -> int:
     return n
 
 
-def material_condition(value: Optional[str]):
-    """Condição SQL sobre Product.material_type para o valor do filtro (None = sem filtro)."""
+def material_condition(value: Optional[str], branch=None):
+    """Condição SQL sobre o tipo de material do produto para o valor do filtro (None = sem filtro). Com `branch` (id ou
+    coluna), vale o tipo na filial; sem filial, o tipo geral ou o de qualquer filial."""
     value = (value or "").strip()
     if not value:
         return None
-    if value == NO_MATERIAL:
+    want = "" if value == NO_MATERIAL else value
+    if branch is not None:
+        return branch_material(branch) == want
+    if not want:
         return Product.material_type == ""
-    return Product.material_type == value
+    P = aliased(StockPolicy)
+    return or_(Product.material_type == want,
+               select(P.id).where(P.product_id == Product.id, P.material_type == want).correlate_except(P).exists())
 
 
 # --------------------------------------------------------------------------- #
@@ -121,6 +158,6 @@ def pack_condition(value: Optional[str]):
     return None
 
 
-def product_conditions(material: Optional[str] = "", pack: Optional[str] = "") -> list:
+def product_conditions(material: Optional[str] = "", pack: Optional[str] = "", branch=None) -> list:
     """Condições dos filtros de produto (tipo de material e tipo de embalagem) que estão preenchidos."""
-    return [c for c in (material_condition(material), pack_condition(pack)) if c is not None]
+    return [c for c in (material_condition(material, branch), pack_condition(pack)) if c is not None]

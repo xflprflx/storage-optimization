@@ -1137,10 +1137,25 @@ def _time_of_day(raw: str) -> Optional[int]:
     return int(round(frac * 86400)) % 86400 if 0 <= v and (frac > 0 or v == 0) else None
 
 
-def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool) -> dict:
+def sample_days(per_day: dict[str, int]) -> set[str]:
+    """Dias inteiros da amostra do simulador: dos mais recentes para trás, até MAX_SAMPLE pedidos (pelo menos um dia,
+    até MAX_DAY_ORDERS)."""
+    keep, total = set(), 0
+    for day in sorted(per_day, reverse=True):
+        n = per_day[day]
+        if keep and total + n > MAX_SAMPLE or n > MAX_DAY_ORDERS:
+            continue
+        keep.add(day)
+        total += n
+    return keep
+
+
+def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool, known: Optional[dict] = None) -> dict:
     """Resumo do histórico de pedidos (o arquivo bruto não fica no projeto): por SKU, linhas de pedido (em quantos
     pedidos aparece) e unidades; pares de SKUs que aparecem no mesmo pedido (os MAX_PAIRS mais frequentes).
-    Quantidade negativa = saída em alguns relatórios: com `to_abs` vira positiva; sem, a linha é ignorada."""
+    Quantidade negativa = saída em alguns relatórios: com `to_abs` vira positiva; sem, a linha é ignorada.
+    `known` = o que um histórico já salvo cobre (slotting.known_days), para somar este arquivo a ele: os pedidos que já
+    estão lá e os sem data ficam fora do resumo."""
     from collections import Counter
     from itertools import combinations
 
@@ -1190,6 +1205,21 @@ def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool) -> dict:
         return {"error": _("Pedidos: nenhuma linha válida (pedido, SKU e quantidade)")
                          + (_("; {neg} quantidade(s) negativa(s) ignorada(s) — marque a conversão para valor absoluto.", neg=neg)
                             if ignored else ".")}
+    repeated = undated = 0
+    if known is not None:
+        ids_all = {o for o, _s in lines}
+        no_day = {o for o in ids_all if not day_of.get(o)}
+        # dia já salvo: o pedido é repetido; nos dias da ponta de um arquivo (que podem estar pela metade), só se o
+        # número dele já estiver lá
+        rep = {o for o in ids_all - no_day if day_of[o] in known["days"]
+               and (day_of[o] not in known["edge"] or o in known["edge"][day_of[o]])}
+        undated, repeated = len(no_day), len(rep)
+        if no_day == ids_all:
+            return {"error": _("para somar ao histórico salvo, os pedidos precisam ter data: escolha a coluna Data.")}
+        lines = {k: q for k, q in lines.items() if k[0] not in rep and k[0] not in no_day}
+        if not lines:
+            return {"error": _("todos os pedidos com data deste arquivo já estão no histórico salvo: nada a somar.")}
+        dates = [day_of[o] for o, _s in lines]
     skus: dict[str, list] = {}
     orders: dict[str, list] = {}
     for (o, s), q in lines.items():
@@ -1216,15 +1246,8 @@ def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool) -> dict:
             per_day[day_of[o]] = per_day.get(day_of[o], 0) + 1
     pick: list = []
     if per_day:
-        # com data: dias inteiros (o simulador roda um dia completo), dos mais recentes para trás, até MAX_SAMPLE
-        # pedidos (pelo menos um dia, até MAX_DAY_ORDERS); pedidos sem data não entram
-        keep_days, total = set(), 0
-        for day in sorted(per_day, reverse=True):
-            n = per_day[day]
-            if keep_days and total + n > MAX_SAMPLE or n > MAX_DAY_ORDERS:
-                continue
-            keep_days.add(day)
-            total += n
+        # com data: dias inteiros (o simulador roda um dia completo); pedidos sem data não entram
+        keep_days = sample_days(per_day)
         pick = [o for o in ids if day_of.get(o) in keep_days]
     if not per_day or not pick:
         pick = random.Random(1).sample(ids, min(MAX_SAMPLE, len(ids)))
@@ -1244,7 +1267,10 @@ def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool) -> dict:
             "ignored": ignored, "bad": bad, "big_orders": big,
             "dates": [min(dates), max(dates)] if dates else None, "has_release": has_rel,
             "release_missing": sum(1 for o in orders if o not in rel_of) if has_rel else 0,
-            "days": {d: n for d, n in sorted(per_day.items())}}
+            "days": {d: n for d, n in sorted(per_day.items())}, "repeated": repeated, "undated": undated,
+            # pedidos do primeiro e do último dia, que podem estar pela metade: para somar outro arquivo sem perder nem
+            # repetir pedidos na emenda (known_days)
+            "edge": {d: [o for o in ids if day_of.get(o) == d] for d in {min(per_day), max(per_day)}} if per_day else {}}
 
 
 def template_xlsx(db: Session, cfg: dict) -> bytes:

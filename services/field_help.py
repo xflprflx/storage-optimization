@@ -470,6 +470,7 @@ R(PIMP, "file", "Arquivo", "Arquivo CSV, TXT ou XLSX. O delimitador e a codifica
 R(PIMP, "has_header", "A primeira linha tem os nomes das colunas", "Ligado: a 1ª linha é o cabeçalho e não é importada como dado.", "sheet:header")
 R(PIMP, "branch_id", "Filial do histórico", "Filial a que o histórico de pedidos pertence (um histórico por filial).", "scope:branch")
 R(PIMP, "abs", "Converter quantidades negativas", "Relatórios que lançam a saída com sinal negativo: a quantidade vira positiva.", "sheet:neg")
+R(PIMP, "mode", "Somar ou substituir", "Somar: o novo período entra no histórico da filial, e os dias que já estão nele não são contados de novo (precisa da coluna Data). Substituir: o histórico atual é apagado e fica só o do arquivo.", "sheet:opt")
 R(PIMP, "kind", "Tipo do arquivo", "Pedidos (uma linha por item de pedido) ou lista de SKUs com a coluna Saída.", "sheet:tab")
 R(PIMP, "sheet", "Aba", "Aba da planilha que tem os dados.", "sheet:tab")
 R(PIMP, "col_release", "Liberação (horário)", "Coluna opcional com o horário em que o pedido foi liberado para separação (hora ou data e hora). Sem ela, a opção \"Considerar o horário de liberação\" das simulações fica desligada. Pedido sem horário em nenhuma linha = disponível desde o início do dia.", "sheet:col")

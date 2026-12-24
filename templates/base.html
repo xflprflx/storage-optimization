@@ -204,7 +204,7 @@
 {% set is_sim = p.startswith('/simulator') or p in ('/optimization/slotting/routes', '/optimization/slotting/skus') or (p.startswith('/optimization/site/') and (p.endswith('/routes') or p.endswith('/skus'))) %}
 {% set is_cad_br = p.startswith(('/branches', '/warehouses', '/locations', '/levels')) and not p.startswith('/locations/arrange-walk') %}
 {% set is_cad_str = p.startswith(('/bin-types', '/structure', '/lock-reasons')) %}
-{% set is_cad_prod = p.startswith(('/products', '/standard-measures')) %}
+{% set is_cad_prod = p.startswith(('/products', '/standard-measures', '/material-types')) %}
 {% set is_cad_pack = p.startswith(('/packaging-models', '/packagings')) %}
 {% set is_opt = p.startswith('/optimization') and not is_sim %}
 {% set is_imp = p.startswith('/imports') and not p.startswith('/imports/history') %}
@@ -260,6 +260,7 @@
       {{ nk_group("nkGrpProd", "bi-tag", _("Produtos e medidas"), is_cad_prod) }}
       <div class="collapse{% if is_cad_prod %} show{% endif %}" id="nkGrpProd">
         {{ nk_item("/products", "bi-tag", _("Produtos"), p.startswith('/products') and not p.startswith('/products/measures'), sub=True) }}
+        {{ nk_item("/material-types", "bi-tags", _("Tipos de material"), p.startswith('/material-types'), sub=True) }}
         {{ nk_item("/standard-measures", "bi-bounding-box", _("Medidas padrão"), p.startswith('/standard-measures'), sub=True) }}
         {{ nk_item("/products/measures", "bi-rulers", _("Medidas e peso em lote"), p == '/products/measures', sub=True) }}
         {{ nk_item("/products/measures/walk", "bi-signpost-split", _("Coleta de medidas"), p.startswith('/products/measures/walk'), sub=True) }}

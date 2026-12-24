@@ -691,6 +691,8 @@ R(PBT, "q", "Busca", "Procura pelo código ou nome do tipo de bin.", "find:text"
 
 # =========================================================================== produtos
 PPR = r"/products"
+PMAT = r"/material-types"
+R(PMAT, "allow", "Permitir aumentar o max level", "Desmarcado: o plano de ocupação não aumenta o max level dos SKUs deste tipo de material (ex.: obsoletos).", "prod:material")
 PSTD = r"/standard-measures"
 R(PSTD, "height|width|length", "Medida da unidade (cm)", "Altura, largura e comprimento da unidade do produto. Obrigatórios.", "prod:h")
 R(PSTD, "weight", "Peso da unidade (kg), opcional", "Vazio: ao aplicar esta medida num SKU, o peso dele não muda.", "prod:weight")

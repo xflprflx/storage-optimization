@@ -1340,6 +1340,11 @@ eliminar a ociosidade volumétrica e aumentar o lote de reposição — a filial
   saída por dia × os dias informados. Com embalagens inteiras, arredonda para baixo, mas nunca a menos de uma
   embalagem. O limite cede ao saldo, ao min level e, com **Só aumentar**, ao max level atual (desmarque para reduzir).
   SKU sem saída no histórico continua calculado só pelo espaço. A tabela e a planilha dizem a regra aplicada em cada SKU;
+- **Tipos de material** (Cadastros → Produtos e medidas → *Tipos de material*, `/material-types`, tabela
+  `material_type_rules`): lista os tipos dos produtos da empresa, cada um com **Permitir aumentar o max level**. Com a
+  opção desmarcada (ex.: obsoletos), o SKU nunca passa do max level atual, nem quando o saldo já é maior; sem max level
+  atual, fica fora do plano. Reduzir continua possível com **Só aumentar** desmarcado. Vale para todas as filiais; tipo
+  novo começa permitido;
 - **Impacto**: ocupação das bins com o max atual → com o novo, soma dos max levels e, com o histórico de pedidos da
   filial, **cobertura** (dias = max ÷ saída por dia) e **reposições por mês** (saída por dia × 30 ÷ lote, lote = max −
   min); o período vem das datas dos pedidos ou do campo *Dias do histórico*;

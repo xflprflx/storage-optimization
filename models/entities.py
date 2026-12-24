@@ -927,6 +927,17 @@ class LockReason(TenantMixin, TimestampMixin, Base):
     notes: Mapped[str] = mapped_column(String(200), nullable=False, default="", server_default="")
 
 
+class MaterialTypeRule(TenantMixin, TimestampMixin, Base):
+    """Regra de um tipo de material (o texto de Product.material_type; "" = produtos sem tipo). Tipo sem regra
+    gravada permite aumentar o max level (services.material_service.blocked_materials)."""
+
+    __tablename__ = "material_type_rules"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(60), nullable=False, default="", server_default="")
+    allow_increase: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+
 class StandardMeasure(TenantMixin, TimestampMixin, Base):
     """Medida padrão da empresa (A x L x C da unidade e, se quiser, o peso): as medidas que se repetem nos SKUs. Viram
     botões na coleta de medidas e atalhos nas medidas em lote. `uses` é o contador antigo de aplicações na coleta (não é

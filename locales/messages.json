@@ -807,7 +807,7 @@
  },
  "07 e 7 passam a ser o mesmo local em qualquer parte do endereço. Os códigos gravados não mudam.": {
   "src": [
-   "services/field_help.py:776"
+   "services/field_help.py:778"
   ],
   "help": true
  },
@@ -1319,7 +1319,7 @@
  },
  "<b>Cópia de {name}.</b> Confira os dados, ajuste o que identifica o cadastro e salve para criar o novo; o original não muda.": {
   "src": [
-   "templates/base.html:301"
+   "templates/base.html:302"
   ],
   "html": true
  },
@@ -2025,7 +2025,7 @@
  },
  "A cobertura máxima não foi aplicada: a filial não tem histórico de saídas. Importe o histórico de pedidos para limitar pela demanda.": {
   "src": [
-   "templates/occupancy/plan.html:72"
+   "templates/occupancy/plan.html:74"
   ]
  },
  "A coluna Posição/Endereço é obrigatória.": {
@@ -2202,7 +2202,7 @@
  "A filial onde você vai percorrer os endereços. A lista traz só os SKUs com saldo ou endereço padrão nela, na ordem dos endereços.": {
   "src": [
    "services/field_help.py:146",
-   "services/field_help.py:701"
+   "services/field_help.py:703"
   ],
   "help": true
  },
@@ -2270,7 +2270,7 @@
  },
  "A nova medida também vira uma medida padrão da empresa: um botão para os próximos SKUs, em todos os aparelhos.": {
   "src": [
-   "services/field_help.py:708"
+   "services/field_help.py:710"
   ],
   "help": true
  },
@@ -2718,17 +2718,17 @@
  },
  "Acima do limite: mantido o max atual (Só aumentar)": {
   "src": [
-   "services/occupancy_plan.py:216"
+   "services/occupancy_plan.py:227"
   ]
  },
  "Acima do limite: mantido o min level": {
   "src": [
-   "services/occupancy_plan.py:219"
+   "services/occupancy_plan.py:230"
   ]
  },
  "Acima do limite: mantido o saldo": {
   "src": [
-   "services/occupancy_plan.py:217"
+   "services/occupancy_plan.py:228"
   ]
  },
  "Acima do max level": {
@@ -2892,7 +2892,7 @@
  },
  "Agrupa produtos parecidos (ex.: fixação, elétrico), para filtros e para o posicionamento.": {
   "src": [
-   "services/field_help.py:726"
+   "services/field_help.py:728"
   ],
   "help": true
  },
@@ -3156,7 +3156,7 @@
  },
  "Altura da unidade (cm)": {
   "src": [
-   "services/field_help.py:727"
+   "services/field_help.py:729"
   ],
   "help": true
  },
@@ -3188,7 +3188,7 @@
  },
  "Altura de uma unidade do produto.": {
   "src": [
-   "services/field_help.py:727"
+   "services/field_help.py:729"
   ],
   "help": true
  },
@@ -3395,13 +3395,13 @@
  },
  "Altura, largura e comprimento da unidade do produto. Na coleta, cada medida padrão vira um botão.": {
   "src": [
-   "services/field_help.py:703"
+   "services/field_help.py:705"
   ],
   "help": true
  },
  "Altura, largura e comprimento da unidade do produto. Obrigatórios.": {
   "src": [
-   "services/field_help.py:695"
+   "services/field_help.py:697"
   ],
   "help": true
  },
@@ -3430,7 +3430,7 @@
  },
  "Ambiente, refrigerado, congelado ou controlado. O produto só vai para estruturas do tipo com a mesma condição (projeto de filial nova, Pool e trocas da posição pela saída).": {
   "src": [
-   "services/field_help.py:718"
+   "services/field_help.py:720"
   ],
   "help": true
  },
@@ -3485,7 +3485,7 @@
  },
  "Anterior": {
   "src": [
-   "templates/base.html:615",
+   "templates/base.html:616",
    "templates/locations/arrange_walk.html:88",
    "templates/packagings/walk.html:131",
    "templates/products/measures_walk.html:136",
@@ -3591,7 +3591,7 @@
  },
  "Apaga o mínimo, o máximo e o endereço padrão do produto nesta filial.": {
   "src": [
-   "services/field_help.py:735"
+   "services/field_help.py:737"
   ],
   "help": true
  },
@@ -3682,8 +3682,8 @@
  },
  "Apelido": {
   "src": [
-   "services/field_help.py:697",
-   "services/field_help.py:705",
+   "services/field_help.py:699",
+   "services/field_help.py:707",
    "templates/products/measures_walk.html:70",
    "templates/standard_measures/list.html:16"
   ],
@@ -3823,7 +3823,7 @@
  },
  "Aplicar max levels": {
   "src": [
-   "templates/occupancy/plan.html:88"
+   "templates/occupancy/plan.html:90"
   ]
  },
  "Aplicar modelo": {
@@ -3883,7 +3883,7 @@
  },
  "Aplicar para todos os itens que usam": {
   "src": [
-   "services/field_help.py:699"
+   "services/field_help.py:701"
   ],
   "help": true
  },
@@ -4087,7 +4087,7 @@
  },
  "Armazém da filial a que a tela se refere; vazio ou \"sem armazém\" = endereços sem armazém.": {
   "src": [
-   "services/field_help.py:790"
+   "services/field_help.py:792"
   ],
   "help": true
  },
@@ -4195,7 +4195,7 @@
    "services/onboarding.py:55",
    "services/onboarding.py:327",
    "templates/base.html:247",
-   "templates/base.html:278",
+   "templates/base.html:279",
    "templates/branches/list.html:24"
   ],
   "lazy": true
@@ -4220,7 +4220,7 @@
  },
  "Armazéns da filial": {
   "src": [
-   "services/field_help.py:766"
+   "services/field_help.py:768"
   ],
   "help": true
  },
@@ -4237,14 +4237,14 @@
  },
  "Armazéns que esta filial usa. Um armazém pode servir a mais de uma filial.": {
   "src": [
-   "services/field_help.py:766"
+   "services/field_help.py:768"
   ],
   "help": true
  },
  "Arquivo": {
   "src": [
    "services/field_help.py:469",
-   "services/field_help.py:795",
+   "services/field_help.py:797",
    "services/onboarding.py:125"
   ],
   "help": true,
@@ -4285,7 +4285,7 @@
  },
  "Arquivo enviado para o sistema.": {
   "src": [
-   "services/field_help.py:795"
+   "services/field_help.py:797"
   ],
   "help": true
  },
@@ -4380,7 +4380,7 @@
  },
  "Arraste para ajustar a largura · duplo clique: automático": {
   "src": [
-   "templates/base.html:555"
+   "templates/base.html:556"
   ],
   "js": true
  },
@@ -4431,7 +4431,7 @@
  "Arredondar para embalagens inteiras": {
   "src": [
    "services/field_help.py:392",
-   "templates/occupancy/plan.html:47"
+   "templates/occupancy/plan.html:48"
   ],
   "help": true
  },
@@ -4554,7 +4554,7 @@
  },
  "As medidas e o peso deste SKU são copiados para os produtos marcados.": {
   "src": [
-   "services/field_help.py:740"
+   "services/field_help.py:742"
   ],
   "help": true
  },
@@ -5541,7 +5541,7 @@
  "Buscar em": {
   "src": [
    "services/field_help.py:153",
-   "services/field_help.py:736"
+   "services/field_help.py:738"
   ],
   "help": true
  },
@@ -5953,7 +5953,7 @@
   "src": [
    "services/branch_insights.py:426",
    "templates/branches/form.html:27",
-   "templates/occupancy/plan.html:41",
+   "templates/occupancy/plan.html:42",
    "templates/optimization/page.html:168",
    "templates/site/project.html:331"
   ]
@@ -6022,7 +6022,7 @@
  },
  "Calcula o max level de cada SKU para que as bins que ele já ocupa fiquem com X% do volume: elimina a ociosidade volumétrica e aumenta o lote de reposição — a filial pede menos vezes ao CD que a abastece (menos separação lá e menos frete). As bins e os endereços não mudam; só o max level da política de estoque da filial.": {
   "src": [
-   "templates/occupancy/plan.html:15"
+   "templates/occupancy/plan.html:16"
   ]
  },
  "Calcula quanto da demanda cabe com as estruturas e o imóvel atuais (roda em segundo plano, com progresso; pode levar de 1 a 2 minutos)": {
@@ -6384,7 +6384,7 @@
  },
  "Capacidade a {p}%": {
   "src": [
-   "services/occupancy_plan.py:296"
+   "services/occupancy_plan.py:312"
   ]
  },
  "Capacidade com orientações combinadas: {per_bin} embalagem(ns) ({units} un.) em {ny} camada(s)": {
@@ -6502,25 +6502,25 @@
  },
  "Caractere entre a estante e o nível no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.": {
   "src": [
-   "services/field_help.py:778"
+   "services/field_help.py:780"
   ],
   "help": true
  },
  "Caractere entre a posição e o compartimento no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.": {
   "src": [
-   "services/field_help.py:780"
+   "services/field_help.py:782"
   ],
   "help": true
  },
  "Caractere entre o corredor e a estante no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.": {
   "src": [
-   "services/field_help.py:777"
+   "services/field_help.py:779"
   ],
   "help": true
  },
  "Caractere entre o nível e a posição no código do endereço (hífen, ponto ou barra). Ao salvar uma troca, o código de todos os endereços é regravado.": {
   "src": [
-   "services/field_help.py:779"
+   "services/field_help.py:781"
   ],
   "help": true
  },
@@ -6821,7 +6821,7 @@
  },
  "Classe de risco": {
   "src": [
-   "services/field_help.py:723",
+   "services/field_help.py:725",
    "services/product_importer.py:74",
    "services/site_import.py:386",
    "templates/products/form.html:93"
@@ -6831,7 +6831,7 @@
  },
  "Classe de risco do produto (ex.: 3 = inflamável). O produto só fica conforme em cercas de condição que permitem esta classe. Vazio = produto comum.": {
   "src": [
-   "services/field_help.py:723"
+   "services/field_help.py:725"
   ],
   "help": true
  },
@@ -6922,18 +6922,18 @@
  },
  "Cobertura (dias)": {
   "src": [
-   "templates/occupancy/plan.html:94"
+   "templates/occupancy/plan.html:96"
   ]
  },
  "Cobertura atual (dias)": {
   "src": [
-   "services/occupancy_plan.py:298"
+   "services/occupancy_plan.py:314"
   ]
  },
  "Cobertura máxima (dias)": {
   "src": [
    "services/field_help.py:389",
-   "templates/occupancy/plan.html:37"
+   "templates/occupancy/plan.html:38"
   ],
   "help": true
  },
@@ -6944,7 +6944,7 @@
  },
  "Cobertura nova (dias)": {
   "src": [
-   "services/occupancy_plan.py:298"
+   "services/occupancy_plan.py:314"
   ]
  },
  "Cole a resposta da IA.": {
@@ -6968,7 +6968,7 @@
  },
  "Coleta de embalagens": {
   "src": [
-   "templates/base.html:271",
+   "templates/base.html:272",
    "templates/packagings/list.html:10",
    "templates/packagings/walk.html:3",
    "templates/packagings/walk.html:16"
@@ -6976,7 +6976,7 @@
  },
  "Coleta de medidas": {
   "src": [
-   "templates/base.html:265",
+   "templates/base.html:266",
    "templates/products/measures.html:20",
    "templates/products/measures_walk.html:3",
    "templates/products/measures_walk.html:17",
@@ -7336,7 +7336,7 @@
  },
  "Com “Só aumentar” marcado, o max atual que já passa do limite é mantido; desmarque para reduzi-lo.": {
   "src": [
-   "templates/occupancy/plan.html:75"
+   "templates/occupancy/plan.html:77"
   ]
  },
  "Combinado (peças giradas nas sobras)": {
@@ -7427,7 +7427,7 @@
  "Como comparar": {
   "src": [
    "services/field_help.py:154",
-   "services/field_help.py:737",
+   "services/field_help.py:739",
    "templates/packagings/walk.html:36",
    "templates/products/list.html:20",
    "templates/products/measures.html:37",
@@ -7598,7 +7598,7 @@
  },
  "Completas": {
   "src": [
-   "templates/base.html:650"
+   "templates/base.html:651"
   ],
   "js": true
  },
@@ -7691,7 +7691,7 @@
  },
  "Comprimento da unidade (cm)": {
   "src": [
-   "services/field_help.py:729"
+   "services/field_help.py:731"
   ],
   "help": true
  },
@@ -7709,7 +7709,7 @@
  },
  "Comprimento de uma unidade do produto.": {
   "src": [
-   "services/field_help.py:729"
+   "services/field_help.py:731"
   ],
   "help": true
  },
@@ -7815,7 +7815,7 @@
  "Condição de armazenagem": {
   "src": [
    "services/field_help.py:642",
-   "services/field_help.py:718",
+   "services/field_help.py:720",
    "services/onboarding.py:301",
    "services/onboarding.py:93",
    "services/site_import.py:372",
@@ -7867,7 +7867,7 @@
   "src": [
    "routers/settings.py:13",
    "services/onboarding.py:271",
-   "templates/base.html:290",
+   "templates/base.html:291",
    "templates/settings.html:2",
    "templates/settings.html:4"
   ],
@@ -7937,7 +7937,7 @@
  },
  "Conforme a filial": {
   "src": [
-   "templates/occupancy/plan.html:41",
+   "templates/occupancy/plan.html:42",
    "templates/optimization/page.html:168",
    "templates/product_packagings/list.html:13",
    "templates/products/detail.html:28",
@@ -8114,7 +8114,7 @@
  "Contém, começa com, termina com ou igual.": {
   "src": [
    "services/field_help.py:154",
-   "services/field_help.py:737"
+   "services/field_help.py:739"
   ],
   "help": true
  },
@@ -8161,7 +8161,7 @@
  },
  "Copiar as medidas do SKU": {
   "src": [
-   "services/field_help.py:740"
+   "services/field_help.py:742"
   ],
   "help": true
  },
@@ -8474,25 +8474,25 @@
  },
  "Cotas ao longo de toda a planta: zonas, obstáculos, faixas e corredores": {
   "src": [
-   "templates/base.html:661"
+   "templates/base.html:662"
   ],
   "js": true
  },
  "Cotas completas por fora da planta (em volta) ou por dentro (tamanho de cada zona e distância até as paredes).": {
   "src": [
-   "services/field_help.py:784"
+   "services/field_help.py:786"
   ],
   "help": true
  },
  "Cotas dentro da planta: tamanho de cada zona e obstáculo e distância até as paredes (ideal para criar e posicionar zonas e obstáculos)": {
   "src": [
-   "templates/base.html:662"
+   "templates/base.html:663"
   ],
   "js": true
  },
  "Cotas encadeadas em volta da planta (bordas de cima e da esquerda)": {
   "src": [
-   "templates/base.html:661"
+   "templates/base.html:662"
   ],
   "js": true
  },
@@ -8930,7 +8930,7 @@
  },
  "Código da filial": {
   "src": [
-   "services/field_help.py:763",
+   "services/field_help.py:765",
    "services/master_importer.py:37",
    "services/onboarding.py:53"
   ],
@@ -8991,7 +8991,7 @@
  "Código do armazém": {
   "src": [
    "services/field_help.py:341",
-   "services/field_help.py:768",
+   "services/field_help.py:770",
    "services/master_importer.py:59",
    "services/onboarding.py:61"
   ],
@@ -9096,7 +9096,7 @@
  },
  "Código único do produto no catálogo, o mesmo em todas as filiais.": {
   "src": [
-   "services/field_help.py:724"
+   "services/field_help.py:726"
   ],
   "help": true
  },
@@ -9566,7 +9566,7 @@
  },
  "Descrição do produto, como aparece nas listas e nos relatórios.": {
   "src": [
-   "services/field_help.py:725"
+   "services/field_help.py:727"
   ],
   "help": true
  },
@@ -9811,7 +9811,7 @@
  },
  "Desligada (padrão): as otimizações da filial ignoram as embalagens e os paletes fechados — tudo em unidades soltas. Só caixas: usa as embalagens, sem palete fechado. Caixas e paletes: usa tudo. A rodada pode restringir, nunca ligar.": {
   "src": [
-   "services/field_help.py:765"
+   "services/field_help.py:767"
   ],
   "help": true
  },
@@ -9824,7 +9824,7 @@
  "Desligada (tudo em unidades soltas)": {
   "src": [
    "templates/branches/form.html:27",
-   "templates/occupancy/plan.html:41",
+   "templates/occupancy/plan.html:42",
    "templates/optimization/page.html:168",
    "templates/site/project.html:331"
   ]
@@ -9854,7 +9854,7 @@
  },
  "Desmarcado (padrão): só os SKUs sem altura, largura ou comprimento. Marcado: todos os do filtro, para conferir ou corrigir.": {
   "src": [
-   "services/field_help.py:702"
+   "services/field_help.py:704"
   ],
   "help": true
  },
@@ -9872,6 +9872,12 @@
  "Desmarcado: o SKU usa só a 1ª embalagem habilitada (onde ela não serve, fica em unidades). Marcado: onde ela não cabe, usa a próxima habilitada (ex.: caixa no picking, master no palete).": {
   "src": [
    "services/field_help.py:116"
+  ],
+  "help": true
+ },
+ "Desmarcado: o plano de ocupação não aumenta o max level dos SKUs deste tipo de material (ex.: obsoletos).": {
+  "src": [
+   "services/field_help.py:695"
   ],
   "help": true
  },
@@ -9995,7 +10001,7 @@
  "Dias do histórico": {
   "src": [
    "services/field_help.py:388",
-   "templates/occupancy/plan.html:35"
+   "templates/occupancy/plan.html:36"
   ],
   "help": true
  },
@@ -10731,7 +10737,7 @@
  "Em qual campo procurar: SKU, nome, material ou endereço.": {
   "src": [
    "services/field_help.py:153",
-   "services/field_help.py:736"
+   "services/field_help.py:738"
   ],
   "help": true
  },
@@ -10855,7 +10861,7 @@
  "Embalagens": {
   "src": [
    "services/site_import.py:1358",
-   "templates/base.html:267",
+   "templates/base.html:268",
    "templates/products/detail.html:25"
   ]
  },
@@ -10934,7 +10940,7 @@
   "src": [
    "routers/packagings_bulk.py:16",
    "services/branch_insights.py:416",
-   "templates/base.html:270",
+   "templates/base.html:271",
    "templates/insights/branch.html:183",
    "templates/packagings/list.html:3",
    "templates/packagings/list.html:6"
@@ -11215,8 +11221,8 @@
    "routers/products.py:207",
    "services/action_plan.py:196",
    "services/field_help.py:526",
-   "services/field_help.py:751",
-   "services/field_help.py:756"
+   "services/field_help.py:753",
+   "services/field_help.py:758"
   ],
   "lazy": true,
   "help": true,
@@ -11224,7 +11230,7 @@
  },
  "Endereço (da mesma filial e armazém) que recebe o saldo; ele soma ao saldo que já estiver lá.": {
   "src": [
-   "services/field_help.py:747"
+   "services/field_help.py:749"
   ],
   "help": true
  },
@@ -11281,7 +11287,7 @@
    "routers/optimization.py:1229",
    "services/field_help.py:394",
    "services/field_help.py:402",
-   "templates/occupancy/plan.html:27",
+   "templates/occupancy/plan.html:28",
    "templates/optimization/index.html:69",
    "templates/optimization/page.html:98"
   ],
@@ -11290,7 +11296,7 @@
  "Endereço de destino": {
   "src": [
    "services/field_help.py:548",
-   "services/field_help.py:747"
+   "services/field_help.py:749"
   ],
   "help": true
  },
@@ -11307,7 +11313,7 @@
  },
  "Endereço físico onde esta quantidade do produto está guardada.": {
   "src": [
-   "services/field_help.py:756"
+   "services/field_help.py:758"
   ],
   "help": true
  },
@@ -11363,7 +11369,7 @@
  },
  "Endereço onde o produto normalmente fica nesta filial.": {
   "src": [
-   "services/field_help.py:732"
+   "services/field_help.py:734"
   ],
   "help": true
  },
@@ -11376,7 +11382,7 @@
  "Endereço padrão": {
   "src": [
    "services/field_help.py:546",
-   "services/field_help.py:732",
+   "services/field_help.py:734",
    "services/product_importer.py:52",
    "templates/products/detail.html:38",
    "templates/products/form.html:118",
@@ -11485,7 +11491,7 @@
    "services/insight_cases.py:109",
    "services/insight_cases.py:116",
    "services/insight_cases.py:129",
-   "services/occupancy_plan.py:295",
+   "services/occupancy_plan.py:311",
    "services/onboarding.py:110"
   ],
   "lazy": true
@@ -12044,7 +12050,7 @@
  },
  "Esconde os registros com quantidade zero (atribuições sem saldo).": {
   "src": [
-   "services/field_help.py:752"
+   "services/field_help.py:754"
   ],
   "help": true
  },
@@ -12665,7 +12671,7 @@
  "Estrutura das estantes": {
   "src": [
    "services/onboarding.py:140",
-   "templates/base.html:285",
+   "templates/base.html:286",
    "templates/imports/index.html:29"
   ],
   "lazy": true
@@ -12891,7 +12897,7 @@
  },
  "Etapa {i}": {
   "src": [
-   "templates/base.html:602"
+   "templates/base.html:603"
   ],
   "js": true
  },
@@ -12928,7 +12934,7 @@
  },
  "Ex.: A-01": {
   "src": [
-   "templates/occupancy/plan.html:28"
+   "templates/occupancy/plan.html:29"
   ]
  },
  "Ex.: A-01 (corredor A, estante 01)": {
@@ -13393,7 +13399,7 @@
  },
  "Excluir também os relacionados": {
   "src": [
-   "services/field_help.py:781"
+   "services/field_help.py:783"
   ],
   "help": true
  },
@@ -13525,16 +13531,16 @@
  "Exportar": {
   "src": [
    "routers/export.py:10",
-   "templates/base.html:518",
+   "templates/base.html:519",
    "templates/layout/workplan.html:28",
-   "templates/occupancy/plan.html:83"
+   "templates/occupancy/plan.html:85"
   ],
   "lazy": true,
   "js": true
  },
  "Exportar esta tabela": {
   "src": [
-   "templates/base.html:518"
+   "templates/base.html:519"
   ],
   "js": true
  },
@@ -13853,7 +13859,7 @@
  },
  "Ferramenta da planta": {
   "src": [
-   "services/field_help.py:786"
+   "services/field_help.py:788"
   ],
   "help": true
  },
@@ -14020,7 +14026,7 @@
    "routers/branches.py:25",
    "services/onboarding.py:62",
    "templates/base.html:246",
-   "templates/base.html:277",
+   "templates/base.html:278",
    "templates/branches/list.html:3",
    "templates/branches/list.html:6"
   ],
@@ -14057,7 +14063,7 @@
  },
  "Filiais do armazém": {
   "src": [
-   "services/field_help.py:770"
+   "services/field_help.py:772"
   ],
   "help": true
  },
@@ -14111,7 +14117,7 @@
  },
  "Filiais que usam este armazém.": {
   "src": [
-   "services/field_help.py:770"
+   "services/field_help.py:772"
   ],
   "help": true
  },
@@ -14172,7 +14178,7 @@
  },
  "Filial a que a tela se refere.": {
   "src": [
-   "services/field_help.py:789"
+   "services/field_help.py:791"
   ],
   "help": true
  },
@@ -14208,7 +14214,7 @@
  },
  "Filial da política": {
   "src": [
-   "services/field_help.py:731"
+   "services/field_help.py:733"
   ],
   "help": true
  },
@@ -14243,7 +14249,7 @@
  },
  "Filial em que este mínimo, máximo e endereço padrão valem.": {
   "src": [
-   "services/field_help.py:731"
+   "services/field_help.py:733"
   ],
   "help": true
  },
@@ -14417,13 +14423,13 @@
  },
  "Filtra pelo modelo de embalagem que o produto usa (em qualquer nível: caixa, master…), pelos produtos com alguma embalagem ou pelos sem nenhuma.": {
   "src": [
-   "services/field_help.py:793"
+   "services/field_help.py:795"
   ],
   "help": true
  },
  "Filtra pelo tipo de material do produto.": {
   "src": [
-   "services/field_help.py:792"
+   "services/field_help.py:794"
   ],
   "help": true
  },
@@ -14458,7 +14464,7 @@
  "Filtrar a tabela": {
   "src": [
    "services/field_help.py:355",
-   "services/field_help.py:796"
+   "services/field_help.py:798"
   ],
   "help": true
  },
@@ -14482,7 +14488,7 @@
  },
  "Filtrar medidas": {
   "src": [
-   "services/field_help.py:706",
+   "services/field_help.py:708",
    "templates/products/measures_walk.html:63"
   ],
   "help": true
@@ -15068,7 +15074,7 @@
  },
  "Gerar plano": {
   "src": [
-   "templates/occupancy/plan.html:49"
+   "templates/occupancy/plan.html:50"
   ]
  },
  "Gerar proposta combinada (com a recomposição)": {
@@ -15212,7 +15218,7 @@
  },
  "Gravar o max level sugerido em {n} SKU(s) na política de estoque da filial?": {
   "src": [
-   "templates/occupancy/plan.html:125"
+   "templates/occupancy/plan.html:127"
   ],
   "js": true
  },
@@ -15287,7 +15293,7 @@
  },
  "Guardar como medida padrão": {
   "src": [
-   "services/field_help.py:708"
+   "services/field_help.py:710"
   ],
   "help": true
  },
@@ -15486,7 +15492,7 @@
  },
  "Histórico: {d} dias": {
   "src": [
-   "templates/occupancy/plan.html:66"
+   "templates/occupancy/plan.html:68"
   ]
  },
  "Históricos salvos": {
@@ -15645,13 +15651,13 @@
  },
  "Identificador curto e único da filial (ex.: 01).": {
   "src": [
-   "services/field_help.py:763"
+   "services/field_help.py:765"
   ],
   "help": true
  },
  "Identificador curto e único do armazém (ex.: CD1).": {
   "src": [
-   "services/field_help.py:768"
+   "services/field_help.py:770"
   ],
   "help": true
  },
@@ -15826,7 +15832,7 @@
    "routers/imports.py:28",
    "services/onboarding.py:117",
    "services/onboarding.py:34",
-   "templates/base.html:274",
+   "templates/base.html:275",
    "templates/imports/index.html:2",
    "templates/imports/index.html:6"
   ],
@@ -15935,7 +15941,7 @@
  },
  "Inclui na lista os SKUs que já têm medidas.": {
   "src": [
-   "services/field_help.py:709"
+   "services/field_help.py:711"
   ],
   "help": true
  },
@@ -16560,7 +16566,7 @@
  },
  "Largura da unidade (cm)": {
   "src": [
-   "services/field_help.py:728"
+   "services/field_help.py:730"
   ],
   "help": true
  },
@@ -16618,7 +16624,7 @@
  },
  "Largura de uma unidade do produto.": {
   "src": [
-   "services/field_help.py:728"
+   "services/field_help.py:730"
   ],
   "help": true
  },
@@ -17048,12 +17054,12 @@
  },
  "Limitado pela cobertura": {
   "src": [
-   "services/occupancy_plan.py:223"
+   "services/occupancy_plan.py:234"
   ]
  },
  "Limitado pelo espaço": {
   "src": [
-   "services/occupancy_plan.py:225"
+   "services/occupancy_plan.py:236"
   ]
  },
  "Limite (un.)": {
@@ -17227,7 +17233,7 @@
  },
  "Linhas por página": {
   "src": [
-   "services/field_help.py:712",
+   "services/field_help.py:714",
    "templates/products/measures.html:43"
   ],
   "help": true
@@ -17481,7 +17487,7 @@
  },
  "Maior temperatura (°C) que o produto aceita. O endereço é conforme quando a cerca de condição garante uma faixa que termina nesta temperatura ou abaixo. Vazio = sem exigência.": {
   "src": [
-   "services/field_help.py:720"
+   "services/field_help.py:722"
   ],
   "help": true
  },
@@ -17581,20 +17587,20 @@
  },
  "Marca a linha para a ação em massa.": {
   "src": [
-   "services/field_help.py:798"
+   "services/field_help.py:800"
   ],
   "help": true
  },
  "Marca todas as linhas da página.": {
   "src": [
    "services/field_help.py:465",
-   "services/field_help.py:797"
+   "services/field_help.py:799"
   ],
   "help": true
  },
  "Marca todos os SKUs da página.": {
   "src": [
-   "services/field_help.py:717"
+   "services/field_help.py:719"
   ],
   "help": true
  },
@@ -17606,13 +17612,13 @@
  },
  "Marca todos os produtos da página.": {
   "src": [
-   "services/field_help.py:743"
+   "services/field_help.py:745"
   ],
   "help": true
  },
  "Marca todos os registros da página.": {
   "src": [
-   "services/field_help.py:760"
+   "services/field_help.py:762"
   ],
   "help": true
  },
@@ -17636,13 +17642,13 @@
  },
  "Marcado, o peso do SKU também fica vazio. Desmarcado, só altura, largura e comprimento são removidos.": {
   "src": [
-   "services/field_help.py:707"
+   "services/field_help.py:709"
   ],
   "help": true
  },
  "Marcado: as medidas valem para todos os SKUs do filtro, de todas as páginas, e não só para as linhas marcadas.": {
   "src": [
-   "services/field_help.py:715"
+   "services/field_help.py:717"
   ],
   "help": true
  },
@@ -17678,7 +17684,7 @@
  },
  "Marcado: o produto só fica conforme em cercas de condição marcadas como protegidas da luz.": {
   "src": [
-   "services/field_help.py:722"
+   "services/field_help.py:724"
   ],
   "help": true
  },
@@ -17698,10 +17704,10 @@
   "src": [
    "services/field_help.py:362",
    "services/field_help.py:533",
-   "services/field_help.py:717",
-   "services/field_help.py:743",
-   "services/field_help.py:760",
-   "services/field_help.py:797"
+   "services/field_help.py:719",
+   "services/field_help.py:745",
+   "services/field_help.py:762",
+   "services/field_help.py:799"
   ],
   "help": true
  },
@@ -17784,7 +17790,7 @@
  "Marque ao menos um SKU (ou escolha aplicar em todos).": {
   "src": [
    "routers/occupancy.py:114",
-   "templates/occupancy/plan.html:124"
+   "templates/occupancy/plan.html:126"
   ],
   "js": true
  },
@@ -17860,7 +17866,7 @@
  },
  "Marque os SKUs que vão receber as medidas do formulário. Tocar na linha também marca.": {
   "src": [
-   "services/field_help.py:716"
+   "services/field_help.py:718"
   ],
   "help": true
  },
@@ -17892,13 +17898,13 @@
  },
  "Marque os produtos para alterar medidas em massa ou excluir.": {
   "src": [
-   "services/field_help.py:742"
+   "services/field_help.py:744"
   ],
   "help": true
  },
  "Marque os registros de saldo para excluir.": {
   "src": [
-   "services/field_help.py:759"
+   "services/field_help.py:761"
   ],
   "help": true
  },
@@ -17970,7 +17976,7 @@
  },
  "Max atual": {
   "src": [
-   "templates/occupancy/plan.html:93"
+   "templates/occupancy/plan.html:95"
   ]
  },
  "Max level": {
@@ -17986,7 +17992,7 @@
  },
  "Max level atual": {
   "src": [
-   "services/occupancy_plan.py:295"
+   "services/occupancy_plan.py:311"
   ]
  },
  "Max level atualizado em {n} SKU(s) na política de estoque da filial.": {
@@ -17996,32 +18002,32 @@
  },
  "Max level por SKU": {
   "src": [
-   "templates/occupancy/plan.html:82"
+   "templates/occupancy/plan.html:84"
   ]
  },
  "Max level sobe": {
   "src": [
-   "templates/occupancy/plan.html:61"
+   "templates/occupancy/plan.html:62"
   ]
  },
  "Max level sugerido": {
   "src": [
-   "services/occupancy_plan.py:296"
+   "services/occupancy_plan.py:312"
   ]
  },
  "Max pela cobertura": {
   "src": [
-   "services/occupancy_plan.py:299"
+   "services/occupancy_plan.py:315"
   ]
  },
  "Max pelo espaço": {
   "src": [
-   "services/occupancy_plan.py:299"
+   "services/occupancy_plan.py:315"
   ]
  },
  "Max sugerido": {
   "src": [
-   "templates/occupancy/plan.html:93"
+   "templates/occupancy/plan.html:95"
   ]
  },
  "Maximiza a vista 3D (Esc volta)": {
@@ -18037,7 +18043,7 @@
  },
  "Medida (cm)": {
   "src": [
-   "services/field_help.py:703"
+   "services/field_help.py:705"
   ],
   "help": true
  },
@@ -18048,7 +18054,7 @@
  },
  "Medida a aplicar (cm)": {
   "src": [
-   "services/field_help.py:713"
+   "services/field_help.py:715"
   ],
   "help": true
  },
@@ -18061,7 +18067,7 @@
  },
  "Medida da unidade (cm)": {
   "src": [
-   "services/field_help.py:695"
+   "services/field_help.py:697"
   ],
   "help": true
  },
@@ -18149,7 +18155,7 @@
  },
  "Medidas e peso em lote": {
   "src": [
-   "templates/base.html:264",
+   "templates/base.html:265",
    "templates/products/measures.html:3",
    "templates/products/measures.html:18"
   ]
@@ -18211,14 +18217,14 @@
  },
  "Medidas na planta": {
   "src": [
-   "services/field_help.py:785"
+   "services/field_help.py:787"
   ],
   "help": true
  },
  "Medidas padrão": {
   "src": [
    "routers/standard_measures.py:16",
-   "templates/base.html:263",
+   "templates/base.html:264",
    "templates/standard_measures/list.html:3",
    "templates/standard_measures/list.html:6"
   ],
@@ -18242,7 +18248,7 @@
  },
  "Medidas:": {
   "src": [
-   "templates/base.html:660"
+   "templates/base.html:661"
   ],
   "js": true
  },
@@ -18343,7 +18349,7 @@
  },
  "Menor temperatura (°C) que o produto aceita. O endereço é conforme quando a cerca de condição da planta garante uma faixa que começa nesta temperatura ou acima. Vazio = sem exigência.": {
   "src": [
-   "services/field_help.py:719"
+   "services/field_help.py:721"
   ],
   "help": true
  },
@@ -18487,14 +18493,14 @@
  },
  "Min": {
   "src": [
-   "templates/occupancy/plan.html:93"
+   "templates/occupancy/plan.html:95"
   ]
  },
  "Min level": {
   "src": [
    "routers/optimization.py:736",
    "services/branch_insights.py:181",
-   "services/occupancy_plan.py:295",
+   "services/occupancy_plan.py:311",
    "services/site_import.py:382",
    "services/site_import.py:1378",
    "templates/optimization/index.html:97"
@@ -18772,7 +18778,7 @@
  "Modelos de embalagem": {
   "src": [
    "routers/packaging_models.py:16",
-   "templates/base.html:269",
+   "templates/base.html:270",
    "templates/packaging_models/list.html:3",
    "templates/packaging_models/list.html:6",
    "templates/packagings/list.html:9"
@@ -18784,7 +18790,7 @@
    "routers/structures.py:18",
    "services/onboarding.py:331",
    "templates/base.html:256",
-   "templates/base.html:284",
+   "templates/base.html:285",
    "templates/imports/index.html:28",
    "templates/site/project.html:258"
   ],
@@ -19021,20 +19027,20 @@
  },
  "Mostra só as linhas que combinam com o texto.": {
   "src": [
-   "services/field_help.py:794"
+   "services/field_help.py:796"
   ],
   "help": true
  },
  "Mostra só as linhas que contêm o texto digitado.": {
   "src": [
    "services/field_help.py:355",
-   "services/field_help.py:796"
+   "services/field_help.py:798"
   ],
   "help": true
  },
  "Mostra só as medidas padrão cujo apelido ou A × L × C contém o texto. \"Todas\" e \"Nenhuma\" valem para as que o filtro mostra.": {
   "src": [
-   "services/field_help.py:706"
+   "services/field_help.py:708"
   ],
   "help": true
  },
@@ -19046,13 +19052,13 @@
  },
  "Mostra só os SKUs sem alguma medida ou peso, sem nenhuma medida, ou com todas preenchidas.": {
   "src": [
-   "services/field_help.py:711"
+   "services/field_help.py:713"
   ],
   "help": true
  },
  "Mostra só os armazéns ligados a esta filial.": {
   "src": [
-   "services/field_help.py:771"
+   "services/field_help.py:773"
   ],
   "help": true
  },
@@ -19087,7 +19093,7 @@
  },
  "Mostra só os produtos deste tipo de material.": {
   "src": [
-   "services/field_help.py:739"
+   "services/field_help.py:741"
   ],
   "help": true
  },
@@ -19105,25 +19111,25 @@
  },
  "Mostra só os saldos de produtos deste tipo de material.": {
   "src": [
-   "services/field_help.py:754"
+   "services/field_help.py:756"
   ],
   "help": true
  },
  "Mostra só os saldos de um armazém.": {
   "src": [
-   "services/field_help.py:758"
+   "services/field_help.py:760"
   ],
   "help": true
  },
  "Mostra só os saldos de uma filial.": {
   "src": [
-   "services/field_help.py:757"
+   "services/field_help.py:759"
   ],
   "help": true
  },
  "Mostra só os saldos sem endereço de uma filial.": {
   "src": [
-   "services/field_help.py:749"
+   "services/field_help.py:751"
   ],
   "help": true
  },
@@ -19239,8 +19245,8 @@
  },
  "Mostrar também os que já têm medidas": {
   "src": [
-   "services/field_help.py:702",
-   "services/field_help.py:709",
+   "services/field_help.py:704",
+   "services/field_help.py:711",
    "templates/products/measures_walk.html:43"
   ],
   "help": true
@@ -19478,7 +19484,7 @@
  },
  "Máximo (max level)": {
   "src": [
-   "services/field_help.py:734"
+   "services/field_help.py:736"
   ],
   "help": true
  },
@@ -19581,7 +19587,7 @@
  },
  "Mínimo (min level)": {
   "src": [
-   "services/field_help.py:733"
+   "services/field_help.py:735"
   ],
   "help": true
  },
@@ -19616,7 +19622,7 @@
  },
  "Mínimo de uma embalagem ou unidade": {
   "src": [
-   "services/occupancy_plan.py:221"
+   "services/occupancy_plan.py:232"
   ]
  },
  "Mínimo de {code} ({min_qty}) maior que o que cabe ({hi}).": {
@@ -19891,7 +19897,7 @@
  },
  "Nenhum SKU com saldo nas bins do escopo.": {
   "src": [
-   "templates/occupancy/plan.html:111"
+   "templates/occupancy/plan.html:113"
   ]
  },
  "Nenhum SKU completo para aplicar: todos têm falta de bin ou dependem de um que tem ({why}).": {
@@ -20120,6 +20126,7 @@
  },
  "Nenhum produto cadastrado.": {
   "src": [
+   "templates/material_types/list.html:25",
    "templates/products/list.html:68"
   ]
  },
@@ -20157,7 +20164,7 @@
  },
  "Nenhum resultado": {
   "src": [
-   "templates/base.html:375"
+   "templates/base.html:376"
   ],
   "js": true
  },
@@ -20585,25 +20592,25 @@
  },
  "Nome completo da filial, como aparece nas listas e nos filtros.": {
   "src": [
-   "services/field_help.py:764"
+   "services/field_help.py:766"
   ],
   "help": true
  },
  "Nome completo do armazém, como aparece nas listas e nos filtros.": {
   "src": [
-   "services/field_help.py:769"
+   "services/field_help.py:771"
   ],
   "help": true
  },
  "Nome curto da medida padrão (ex.: Caixa P), que aparece no botão da coleta. Vazio = automático (M1, M2…). Não pode repetir o de outra medida.": {
   "src": [
-   "services/field_help.py:705"
+   "services/field_help.py:707"
   ],
   "help": true
  },
  "Nome curto e único da medida (ex.: Caixa P, Fardo 12). É o que aparece nos botões da coleta de medidas e nos atalhos das medidas em lote. Obrigatório.": {
   "src": [
-   "services/field_help.py:697"
+   "services/field_help.py:699"
   ],
   "help": true
  },
@@ -20622,7 +20629,7 @@
  },
  "Nome da filial": {
   "src": [
-   "services/field_help.py:764"
+   "services/field_help.py:766"
   ],
   "help": true
  },
@@ -20688,7 +20695,7 @@
  "Nome do armazém": {
   "src": [
    "services/field_help.py:342",
-   "services/field_help.py:769",
+   "services/field_help.py:771",
    "templates/site/project.html:542"
   ],
   "help": true
@@ -20732,7 +20739,7 @@
  },
  "Nome do produto": {
   "src": [
-   "services/field_help.py:725"
+   "services/field_help.py:727"
   ],
   "help": true
  },
@@ -20808,7 +20815,7 @@
  },
  "Nos produtos marcados ou em todos os produtos do filtro.": {
   "src": [
-   "services/field_help.py:741"
+   "services/field_help.py:743"
   ],
   "help": true
  },
@@ -20964,7 +20971,7 @@
  },
  "Numérica: 2, 3, 10. Alfabética: 10, 2, 3. A ordem física dos níveis é sempre numérica.": {
   "src": [
-   "services/field_help.py:775"
+   "services/field_help.py:777"
   ],
   "help": true
  },
@@ -21003,8 +21010,11 @@
  },
  "Não": {
   "src": [
-   "routers/optimization.py:1254"
-  ]
+   "routers/optimization.py:1254",
+   "templates/material_types/list.html:21",
+   "templates/material_types/list.html:36"
+  ],
+  "js": true
  },
  "Não cabe em nenhum tipo de bin do escopo.": {
   "src": [
@@ -21020,7 +21030,7 @@
  },
  "Não cabe nas bins atuais com {p}%: confira medidas ou troque a bin.": {
   "src": [
-   "services/occupancy_plan.py:195"
+   "services/occupancy_plan.py:200"
   ]
  },
  "Não cabe nas bins do endereço:": {
@@ -21132,8 +21142,8 @@
  },
  "Não foi possível exportar.": {
   "src": [
-   "templates/base.html:500",
-   "templates/base.html:505"
+   "templates/base.html:501",
+   "templates/base.html:506"
   ],
   "js": true
  },
@@ -22008,7 +22018,7 @@
  },
  "O max level atual não cabe nas bins com {p}%.": {
   "src": [
-   "services/occupancy_plan.py:231"
+   "services/occupancy_plan.py:246"
   ]
  },
  "O max level sugerido vira múltiplo da 1ª embalagem habilitada na filial (o lote que o CD envia), arredondando para baixo para caber.": {
@@ -22019,7 +22029,7 @@
  },
  "O max sugerido é o menor entre o que cabe nas bins e a saída de {d} dias. Ele só passa desse limite para não ficar abaixo do saldo, do min level ou de uma embalagem inteira.": {
   "src": [
-   "templates/occupancy/plan.html:74"
+   "templates/occupancy/plan.html:76"
   ]
  },
  "O modelo aplicado em todos os SKUs (ou embalagens) marcados: as medidas e a tara vêm dele.": {
@@ -22625,7 +22635,7 @@
  "Observação": {
   "src": [
    "services/action_plan.py:320",
-   "services/occupancy_plan.py:300",
+   "services/occupancy_plan.py:316",
    "services/site_report.py:350",
    "services/site_report.py:604",
    "services/structure_importer.py:65",
@@ -22744,13 +22754,13 @@
  },
  "Ocultar": {
   "src": [
-   "templates/base.html:650"
+   "templates/base.html:651"
   ],
   "js": true
  },
  "Ocultar as medidas, mostrar só o tamanho do imóvel ou as cotas completas ao longo da planta.": {
   "src": [
-   "services/field_help.py:785"
+   "services/field_help.py:787"
   ],
   "help": true
  },
@@ -22827,22 +22837,22 @@
  },
  "Ocupação com o max atual (%)": {
   "src": [
-   "services/occupancy_plan.py:297"
+   "services/occupancy_plan.py:313"
   ]
  },
  "Ocupação com o novo max (%)": {
   "src": [
-   "services/occupancy_plan.py:297"
+   "services/occupancy_plan.py:313"
   ]
  },
  "Ocupação com o saldo (%)": {
   "src": [
-   "services/occupancy_plan.py:297"
+   "services/occupancy_plan.py:313"
   ]
  },
  "Ocupação com o saldo atual": {
   "src": [
-   "templates/occupancy/plan.html:63"
+   "templates/occupancy/plan.html:64"
   ]
  },
  "Ocupação das bins": {
@@ -22868,7 +22878,7 @@
  },
  "Ocupação das bins com o max level": {
   "src": [
-   "templates/occupancy/plan.html:56"
+   "templates/occupancy/plan.html:57"
   ]
  },
  "Ocupação das bins por endereço": {
@@ -22890,7 +22900,7 @@
  "Ocupação desejada (%)": {
   "src": [
    "services/field_help.py:387",
-   "templates/occupancy/plan.html:33"
+   "templates/occupancy/plan.html:34"
   ],
   "help": true
  },
@@ -22990,7 +23000,7 @@
   "src": [
    "services/field_help.py:159",
    "services/field_help.py:531",
-   "services/field_help.py:741"
+   "services/field_help.py:743"
   ],
   "help": true
  },
@@ -23147,7 +23157,7 @@
  },
  "Ordenação dos números": {
   "src": [
-   "services/field_help.py:775",
+   "services/field_help.py:777",
    "templates/settings.html:8"
   ],
   "help": true
@@ -23192,7 +23202,7 @@
  },
  "Os SKUs que estavam com a medida anterior. Marque os que recebem a nova medida (o do cabeçalho marca ou desmarca todos); os desmarcados continuam como estavam.": {
   "src": [
-   "services/field_help.py:698"
+   "services/field_help.py:700"
   ],
   "help": true
  },
@@ -23325,7 +23335,7 @@
  },
  "Os registros ligados aos itens (endereços, saldos, níveis…) saem junto. Sem isso, itens com relacionados ficam de fora.": {
   "src": [
-   "services/field_help.py:781"
+   "services/field_help.py:783"
   ],
   "help": true
  },
@@ -23345,6 +23355,11 @@
    "services/onboarding.py:226"
   ],
   "lazy": true
+ },
+ "Os tipos vêm do cadastro dos produtos. Desmarque os que não devem ter o max level aumentado, como os obsoletos: o plano de ocupação não aumenta o max level dos SKUs desse tipo em nenhuma filial. Tipos novos começam permitidos.": {
+  "src": [
+   "templates/material_types/list.html:8"
+  ]
  },
  "Os {n} SKU(s) com a medida anterior continuam como estavam.": {
   "src": [
@@ -24246,6 +24261,14 @@
    "templates/optimization/pool.html:122"
   ]
  },
+ "Permitir aumentar o max level": {
+  "src": [
+   "services/field_help.py:695",
+   "templates/material_types/list.html:12",
+   "templates/material_types/list.html:20"
+  ],
+  "help": true
+ },
  "Permitir fracionar a bin pai na otimização": {
   "src": [
    "services/field_help.py:679"
@@ -24298,7 +24321,7 @@
  },
  "Peso (kg), opcional": {
   "src": [
-   "services/field_help.py:704"
+   "services/field_help.py:706"
   ],
   "help": true
  },
@@ -24311,7 +24334,7 @@
  },
  "Peso a aplicar (kg)": {
   "src": [
-   "services/field_help.py:714"
+   "services/field_help.py:716"
   ],
   "help": true
  },
@@ -24376,25 +24399,25 @@
  },
  "Peso da unidade (kg)": {
   "src": [
-   "services/field_help.py:730"
+   "services/field_help.py:732"
   ],
   "help": true
  },
  "Peso da unidade (kg), opcional": {
   "src": [
-   "services/field_help.py:696"
+   "services/field_help.py:698"
   ],
   "help": true
  },
  "Peso da unidade. Vazio = o peso atual do SKU não muda.": {
   "src": [
-   "services/field_help.py:704"
+   "services/field_help.py:706"
   ],
   "help": true
  },
  "Peso de uma unidade do produto.": {
   "src": [
-   "services/field_help.py:730"
+   "services/field_help.py:732"
   ],
   "help": true
  },
@@ -24559,7 +24582,7 @@
  "Peças de estrutura": {
   "src": [
    "templates/base.html:257",
-   "templates/base.html:282",
+   "templates/base.html:283",
    "templates/imports/index.html:26",
    "templates/structure_kinds/list.html:8",
    "templates/structure_kinds/pieces.html:3",
@@ -24775,11 +24798,11 @@
  "Plano de ocupação": {
   "src": [
    "routers/occupancy.py:18",
-   "services/occupancy_plan.py:294",
+   "services/occupancy_plan.py:310",
    "templates/base.html:231",
    "templates/layout/workplan.html:43",
-   "templates/occupancy/plan.html:2",
-   "templates/occupancy/plan.html:13"
+   "templates/material_types/list.html:6",
+   "templates/occupancy/plan.html:2"
   ],
   "lazy": true
  },
@@ -25042,7 +25065,7 @@
  },
  "Por dentro": {
   "src": [
-   "templates/base.html:662"
+   "templates/base.html:663"
   ],
   "js": true
  },
@@ -25098,7 +25121,7 @@
  },
  "Por fora": {
   "src": [
-   "templates/base.html:661"
+   "templates/base.html:662"
   ],
   "js": true
  },
@@ -25268,7 +25291,7 @@
  },
  "Posição das cotas": {
   "src": [
-   "services/field_help.py:784"
+   "services/field_help.py:786"
   ],
   "help": true
  },
@@ -25514,7 +25537,7 @@
  },
  "Procura pelo código do endereço onde o saldo está.": {
   "src": [
-   "services/field_help.py:751"
+   "services/field_help.py:753"
   ],
   "help": true
  },
@@ -25526,7 +25549,7 @@
  },
  "Procura pelo código ou nome da filial.": {
   "src": [
-   "services/field_help.py:767"
+   "services/field_help.py:769"
   ],
   "help": true
  },
@@ -25538,7 +25561,7 @@
  },
  "Procura pelo código ou nome do armazém.": {
   "src": [
-   "services/field_help.py:772"
+   "services/field_help.py:774"
   ],
   "help": true
  },
@@ -25562,13 +25585,13 @@
  },
  "Procura por produto. Aceita 10*, *10, =10.": {
   "src": [
-   "services/field_help.py:791"
+   "services/field_help.py:793"
   ],
   "help": true
  },
  "Procura produtos. Aceita 10*, *10, =10 e \"frase inteira\".": {
   "src": [
-   "services/field_help.py:738"
+   "services/field_help.py:740"
   ],
   "help": true
  },
@@ -25590,7 +25613,7 @@
  },
  "Produto a que o saldo pertence. Aceita 10*, *10 e =10 na busca.": {
   "src": [
-   "services/field_help.py:753"
+   "services/field_help.py:755"
   ],
   "help": true
  },
@@ -25665,13 +25688,13 @@
    "services/onboarding.py:341",
    "templates/base.html:262",
    "templates/dashboard.html:37",
-   "templates/packaging_models/list.html:8"
+   "templates/material_types/list.html:12"
   ],
   "lazy": true
  },
  "Produtos (CSV/Excel)": {
   "src": [
-   "templates/base.html:286"
+   "templates/base.html:287"
   ]
  },
  "Produtos atualizados": {
@@ -26027,7 +26050,7 @@
  },
  "Proteger da luz": {
   "src": [
-   "services/field_help.py:722",
+   "services/field_help.py:724",
    "templates/products/form.html:99"
   ],
   "help": true
@@ -26134,7 +26157,7 @@
  },
  "Próximo: {steps}": {
   "src": [
-   "templates/base.html:622"
+   "templates/base.html:623"
   ],
   "js": true
  },
@@ -26488,7 +26511,7 @@
  },
  "Quantidade a endereçar": {
   "src": [
-   "services/field_help.py:748"
+   "services/field_help.py:750"
   ],
   "help": true
  },
@@ -26641,7 +26664,7 @@
  },
  "Quantidade máxima do produto na filial.": {
   "src": [
-   "services/field_help.py:734"
+   "services/field_help.py:736"
   ],
   "help": true
  },
@@ -26657,7 +26680,7 @@
  },
  "Quantidade mínima do produto na filial.": {
   "src": [
-   "services/field_help.py:733"
+   "services/field_help.py:735"
   ],
   "help": true
  },
@@ -26732,7 +26755,7 @@
  },
  "Quanto deste saldo vai para o endereço. Vazio = tudo; o que sobrar continua na lista.": {
   "src": [
-   "services/field_help.py:748"
+   "services/field_help.py:750"
   ],
   "help": true
  },
@@ -26776,7 +26799,7 @@
  },
  "Quantos SKUs aparecem na tabela de cada vez.": {
   "src": [
-   "services/field_help.py:712"
+   "services/field_help.py:714"
   ],
   "help": true
  },
@@ -27017,7 +27040,7 @@
  },
  "Reduzidos pela cobertura": {
   "src": [
-   "templates/occupancy/plan.html:64"
+   "templates/occupancy/plan.html:66"
   ]
  },
  "Redução da demanda — {name}": {
@@ -27117,7 +27140,7 @@
  },
  "Regra aplicada": {
   "src": [
-   "services/occupancy_plan.py:299"
+   "services/occupancy_plan.py:315"
   ]
  },
  "Regra padrão por nível": {
@@ -27203,7 +27226,7 @@
  },
  "Remover a política": {
   "src": [
-   "services/field_help.py:735"
+   "services/field_help.py:737"
   ],
   "help": true
  },
@@ -27315,7 +27338,7 @@
  },
  "Remover também o peso": {
   "src": [
-   "services/field_help.py:707",
+   "services/field_help.py:709",
    "templates/products/measures_walk.html:109"
   ],
   "help": true
@@ -27349,22 +27372,22 @@
  },
  "Reposições por mês": {
   "src": [
-   "templates/occupancy/plan.html:58"
+   "templates/occupancy/plan.html:59"
   ]
  },
  "Reposições/mês": {
   "src": [
-   "templates/occupancy/plan.html:94"
+   "templates/occupancy/plan.html:96"
   ]
  },
  "Reposições/mês atuais": {
   "src": [
-   "services/occupancy_plan.py:298"
+   "services/occupancy_plan.py:314"
   ]
  },
  "Reposições/mês novas": {
   "src": [
-   "services/occupancy_plan.py:299"
+   "services/occupancy_plan.py:315"
   ]
  },
  "Reservada · {m} m": {
@@ -27491,7 +27514,7 @@
    "services/plan_export.py:49",
    "services/site_report.py:294",
    "services/slotting.py:578",
-   "templates/base.html:650"
+   "templates/base.html:651"
   ],
   "js": true
  },
@@ -27677,9 +27700,9 @@
  },
  "SKU": {
   "src": [
-   "services/field_help.py:724",
+   "services/field_help.py:726",
    "services/master_importer.py:737",
-   "services/occupancy_plan.py:295"
+   "services/occupancy_plan.py:311"
   ],
   "help": true,
   "lazy": true
@@ -27731,8 +27754,8 @@
    "services/field_help.py:308",
    "services/field_help.py:403",
    "services/field_help.py:527",
-   "services/field_help.py:753",
-   "services/field_help.py:791"
+   "services/field_help.py:755",
+   "services/field_help.py:793"
   ],
   "help": true
  },
@@ -27755,7 +27778,7 @@
  },
  "SKU sem medidas: fica de fora.": {
   "src": [
-   "services/occupancy_plan.py:191"
+   "services/occupancy_plan.py:196"
   ]
  },
  "SKU vazio": {
@@ -27835,7 +27858,7 @@
  },
  "SKUs no plano": {
   "src": [
-   "templates/occupancy/plan.html:60"
+   "templates/occupancy/plan.html:61"
   ]
  },
  "SKUs não alocados": {
@@ -27868,7 +27891,7 @@
  },
  "SKUs que recebem a medida": {
   "src": [
-   "services/field_help.py:698"
+   "services/field_help.py:700"
   ],
   "help": true
  },
@@ -27961,7 +27984,7 @@
    "services/insight_cases.py:108",
    "services/insight_cases.py:115",
    "services/insight_cases.py:128",
-   "services/occupancy_plan.py:295",
+   "services/occupancy_plan.py:311",
    "services/site_import.py:382"
   ],
   "lazy": true
@@ -28014,7 +28037,7 @@
  },
  "Saldo físico do produto neste endereço.": {
   "src": [
-   "services/field_help.py:755"
+   "services/field_help.py:757"
   ],
   "help": true
  },
@@ -28077,7 +28100,7 @@
  },
  "Saldos de estoque (CSV/Excel)": {
   "src": [
-   "templates/base.html:287"
+   "templates/base.html:288"
   ]
  },
  "Saldos gravados": {
@@ -28238,7 +28261,7 @@
  },
  "Saída por dia": {
   "src": [
-   "services/occupancy_plan.py:298"
+   "services/occupancy_plan.py:314"
   ]
  },
  "Saídas (histórico de pedidos)": {
@@ -28328,13 +28351,13 @@
  },
  "Selecionar SKU": {
   "src": [
-   "services/field_help.py:716"
+   "services/field_help.py:718"
   ],
   "help": true
  },
  "Selecionar e mover o que já existe ou desenhar com o mouse uma zona, um obstáculo ou um setor.": {
   "src": [
-   "services/field_help.py:786"
+   "services/field_help.py:788"
   ],
   "help": true
  },
@@ -28348,7 +28371,7 @@
   "src": [
    "services/field_help.py:464",
    "services/field_help.py:485",
-   "services/field_help.py:798"
+   "services/field_help.py:800"
   ],
   "help": true
  },
@@ -28360,7 +28383,7 @@
  },
  "Selecionar produto": {
   "src": [
-   "services/field_help.py:742"
+   "services/field_help.py:744"
   ],
   "help": true
  },
@@ -28372,7 +28395,7 @@
  },
  "Selecionar saldo": {
   "src": [
-   "services/field_help.py:759"
+   "services/field_help.py:761"
   ],
   "help": true
  },
@@ -28384,7 +28407,7 @@
  "Selecionar todos": {
   "src": [
    "templates/imports/history.html:41",
-   "templates/occupancy/plan.html:91",
+   "templates/occupancy/plan.html:93",
    "templates/users/list.html:13"
   ]
  },
@@ -28492,6 +28515,11 @@
  "Sem armazém": {
   "src": [
    "routers/optimization.py:1228"
+  ]
+ },
+ "Sem aumento pelo tipo de material": {
+  "src": [
+   "templates/occupancy/plan.html:65"
   ]
  },
  "Sem bin": {
@@ -28629,7 +28657,7 @@
  },
  "Sem histórico de pedidos: sem reposições e cobertura.": {
   "src": [
-   "templates/occupancy/plan.html:66"
+   "templates/occupancy/plan.html:68"
   ]
  },
  "Sem histórico de saídas. Envie a aba <b>Pedidos</b> (pedido, SKU, quantidade) ou a coluna <b>Saída</b>.": {
@@ -28652,9 +28680,14 @@
    "templates/optimization/plan.html:143"
   ]
  },
+ "Sem max level e o tipo de material não permite aumentar: fica de fora.": {
+  "src": [
+   "services/occupancy_plan.py:206"
+  ]
+ },
  "Sem max level hoje": {
   "src": [
-   "templates/occupancy/plan.html:62"
+   "templates/occupancy/plan.html:63"
   ]
  },
  "Sem medida cadastrada: desenho aproximado.": {
@@ -28665,7 +28698,7 @@
  },
  "Sem medidas": {
   "src": [
-   "templates/base.html:661"
+   "templates/base.html:662"
   ],
   "js": true
  },
@@ -28853,17 +28886,19 @@
  },
  "Sem saída no histórico (só espaço)": {
   "src": [
-   "templates/occupancy/plan.html:65"
+   "templates/occupancy/plan.html:67"
   ]
  },
  "Sem saída no histórico: só pelo espaço": {
   "src": [
-   "services/occupancy_plan.py:209"
+   "services/occupancy_plan.py:220"
   ]
  },
  "Sem tipo de material": {
   "src": [
-   "routers/optimization.py:1232"
+   "routers/optimization.py:1232",
+   "templates/material_types/list.html:16",
+   "templates/material_types/list.html:20"
   ]
  },
  "Sem vizinho de frente: o corredor fica a 1 m da face": {
@@ -28966,25 +29001,25 @@
  },
  "Separador corredor → estante": {
   "src": [
-   "services/field_help.py:777"
+   "services/field_help.py:779"
   ],
   "help": true
  },
  "Separador estante → nível": {
   "src": [
-   "services/field_help.py:778"
+   "services/field_help.py:780"
   ],
   "help": true
  },
  "Separador nível → posição": {
   "src": [
-   "services/field_help.py:779"
+   "services/field_help.py:781"
   ],
   "help": true
  },
  "Separador posição → compartimento": {
   "src": [
-   "services/field_help.py:780"
+   "services/field_help.py:782"
   ],
   "help": true
  },
@@ -29186,12 +29221,15 @@
  },
  "Sim": {
   "src": [
-   "routers/optimization.py:1254"
-  ]
+   "routers/optimization.py:1254",
+   "templates/material_types/list.html:21",
+   "templates/material_types/list.html:36"
+  ],
+  "js": true
  },
  "Sim: os SKUs que estavam com a medida anterior (mesma A × L × C e, se a medida tem peso, o mesmo peso) recebem a nova, e a distribuição nas bins deles é recalculada. Não: muda só a medida padrão.": {
   "src": [
-   "services/field_help.py:699"
+   "services/field_help.py:701"
   ],
   "help": true
  },
@@ -29357,7 +29395,7 @@
  },
  "Sistema": {
   "src": [
-   "templates/base.html:289"
+   "templates/base.html:290"
   ]
  },
  "Situação": {
@@ -29374,7 +29412,7 @@
  },
  "Situação das medidas": {
   "src": [
-   "services/field_help.py:711",
+   "services/field_help.py:713",
    "templates/products/measures.html:41"
   ],
   "help": true
@@ -29428,7 +29466,7 @@
  },
  "Soma dos max levels (un.)": {
   "src": [
-   "templates/occupancy/plan.html:57"
+   "templates/occupancy/plan.html:58"
   ]
  },
  "Somado ao saldo que já havia: {v}.": {
@@ -29642,7 +29680,7 @@
  "Só aumentar o max level": {
   "src": [
    "services/field_help.py:391",
-   "templates/occupancy/plan.html:45"
+   "templates/occupancy/plan.html:46"
   ],
   "help": true
  },
@@ -29666,7 +29704,7 @@
  "Só caixas (sem palete fechado)": {
   "src": [
    "templates/branches/form.html:27",
-   "templates/occupancy/plan.html:41",
+   "templates/occupancy/plan.html:42",
    "templates/optimization/page.html:168",
    "templates/site/project.html:331"
   ]
@@ -29689,7 +29727,7 @@
  },
  "Só com saldo": {
   "src": [
-   "services/field_help.py:752"
+   "services/field_help.py:754"
   ],
   "help": true
  },
@@ -29785,7 +29823,7 @@
  },
  "Só o tamanho do imóvel (ex.: 40 × 25 m)": {
   "src": [
-   "templates/base.html:661"
+   "templates/base.html:662"
   ],
   "js": true
  },
@@ -30030,7 +30068,7 @@
  "Temperatura máxima": {
   "src": [
    "routers/products.py:90",
-   "services/field_help.py:720",
+   "services/field_help.py:722",
    "templates/products/form.html:85"
   ],
   "help": true
@@ -30046,7 +30084,7 @@
  "Temperatura mínima": {
   "src": [
    "routers/products.py:89",
-   "services/field_help.py:719",
+   "services/field_help.py:721",
    "templates/products/form.html:85"
   ],
   "help": true
@@ -30623,7 +30661,7 @@
   "src": [
    "routers/optimization.py:1238",
    "services/field_help.py:310",
-   "services/field_help.py:793",
+   "services/field_help.py:795",
    "templates/optimization/index.html:75",
    "templates/optimization/page.html:104",
    "templates/optimization/pool.html:55"
@@ -30685,6 +30723,11 @@
  "Tipo de material do produto": {
   "src": [
    "templates/_macros.html:142"
+  ]
+ },
+ "Tipo de material não permite aumentar: mantido o max atual": {
+  "src": [
+   "services/occupancy_plan.py:240"
   ]
  },
  "Tipo de material: todos": {
@@ -30766,7 +30809,7 @@
  "Tipos de bin": {
   "src": [
    "services/onboarding.py:329",
-   "templates/base.html:279"
+   "templates/base.html:280"
   ],
   "lazy": true
  },
@@ -30796,7 +30839,7 @@
  "Tipos de estrutura": {
   "src": [
    "templates/base.html:255",
-   "templates/base.html:283",
+   "templates/base.html:284",
    "templates/structure_kinds/list.html:3",
    "templates/structure_kinds/list.html:6",
    "templates/structure_kinds/pieces.html:8",
@@ -30807,6 +30850,16 @@
   "src": [
    "templates/imports/index.html:27"
   ]
+ },
+ "Tipos de material": {
+  "src": [
+   "routers/material_types.py:13",
+   "templates/base.html:263",
+   "templates/material_types/list.html:2",
+   "templates/material_types/list.html:5",
+   "templates/occupancy/plan.html:14"
+  ],
+  "lazy": true
  },
  "Tipos e peças de estrutura": {
   "src": [
@@ -30949,7 +31002,7 @@
  },
  "Todas as importações": {
   "src": [
-   "templates/base.html:276"
+   "templates/base.html:277"
   ]
  },
  "Todo o saldo": {
@@ -30982,7 +31035,7 @@
  },
  "Todos do filtro": {
   "src": [
-   "services/field_help.py:715"
+   "services/field_help.py:717"
   ],
   "help": true
  },
@@ -30997,7 +31050,7 @@
    "templates/insights/branch.html:22",
    "templates/locations/arrange_walk.html:39",
    "templates/locations/list.html:30",
-   "templates/occupancy/plan.html:24",
+   "templates/occupancy/plan.html:25",
    "templates/stock/list.html:28"
   ]
  },
@@ -31526,7 +31579,7 @@
  "Umidade máxima": {
   "src": [
    "routers/products.py:93",
-   "services/field_help.py:721",
+   "services/field_help.py:723",
    "templates/products/form.html:85"
   ],
   "help": true
@@ -31547,7 +31600,7 @@
  },
  "Umidade relativa máxima (%) que o produto aceita. A cerca de condição tem de garantir umidade até este valor. Vazio = sem exigência.": {
   "src": [
-   "services/field_help.py:721"
+   "services/field_help.py:723"
   ],
   "help": true
  },
@@ -31650,7 +31703,7 @@
    "services/field_help.py:390",
    "templates/branches/form.html:25",
    "templates/insights/branch.html:176",
-   "templates/occupancy/plan.html:39",
+   "templates/occupancy/plan.html:40",
    "templates/optimization/page.html:166"
   ],
   "help": true,
@@ -31709,7 +31762,7 @@
  },
  "Unitização na filial": {
   "src": [
-   "services/field_help.py:765"
+   "services/field_help.py:767"
   ],
   "help": true
  },
@@ -32024,13 +32077,13 @@
  },
  "Vale para todos os SKUs marcados. Vazio = a medida atual de cada SKU não muda.": {
   "src": [
-   "services/field_help.py:713"
+   "services/field_help.py:715"
   ],
   "help": true
  },
  "Vale para todos os SKUs marcados. Vazio = o peso atual de cada SKU não muda.": {
   "src": [
-   "services/field_help.py:714"
+   "services/field_help.py:716"
   ],
   "help": true
  },
@@ -32075,7 +32128,7 @@
  },
  "Variação": {
   "src": [
-   "services/occupancy_plan.py:296",
+   "services/occupancy_plan.py:312",
    "services/plan_export.py:64",
    "services/plan_export.py:233"
   ]
@@ -32144,7 +32197,7 @@
  },
  "Vazio: ao aplicar esta medida num SKU, o peso dele não muda.": {
   "src": [
-   "services/field_help.py:696"
+   "services/field_help.py:698"
   ],
   "help": true
  },
@@ -32409,7 +32462,7 @@
  },
  "Você não tem permissão para essa filial.": {
   "src": [
-   "main.py:332"
+   "main.py:333"
   ]
  },
  "Você pode voltar aqui a qualquer momento pelo menu Guia, no canto da barra de navegação. Lá também fica o tour da tela em que você estiver.": {
@@ -32822,7 +32875,7 @@
  },
  "X% é o teto de ocupação por volume em cada bin; o arranjo físico das unidades (medidas, rotação, peso) também limita — por isso a ocupação final pode ficar abaixo de X% quando unidades rígidas não preenchem o volume.": {
   "src": [
-   "templates/occupancy/plan.html:70"
+   "templates/occupancy/plan.html:72"
   ]
  },
  "X: ao longo do comprimento (m)": {
@@ -32880,7 +32933,7 @@
  },
  "Zeros à esquerda não diferenciam": {
   "src": [
-   "services/field_help.py:776"
+   "services/field_help.py:778"
   ],
   "help": true
  },
@@ -33310,7 +33363,7 @@
  },
  "acima do limite": {
   "src": [
-   "templates/occupancy/plan.html:64"
+   "templates/occupancy/plan.html:66"
   ]
  },
  "administrador": {
@@ -34031,7 +34084,7 @@
  "de {n}": {
   "src": [
    "templates/layout/index.html:704",
-   "templates/occupancy/plan.html:60"
+   "templates/occupancy/plan.html:61"
   ],
   "js": true
  },
@@ -34050,7 +34103,7 @@
  },
  "desce": {
   "src": [
-   "templates/occupancy/plan.html:61"
+   "templates/occupancy/plan.html:62"
   ]
  },
  "descrição que aparece nas telas": {
@@ -34205,7 +34258,7 @@
  },
  "em todos os {n} SKUs do plano": {
   "src": [
-   "templates/occupancy/plan.html:86"
+   "templates/occupancy/plan.html:88"
   ],
   "html": true
  },
@@ -34233,7 +34286,7 @@
  },
  "embalagem de {k} un.": {
   "src": [
-   "templates/occupancy/plan.html:105"
+   "templates/occupancy/plan.html:107"
   ]
  },
  "embalagens": {
@@ -34416,7 +34469,7 @@
  },
  "espaço: {a} · cobertura: {b}": {
   "src": [
-   "templates/occupancy/plan.html:105"
+   "templates/occupancy/plan.html:107"
   ]
  },
  "espera média de {m} min · {n} pedidos liberados por dia": {
@@ -34669,7 +34722,7 @@
  },
  "fora do plano": {
   "src": [
-   "templates/occupancy/plan.html:62"
+   "templates/occupancy/plan.html:63"
   ]
  },
  "fracionar": {
@@ -35451,7 +35504,7 @@
  },
  "nos SKUs marcados": {
   "src": [
-   "templates/occupancy/plan.html:85"
+   "templates/occupancy/plan.html:87"
   ]
  },
  "nos endereços selecionados": {
@@ -36656,7 +36709,7 @@
  },
  "saída por dia × 30 ÷ lote (max − min); só SKUs com saída no histórico": {
   "src": [
-   "templates/occupancy/plan.html:58"
+   "templates/occupancy/plan.html:59"
   ]
  },
  "se": {
@@ -36781,7 +36834,7 @@
  },
  "sem limite": {
   "src": [
-   "templates/occupancy/plan.html:38"
+   "templates/occupancy/plan.html:39"
   ]
  },
  "sem limites informados": {
@@ -37497,7 +37550,7 @@
  },
  "volume das unidades no max level ÷ volume das bins dos SKUs": {
   "src": [
-   "templates/occupancy/plan.html:56"
+   "templates/occupancy/plan.html:57"
   ]
  },
  "volume dos SKUs ÷ volume das bins": {
@@ -39093,6 +39146,11 @@
   ],
   "html": true
  },
+ "{n} tipo(s) de material atualizado(s).": {
+  "src": [
+   "routers/material_types.py:27"
+  ]
+ },
  "{n} tour(s) vistos": {
   "src": [
    "templates/users/list.html:24"
@@ -39273,7 +39331,7 @@
  },
  "{p}% do volume das bins de cada SKU": {
   "src": [
-   "templates/occupancy/plan.html:82"
+   "templates/occupancy/plan.html:84"
   ]
  },
  "{qty} bin(s) {label} adicionada(s) a {locations} endereço(s).": {

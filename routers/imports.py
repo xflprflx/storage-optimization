@@ -25,7 +25,7 @@ from services.file_reader import (
 from services.master_importer import MASTER_KINDS, MasterOptions
 from services.product_importer import PRODUCT_FIELDS, ImportOptions, import_products
 from services.stock_importer import QTY_SYNONYMS, STOCK_FIELDS, StockImportOptions, import_stock
-from services.i18n import N_, _
+from services.i18n import N_, _, fmt_num
 
 router = APIRouter(prefix="/imports", tags=[N_("Importações")])
 
@@ -89,12 +89,19 @@ def _safe_back(raw) -> str:
 
 
 def _history_mapping_page(request: Request, db: Session, token: str, filename: str, branch_id: int, to_abs: bool,
-                          back: str, chosen: dict | None = None, error: str = "", status_code: int = 200):
+                          back: str, chosen: dict | None = None, error: str = "", status_code: int = 200, mode: str = ""):
+    from models import PickHistory
     from services.file_reader import token_path
     from services.import_tz import DEFAULT_TO, options
     from services.site_import import read_sheets
-    from services.slotting import HISTORY_FIELDS, HISTORY_KINDS, detect_history, guess_history_cols
+    from services.slotting import (HISTORY_FIELDS, HISTORY_KINDS, detect_history, guess_history_cols, known_days,
+                                   summary_text)
 
+    h = db.scalar(select(PickHistory).where(PickHistory.branch_id == branch_id))
+    saved = None
+    if h is not None:
+        saved = {"filename": h.filename, "text": summary_text(h.data), "can_add": known_days(h.data) is not None,
+                 "undated": max(0, int(h.data.get("orders") or 0) - sum((h.data.get("days") or {}).values()))}
     sheets = read_sheets(token_path(token), limit=13)
     det = detect_history(sheets)
     info = {name: {"headers": rows[0] if rows else [], "rows": rows[1:13],
@@ -106,7 +113,7 @@ def _history_mapping_page(request: Request, db: Session, token: str, filename: s
                   branch=db.get(Branch, branch_id), to_abs=to_abs, back=back, sheets=info, choice=choice,
                   kinds=HISTORY_KINDS, fields={k: {f: lbl for f, (lbl, _r) in v.items()} for k, v in HISTORY_FIELDS.items()},
                   required={k: [f for f, (_l, r) in v.items() if r] for k, v in HISTORY_FIELDS.items()}, error=error,
-                  tz_options=options(), tz_default=DEFAULT_TO)
+                  tz_options=options(), tz_default=DEFAULT_TO, saved=saved, mode=mode)
 
 
 @router.get("/timezone-example")
@@ -170,7 +177,7 @@ async def history_upload(request: Request):
 async def history_confirm(request: Request, form: FormData = Depends(form_data)):
     from models import PickHistory
     from services.import_tz import note, parse_choice
-    from services.slotting import HISTORY_FIELDS, read_history, summary_text
+    from services.slotting import HISTORY_FIELDS, known_days, merge_history, read_history, summary_text
 
     back = _safe_back(form.get("back"))
     token = f_str(form, "token")
@@ -192,20 +199,32 @@ async def history_confirm(request: Request, form: FormData = Depends(form_data))
     try:
         if not bid or db.get(Branch, bid) is None:
             return redirect(back, _("Filial não encontrada."), "danger")
+        # já existe um histórico: somar a ele ou substituir é escolha de cada envio (nunca substitui sem perguntar)
+        h = db.scalar(select(PickHistory).where(PickHistory.branch_id == bid))
+        mode = f_str(form, "mode") if f_str(form, "mode") in {"add", "replace"} else ""
+        known = known_days(h.data) if h is not None and mode == "add" else None
+        err = ""
+        if h is not None and not mode:
+            err = _("escolha se o arquivo soma ao histórico salvo ou o substitui.")
+        elif h is not None and mode == "add" and known is None:
+            err = _("o histórico salvo não tem a data dos pedidos e não pode receber outro período: escolha substituir.")
         try:
             mapping["tz"] = parse_choice(form.get("tz_from"), form.get("tz_to"))
         except ValueError as exc:
-            return _history_mapping_page(request, db, token, filename, bid, to_abs, back, mapping, str(exc), 422)
+            return _history_mapping_page(request, db, token, filename, bid, to_abs, back, mapping, str(exc), 422, mode)
         try:
-            data, err = await run_in_threadpool(read_history, path, to_abs, mapping)
+            data, err = (None, err) if err else await run_in_threadpool(read_history, path, to_abs, mapping, known)
         except Exception as exc:  # noqa: BLE001
             data, err = None, _("não foi possível ler o arquivo ({exc}).", exc=exc)
         if err:
             return _history_mapping_page(request, db, token, filename, bid, to_abs, back, mapping,
-                                         _("Histórico não importado: {err}", err=err), 422)
+                                         _("Histórico não importado: {err}", err=err), 422, mode)
         remove_upload(token)
-        h = db.scalar(select(PickHistory).where(PickHistory.branch_id == bid)) or PickHistory(branch_id=bid)
-        h.filename, h.data = filename[:200], data
+        h = h or PickHistory(branch_id=bid)
+        if known is not None:
+            h.filename, h.data = f"{h.filename} + {filename}"[:200], merge_history(h.data, data)
+        else:
+            h.filename, h.data = filename[:200], data
         db.add(h)
         db.commit()
         br = db.get(Branch, bid)
@@ -213,6 +232,15 @@ async def history_confirm(request: Request, form: FormData = Depends(form_data))
         if data.get("neg"):
             neg = f" {data['neg']} quantidade(s) negativa(s) " + ("convertida(s) para valor absoluto." if data["abs"]
                                                                  else _("ignorada(s) (sem a conversão)."))
+        if known is not None:
+            msg = _("Período somado ao histórico da filial {code}: entraram {n} pedidos. Agora o histórico tem {summary_text}.",
+                    code=br.code, n=fmt_num(data["orders"]), summary_text=summary_text(h.data))
+            if data["repeated"]:
+                msg += " " + _("{n} pedido(s) de dias que já estavam no histórico não foram contados de novo.",
+                               n=fmt_num(data["repeated"]))
+            if data["undated"]:
+                msg += " " + _("{n} pedido(s) sem data ficaram de fora.", n=fmt_num(data["undated"]))
+            return redirect(back, msg + neg + note(data), "success")
         return redirect(back, _("Histórico de saídas salvo para a filial {code}: {summary_text} (aba {sheet}).{neg}", code=br.code, summary_text=summary_text(data), sheet=data.get('sheet'), neg=neg) + note(data), "success")
     finally:
         db.close()

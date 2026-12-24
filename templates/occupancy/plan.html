@@ -11,6 +11,7 @@
 {%- endmacro %}
 <div class="page-header">
   <h1><i class="bi bi-bucket"></i> {{ _("Plano de ocupação") }}</h1>
+  <a href="/material-types" class="btn btn-outline-secondary"><i class="bi bi-tags"></i> {{ _("Tipos de material") }}</a>
 </div>
 <div class="small text-muted mb-3">{{ _("Calcula o max level de cada SKU para que as bins que ele já ocupa fiquem com X% do volume: elimina a ociosidade volumétrica e aumenta o lote de reposição — a filial pede menos vezes ao CD que a abastece (menos separação lá e menos frete). As bins e os endereços não mudam; só o max level da política de estoque da filial.") }}</div>
 <form method="get" class="card mb-3" id="ocForm">
@@ -61,6 +62,7 @@
     <div>{{ _("Max level sobe") }}: <b class="text-success">{{ S.raised|dec }}</b>{% if S.lowered %} · {{ _("desce") }}: <b class="text-danger">{{ S.lowered|dec }}</b>{% endif %}</div>
     <div>{{ _("Sem max level hoje") }}: <b>{{ S.no_max|dec }}</b> · {{ _("fora do plano") }}: <b>{{ S.skipped|dec }}</b></div>
     <div>{{ _("Ocupação com o saldo atual") }}: <b>{{ (S.fill_stock|dec ~ '%') if S.fill_stock is not none else '—' }}</b></div>
+    {% if S.blocked %}<div>{{ _("Sem aumento pelo tipo de material") }}: <b>{{ S.blocked|dec }}</b></div>{% endif %}
     {% if S.cover_days and S.history %}<div>{{ _("Reduzidos pela cobertura") }}: <b>{{ S.limited|dec }}</b> · {{ _("acima do limite") }}: <b>{{ S.cover_kept|dec }}</b></div>
     <div>{{ _("Sem saída no histórico (só espaço)") }}: <b>{{ S.no_history|dec }}</b></div>{% endif %}
     <div class="text-muted">{{ _("Histórico: {d} dias", d=S.days) if S.history else _("Sem histórico de pedidos: sem reposições e cobertura.") }}</div>

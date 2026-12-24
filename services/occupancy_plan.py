@@ -12,6 +12,8 @@ Como calcula, por SKU, nos endereços do escopo:
 - com a cobertura máxima (dias) informada, o max level também não passa da saída por dia × dias (`cover_limit`): vale o
   menor entre o espaço e a demanda. O limite cede ao min level, a uma embalagem inteira, ao saldo e, com "só aumentar",
   ao max level atual. SKU sem saída no histórico fica só pelo espaço;
+- SKU cujo tipo de material não permite aumentar o max level (cadastro Tipos de material, ex.: obsoletos) nunca passa do
+  max level atual, nem para cobrir o saldo; sem max level atual, fica fora do plano;
 - com o histórico de saídas da filial: cobertura (dias) e reposições por mês antes e depois — reposição = repor do min
   ao max (lote = max − min; sem min, o max).
 """
@@ -40,7 +42,7 @@ class PlanRow:
     stock: float = 0.0
     min_level: Optional[float] = None
     max_level: Optional[float] = None
-    new_max: Optional[int] = None
+    new_max: Optional[float] = None
     fill_now: Optional[float] = None  # % do volume das bins ocupado pelo saldo
     fill_max_now: Optional[float] = None  # % com o max level atual
     fill_new: Optional[float] = None  # % com o novo max level
@@ -50,7 +52,8 @@ class PlanRow:
     space_max: Optional[int] = None  # o que o espaço permite (em embalagens inteiras, se pedido)
     cover_max: Optional[int] = None  # unidades que saem na cobertura máxima, só quando fica abaixo do espaço
     limited: bool = False  # o limite pela cobertura reduziu o max level sugerido
-    rule: str = ""  # com a cobertura máxima: a regra que definiu o max level sugerido
+    rule: str = ""  # a regra que definiu o max level sugerido (cobertura máxima ou tipo de material)
+    blocked: bool = False  # o tipo de material impediu o aumento do max level
 
     @property
     def delta(self) -> Optional[float]:
@@ -116,6 +119,7 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
     from models import BinContent, BinType, PickHistory, Product, StockItem, StockPolicy, StorageLocation
     from services.bin_content_service import _caps, refresh_contents
     from services.bin_optimizer import Params
+    from services.material_service import blocked_materials
     from services.packaging import branch_mode, product_packs, run_mode
 
     target = max(1.0, min(100.0, float(target)))
@@ -178,6 +182,7 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
     ndays = history_days(hd, days)
     daily = {s: float(v[1]) / ndays for s, v in (hd.get("skus") or {}).items() if v and len(v) > 1 and v[1]}
 
+    no_increase = blocked_materials(db)
     out_rows = []
     for pid, r in rows.items():
         p = prods[pid]
@@ -195,6 +200,12 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
             continue
         if not r.capacity:
             r.note = _("Não cabe nas bins atuais com {p}%: confira medidas ou troque a bin.", p=f"{target:g}")
+            out_rows.append(r)
+            continue
+        locked = (p.material_type or "").casefold() in no_increase
+        if locked and r.max_level is None:
+            r.blocked = True
+            r.note = _("Sem max level e o tipo de material não permite aumentar: fica de fora.")
             out_rows.append(r)
             continue
         new = r.capacity
@@ -226,7 +237,11 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
             else:
                 r.rule = _("Limitado pelo espaço")
         new = max(new, floor_stock, floor_max)
-        r.limited = new < by_space
+        if locked and new > r.max_level:
+            r.blocked = True
+            r.rule = _("Tipo de material não permite aumentar: mantido o max atual")
+            new = int(r.max_level) if r.max_level == int(r.max_level) else r.max_level
+        r.limited = new < by_space and not r.blocked
         r.new_max = new
         r.fill_new = pct(new)
         if r.max_level and by_space < r.max_level:
@@ -260,6 +275,7 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
         "repl_new": round(sum(r.per_month(r.new_max) or 0 for r in hist), 1) if hist else None,
         "unit_mode": mode, "cover_days": cover_days, "limited": sum(1 for r in ok if r.limited),
         "cover_kept": sum(1 for r in ok if r.cover_max is not None and r.new_max > r.cover_max),
+        "blocked": sum(1 for r in out_rows if r.blocked),
         "no_history": sum(1 for r in ok if not r.daily),
     }
     return {"rows": out_rows, "summary": summary}

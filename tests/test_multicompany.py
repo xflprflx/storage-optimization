@@ -7,7 +7,7 @@ from tests.conftest import ADMIN_PASSWORD
 
 MARK = "VAZAMARCA"  # aparece nos cadastros da empresa 1; nunca pode aparecer nas telas da outra
 PAGES = ["/", "/branches", "/warehouses", "/locations", "/levels", "/bin-types", "/structures", "/structure-kinds",
-         "/lock-reasons", "/packaging-models", "/packagings", "/products", "/stock", "/imports", "/imports/history",
+         "/lock-reasons", "/material-types", "/packaging-models", "/packagings", "/products", "/stock", "/imports", "/imports/history",
          "/optimization", "/optimization/site", "/optimization/runs", "/optimization/occupancy", "/insights", "/demand",
          "/simulator", "/settings", "/users", "/layout"]
 

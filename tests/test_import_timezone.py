@@ -37,6 +37,24 @@ def test_convert_follows_daylight_saving_of_each_date():
     assert convert("2026-07-15", _h(10), tz) == ("2026-07-15", _h(11))
 
 
+def test_basel_follows_each_date_and_the_clock_changes():
+    tz = {"from": "Europe/Zurich", "to": "America/Sao_Paulo"}
+    assert label("Europe/Zurich") == "Basileia, Zurique · UTC+1/+2"
+    assert convert("2026-01-15", _h(10), tz) == ("2026-01-15", _h(6))  # inverno: 4 h
+    assert convert("2026-07-15", _h(10), tz) == ("2026-07-15", _h(5))  # verão: 5 h
+    assert convert("2026-01-15", _h(3, 30), tz) == ("2026-01-14", _h(23, 30))
+    assert convert("2026-07-15", _h(4, 30), tz) == ("2026-07-14", _h(23, 30))
+    # 29/03/2026: de 01:59 pula para 03:00; 02:30 não existe e usa a diferença de antes da virada
+    assert convert("2026-03-29", _h(1, 30), tz) == ("2026-03-28", _h(21, 30))
+    assert convert("2026-03-29", _h(2, 30), tz) == ("2026-03-28", _h(22, 30))
+    assert convert("2026-03-29", _h(3, 30), tz) == ("2026-03-28", _h(22, 30))
+    # 25/10/2026: 02:00–02:59 acontece duas vezes; vale a primeira (horário de verão)
+    assert convert("2026-10-25", _h(2, 30), tz) == ("2026-10-24", _h(21, 30))
+    assert convert("2026-10-25", _h(3), tz) == ("2026-10-24", _h(23))
+    res = _run([["V", "15/07/2026", "A", "1", "04:30"], ["I", "15/01/2026", "A", "1", "04:30"]], tz)
+    assert _by_order(res) == {"V": ("2026-07-14", _h(23, 30)), "I": ("2026-01-15", _h(0, 30))}  # no mesmo arquivo
+
+
 def test_convert_without_a_valid_date_changes_only_the_time():
     assert convert("", _h(1), UTC_BR) == ("", _h(22))
     assert convert("2026-02-31", _h(12), UTC_BR) == ("2026-02-31", _h(9))

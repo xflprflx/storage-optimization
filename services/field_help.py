@@ -125,6 +125,12 @@ R(PPKG, r"pal_type_.*", "Palete", "Tipo de bin do palete (Armazena em = palete f
 R(PPKG, r"pal_layer_.*", "Caixas por camada", "Lastro: embalagens em cada camada do palete. Vazio = calculado pelo arranjo na base do palete.", "rack:pallet")
 R(PPKG, r"pal_layers_.*", "Camadas", "Camadas no palete. Vazio = pela altura máxima de carga (máximo acima da borda do palete ou 150 cm) e pelo peso máximo. No porta-palete, valem só as que cabem no vão do nível.", "rack:pallet")
 R(PPKG, r"pal_del_.*", "Remover", "Marque para remover esta paletização ao salvar.", "rack:pallet")
+PDEM = r"/demand"
+R(PDEM, "branch_id", "Filial", "A filial da demanda. Cada filial tem o próprio histórico de pedidos.", "scope:link")
+R(PDEM, "days", "Dias do histórico", "Quantos dias o histórico cobre. Só é pedido quando ele não tem datas; serve para calcular a saída por dia, a cobertura e as reposições.", "stock:basis")
+R(PDEM, "q", "Buscar SKU ou produto", "Mostra só os SKUs com estas palavras no código ou no nome.", "find:check")
+R(PDEM, "abc", "Classe ABC", "Pelas unidades que saíram: A soma 80%, B vai até 95% e C é o resto.", "stock:basis")
+R(PDEM, "pqr", "Classe PQR", "Pelas linhas de pedido (frequência): P soma 80%, Q vai até 95% e R é o resto.", "stock:basis")
 PINS = r"/insights"
 R(PINS, "branch_id", "Filial", "A filial do Raio-X: endereços, bins, ocupação, SKUs, níveis, saídas e os insights do estado atual.", "scope:link")
 R(PINS + r"/cases", "q", "Buscar nos casos", "Mostra só os casos com estas palavras em alguma coluna: endereço, SKU, produto, bins ou motivo. No endereço, os separadores não contam: A01 encontra A-01.", "find:check")

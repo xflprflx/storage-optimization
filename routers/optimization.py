@@ -750,7 +750,7 @@ def pool_scope(db: Session, filters: dict, raw: dict) -> tuple[list[int], Option
     from services.material_service import product_conditions
 
     stmt = text_search(select(Product.id), sku, Product.sku, Product.name, fields=sku_name_fields(Product))
-    stmt = stmt.where(*product_conditions(material, pack))
+    stmt = stmt.where(*product_conditions(material, pack, to_int(filters.get("branch_id")) or None))
     pids = set(db.scalars(stmt))
     if not pids:
         raise ValueError(_("Nenhum produto corresponde ao filtro de SKU / tipo de material / tipo de embalagem."))

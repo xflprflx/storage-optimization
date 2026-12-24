@@ -146,7 +146,7 @@ def restore(db: Session, snap: dict) -> None:
     old_defaults = []
     for pid, bid, existed, lid in snap.get("product_policies") or []:
         pol = db.scalar(select(StockPolicy).where(StockPolicy.product_id == pid, StockPolicy.branch_id == bid))
-        if pol is not None and not existed and pol.min_level is None and pol.max_level is None:
+        if pol is not None and not existed and pol.min_level is None and pol.max_level is None and not pol.material_type:
             db.delete(pol)
         elif pol is not None:
             pol.default_location_id = lid if lid and db.get(StorageLocation, lid) else None

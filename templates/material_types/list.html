@@ -5,7 +5,7 @@
   <h1><i class="bi bi-tags"></i> {{ _("Tipos de material") }}</h1>
   <a href="/optimization/occupancy" class="btn btn-outline-secondary"><i class="bi bi-bucket"></i> {{ _("Plano de ocupação") }}</a>
 </div>
-<div class="small text-muted mb-3">{{ _("Os tipos vêm do cadastro dos produtos. Desmarque os que não devem ter o max level aumentado, como os obsoletos: o plano de ocupação não aumenta o max level dos SKUs desse tipo em nenhuma filial. Tipos novos começam permitidos.") }}</div>
+<div class="small text-muted mb-3">{{ _("Os tipos vêm do cadastro dos produtos: o geral e o de cada filial. Desmarque os que não devem ter o max level aumentado, como os obsoletos: o plano de ocupação não aumenta o max level dos SKUs nas filiais em que eles são desse tipo. Tipos novos começam permitidos.") }}</div>
 <form method="post" class="card">
   <div class="table-responsive">
     <table class="table table-hover mb-0 align-middle">

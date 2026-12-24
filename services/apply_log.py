@@ -336,7 +336,7 @@ def undo(db: Session, log: OptimizationApply) -> dict:
         pol = pols.get(int(p))
         if pol is None:
             continue
-        if p in created and pol.min_level is None and pol.max_level is None:
+        if p in created and pol.min_level is None and pol.max_level is None and not pol.material_type:
             db.delete(pol)  # criada pela aplicação só para o endereço padrão
         else:
             pol.default_location_id = before

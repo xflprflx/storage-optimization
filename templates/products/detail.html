@@ -35,18 +35,19 @@
       <div class="card-header bg-white d-flex justify-content-between"><strong>{{ _("Política de estoque por filial") }}</strong>
         <a class="small" href="/products/{{ product.id }}/edit">{{ _("editar") }}</a></div>
       <div class="table-responsive"><table class="table table-sm mb-0">
-        <thead><tr><th>{{ _("Filial") }}</th><th>{{ _("Endereço padrão") }}</th><th class="text-end">{{ _("Nível mínimo") }}</th><th class="text-end">{{ _("Nível máximo") }}</th></tr></thead>
+        <thead><tr><th>{{ _("Filial") }}</th><th>{{ _("Endereço padrão") }}</th><th>{{ _("Tipo de material") }}</th><th class="text-end">{{ _("Nível mínimo") }}</th><th class="text-end">{{ _("Nível máximo") }}</th></tr></thead>
         <tbody>
         {% for pol in policies %}
           <tr><td>{{ pol.branch.code }} <span class="text-muted small">{{ pol.branch.name }}</span></td>
             <td class="mono">{{ pol.default_location.full_label if pol.default_location else '—' }}
               {% if pol.default_location %}<a class="btn btn-sm btn-outline-secondary py-0 ms-1" href="/stock/move?product_id={{ product.id }}&from={{ pol.default_location_id }}&back={{ ('/products/' ~ product.id)|urlencode }}" title="{{ _("Mudar o endereço padrão (e, se quiser, o saldo junto)") }}"><i class="bi bi-arrow-left-right"></i></a>{% endif %}</td>
+            <td>{% if pol.material_type %}{{ pol.material_type }}{% else %}<span class="text-muted">{{ product.material_type or '—' }}</span>{% endif %}</td>
             <td class="text-end">{{ pol.min_level|dec if pol.min_level is not none else '—' }}</td>
             <td class="text-end">{{ pol.max_level|dec if pol.max_level is not none else '—' }}</td></tr>
-        {% else %}<tr><td colspan="4" class="text-muted text-center py-2 small">{{ _("Nenhuma política: o produto ainda não tem endereço padrão nem min/max em nenhuma filial.") }}</td></tr>{% endfor %}
+        {% else %}<tr><td colspan="5" class="text-muted text-center py-2 small">{{ _("Nenhuma política: o produto ainda não tem endereço padrão nem min/max em nenhuma filial.") }}</td></tr>{% endfor %}
         </tbody>
       </table></div>
-      <div class="card-body py-2 small text-muted border-top">{{ _("O cadastro do produto (nome, material, dimensões, peso) é o mesmo em todas as filiais; endereço padrão e níveis de estoque são de cada filial.") }}</div>
+      <div class="card-body py-2 small text-muted border-top">{{ _("O cadastro do produto (nome, dimensões, peso) é o mesmo em todas as filiais; endereço padrão e níveis de estoque são de cada filial. O tipo de material é o geral, a não ser que a filial tenha um próprio.") }}</div>
     </div>
     <div class="card">
       <div class="card-header bg-white"><strong>{{ _("Saldo físico por endereço") }}</strong></div>

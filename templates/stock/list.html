@@ -54,7 +54,7 @@
           <td><input type="checkbox" class="form-check-input bulk-stock" value="{{ s.id }}"></td>
           <td class="mono fw-semibold"><a href="/products/{{ s.product_id }}">{{ s.product.sku }}</a></td>
           <td>{{ s.product.name }}</td>
-          <td class="small">{{ s.product.material_type or '—' }}</td>
+          <td class="small">{{ materials[s.id] or '—' }}</td>
           <td>{{ s.location.branch.code }}</td>
           <td>{{ s.location.warehouse.code if s.location.warehouse else '—' }}</td>
           <td class="mono"><a href="/locations/{{ s.location_id }}/edit">{{ s.location.address }}</a></td>

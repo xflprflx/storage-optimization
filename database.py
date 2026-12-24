@@ -291,6 +291,8 @@ def _add_missing_columns(conn) -> None:
     if "products" in tables and "material_type" not in {c["name"] for c in insp.get_columns("products")}:
         conn.execute(text("ALTER TABLE products ADD COLUMN material_type VARCHAR(60) NOT NULL DEFAULT ''"))
         conn.execute(text("CREATE INDEX IF NOT EXISTS ix_products_material_type ON products (material_type)"))
+    if "stock_policies" in tables and "material_type" not in {c["name"] for c in insp.get_columns("stock_policies")}:
+        conn.execute(text("ALTER TABLE stock_policies ADD COLUMN material_type VARCHAR(60) NOT NULL DEFAULT ''"))  # por filial
 
 
 def _migrate_stock_policies(conn) -> None:

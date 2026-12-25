@@ -1304,6 +1304,8 @@ sobe acima da borda. A bin continua com as próprias medidas para o encaixe no n
 
 | Onde | Até onde a carga sobe |
 |---|---|
+| **Plano de ocupação** e **Raio-X da filial** | até o máximo do tipo, limitado ao vão do nível do endereço, na capacidade e no volume das bins (a ocupação); nível sem vão cadastrado: só o máximo |
+| **Desenhos do resultado** (Por endereço, Pool e tela do caso) | a mesma altura do arranjo, com o vão do nível onde a bin está |
 | **Por endereço** | até o máximo do tipo, limitado ao vão do nível do endereço (o topo da carga chega, no máximo, ao nível de cima, sem folga); nível sem vão cadastrado: só o máximo. Sem o máximo, para na borda (palete fechado: até o vão) |
 | **Pool** | os SKUs mudam de endereço, então cada tipo usa a **menor** altura livre entre os níveis onde as bins dele estão no pool (cabe em qualquer uma); bins ilimitadas: só o máximo. O resultado avisa quais tipos usaram |
 | **Projeto de filial nova** | só com o máximo informado: a carga sobe até ele, e o tipo só vai para níveis cujo vão comporta a bin + o máximo + a folga. Sem o máximo, a carga fica na altura da bin (o resultado avisa) |
@@ -1327,7 +1329,8 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
   ocupação, os volumes, as bins e o que está guardado (saldo e medidas da unidade, onde costuma estar o erro). *Ver
   todos* (`/insights/cases?kind=…`) lista todos, com busca e exportação para Excel/CSV;
 - **Indicadores**: endereços (com saldo, vazios), bins (por tipo, paradas), ocupação das bins por volume (média,
-  mediana e a distribuição por faixa — palete aberto em cima conta a carga até o máximo acima da borda), SKUs e
+  mediana e a distribuição por faixa — palete aberto em cima conta a carga até o máximo acima da borda, limitado ao
+  vão do nível), SKUs e
   unidades, uso dos níveis pela capacidade cadastrada, caminhada média por saída (e a de uma posição ao acaso);
 - **Por corredor**: endereços, % com saldo, bins, SKUs e a ocupação das bins;
 - **Listas**: endereços de menor ocupação e acima de 100%, níveis acima da capacidade, SKUs mais espalhados, acima do
@@ -1380,7 +1383,8 @@ eliminar a ociosidade volumétrica e aumentar o lote de reposição — a filial
 - **Capacidade**: as bins de cada SKU são as do conteúdo por bin (o informado ou o presumido pela distribuição do
   saldo); em cada bin, o que cabe com enchimento máximo X% — o mesmo cálculo da otimização (medidas, rotação, peso,
   unitização da filial ou a escolhida no plano). Bin com mais de um SKU: cada um fica com a parte proporcional ao volume
-  que ocupa hoje. O arranjo físico também limita: a ocupação final pode ficar abaixo de X% com unidades rígidas;
+  que ocupa hoje. Na bin aberta em cima, a carga sobe até o máximo acima da borda do tipo ou até o vão do nível do
+  endereço, o que for menor. O arranjo físico também limita: a ocupação final pode ficar abaixo de X% com unidades rígidas;
 - **Max level sugerido**: a soma das capacidades, arredondada para baixo para **embalagens inteiras** (a 1ª embalagem
   habilitada na filial — o lote que o CD envia), nunca abaixo do saldo; com **Só aumentar** (padrão), nunca abaixo do
   max level atual;

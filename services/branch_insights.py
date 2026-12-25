@@ -24,13 +24,16 @@ def _f(v) -> float:
     return float(v) if v is not None else 0.0
 
 
-def _bin_vol(bt) -> float:
+def _bin_vol(bt, vao: Optional[float] = None) -> float:
     """Volume útil de uma bin (cm³): o volume cadastrado (L) ou as medidas internas. Bin aberta em cima (palete): a
-    carga sobe até o máximo acima da borda; sem esse máximo, não dá para medir (0 = fora da conta)."""
+    carga sobe até o máximo acima da borda, limitada ao vão do nível (`vao`; None = nível sem vão cadastrado); sem esse
+    máximo, não dá para medir (0 = fora da conta)."""
+    from services.bin_content_service import open_top_height
+
     if bt.open_top:
         if not (bt.over_cm and bt.height and bt.width and bt.length):
             return 0.0
-        return float(bt.width) * float(bt.length) * (float(bt.height) + float(bt.over_cm))
+        return float(bt.width) * float(bt.length) * (open_top_height(bt, vao) or float(bt.height))
     if bt.max_volume:
         return float(bt.max_volume) * 1000.0
     if bt.height and bt.width and bt.length:
@@ -47,6 +50,7 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
     from models import (BayLock, BinType, Branch, BranchLayout, LevelCapacity, LocationBin, PickHistory, Product,
                         ProductPackaging, ShelfLevel, StockItem, StockPolicy, StorageLocation, Warehouse)
     from models.entities import packaging_branches
+    from services.bin_content_service import location_vaos
 
     br = db.get(Branch, branch_id)
     if br is None:
@@ -101,8 +105,9 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
     fills: dict[int, float] = {}
     vols_of: dict[int, tuple[float, float]] = {}  # volume dos SKUs e das bins (cm³)
     no_dims_locs = 0
+    vaos = location_vaos(db, with_stock)  # até onde sobe a carga das bins abertas em cima
     for l in with_stock:
-        vols = [(_bin_vol(types[t]), q) for t, q in bins_at[l].items() if t in types]
+        vols = [(_bin_vol(types[t], vaos.get(l)), q) for t, q in bins_at[l].items() if t in types]
         if not vols or any(v == 0 for v, _q in vols):
             continue  # bin sem medidas (ou aberta sem o máximo acima da borda): não dá para medir
         bv = sum(v * q for v, q in vols)

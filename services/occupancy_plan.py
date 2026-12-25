@@ -6,7 +6,8 @@ lotes maiores — menos reposições a partir do CD que a abastece, menos separa
 Como calcula, por SKU, nos endereços do escopo:
 - as bins do SKU são as do conteúdo por bin (BinContent: o informado ou o presumido pela distribuição do saldo);
 - a capacidade de uma bin para o SKU é a mesma da otimização (medidas, rotação, peso, unitização da filial) com o
-  enchimento máximo = X%; numa bin com mais de um SKU, cada um fica com a parte proporcional ao volume que ocupa hoje;
+  enchimento máximo = X%; na bin aberta em cima, a carga sobe até o máximo acima da borda do tipo ou até o vão do nível do
+  endereço, o que for menor; numa bin com mais de um SKU, cada um fica com a parte proporcional ao volume que ocupa hoje;
 - novo max level = a soma das capacidades (arredondado para embalagens inteiras, se pedido), nunca abaixo do saldo; com
   "só aumentar", nunca abaixo do max level atual;
 - com a cobertura máxima (dias) informada, o max level também não passa da saída por dia × dias (`cover_limit`): vale o
@@ -80,10 +81,10 @@ def _vol(p) -> float:
     return float(p.height) * float(p.width) * float(p.length) if p.height and p.width and p.length else 0.0
 
 
-def _bin_vol(bt) -> float:
+def _bin_vol(bt, vao: Optional[float] = None) -> float:
     from services.branch_insights import _bin_vol as bv
 
-    return bv(bt)
+    return bv(bt, vao)
 
 
 def history_days(data: Optional[dict], default: int = 30) -> int:
@@ -124,7 +125,7 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
     máximo, o max level deve durar (None = sem limite pela demanda). `adjusted`, `half_life` e `peak_times`: a média da
     saída por dia (services/demand_rate.py)."""
     from models import BinContent, BinType, PickHistory, Product, StockItem, StockPolicy, StorageLocation
-    from services.bin_content_service import _caps, refresh_contents
+    from services.bin_content_service import _caps, location_vaos, refresh_contents
     from services.bin_optimizer import Params
     from services.material_service import blocked_materials
     from services.packaging import branch_mode, product_packs, run_mode
@@ -158,6 +159,7 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
     phys = defaultdict(list)
     for c in contents:
         phys[(c.location_id, c.bin_type_id, c.seq)].append(c)
+    vaos = location_vaos(db, ids)  # vão do nível de cada endereço: até onde sobe a carga das bins abertas em cima
     cap_cache: dict = {}
     rows: dict[int, PlanRow] = {}
     bin_vol = defaultdict(float)
@@ -178,11 +180,12 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
             r.bins += 1
             if bt is None:
                 continue
-            key = (p.id, tid)
+            vao = vaos.get(lid)
+            key = (p.id, tid, vao)
             if key not in cap_cache:
-                cap_cache[key] = _caps(p, bt, prm, (mode, branch_id)) or 0
+                cap_cache[key] = _caps(p, bt, prm, (mode, branch_id, vao)) or 0
             r.capacity += int(math.floor(cap_cache[key] * share + 1e-9))
-            bin_vol[p.id] += _bin_vol(bt) * share
+            bin_vol[p.id] += _bin_vol(bt, vao) * share
     # histórico: unidades por dia
     h = db.scalar(select(PickHistory).where(PickHistory.branch_id == branch_id))
     hd = (h.data or {}) if h is not None else {}

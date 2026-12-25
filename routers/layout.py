@@ -352,8 +352,11 @@ def plan_3d_page(request: Request, branch_id: str = "", warehouse_id: str = "", 
 
 
 @router.get("/layout/plan/plan3d.json")
-def plan_3d_json(branch_id: str = "", warehouse_id: str = "", db: Session = Depends(get_db)):
+def plan_3d_json(branch_id: str = "", warehouse_id: str = "", basis: str = "", db: Session = Depends(get_db)):
+    """Dados do 3D. `basis` = "min" ou "max": o estoque desenhado é o nível mínimo ou máximo, no lugar do saldo atual
+    ("Estoque representado"); "level" traz quantos SKUs usaram o nível e os que ficaram com o saldo."""
     from services.branch_layout import geometry, layout_3d
+    from services.level_occupancy import BASES, level_stock
 
     br, wid, wlabel = _plan_scope(db, branch_id, warehouse_id)
     if br is None:
@@ -363,7 +366,10 @@ def plan_3d_json(branch_id: str = "", warehouse_id: str = "", db: Session = Depe
         return JSONResponse({"error": _("Esta filial ainda não tem planta desenhada. Desenhe a planta para ver o 3D.")})
     from services.appearance import enrich
 
-    data = enrich(db, layout_3d(db, g, br.id, wid, _branch_abc(db, br.id)))
+    level = level_stock(db, br.id, wid, basis) if basis in BASES else None
+    data = enrich(db, layout_3d(db, g, br.id, wid, _branch_abc(db, br.id), level))
+    if level is not None:
+        data["level"] = {"applied": level.applied, "missing": level.missing}
     data["building"]["name"] = f"{br.code} - {br.name}"
     notes = []
     if g.added:

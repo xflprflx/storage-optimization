@@ -1033,6 +1033,14 @@ def _stock_3d(locs, stock_of: dict, bins_of: dict, types: dict, per_of: Optional
     return out
 
 
+def stock_row(prod, q) -> list:
+    """[SKU, quantidade, litros (None = SKU sem medidas)]: um saldo no formato do 3D."""
+    from services.layout_service import unit_volume_l
+
+    uv = unit_volume_l(prod.height, prod.width, prod.length)
+    return [prod.sku, float(q), round(uv * float(q), 3) if uv is not None else None]
+
+
 def bin_cap_rows(db: Session, branch_id: int, vaos: dict, btypes: dict):
     """Função (produto, tipo, endereço id) -> (unidades que cabem numa bin, kg máx. quando o peso limita, unidades
     pelo encaixe quando o peso limita): a capacidade usada na ocupação das bins do 3D."""
@@ -1055,17 +1063,19 @@ def bin_cap_rows(db: Session, branch_id: int, vaos: dict, btypes: dict):
     return cap_row
 
 
-def _direct_needs(db: Session, branch_id: int, warehouse_id: Optional[int], ids: list) -> dict:
+def _direct_needs(db: Session, branch_id: int, warehouse_id: Optional[int], ids: list, level=None) -> dict:
     """Endereços de níveis diretos com saldo: {id: (faixa da frente de que o saldo precisa ou None, (largura,
     profundidade, vão) do desenho do arranjo, os outros níveis que ele ocupa)} — o mesmo espaço da tela Ajuste do arranjo.
-    Outros níveis: [(código, faixa, espaço, itens)], com a parte do saldo em cada um; o 1º é o próprio nível."""
+    Outros níveis: [(código, faixa, espaço, itens)], com a parte do saldo em cada um; o 1º é o próprio nível.
+    `level` (level_occupancy.LevelStock): o estoque no nível mínimo ou máximo no lugar do saldo."""
     from models import Product, StockItem
     from routers.packing import Arranger
     from services.app_settings import arr_options
     from services.direct_store import direct_card, direct_levels, need_width
 
     want = set(ids)
-    spaces = {lid: lv for lv in direct_levels(db, branch_id, warehouse_id)[0] for lid, _a in lv.locs if lid in want}
+    spaces = {lid: lv for lv in direct_levels(db, branch_id, warehouse_id, level=level)[0] for lid, _a in lv.locs
+              if lid in want}
     rows: dict[int, list] = {}
     dids = sorted(spaces)
     for i in range(0, len(dids), 900):
@@ -1073,6 +1083,8 @@ def _direct_needs(db: Session, branch_id: int, warehouse_id: Optional[int], ids:
                                     .join(Product, Product.id == StockItem.product_id)
                                     .where(StockItem.location_id.in_(dids[i:i + 900]), StockItem.quantity > 0)):
             rows.setdefault(lid, []).append((p, q))
+    if level is not None:
+        rows.update({lid: level.items(lid) for lid in dids if lid in level.stock})
     arranger = Arranger(db, *arr_options()[:2])
     out = {}
     for lid, items in rows.items():
@@ -1090,10 +1102,13 @@ def _direct_needs(db: Session, branch_id: int, warehouse_id: Optional[int], ids:
     return out
 
 
-def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[int], abc: Optional[dict] = None) -> dict:
+def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[int], abc: Optional[dict] = None,
+              level=None) -> dict:
     """Arranjo 3D do depósito desenhado, no mesmo formato de services/site_3d.plan_3d (visualizador view3d.html):
     cada estante da planta com os níveis (da estrutura cadastrada ou dos endereços) e as bins cadastradas em cada
-    endereço, lado a lado ao longo da frente, na ordem das posições."""
+    endereço, lado a lado ao longo da frente, na ordem das posições.
+    `level` (level_occupancy.LevelStock): desenha o estoque no nível mínimo ou máximo no lugar do saldo. As bins saem
+    iguais e na mesma ordem; só mudam o conteúdo delas e os blocos dos endereços sem bin."""
     from models import BinType, LocationBin, Product, StockItem
     from services.layout_service import unit_volume_l
 
@@ -1108,6 +1123,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
     vol_of: dict[int, float] = {}
     names: dict[str, str] = {}
     stock_of: dict[int, list] = {}
+    leveled = level.stock if level is not None else {}  # endereços com o estoque no nível, no lugar do saldo
     for i in range(0, len(ids), 900):
         chunk = ids[i:i + 900]
         for lid, tid, qty, sl_id in db.execute(select(LocationBin.location_id, LocationBin.bin_type_id, LocationBin.quantity,
@@ -1118,13 +1134,23 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 select(StockItem.location_id, Product.sku, Product.name, StockItem.quantity, Product.height, Product.width,
                        Product.length).join(Product, Product.id == StockItem.product_id)
                 .where(StockItem.location_id.in_(chunk), StockItem.quantity >= 0).order_by(Product.sku)):
-            sku_of.setdefault(lid, (sku, name))
             names[sku] = name
+            if lid in leveled:
+                continue
+            sku_of.setdefault(lid, (sku, name))
             uv = unit_volume_l(h, w, ln)
             if uv is not None:
                 vol_of[lid] = vol_of.get(lid, 0.0) + uv * float(q)
             if q and float(q) > 0:  # saldos do endereço (blocos de volume dentro das bins no 3D)
                 stock_of.setdefault(lid, []).append([sku, float(q), round(uv * float(q), 3) if uv is not None else None])
+    for lid in leveled:
+        its = level.items(lid)
+        sku_of[lid] = (its[0][0].sku, its[0][0].name)
+        names.update({p.sku: p.name for p, _q in its})
+        stock_of[lid] = [stock_row(p, q) for p, q in its]
+        litres = [v for _s, _q, v in stock_of[lid] if v is not None]
+        if litres:
+            vol_of[lid] = sum(litres)
     # conteúdo de cada bin física (endereço, tipo, nº) e os nºs de cada linha de bins (mesma ordem de physical_bins)
     from models import BinContent, ShelfLevel
     from services.bin_content_service import physical_bins
@@ -1140,10 +1166,14 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 select(BinContent.location_id, BinContent.bin_type_id, BinContent.seq, BinContent.quantity, Product)
                 .join(Product, Product.id == BinContent.product_id)
                 .where(BinContent.location_id.in_(chunk), BinContent.quantity > 0).order_by(Product.sku)):
-            uv = unit_volume_l(prod.height, prod.width, prod.length)
+            if lid in leveled:
+                continue
             # [SKU, qtd, litros, unidades que cabem na bin (a ocupação é qtd ÷ isso), kg máx. e encaixe (peso limita)]
             per_of.setdefault(lid, {}).setdefault((tid, seq), []).append(
-                [prod.sku, float(q), round(uv * float(q), 3) if uv is not None else None, *cap_row(prod, tid, lid)])
+                [*stock_row(prod, q), *cap_row(prod, tid, lid)])
+    for lid, per in (level.per if level is not None else {}).items():
+        per_of[lid] = {k: [[*stock_row(level.products[pid], q), *cap_row(level.products[pid], k[0], lid)] for pid, q in rows]
+                       for k, rows in per.items()}
     seqs_of: dict[tuple, list] = {}
     for lid, pbs in physical_bins(db, [i for i in ids if i in bins_of]).items():
         for pb in pbs:
@@ -1193,7 +1223,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
 
     beams: dict = {}
     if sh["direct"]:
-        dspace = _direct_needs(db, branch_id, warehouse_id, [i for i in ids if i in stock_of and i not in bins_of])
+        dspace = _direct_needs(db, branch_id, warehouse_id, [i for i in ids if i in stock_of and i not in bins_of],
+                               level)
     back: set = set()
     for key, p in sorted(g.placed.items(), key=lambda kv: (natural_key(kv[0][0]), natural_key(kv[0][1]))):
         b = p.bay

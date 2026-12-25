@@ -1304,12 +1304,12 @@ sobe acima da borda. A bin continua com as próprias medidas para o encaixe no n
 
 | Onde | Até onde a carga sobe |
 |---|---|
+| **Plano de ocupação** e **Raio-X da filial** | até o máximo do tipo, limitado ao vão do nível do endereço, na capacidade e no volume das bins (a ocupação); nível sem vão cadastrado: só o máximo |
+| **Desenhos do resultado** (Por endereço, Pool e tela do caso) | a mesma altura do arranjo, com o vão do nível onde a bin está |
 | **Por endereço** | até o máximo do tipo, limitado ao vão do nível do endereço (o topo da carga chega, no máximo, ao nível de cima, sem folga); nível sem vão cadastrado: só o máximo. Sem o máximo, para na borda (palete fechado: até o vão) |
 | **Pool** | os SKUs mudam de endereço, então cada tipo usa a **menor** altura livre entre os níveis onde as bins dele estão no pool (cabe em qualquer uma); bins ilimitadas: só o máximo. O resultado avisa quais tipos usaram |
 | **Projeto de filial nova** | só com o máximo informado: a carga sobe até ele, e o tipo só vai para níveis cujo vão comporta a bin + o máximo + a folga. Sem o máximo, a carga fica na altura da bin (o resultado avisa) |
 | **Arranjo das unidades** (desenho da bin) | a mesma altura do conteúdo (máximo e vão do nível do endereço); sem o máximo, para na borda. A borda aparece tracejada e a carga acima dela. |
-| **Plano de ocupação** e **Raio-X da filial** | até o máximo do tipo, limitado ao vão do nível do endereço, na capacidade e no volume das bins (a ocupação); nível sem vão cadastrado: só o máximo |
-| **Desenhos do resultado** (Por endereço, Pool e tela do caso) | a mesma altura do arranjo, com o vão do nível onde a bin está |
 
 Importação: as colunas opcionais *Aberta em cima (sim/não)* e *Máximo acima da borda (cm)* entram na importação de
 tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo marca a bin como aberta).

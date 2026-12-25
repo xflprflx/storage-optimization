@@ -48,7 +48,7 @@
 <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="{{ name }}" value="1" id="sw_{{ name }}" {% if params[name] %}checked{% endif %}><label class="form-check-label" for="sw_{{ name }}">{{ label }}{% if hint %} <span class="text-muted">{{ hint }}</span>{% endif %}</label></div>
 {%- endmacro %}
 
-{% block head %}<style>.nk-opt thead th { white-space: nowrap; vertical-align: bottom; }</style>{% endblock %}
+{% block head %}<style>.nk-rule { padding-right: 1.5rem; background-position: right .4rem center; } .nk-opt thead th { white-space: nowrap; vertical-align: bottom; }</style>{% endblock %}
 {% block content %}
 <div class="page-header">
   <div>
@@ -160,7 +160,19 @@
           <label class="btn btn-outline-secondary" for="basis_{{ key }}" title="{{ label }}">{{ {'stock': _('Saldo atual'), 'min': _('Min level'), 'max': _('Max level')}[key] }}</label>
           {% endfor %}
         </div>
-        <div class="form-text mb-2">{{ _("Min/max valem no endereço padrão do produto; vazio ou 0 usa o saldo; nunca abaixo do saldo físico.") }}</div>
+        <div class="border rounded p-2 mt-2 mb-1">
+          {% macro rule_sel(name, opts, label, flex) %}<select class="form-select form-select-sm nk-rule" style="min-width:0;flex:{{ flex }}" name="{{ name }}" aria-label="{{ label }}">{% for k, v in opts.items() %}<option value="{{ k }}" {% if params[name] == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>{% endmacro %}
+          <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" name="cond" value="1" id="sw_cond" {% if params.cond %}checked{% endif %}>
+            <label class="form-check-label small fw-semibold" for="sw_cond">{{ _("Condição por SKU") }}</label></div>
+          <div id="condBox" class="mt-1" {% if not params.cond %}style="display:none"{% endif %}>
+            <div class="small mb-1">{{ _("Quando:") }}</div>
+            <div class="d-flex gap-1 mb-2">{{ rule_sel('cond_when', rule_fields, _('Quantidade comparada'), '1 1 0') }}{{ rule_sel('cond_op', rule_ops, _('Comparação'), '0 0 56px') }}{{ rule_sel('cond_than', rule_fields, _('Comparada com'), '1 1 0') }}</div>
+            <div class="small mb-1">{{ _("considere:") }}</div>
+            <div class="d-flex">{{ rule_sel('cond_use', rule_fields, _('Quantidade considerada'), '1 1 0') }}</div>
+            <div class="form-text mt-2 mb-0">{{ _("Se não atender, ou faltar o nível comparado, vale o padrão acima:") }} <b id="condBase"></b>.</div>
+          </div>
+        </div>
+        <div class="form-text mb-2">{{ _("Min/max valem no endereço padrão do produto; vazio ou 0 usa o saldo; nunca abaixo do saldo físico, salvo pela condição.") }}</div>
         </div>
         <div>
         <div class="small fw-semibold mb-1">{{ _("Unitização") }}</div>
@@ -735,7 +747,8 @@
                 <td class="mono fw-semibold text-nowrap">{{ p.sku }}</td>
                 <td><span class="badge text-bg-{{ chip_cls.get(m.status, 'secondary') }}">{{ chip_lbl.get(m.status, m.status) }}</span>
                   {% if p.note %}<div class="text-danger" style="font-size:.72rem">{{ p.note }}</div>{% endif %}
-                  {% if p.shortage %}<div class="text-danger" style="font-size:.72rem">{{ _h("sem bin: {shortage} un.", shortage=(p.shortage)) }}</div>{% endif %}</td>
+                  {% if p.shortage %}<div class="text-danger" style="font-size:.72rem">{{ _h("sem bin: {shortage} un.", shortage=(p.shortage)) }}</div>{% endif %}
+                  {% if p.excess and not unlimited %}<div class="text-danger" style="font-size:.72rem">{{ _h("saldo acima do considerado, fora de bin: {n} un.", n=(p.excess|dec)) }}</div>{% endif %}</td>
                 <td class="text-end">{{ p.needed|dec }}{% if p.needed != p.qty %}<div class="text-muted">{{ _h("base {qty}", qty=(p.qty|dec)) }}</div>{% endif %}{% set cur = p.current.values()|sum %}{% if (cur - p.needed)|abs > 0.0001 %}<div class="text-muted" title="{{ _("O plano reserva espaço para o planejado; as bins recebem só o saldo físico, o resto fica como reserva.") }}">{{ _h("saldo hoje {cur}", cur=(cur|dec)) }}</div>{% endif %}</td>
                 <td>{% for l, q in p.current|dictsort %}<div class="nk-line"><span class="mono">{{ locs[l][0] }}</span> · {{ q|dec }}</div>{% for b, n in p.orig_bins if b.location_id == l %}{{ pack(packs.get((p.sku, 'o', b.id)), b.tag ~ ' · ' ~ (n|dec), p.sku, 'text-bg-light') }}{% endfor %}{% else %}<span class="text-muted">{{ _("sem saldo") }}</span>{% endfor %}</td>
                 <td>
@@ -849,6 +862,15 @@
     document.getElementById('orphBox').style.display = document.getElementById('bs_any').checked ? '' : 'none';
   };
   document.querySelectorAll('input[name=bins_mode], input[name=bin_source]').forEach(r => r.addEventListener('change', syncSrc)); syncSrc();
+  // condição por SKU: mostra os campos só quando ligada e diz qual é o padrão escolhido
+  const cond = document.getElementById('sw_cond');
+  const syncCond = () => {
+    document.getElementById('condBox').style.display = cond.checked ? '' : 'none';
+    const b = document.querySelector('input[name=basis]:checked');
+    document.getElementById('condBase').textContent = b ? document.querySelector(`label[for="${b.id}"]`).textContent.trim() : '';
+  };
+  cond.addEventListener('change', syncCond);
+  document.querySelectorAll('input[name=basis]').forEach(r => r.addEventListener('change', syncCond)); syncCond();
   const tl = document.getElementById('time_limit'), tlu = document.getElementById('tl_unlimited'), tlw = document.getElementById('tlWarn');
   const syncEng = () => { const orOn = document.getElementById('eng_or').checked; tl.disabled = !orOn || tlu.checked; tlu.disabled = !orOn;
     tlw.style.display = orOn && !tlu.checked ? '' : 'none'; };

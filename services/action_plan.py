@@ -338,6 +338,14 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                                    _("{sku}: retirar {fmt} un. da bin — fica fora de bin no endereço (órfão, sem destino no plano: tratar à mão)", sku=sku, fmt=_fmt(q)), _("fora de bin"), _fmt(q), "remove"))
         if orphans:
             plan.warnings.append(_("{len} item(ns) ficam órfãos (fora de bin) para liberar bins aos itens filtrados.", len=len(orphans)))
+        # condição que considera menos que o saldo: o excesso sai antes, para liberar as bins de outros SKUs
+        for p in sorted((p for p in plans if p.excess), key=lambda p: p.sku):
+            for l, b, q in sorted(p.left, key=lambda x: (_addr_key(addr(x[0])), tag(x[1]))):
+                n += 1
+                plan.steps.append(Step(n, _("Acima da quantidade considerada"), _("Para a espera"), f"{addr(l)} · {tag(b)}",
+                                       _("Levar {fmt} un. de {sku} para {staging} (saldo acima da quantidade considerada "
+                                         "pela condição)", fmt=_fmt(q), sku=p.sku, staging=staging), staging,
+                                       f"{_fmt(q)} un.", "remove"))
         ops = [op for r in results for op in (r.reshape or [])]
         lvl = lambda op: op["address"] + (_(" (nível {level})", level=op["level"]) if op["level"] else "")  # noqa: E731
         # bins a mais por falta de bin (services/pool_rescue): antes de guardar nelas, junto às bins do SKU
@@ -399,7 +407,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                                    _("Tirar a divisória: {k}× {child} (vazios) voltam a ser 1× {parent}", parent=code(op["parent"]),
                                      k=op["k"], child=code(op["child"])), "", f"{op['k']}× {code(op['child'])}", "change"))
         # área de espera (opção para falta de bin): o que não coube em bin sai do endereço onde ficou
-        for p in sorted((p for p in plans if p.staged), key=lambda p: p.sku):
+        for p in sorted((p for p in plans if p.staged and not p.excess), key=lambda p: p.sku):
             left = dict(p.current)
             for mv in p.moves:
                 if mv.src_loc != mv.dst_loc:
@@ -452,6 +460,11 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
     if staged:
         plan.warnings.append(_("{len} SKU(s) deixam o que não coube em bin na {staging}: ", len=len(staged), staging=staging)
                              + ", ".join(f"{p.sku} ({p.staged} un.)" for p in staged[:10]) + ("…" if len(staged) > 10 else ""))
+    excess = [p for p in plans if p.excess] if not unlimited else []
+    if excess:
+        plan.warnings.append(_("{len} SKU(s) têm saldo acima da quantidade considerada e deixam o excesso na {staging}: ",
+                               len=len(excess), staging=staging)
+                             + ", ".join(f"{p.sku} ({_fmt(p.excess)} un.)" for p in excess[:10]) + ("…" if len(excess) > 10 else ""))
     short = [p for p in plans if p.shortage > p.staged]
     if short:
         plan.warnings.append(_("{len} SKU(s) sem bin: ", len=len(short)) + ", ".join(f"{p.sku} ({p.shortage} un.)" for p in short[:10])

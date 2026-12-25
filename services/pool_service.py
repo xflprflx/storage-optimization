@@ -26,10 +26,13 @@ def _chunks(ids, n=900):
 
 
 def load_pool(db: Session, location_ids: list[int], basis: str = "stock", focus: Optional[set] = None,
-              bin_source: str = "free", unit_run: str = "branch"):
+              bin_source: str = "free", unit_run: str = "branch", rule=None):
     """Retorna {(filial, armazém): (bins, demandas, endereços reservados, SKUs sem dimensão)} e notas.
     `focus` = ids dos produtos a otimizar (filtro de SKU/material): os demais produtos do escopo ficam onde estão e as
-    bins que eles ocupam ficam travadas (fora do pool); as bins livres do escopo inteiro ficam disponíveis."""
+    bins que eles ocupam ficam travadas (fora do pool); as bins livres do escopo inteiro ficam disponíveis.
+    `rule` (services/qty_rule.QtyRule): condição por SKU sobre a base, no endereço padrão."""
+    from services.qty_rule import over_note, quantity
+
     locs: dict[int, tuple] = {}
     for ch in _chunks(location_ids):
         for lid, addr, b, w in db.execute(select(StorageLocation.id, StorageLocation.address, StorageLocation.branch_id,
@@ -88,7 +91,8 @@ def load_pool(db: Session, location_ids: list[int], basis: str = "stock", focus:
                                                         StockPolicy.branch_id.in_(branch_ids))):
             pols[(pol.product_id, pol.branch_id)] = pol
     notes: list[str] = []
-    no_level: list[str] = []
+    no_level: dict[str, list[str]] = {}  # nível que faltou -> SKUs
+    over: list[tuple] = []
     from services.packaging import branch_modes, load_products, product_packs, run_mode
 
     bmodes = branch_modes(db)  # unitização: o modo da filial do grupo, restringido pela rodada
@@ -124,14 +128,15 @@ def load_pool(db: Session, location_ids: list[int], basis: str = "stock", focus:
             grp["reserved"] |= set(cur) | ({dflt} if dflt else set())
             continue
         qty = sum(cur.values())
-        if basis in ("min", "max") and dflt:
-            pol = pols.get((pid, gk[0]))
-            lvl = (pol.min_level if basis == "min" else pol.max_level) if pol is not None else None
-            if lvl is not None and float(lvl) > 0:  # 0 = não cadastrado
-                # nunca menos espaço que o saldo físico do endereço padrão
-                qty = max(float(lvl), float(cur.get(dflt, 0))) + sum(q for l, q in cur.items() if l != dflt)
-            else:
-                no_level.append(p.sku)
+        if dflt:
+            pol = pols[(pid, gk[0])]
+            here = float(cur.get(dflt, 0))
+            q_, miss = quantity(basis, rule, here, pol.min_level, pol.max_level)
+            qty = q_ + sum(q for l, q in cur.items() if l != dflt)
+            if miss:
+                no_level.setdefault(miss, []).append(p.sku)
+            if q_ < here:
+                over.append((p.sku, here, q_))
         if qty <= 0:
             continue
         grp["demands"][pid] = SkuDemand(p.sku, pid, unit, qty, dict(cur), dflt)
@@ -143,10 +148,12 @@ def load_pool(db: Session, location_ids: list[int], basis: str = "stock", focus:
             for b in grp["bins"]:
                 if fixed & set(b.orig):
                     b.locked = True  # guarda produto fora do foco: não entra no pool
-    if no_level:
-        label = _("nível mínimo") if basis == "min" else _("nível máximo")
-        notes.append(_("{len} SKU(s) sem {label} cadastrado usaram o saldo atual: ", len=len(no_level), label=label)
-                     + ", ".join(sorted(no_level)[:10]) + ("…" if len(no_level) > 10 else "") + ".")
+    for miss, skus in sorted(no_level.items()):
+        label = _("nível mínimo") if miss == "min" else _("nível máximo")
+        notes.append(_("{len} SKU(s) sem {label} cadastrado usaram o saldo atual: ", len=len(skus), label=label)
+                     + ", ".join(sorted(skus)[:10]) + ("…" if len(skus) > 10 else "") + ".")
+    if over:
+        notes.append(over_note(over))
     return groups, locs, notes
 
 
@@ -201,7 +208,7 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
     if len(location_ids) > MAX_SCOPE:
         raise ValueError(_("O escopo tem {len} endereços (limite {MAX_SCOPE}). Filtre por armazém ou corredor.", len=f"{len(location_ids):,}", MAX_SCOPE=f"{MAX_SCOPE:,}"))
     types = load_types(db)
-    groups, locs, notes = load_pool(db, location_ids, basis, focus, prm.bin_source, prm.unitization)
+    groups, locs, notes = load_pool(db, location_ids, basis, focus, prm.bin_source, prm.unitization, prm.rule)
     from services.packaging import pallet_notes
 
     notes.extend(pallet_notes([d.unit for grp in groups.values() for d in grp["demands"].values()], types.values()))
@@ -219,6 +226,8 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
         r = optimize_pool(grp["bins"], list(grp["demands"].values()), gtypes, prm, grp["reserved"], grp["no_dims"],
                           grp.get("secondary") if (focus is not None and prm.bin_source == "any") else None)
         r.fixed_pids = dict(grp.get("fixed", {}))
+        if prm.rule is not None and not prm.unlimited:
+            _top_up(r, {d.sku: d.unit for d in grp["demands"].values()}, gtypes, prm)
         for n_ in r.notes or []:
             if n_ not in notes:
                 notes.append(n_)
@@ -233,6 +242,33 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
             results.append(PoolResult([], [], [], set()))
         results[0].direct = direct
     return results, locs, types, notes
+
+
+def _top_up(r: PoolResult, units: dict, types: dict, prm: PoolParams) -> None:
+    """Condição que considera menos que o saldo: antes de deixar o excesso fora de bin, completa as bins que o SKU já
+    ocupa sozinho no plano, até o enchimento máximo da rodada (nenhuma bin a mais é usada)."""
+    from services.bin_optimizer import capacity
+
+    params = prm.as_params()
+    for p in r.plans:
+        rest = p.excess
+        if rest <= 0 or p.shortage or p.sku not in units:
+            continue
+        got: dict[int, float] = {}
+        for b, m in p.allocations:
+            got[b.id] = got.get(b.id, 0) + m
+        for b in {b.id: b for b, _m in p.allocations}.values():
+            if rest <= 0:
+                break
+            if b.type_id not in types or set(b.contents) - {p.sku}:
+                continue
+            add = min(rest, capacity(units[p.sku], types[b.type_id], params) - got[b.id])
+            if add > 0:
+                p.top_up[b.id] = add
+                rest -= add
+        if p.top_up:
+            p._moves = p._phys = p._left = None  # recalcula com as unidades a mais
+            r.units_volume_after += p.unit_vol * sum(p.top_up.values()) / 1000.0
 
 
 def _no_fence_notes(db: Session, groups: dict, notes: list) -> None:
@@ -285,6 +321,8 @@ def _split_direct(db: Session, groups: dict, prm: PoolParams, scope: set, notes:
                 or (hand.get(d.product_id) == "any" and any(q > 0 and l in dlocs for l, q in d.current.items()))]
         if not mine:
             continue
+        for d in mine:  # o saldo vai inteiro para o nível direto: o espaço nunca é menor que o dele (nem pela condição)
+            d.qty = max(d.qty, sum(d.current.values()))
         out_ids = {d.product_id for d in mine}
         grp["demands"] = {k: d for k, d in grp["demands"].items() if d.product_id not in out_ids}
         allowed = _direct_allowed(db, gk, dlocs, mine)
@@ -660,7 +698,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
             if plan.sku not in applied:
                 continue
             planned = plan.planned
-            if plan.staged:  # o que não coube fica fora de bin (área de espera): as bins do endereço são regravadas
+            if plan.loose:  # o que não coube (ou passa do considerado) fica fora de bin (área de espera): as bins do endereço são regravadas
                 affected |= set(plan.current)
                 staged_locs |= set(plan.current)
             if not planned:
@@ -689,7 +727,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                     applied_entries.setdefault(b.location_id, []).append(
                         (b.type_id, b.seq, plan.product_id, Decimal(str(round(q, 4)))))
             rest = total - sum(new.values())
-            if rest > 1e-9 and plan.staged:
+            if rest > 1e-9 and plan.loose:
                 # área de espera: o que não foi para bin continua no saldo do endereço de onde não saiu (fora de bin);
                 # o plano de ação manda levar para a área de espera
                 after = dict(cur)

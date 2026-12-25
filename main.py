@@ -317,8 +317,26 @@ for r in (auth_routes, appearance, users, companies, dashboard, onboarding, insi
     app.include_router(r.router)
 
 
+def _nearest_screen(path: str) -> str:
+    """Tela mais próxima acima de um endereço que só recebe envios (/imports/history/upload -> /imports/history)."""
+    from starlette.routing import Match
+
+    parts = [p for p in path.split("/") if p][:-1]
+    while parts:
+        up = "/" + "/".join(parts)
+        scope = {"type": "http", "method": "GET", "path": up, "root_path": "", "headers": [], "query_string": b""}
+        if any(r.matches(scope)[0] == Match.FULL for r in app.router.routes):
+            return up
+        parts.pop()
+    return "/"
+
+
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
+    path = request.url.path
+    if exc.status_code == 405 and request.method == "GET" and not path.startswith("/api") and not path.endswith(".json"):
+        # endereço de um envio aberto como página (barra de endereço, volta do login ou da troca de idioma)
+        return RedirectResponse(_nearest_screen(path), status_code=303)
     if request.url.path.startswith("/api"):
         from fastapi.responses import JSONResponse
 

@@ -200,6 +200,12 @@ async def history_confirm(request: Request, form: FormData = Depends(form_data))
     try:
         if not bid or db.get(Branch, bid) is None:
             return redirect(back, _("Filial não encontrada."), "danger")
+        if form.get("action") == "again":  # trocou o idioma: a mesma tela, com o que já foi escolhido
+            try:
+                mapping["tz"] = parse_choice(form.get("tz_from"), form.get("tz_to"))
+            except ValueError:
+                pass
+            return _history_mapping_page(request, db, token, filename, bid, to_abs, back, mapping, mode=f_str(form, "mode"))
         # já existe um histórico: somar a ele ou substituir é escolha de cada envio (nunca substitui sem perguntar)
         h = db.scalar(select(PickHistory).where(PickHistory.branch_id == bid))
         mode = f_str(form, "mode") if f_str(form, "mode") in {"add", "replace"} else ""
@@ -316,7 +322,7 @@ async def process_file(kind: str, request: Request, form: FormData = Depends(for
 
     try:
         path = token_path(token)
-        if kind == "stock" and f_str(form, "step") == "edit":  # da prévia, de volta às colunas e opções
+        if f_str(form, "step") == "edit":  # da prévia de volta às colunas e opções, ou troca de idioma nelas
             return _rerender(status_code=200)
         headers, _x = read_preview(path, has_header, limit=1)
         mapping = {k: resolve_column(form.get(f"map_{k}"), headers) for k in fields}
@@ -495,7 +501,8 @@ async def decide_pending(kind: str, pid: str, request: Request, form: FormData =
         data["rows"] = [r for r in data["rows"] if r["line"] not in set(lines)]
         import_pending.store(pid, data)
     result.pending = data["rows"]
-    decision = {"action": action if picked else "none", "n": len(picked)}
+    # "again": a tela só foi remontada (troca de idioma), sem decisão nenhuma
+    decision = {"action": action if picked else "again" if f_str(form, "decide") == "again" else "none", "n": len(picked)}
     common = dict(kind=kind, title=KINDS[kind]["title"], result=result, filename=data["filename"],
                   pending_id=pid if data["rows"] else None, decision=decision)
     if kind == "stock":

@@ -16,7 +16,7 @@
 </div>
 {% if errors %}<div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> {{ errors }}</div>{% endif %}
 
-<form method="post" action="/imports/{{ kind }}/process">
+<form method="post" action="/imports/{{ kind }}/process" data-nk-again="step=edit">
   <input type="hidden" name="token" value="{{ token }}">
   <input type="hidden" name="filename" value="{{ filename }}">
   {% if has_header %}<input type="hidden" name="has_header" value="1">{% endif %}

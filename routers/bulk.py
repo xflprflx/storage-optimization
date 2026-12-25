@@ -51,7 +51,7 @@ def bulk_preview(kind: str, request: Request, form: FormData = Depends(form_data
     # "todos do filtro": a confirmação reenvia o filtro (não um campo por item), e a exclusão o resolve de novo
     by_filter = form.get("all") == "1" and filter_ids(db, kind, {}) is not None
     return render(request, "bulk/confirm.html", kind=kind, cfg=KINDS[kind], ids=list(imp["items"]), imp=imp, back=back,
-                  shown=list(imp["items"].items())[:300], all_qs=str(form.get("qs") or "") if by_filter else None)
+                  nk_here=back, shown=list(imp["items"].items())[:300], all_qs=str(form.get("qs") or "") if by_filter else None)
 
 
 @router.post("/{kind}/run")

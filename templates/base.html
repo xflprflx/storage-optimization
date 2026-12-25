@@ -156,7 +156,8 @@
     <a class="navbar-brand ms-1 d-flex align-items-center gap-2" href="/" title="{{ _("Cada item no lugar certo. Cada passo contado.") }}"><img src="/static/brand/slotta-icon.svg" width="28" height="28" alt=""> Slotta</a>
   </div>
   <div class="d-flex align-items-center ms-auto">
-      {% set nk_next = (request.url.path ~ ('?' ~ request.url.query if request.url.query else ''))|urlencode %}
+      {# nk_here: telas que respondem a um envio (POST) dizem para onde voltar; as demais voltam ao próprio endereço #}
+      {% set nk_next = (nk_here or (request.url.path ~ ('?' ~ request.url.query if request.url.query else '')))|urlencode %}
       <div class="nav-item dropdown me-1">
         <a class="nav-link dropdown-toggle text-white px-2" href="#" data-bs-toggle="dropdown" id="nkLangMenu" title="{{ _("Idioma e unidades de medida") }}: {{ LANGUAGES[get_lang()][0] }} · {{ unit_label('cm') }}/{{ unit_label('kg') }}"><i class="bi bi-translate"></i><span class="d-none d-sm-inline"> {{ get_lang().split('-')[0]|upper }} <span class="opacity-75 small">· {{ unit_label('cm') }}</span></span></a>
         <ul class="dropdown-menu dropdown-menu-end">
@@ -698,6 +699,20 @@ document.addEventListener('DOMContentLoaded', () => { try { document.querySelect
   window.nkDims = { get, getPos, set, setPos, apply, mount };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
 })();
+</script>
+<script>
+// Idioma e unidades numa tela que é a resposta de um envio (conferir colunas, prévia…): não há endereço para voltar,
+// então o formulário marcado com data-nk-again="campo=valor" é reenviado para a mesma tela, com o que já foi escolhido
+document.addEventListener('click', async e => {
+  const a = e.target.closest('a[href^="/lang/"], a[href^="/units/"]'), f = document.querySelector('form[data-nk-again]');
+  if (!a || !f || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  try { await fetch(a.href, { redirect: 'manual' }); } catch (err) { location.href = a.href; return; }
+  const [name, value] = f.dataset.nkAgain.split('=');
+  const i = document.createElement('input'); i.type = 'hidden'; i.name = name; i.value = value; f.appendChild(i);
+  if (f.dataset.nkAgainUrl) f.setAttribute('action', f.dataset.nkAgainUrl);
+  HTMLFormElement.prototype.submit.call(f);  // sem validar nem confirmar: nada é gravado (e há botões chamados "action")
+});
 </script>
 <script src="/static/field_help.js?v={{ static_v() }}" data-v="{{ help_version }}" defer></script>
 <script src="/static/onboarding.js?v={{ static_v() }}"></script>

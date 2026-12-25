@@ -32,7 +32,7 @@
 
 {% if stale %}<div class="alert alert-warning" id="pvStale"><i class="bi bi-arrow-repeat"></i> {{ _("Os dados mudaram depois da prévia anterior, e nada foi gravado. Confira a prévia atualizada abaixo.") }}</div>{% endif %}
 
-<form method="post" action="/imports/stock/process" id="previewForm" class="card mb-3 border-primary">
+<form method="post" action="/imports/stock/process" id="previewForm" data-nk-again="step=preview" class="card mb-3 border-primary">
   {% for k, v in hidden %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
   <input type="hidden" name="seen" value="{{ pv.signature }}">
   <div class="card-body d-flex flex-wrap gap-3 align-items-center">

@@ -11,8 +11,8 @@
   {{ _h("Arquivo <b>{filename}</b> · projeto <b>{name}</b>. Para cada tipo de dado, escolha a aba e a coluna de cada campo. As sugestões vêm dos nomes das colunas e da última importação deste projeto. Use <i>— não importar —</i> para pular um tipo e <i>— não usar —</i> para ignorar um campo. Campos com * são obrigatórios. A primeira linha de cada aba é o cabeçalho.", filename=(filename), name=(project.name)) }}
 </div>
 
-<form method="post" action="/optimization/site/{{ project.id }}/upload/confirm" id="mapForm">
-  <input type="hidden" name="token" value="{{ token }}">
+<form method="post" action="/optimization/site/{{ project.id }}/upload/confirm" id="mapForm" data-nk-again="action=again">
+  <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="filename" value="{{ filename }}">
   <div class="row g-3">
   {% for kind, label in KIND_LABELS.items() %}
     <div class="col-xl-6">
@@ -39,10 +39,10 @@
             </div>
             {% if kind == 'skus' %}<div class="small text-muted mt-2">{{ _("Informe ao menos uma quantidade (Saldo, Min level ou Max level). Dimensões vazias são completadas pelo cadastro de produtos.") }}</div>{% endif %}
             {% if kind == 'orders' %}
-            {% include "imports/_timezone.html" %}
+            {% with tz_choice = mapping.get('orders', {}).get('tz') %}{% include "imports/_timezone.html" %}{% endwith %}
             <div class="small text-muted mt-2">{{ _("Uma linha por item de pedido (pedido, SKU, quantidade). Serve para saber o que sai mais (linhas de pedido) e o que sai junto. Só o resumo fica no projeto.") }}</div>
             <div class="form-check mt-2">
-              <input class="form-check-input" type="checkbox" name="orders_abs" value="1" id="ordersAbs">
+              <input class="form-check-input" type="checkbox" name="orders_abs" value="1" id="ordersAbs"{% if again %} data-touched="1"{% if mapping.get('orders', {}).get('abs') %} checked{% endif %}{% endif %}>
               <label class="form-check-label small" for="ordersAbs">{{ _h("<b>Converter quantidades para valor absoluto</b> (relatórios em que a saída vem com sinal negativo). Sem marcar, linhas com quantidade negativa são ignoradas.") }}</label>
               <div class="small text-warning" id="ordersNeg"></div>
             </div>

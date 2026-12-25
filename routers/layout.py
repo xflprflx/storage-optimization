@@ -535,10 +535,15 @@ async def rearrange_start(request: Request, db: Session = Depends(get_db)):
             return {**res, "stamp": st0, "cmp": cmp} if not res.get("error") else res
 
     token = jobs.start(_rearr_owner(br, wid), fn)
+    return _rearr_wait(request, br, wid, wlabel, token)
+
+
+def _rearr_wait(request: Request, br, wid: Optional[int], wlabel: str, token: str):
+    """Tela de espera da proposta de rearranjo."""
     back = f"/layout/plan?{_plan_qs(br, wid)}"
     return render(request, "site/running.html", project={"id": 0, "name": f"{br.code} - {br.name} · {wlabel}"}, token=token,
                   title=_("Proposta de rearranjo das estantes"), icon="bi-arrows-move",
-                  job_base=f"/layout/plan/rearrange/job/{token}",
+                  job_base=f"/layout/plan/rearrange/job/{token}", nk_here=f"/layout/plan/rearrange/job/{token}/result",
                   back_url=back, back_label=_("Voltar à planta"),
                   intro=_("O sistema testa obras na planta desenhada — passagens transversais, troca de corredores de lugar, "
                           "largura dos corredores e giro de blocos de fileiras para o outro sentido — e percorre os pedidos "
@@ -581,6 +586,8 @@ def rearrange_result(token: str, request: Request, db: Session = Depends(get_db)
 
     br, wid, wlabel, j = _rearr_job(db, token)
     back = f"/layout/plan?{_plan_qs(br, wid)}" if br is not None else "/layout"
+    if br is not None and j is not None and not j["done"]:  # ainda rodando (ex.: trocou o idioma na espera)
+        return _rearr_wait(request, br, wid, wlabel, token)
     if j is None or not j["done"]:
         return redirect(back, _("A busca expirou ou ainda não terminou: rode de novo."), "warning")
     res = j["res"]
@@ -716,10 +723,18 @@ async def combined_start(request: Request, db: Session = Depends(get_db)):
             return {**res, "cmp": cmp} if not res.get("error") else res
 
     token = jobs.start(_rearr_owner(br, wid), fn)
-    back = str(form.get("back") or "")
+    jobs.get(token, _rearr_owner(br, wid))["back"] = str(form.get("back") or "")
+    return _combined_wait(request, br, wid, wlabel, token)
+
+
+def _combined_wait(request: Request, br, wid: Optional[int], wlabel: str, token: str):
+    """Tela de espera da proposta combinada."""
+    from services import jobs
+
+    back = jobs.get(token, _rearr_owner(br, wid)).get("back") or ""
     return render(request, "site/running.html", project={"id": 0, "name": f"{br.code} - {br.name} · {wlabel}"}, token=token,
                   title=_("Proposta combinada: rearranjo + recomposição"), icon="bi-intersect",
-                  job_base=f"/layout/plan/combined/job/{token}",
+                  job_base=f"/layout/plan/combined/job/{token}", nk_here=f"/layout/plan/combined/job/{token}/result",
                   back_url=back if back.startswith("/") else f"/layout/plan?{_plan_qs(br, wid)}", back_label=_("Voltar"),
                   intro=_("O sistema testa as variações da planta (passagens transversais, troca de corredores, largura dos "
                           "corredores e giro de blocos de fileiras) e, em cada "
@@ -744,6 +759,8 @@ def combined_result(token: str, request: Request, db: Session = Depends(get_db))
 
     br, wid, wlabel, j = _rearr_job(db, token)
     back = f"/layout/plan?{_plan_qs(br, wid)}" if br is not None else "/layout"
+    if br is not None and j is not None and not j["done"]:  # ainda rodando (ex.: trocou o idioma na espera)
+        return _combined_wait(request, br, wid, wlabel, token)
     if j is None or not j["done"]:
         return redirect(back, _("A busca expirou ou ainda não terminou: rode de novo."), "warning")
     res = j["res"]

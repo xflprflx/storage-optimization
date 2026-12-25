@@ -5,7 +5,7 @@
   <h1><i class="bi bi-trash text-danger"></i> {{ _h("Excluir {ids} {label}", ids=(ids|length), label=(cfg.label)) }}</h1>
   <a href="{{ back }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar sem excluir") }}</a>
 </div>
-<form method="post" action="/bulk-delete/{{ kind }}/run" id="runForm">
+<form method="post" action="/bulk-delete/{{ kind }}/run" id="runForm" data-nk-again="again=1" data-nk-again-url="/bulk-delete/{{ kind }}/preview">
   <input type="hidden" name="back" value="{{ back }}">
   {% if all_qs is not none %}<input type="hidden" name="all" value="1"><input type="hidden" name="qs" value="{{ all_qs }}">
   {% else %}{% for i in ids %}<input type="hidden" name="ids" value="{{ i }}">{% endfor %}{% endif %}

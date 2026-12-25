@@ -13,7 +13,7 @@
   <span class="badge rounded-pill text-bg-light border">{{ _("3. Resumo salvo") }}</span>
 </div>
 {% if error %}<div class="alert alert-danger"><i class="bi bi-exclamation-triangle"></i> {{ error }}</div>{% endif %}
-<form method="post" action="/imports/history/confirm" id="mapForm">
+<form method="post" action="/imports/history/confirm" id="mapForm" data-nk-again="action=again">
   <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="filename" value="{{ filename }}">
   <input type="hidden" name="branch_id" value="{{ branch.id }}"><input type="hidden" name="back" value="{{ back }}">
   <div class="row g-3">

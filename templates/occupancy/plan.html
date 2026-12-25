@@ -47,7 +47,16 @@
       <div class="form-check"><input class="form-check-input" type="checkbox" name="round_packs" value="1" id="ocPack" {% if raw.round_packs %}checked{% endif %}>
         <label class="form-check-label" for="ocPack">{{ _("Arredondar para embalagens inteiras") }}</label></div>
     </div>
-    <div class="col-md-2"><button class="btn btn-accent w-100"><i class="bi bi-calculator"></i> {{ _("Gerar plano") }}</button></div>
+    <div class="col-md-3"><label class="form-label">{{ _("Média da saída por dia") }}</label>
+      <select class="form-select" name="avg">
+        <option value="adj">{{ _("Ajustada: recente, picos e itens novos") }}</option>
+        <option value="simple" {% if raw.avg == 'simple' %}selected{% endif %}>{{ _("Simples: unidades ÷ dias") }}</option>
+      </select></div>
+    <div class="col-md-3" data-avg-adj><label class="form-label">{{ _("Saída vale metade após (dias)") }}</label>
+      <input class="form-control text-end" name="recent" inputmode="decimal" value="{{ raw.recent }}" placeholder="{{ _("todos os dias iguais") }}"></div>
+    <div class="col-md-3" data-avg-adj><label class="form-label">{{ _("Pedido de pico: acima de (× o típico)") }}</label>
+      <input class="form-control text-end" name="peak" inputmode="decimal" value="{{ raw.peak }}" placeholder="{{ _("não tratar") }}"></div>
+    <div class="col-md-3"><button class="btn btn-accent w-100"><i class="bi bi-calculator"></i> {{ _("Gerar plano") }}</button></div>
   </div>
   {% if errors %}<div class="alert alert-danger m-3 mt-0">{{ errors|join(' ') }}</div>{% endif %}
 </form>
@@ -65,11 +74,34 @@
     {% if S.blocked %}<div>{{ _("Sem aumento pelo tipo de material") }}: <b>{{ S.blocked|dec }}</b></div>{% endif %}
     {% if S.cover_days and S.history %}<div>{{ _("Reduzidos pela cobertura") }}: <b>{{ S.limited|dec }}</b> · {{ _("acima do limite") }}: <b>{{ S.cover_kept|dec }}</b></div>
     <div>{{ _("Sem saída no histórico (só espaço)") }}: <b>{{ S.no_history|dec }}</b></div>{% endif %}
+    {% if S.trust.high or S.trust.mid or S.trust.low %}<div>{{ _("Confiança da média") }}: {{ _("alta") }} <b>{{ S.trust.high|dec }}</b> · {{ _("média") }} <b>{{ S.trust.mid|dec }}</b> · {{ _("baixa") }} <b class="{{ 'text-danger' if S.trust.low }}">{{ S.trust.low|dec }}</b></div>{% endif %}
     <div class="text-muted">{{ _("Histórico: {d} dias", d=S.days) if S.history else _("Sem histórico de pedidos: sem reposições e cobertura.") }}</div>
   </div></div></div>
 </div>
 
 <div class="small text-muted mb-2"><i class="bi bi-info-circle"></i> {{ _("X% é o teto de ocupação por volume em cada bin; o arranjo físico das unidades (medidas, rotação, peso) também limita — por isso a ocupação final pode ficar abaixo de X% quando unidades rígidas não preenchem o volume.") }}</div>
+{% if S.no_flow %}
+<div class="alert alert-warning small">{{ _("A saída por dia está pela média simples: o histórico salvo não tem as saídas de cada dia. Para a média ajustada e a confiança dela, reenvie o arquivo de pedidos com a data e escolha substituir.") }} <a class="alert-link" href="/imports/history?branch_id={{ filters.branch_id }}">{{ _("Importar histórico") }}</a></div>
+{% elif S.adjusted %}
+<details class="small mb-2"><summary>{{ _("Como a saída por dia foi calculada: {n} SKU(s) contados desde a primeira saída, {p} com pico limitado", n=S.new_items|dec, p=S.peaks|dec) }}</summary>
+  <ul class="mb-0 mt-1">
+    <li>{% if raw.recent.strip() %}{{ _("Demanda recente: as saídas de {d} dias antes do fim do histórico valem metade das do último dia, e as de {e} dias, um quarto.", d=raw.recent|dec, e=(raw.recent.replace(',', '.')|float * 2)|dec) }}{% else %}{{ _("Todos os dias do histórico pesam igual.") }}{% endif %}</li>
+    <li>{% if raw.peak.strip() %}{{ _("Picos: um pedido isolado acima de {n} vezes o pedido típico do SKU (mediana) conta só até esse limite. Vale para SKU com saída em 5 dias ou mais; se os pedidos grandes passam de 1 em cada 10 dias com saída, são demanda normal.", n=raw.peak|dec) }}{% else %}{{ _("Picos: sem tratamento.") }}{% endif %}</li>
+    <li>{{ _("Itens novos: contam desde a primeira saída, no mínimo {n} dias. É novo o SKU que ficou mais tempo sem sair antes da primeira saída do que em qualquer intervalo depois dela.", n=new_min_days) }}</li>
+  </ul></details>
+{% endif %}
+{% if not S.no_flow and S.history %}
+<details class="small mb-2"><summary>{{ _("Como a confiança da média é avaliada") }}</summary>
+  <ul class="mb-0 mt-1">
+    <li>{{ _("A margem (±%) estima o quanto a média pode estar errada, pela variação das saídas entre dias e entre semanas. Cresce com poucas saídas, pouco histórico ou demanda irregular.") }}</li>
+    <li>{{ _("Se a saída das últimas 4 semanas difere da média mais que a variação normal do SKU, a confiança cai: média com diferença acima de 25%, baixa acima de 50%. Para a média acompanhar mais rápido, diminua “Saída vale metade após”.") }}</li>
+    <li>{{ _("Baixa: margem acima de 50%, menos de 5 dias com saída, menos de 14 dias contados ou item novo na média simples. Média: margem acima de 25% ou menos de 30 dias contados. Alta: o resto.") }}</li>
+    <li>{{ _("A confiança só avisa: não muda o max sugerido. Confira os SKUs de confiança baixa antes de aplicar.") }}</li>
+  </ul></details>
+{% endif %}
+{% if S.trust.low and S.cover_days %}
+<div class="alert alert-warning small">{{ _("{n} SKU(s) estão com a média pouco confiável, e o limite pela cobertura depende dela. Confira-os antes de aplicar.", n=S.trust.low|dec) }}</div>
+{% endif %}
 {% if S.cover_days and not S.history %}
 <div class="alert alert-warning small">{{ _("A cobertura máxima não foi aplicada: a filial não tem histórico de saídas. Importe o histórico de pedidos para limitar pela demanda.") }}</div>
 {% elif S.cover_days %}
@@ -106,7 +138,10 @@
         <td class="text-end">{{ r.max_level|dec if r.max_level is not none else '—' }}</td>
         <td class="text-end fw-semibold">{% if r.new_max is not none %}{{ r.new_max|dec }}{% if r.delta %} <span class="small {{ 'text-success' if r.delta > 0 else 'text-danger' }}">({{ '+' if r.delta > 0 else '' }}{{ r.delta|dec }})</span>{% endif %}{% if r.pack %}<div class="small text-muted fw-normal">{{ _("embalagem de {k} un.", k=r.pack) }}</div>{% endif %}{% if r.rule %}<div class="small text-muted fw-normal">{{ r.rule }}{% if r.cover_max is not none %}<br>{{ _("espaço: {a} · cobertura: {b}", a=r.space_max|dec, b=r.cover_max|dec) }}{% endif %}</div>{% endif %}{% else %}—{% endif %}</td>
         <td class="text-end small">{{ (r.fill_max_now|dec ~ '%') if r.fill_max_now is not none else '—' }} → <b>{{ (r.fill_new|dec ~ '%') if r.fill_new is not none else '—' }}</b></td>
-        <td class="text-end small">{{ r.coverage(r.max_level)|dec if r.coverage(r.max_level) is not none else '—' }} → {{ r.coverage(r.new_max)|dec if r.coverage(r.new_max) is not none else '—' }}</td>
+        <td class="text-end small">{{ r.coverage(r.max_level)|dec if r.coverage(r.max_level) is not none else '—' }} → {{ r.coverage(r.new_max)|dec if r.coverage(r.new_max) is not none else '—' }}
+          {% if r.daily %}<div class="text-muted">{{ _("{n} por dia", n=r.daily|dec(2)) }}</div>{% if r.rate.trust %}<div title="{{ r.rate.why }}"><span class="badge {{ {'high': 'text-bg-success', 'mid': 'text-bg-warning', 'low': 'text-bg-danger'}[r.rate.trust] }}">{{ _("confiança {t}", t=_(trust[r.rate.trust])) }}</span> <span class="text-muted">±{{ (r.rate.margin * 100)|round|int }}%</span>{% if r.rate.why %}<div class="text-muted">{{ r.rate.why }}</div>{% endif %}</div>{% endif %}{% if S.adjusted and r.daily|round(2) != r.rate.simple|round(2) %}<div class="text-muted">{{ _("média simples: {n}", n=r.rate.simple|dec(2)) }}</div>{% endif %}
+          {% if r.rate.new_days %}<div class="text-muted">{{ _("contado desde a 1ª saída: {n} dias", n=r.rate.new_days) }}</div>{% endif %}
+          {% if r.rate.peaks %}<div class="text-muted">{{ _("{n} pico(s) limitado(s) a {q} un.", n=r.rate.peaks, q=r.rate.peak_limit|dec) }}</div>{% endif %}{% endif %}</td>
         <td class="text-end small">{{ r.per_month(r.max_level)|dec(2) if r.per_month(r.max_level) is not none else '—' }} → {{ r.per_month(r.new_max)|dec(2) if r.per_month(r.new_max) is not none else '—' }}</td>
       </tr>
     {% else %}
@@ -120,6 +155,12 @@
 {% endblock %}
 {% block scripts %}
 <script>
+(() => {  // os ajustes só valem com a média ajustada
+  const avg = document.querySelector('#ocForm [name=avg]');
+  const show = () => document.querySelectorAll('[data-avg-adj]').forEach(e => { e.hidden = avg.value !== 'adj'; });
+  avg.addEventListener('change', show);
+  show();
+})();
 document.getElementById('ocApplyBtn')?.addEventListener('click', e => {
   const f = document.getElementById('ocApply'), all = f.scope.value === 'all';
   const n = all ? {{ plan.summary.planned if plan else 0 }} : f.querySelectorAll('.oc-check:checked').length;

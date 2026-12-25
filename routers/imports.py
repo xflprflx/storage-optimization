@@ -176,6 +176,7 @@ async def history_upload(request: Request):
 @router.post("/history/confirm")
 async def history_confirm(request: Request, form: FormData = Depends(form_data)):
     from models import PickHistory
+    from services.demand_rate import merge_flow
     from services.import_tz import note, parse_choice
     from services.slotting import HISTORY_FIELDS, known_days, merge_history, read_history, summary_text
 
@@ -221,10 +222,12 @@ async def history_confirm(request: Request, form: FormData = Depends(form_data))
                                          _("Histórico não importado: {err}", err=err), 422, mode)
         remove_upload(token)
         h = h or PickHistory(branch_id=bid)
+        flow = data.pop("flow", None)
         if known is not None:
             h.filename, h.data = f"{h.filename} + {filename}"[:200], merge_history(h.data, data)
+            h.flow = merge_flow(h.flow, flow)
         else:
-            h.filename, h.data = filename[:200], data
+            h.filename, h.data, h.flow = filename[:200], data, flow
         db.add(h)
         db.commit()
         br = db.get(Branch, bid)
@@ -240,6 +243,8 @@ async def history_confirm(request: Request, form: FormData = Depends(form_data))
                                n=fmt_num(data["repeated"]))
             if data["undated"]:
                 msg += " " + _("{n} pedido(s) sem data ficaram de fora.", n=fmt_num(data["undated"]))
+            if h.flow is None:
+                msg += " " + _("O histórico salvo é de antes das saídas por dia: a cobertura continua pela média simples. Para a média ajustada, substitua por um arquivo com o período completo.")
             return redirect(back, msg + neg + note(data), "success")
         return redirect(back, _("Histórico de saídas salvo para a filial {code}: {summary_text} (aba {sheet}).{neg}", code=br.code, summary_text=summary_text(data), sheet=data.get('sheet'), neg=neg) + note(data), "success")
     finally:

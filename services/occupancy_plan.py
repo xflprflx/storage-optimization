@@ -14,6 +14,7 @@ Como calcula, por SKU, nos endereços do escopo:
   ao max level atual. SKU sem saída no histórico fica só pelo espaço;
 - SKU cujo tipo de material na filial não permite aumentar o max level (cadastro Tipos de material, ex.: obsoletos) nunca passa do
   max level atual, nem para cobrir o saldo; sem max level atual, fica fora do plano;
+- a saída por dia vem de services/demand_rate.py: média ajustada (demanda recente, picos e itens novos) ou simples;
 - com o histórico de saídas da filial: cobertura (dias) e reposições por mês antes e depois — reposição = repor do min
   ao max (lote = max − min; sem min, o max).
 """
@@ -28,7 +29,10 @@ from typing import Optional
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from services.i18n import _
+from services.demand_rate import HALF_LIFE, PEAK_TIMES, Rate, rates
+from services.i18n import N_, _
+
+TRUST = {"high": N_("alta"), "mid": N_("média"), "low": N_("baixa")}  # confiança da média da saída por dia
 
 
 @dataclass
@@ -47,6 +51,7 @@ class PlanRow:
     fill_max_now: Optional[float] = None  # % com o max level atual
     fill_new: Optional[float] = None  # % com o novo max level
     daily: Optional[float] = None  # unidades por dia (histórico)
+    rate: Optional[Rate] = None  # como a saída por dia foi calculada
     note: str = ""
     pack: int = 0
     space_max: Optional[int] = None  # o que o espaço permite (em embalagens inteiras, se pedido)
@@ -113,9 +118,11 @@ def cover_limit(daily: float, cover_days: float, min_level: Optional[float] = No
 
 def build(db: Session, branch_id: int, location_ids: list[int], target: float, only_increase: bool = True,
           round_packs: bool = True, days: int = 30, unit_run: str = "branch",
-          cover_days: Optional[float] = None) -> dict:
+          cover_days: Optional[float] = None, adjusted: bool = True, half_life: Optional[float] = HALF_LIFE,
+          peak_times: Optional[float] = PEAK_TIMES) -> dict:
     """O plano de ocupação `target`% (1–100) nos endereços do escopo da filial; `cover_days` = por quantos dias, no
-    máximo, o max level deve durar (None = sem limite pela demanda)."""
+    máximo, o max level deve durar (None = sem limite pela demanda). `adjusted`, `half_life` e `peak_times`: a média da
+    saída por dia (services/demand_rate.py)."""
     from models import BinContent, BinType, PickHistory, Product, StockItem, StockPolicy, StorageLocation
     from services.bin_content_service import _caps, refresh_contents
     from services.bin_optimizer import Params
@@ -180,7 +187,8 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
     h = db.scalar(select(PickHistory).where(PickHistory.branch_id == branch_id))
     hd = (h.data or {}) if h is not None else {}
     ndays = history_days(hd, days)
-    daily = {s: float(v[1]) / ndays for s, v in (hd.get("skus") or {}).items() if v and len(v) > 1 and v[1]}
+    flow = h.flow if h is not None else None
+    daily = rates(hd, flow, ndays, half_life, peak_times, adjusted)
 
     no_increase = blocked_materials(db)
     out_rows = []
@@ -190,7 +198,8 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
         r.stock = round(stock.get(pid, 0.0), 4)
         r.min_level = float(pol.min_level) if pol is not None and pol.min_level is not None else None
         r.max_level = float(pol.max_level) if pol is not None and pol.max_level is not None else None
-        r.daily = daily.get(p.sku)
+        r.rate = daily.get(p.sku)
+        r.daily = r.rate.daily if r.rate else None
         uv, bv = _vol(p), bin_vol.get(pid, 0.0)
         pct = (lambda q: round(q * uv * 100.0 / bv, 1) if uv and bv and q is not None else None)  # noqa: E731
         r.fill_now, r.fill_max_now = pct(r.stock), pct(r.max_level)
@@ -271,7 +280,9 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
         "max_now": tot(lambda r: r.max_level), "max_new": tot(lambda r: r.new_max),
         "fill_stock": wfill(lambda r: r.stock), "fill_max_now": wfill(lambda r: r.max_level),
         "fill_new": wfill(lambda r: r.new_max),
-        "history": bool(daily), "days": ndays, "hist_skus": len(hist),
+        "history": bool(daily), "days": ndays, "adjusted": adjusted and flow is not None,
+        "no_flow": bool(daily) and flow is None, "trust": {k: sum(1 for r in hist if r.rate.trust == k) for k in TRUST}, "new_items": sum(1 for r in hist if r.rate.new_days),
+        "peaks": sum(1 for r in hist if r.rate.peaks), "hist_skus": len(hist),
         "repl_now": round(sum(r.per_month(r.max_level) or 0 for r in hist if r.max_level), 1) if hist else None,
         "repl_new": round(sum(r.per_month(r.new_max) or 0 for r in hist), 1) if hist else None,
         "unit_mode": mode, "cover_days": cover_days, "limited": sum(1 for r in ok if r.limited),
@@ -316,7 +327,9 @@ def to_xlsx(plan: dict, title: str) -> bytes:
             _("Ocupação com o saldo (%)"), _("Ocupação com o max atual (%)"), _("Ocupação com o novo max (%)"),
             _("Saída por dia"), _("Cobertura atual (dias)"), _("Cobertura nova (dias)"), _("Reposições/mês atuais"),
             _("Reposições/mês novas"), _("Max pelo espaço"), _("Max pela cobertura"), _("Regra aplicada"),
-            _("Observação")]
+            _("Observação"), _("Saída por dia pela média simples"), _("Item novo: dias contados"),
+            _("Pedidos de pico limitados"), _("Limite por pedido de pico (un.)"), _("Confiança da média"),
+            _("Margem da média (%)"), _("Motivo da confiança")]
     ws.append([title])
     ws["A1"].font = Font(bold=True, size=13)
     ws.append(head)
@@ -326,8 +339,11 @@ def to_xlsx(plan: dict, title: str) -> bytes:
         ws.append([r.sku, r.name, ", ".join(r.addresses), r.bins, r.stock, r.min_level, r.max_level, r.capacity,
                    r.new_max, r.delta, r.fill_now, r.fill_max_now, r.fill_new,
                    round(r.daily, 3) if r.daily else None, r.coverage(r.max_level), r.coverage(r.new_max),
-                   r.per_month(r.max_level), r.per_month(r.new_max), r.space_max, r.cover_max, r.rule, r.note])
-    for col, w in zip("ABCDEFGHIJKLMNOPQRSTUV", (14, 36, 28, 7, 10, 10, 12, 14, 14, 10, 12, 12, 12, 10, 12, 12, 12, 12, 12, 12, 36, 40)):
+                   r.per_month(r.max_level), r.per_month(r.new_max), r.space_max, r.cover_max, r.rule, r.note,
+                   round(r.rate.simple, 3) if r.rate else None, r.rate.new_days if r.rate else None,
+                   (r.rate.peaks or None) if r.rate else None, (r.rate.peak_limit or None) if r.rate else None,
+                   *((_(TRUST[r.rate.trust]), round(r.rate.margin * 100), r.rate.why or None) if r.rate and r.rate.trust else ())])
+    for col, w in zip([*"ABCDEFGHIJKLMNOPQRSTUVWXYZ", "AA", "AB", "AC"], (14, 36, 28, 7, 10, 10, 12, 14, 14, 10, 12, 12, 12, 10, 12, 12, 12, 12, 12, 12, 36, 40, 14, 12, 12, 14, 12, 12, 32)):
         ws.column_dimensions[col].width = w
     ws.freeze_panes = "B3"
     buf = BytesIO()

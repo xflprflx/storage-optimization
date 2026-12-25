@@ -13,16 +13,22 @@ from starlette.datastructures import FormData
 from database import get_db
 from models import Branch
 from routers.common import form_data, redirect, render, to_int
+from services.demand_rate import HALF_LIFE, NEW_MIN_DAYS, PEAK_TIMES
 from services.i18n import N_, _
 
 router = APIRouter(prefix="/optimization/occupancy", tags=[N_("Plano de ocupação")])
 KEYS = ("branch_id", "warehouse_id", "q", "sku", "material")
-DEFAULTS = {"target": "85", "only_increase": "1", "round_packs": "1", "days": "30", "cover_days": "", "unitization": "branch"}
+DEFAULTS = {"target": "85", "only_increase": "1", "round_packs": "1", "days": "30", "cover_days": "", "avg": "adj",
+            "recent": f"{HALF_LIFE:g}", "peak": f"{PEAK_TIMES:g}", "unitization": "branch"}
+
+CHECKS = ("only_increase", "round_packs")
 
 
 def _params(src) -> tuple[dict, dict, list[str]]:
     filters = {k: str(src.get(k) or "") for k in KEYS}
-    raw = {k: str(src.get(k) if src.get(k) is not None else ("" if src.get("run") else v)) for k, v in DEFAULTS.items()}
+    # caixa desmarcada não vem no formulário; os outros campos só faltam em endereços salvos antes de eles existirem
+    raw = {k: str(src.get(k) if src.get(k) is not None else ("" if src.get("run") and k in CHECKS else v))
+           for k, v in DEFAULTS.items()}
     errors = []
     try:
         t = float(raw["target"].replace(",", "."))
@@ -30,8 +36,20 @@ def _params(src) -> tuple[dict, dict, list[str]]:
             raise ValueError
     except ValueError:
         errors.append(_("Ocupação desejada: informe um número de 1 a 100."))
+    if raw["avg"] not in ("adj", "simple"):
+        raw["avg"] = "adj"
     try:
-        _cover(raw)
+        _positive(raw["recent"])
+    except ValueError:
+        errors.append(_("Peso da demanda recente: informe um número de dias maior que zero ou deixe vazio."))
+    try:
+        times = _positive(raw["peak"])
+        if times is not None and times < 1:
+            raise ValueError
+    except ValueError:
+        errors.append(_("Pedido de pico: informe um número a partir de 1 ou deixe vazio."))
+    try:
+        _positive(raw["cover_days"])
     except ValueError:
         errors.append(_("Cobertura máxima: informe um número de dias maior que zero ou deixe vazio."))
     if raw["unitization"] not in ("branch", "off", "cases", "full"):
@@ -39,9 +57,9 @@ def _params(src) -> tuple[dict, dict, list[str]]:
     return filters, raw, errors
 
 
-def _cover(raw: dict) -> float | None:
-    """Cobertura máxima em dias; vazio = sem limite pela demanda."""
-    text = raw["cover_days"].strip().replace(",", ".")
+def _positive(value: str) -> float | None:
+    """Número maior que zero; vazio = None (sem limite, sem peso ou sem tratamento)."""
+    text = value.strip().replace(",", ".")
     if not text:
         return None
     d = float(text)
@@ -58,7 +76,8 @@ def _plan(db: Session, filters: dict, raw: dict):
     on = lambda k: raw.get(k) in ("1", "on", "true")  # noqa: E731
     return build(db, int(filters["branch_id"]), ids, float(raw["target"].replace(",", ".")),
                  only_increase=on("only_increase"), round_packs=on("round_packs"), days=to_int(raw["days"]) or 30,
-                 unit_run=raw["unitization"], cover_days=_cover(raw))
+                 unit_run=raw["unitization"], cover_days=_positive(raw["cover_days"]),
+                 adjusted=raw["avg"] == "adj", half_life=_positive(raw["recent"]), peak_times=_positive(raw["peak"]))
 
 
 @router.get("")
@@ -74,10 +93,11 @@ def occupancy_page(request: Request, db: Session = Depends(get_db)):
         db.rollback()  # o cálculo não grava nada (o conteúdo presumido é refeito quando preciso)
     br = db.get(Branch, to_int(filters["branch_id"])) if to_int(filters["branch_id"]) else None
     from services.branch_insights import unit_label
+    from services.occupancy_plan import TRUST
 
     return render(request, "occupancy/plan.html", filters=filters, raw=raw, errors=errors, plan=plan,
                   branches=branches, warehouses=list(br.warehouses) if br is not None else [], branch=br,
-                  unit_label=unit_label)
+                  unit_label=unit_label, new_min_days=NEW_MIN_DAYS, trust=TRUST)
 
 
 @router.get("/plan.xlsx")

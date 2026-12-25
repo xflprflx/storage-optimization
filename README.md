@@ -1346,7 +1346,8 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
 - **Matriz ABC × PQR**: SKUs, % das unidades e % das linhas de cada cruzamento; clicar num quadro filtra a lista;
 - **Concentração da demanda**: a curva acumulada das unidades e das linhas pelos SKUs;
 - **Por SKU** (busca, ordenação e exportação para Excel/CSV): unidades, linhas, unidades por linha e por dia, saldo,
-  cobertura do saldo em dias e reposições por mês (do min ao max level, a mesma conta do Plano de ocupação).
+  cobertura do saldo em dias e reposições por mês (do min ao max level, a mesma conta do Plano de ocupação). A saída por
+  dia usa a média ajustada do Plano de ocupação, com os valores padrão.
 
 O período vem das datas dos pedidos. Sem datas, a tela pede os *Dias do histórico* e, até lá, não mostra o que é por dia.
 O histórico pela coluna Saída tem um número só por SKU: sai só a ABC, sem PQR nem matriz. Não há ABC por valor,
@@ -1378,6 +1379,23 @@ eliminar a ociosidade volumétrica e aumentar o lote de reposição — a filial
 - **Impacto**: ocupação das bins com o max atual → com o novo, soma dos max levels e, com o histórico de pedidos da
   filial, **cobertura** (dias = max ÷ saída por dia) e **reposições por mês** (saída por dia × 30 ÷ lote, lote = max −
   min); o período vem das datas dos pedidos ou do campo *Dias do histórico*;
+- **Média da saída por dia** (`services/demand_rate.py`): **ajustada** (padrão) ou **simples** (unidades ÷ dias). A
+  ajustada usa as saídas de cada dia, guardadas na importação (`pick_histories.flow`):
+  - *demanda recente*: as saídas de 60 dias antes do fim do histórico valem metade das do último dia (campo ajustável;
+    vazio = todos os dias iguais);
+  - *picos*: um pedido isolado acima de 5 vezes o pedido típico do SKU (mediana; campo ajustável) conta só até esse
+    limite. Precisa de saída em 5 dias ou mais, e pedidos grandes em mais de 1 a cada 10 dias com saída são demanda normal;
+  - *itens novos*: contam desde a primeira saída, no mínimo 14 dias. É novo o SKU com saída em 2 dias ou mais que ficou
+    mais tempo parado antes da primeira saída do que em qualquer intervalo depois dela.
+
+  **Confiança da média**, por SKU: a margem é o erro padrão da média ÷ a média, pela variação das saídas entre dias
+  ou entre semanas (a maior). *Baixa*: margem acima de 50%, menos de 5 dias com saída, menos de 14 dias contados ou
+  item novo na média simples; *média*: acima de 25% ou
+  menos de 30 dias contados; *alta*: o resto. Também cai quando a saída das últimas 4 semanas difere
+  da média além da variação normal do SKU (acima de 25%, média; acima de 50%, baixa). Só avisa, não muda o max level.
+
+  A tabela e a planilha mostram a média simples ao lado e os ajustes de cada SKU. Histórico sem data, salvo antes desta
+  versão ou copiado de um projeto fica na média simples, com aviso: reenvie o arquivo e escolha *substituir*;
 - **Filtros**: filial, armazém, endereço, SKU, tipo de material e tipo de embalagem;
 - **Ações**: **Exportar** (planilha com todos os números por SKU) e **Aplicar max levels** (nos SKUs marcados ou em
   todos) — grava na política de estoque da filial.

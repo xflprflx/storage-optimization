@@ -1308,7 +1308,7 @@ sobe acima da borda. A bin continua com as próprias medidas para o encaixe no n
 | **Desenhos do resultado** (Por endereço, Pool e tela do caso) | a mesma altura do arranjo, com o vão do nível onde a bin está |
 | **Por endereço** | até o máximo do tipo, limitado ao vão do nível do endereço (o topo da carga chega, no máximo, ao nível de cima, sem folga); nível sem vão cadastrado: só o máximo. Sem o máximo, para na borda (palete fechado: até o vão) |
 | **Pool** | os SKUs mudam de endereço, então cada tipo usa a **menor** altura livre entre os níveis onde as bins dele estão no pool (cabe em qualquer uma); bins ilimitadas: só o máximo. O resultado avisa quais tipos usaram |
-| **Projeto de filial nova** | só com o máximo informado: a carga sobe até ele, e o tipo só vai para níveis cujo vão comporta a bin + o máximo + a folga. Sem o máximo, a carga fica na altura da bin (o resultado avisa) |
+| **Projeto de filial nova** | só com o máximo informado: em cada nível, a carga sobe até ele ou até o vão menos a folga, o que for menor. Um máximo alto não tira os níveis baixos do projeto: neles cabem menos unidades por bin, e o cálculo escolhe entre menos bins com a carga mais alta e mais bins nos níveis baixos. Sem o máximo, a carga fica na altura da bin (o resultado avisa) |
 | **Arranjo das unidades** (desenho da bin) | a mesma altura do conteúdo (máximo e vão do nível do endereço); sem o máximo, para na borda. A borda aparece tracejada e a carga acima dela |
 
 Importação: as colunas opcionais *Aberta em cima (sim/não)* e *Máximo acima da borda (cm)* entram na importação de

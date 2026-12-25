@@ -65,24 +65,44 @@ def physical_bins(db: Session, location_ids: Iterable[int]) -> dict[int, list[Ph
 
 def location_vaos(db: Session, location_ids: Iterable[int]) -> dict[int, Optional[float]]:
     """Vão (cm) do nível de cada endereço: até onde a carga de uma bin aberta em cima pode subir (None = sem vão
-    cadastrado). Códigos equivalentes nas Configurações ("07" = "7") são o mesmo nível."""
+    cadastrado)."""
+    return {lid: v for (lid, _lv), v in level_vaos(db, [(i, "") for i in location_ids if i]).items()}
+
+
+def level_vaos(db: Session, places: Iterable[tuple[int, str]]) -> dict[tuple[int, str], Optional[float]]:
+    """Vão (cm) de cada (endereço, nível): o nível é o código do nível extra onde a bin está, ou "" = o do próprio
+    endereço. Códigos equivalentes nas Configurações ("07" = "7") são o mesmo nível."""
     from models import ShelfLevel
     from services.app_settings import canon
 
     c = lambda v: canon((v or "").upper())  # noqa: E731
-    keys: dict[int, tuple] = {}
-    for ch in _chunks([i for i in location_ids if i]):
+    places = set(places)
+    of: dict[int, tuple] = {}
+    for ch in _chunks({lid for lid, _lv in places}):
         for lid, b, w, a, bay, lv in db.execute(select(StorageLocation.id, StorageLocation.branch_id, StorageLocation.warehouse_id,
                                                        StorageLocation.aisle, StorageLocation.bay, StorageLocation.level)
                                                 .where(StorageLocation.id.in_(ch))):
-            keys[lid] = (b, w, c(a), c(bay), c(lv))
+            of[lid] = (b, w, c(a), c(bay), c(lv))
+    keys = {(lid, lv): (*of[lid][:4], c(lv)) if lv else of[lid] for lid, lv in places if lid in of}
     if not keys:
         return {}
     branches = {k[0] for k in keys.values()}
     height: dict[tuple, float] = {}
     for sl in db.scalars(select(ShelfLevel).where(ShelfLevel.branch_id.in_(list(branches)), ShelfLevel.height_cm.is_not(None))):
         height.setdefault((sl.branch_id, sl.warehouse_id, c(sl.aisle), c(sl.bay), c(sl.level)), float(sl.height_cm))
-    return {lid: height.get(k) for lid, k in keys.items()}
+    return {p: height.get(k) for p, k in keys.items()}
+
+
+def open_top_height(bt: BinType, vao: Optional[float]) -> Optional[float]:
+    """Altura útil (cm) de um tipo de bin aberto em cima no nível de vão `vao`: até o máximo acima da borda do tipo e até
+    o vão, o que for menor. None = a carga não passa da borda."""
+    from services.bin_optimizer import BinSpec, open_height
+    from services.bin_type_service import outer_kw
+
+    f = lambda v: float(v) if v is not None else None  # noqa: E731
+    b = BinSpec(bt.id, bt.code, f(bt.height), f(bt.width), f(bt.length), open_top=bool(bt.open_top), over_cm=f(bt.over_cm),
+                store_as=bt.store_as or "units", **outer_kw(bt))
+    return open_height(b, vao)
 
 
 def _loc_mode(db: Session, location_id: int, prm=None, vaos: Optional[dict] = None) -> tuple:

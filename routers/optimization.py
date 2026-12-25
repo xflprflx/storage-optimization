@@ -22,7 +22,7 @@ from services.file_reader import parse_decimal
 from services.optimization_service import apply as apply_suggestions
 from services.optimization_service import run
 from services.pool_optimizer import POOL_OBJECTIVES, PoolParams
-from routers.packing import Arranger, bin_card, section
+from routers.packing import NO_VAO, Arranger, bin_card, section
 from services.plan_export import to_pdf, to_xlsx
 from services.pool_service import apply_pool, run_pool
 from services.i18n import N_, _, fmt_num
@@ -478,8 +478,9 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
                 pages = max(1, math.ceil(len(shown) / PER_PAGE))
                 page = min(page, pages)
                 page_rows = shown[(page - 1) * PER_PAGE : page * PER_PAGE]
-                from services.bin_content_service import arrangement_rows
+                from services.bin_content_service import arrangement_rows, location_vaos
 
+                vaos = location_vaos(db, [r.id for r in page_rows])
                 arranger = Arranger(db, prm.rotation)
                 arr_views: dict = {}
                 code = lambda t: types[t].code if t in types else "?"  # noqa: E731
@@ -493,7 +494,7 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
                             continue
                         v[side] = []
                         for i, (b, items) in enumerate(ba[side]):
-                            pk = arranger.view(b.type_id, items, tag(b), seq=b.seq) if items else None
+                            pk = arranger.view(b.type_id, items, tag(b), seq=b.seq, vao=vaos.get(lid)) if items else None
                             if pk:
                                 pk["url"] = f"{case}#b-{side if side == 'before' else 'after-' + prm.basis}-{i}"
                             label = tag(b) + " · " + ("+".join(f"{float(q):g}" for _s, q in items) if items else "vazia")
@@ -782,6 +783,16 @@ def after_items(b, phys: dict) -> list:
     return out
 
 
+def _pool_vaos(db: Session, bins: list) -> dict:
+    """{id da bin: vão do nível onde ela está}: até onde o desenho sobe a carga das bins abertas em cima. As bins novas
+    (sem lugar definido) ficam de fora."""
+    from services.bin_content_service import level_vaos
+
+    at = {b.id: (b.location_id, b.level or "") for b in bins if b.location_id}
+    vaos = level_vaos(db, at.values())
+    return {bid: vaos[k] for bid, k in at.items() if k in vaos}
+
+
 def _direct_packs(db: Session, plans: list, prm) -> dict:
     """Desenhos do quadro "Direto na estrutura" do Pool: (SKU, "o", endereço) = o endereço direto como está hoje;
     (SKU, "d") = o SKU no endereço planejado."""
@@ -855,8 +866,10 @@ def case_page(request: Request, db: Session = Depends(get_db)):
                 plan = next((p for r in results for p in r.plans if p.sku == key), None)
                 if not before_done:
                     before = list({b.id: b for b, _n in plan.orig_bins}.values()) if plan else []
+                    vaos = _pool_vaos(db, before)
                     sections.append(section("before", _("Antes (hoje)"), "bi-clock-history",
-                                            [bin_card(arranger, b.type_id, where(b), list(b.orig.items()), b.seq) for b in before]))
+                                            [bin_card(arranger, b.type_id, where(b), list(b.orig.items()), b.seq, vaos.get(b.id, NO_VAO))
+                                             for b in before]))
                     before_done = True
                 if c not in chosen:
                     break
@@ -866,7 +879,8 @@ def case_page(request: Request, db: Session = Depends(get_db)):
                     continue
                 phys = physical_map(results)
                 after = list({b.id: b for b, _n in plan.allocations}.values())
-                bins = [bin_card(arranger, b.type_id, where(b), after_items(b, phys), b.seq) for b in after]
+                vaos = _pool_vaos(db, after)
+                bins = [bin_card(arranger, b.type_id, where(b), after_items(b, phys), b.seq, vaos.get(b.id, NO_VAO)) for b in after]
                 cur_total = sum(plan.current.values())
                 note = f"planejado {plan.needed:g} un. · saldo hoje {cur_total:g} un."
                 if plan.needed > cur_total + 1e-9:
@@ -878,7 +892,7 @@ def case_page(request: Request, db: Session = Depends(get_db)):
                 sections.append(section(f"after-{c}", _("Depois — {v}", v=dict(SCENARIO_LABELS)[c]), icons[c], bins,
                                         note + (" · " + lv if lv else "")))
         else:
-            from services.bin_content_service import address_scenario, arrangement_rows
+            from services.bin_content_service import address_scenario, arrangement_rows, location_vaos
             from services.optimization_service import load_addresses, load_types
 
             lid = to_int(key)
@@ -891,6 +905,7 @@ def case_page(request: Request, db: Session = Depends(get_db)):
             if loc is None:
                 raise ValueError(_("Endereço não encontrado."))
             title = _("endereço {address}", address=loc.address)
+            vao = location_vaos(db, [loc.id]).get(loc.id)
             code = None
             ids, donors = address_scope(db, filters, raw)
             for c in (chosen or ["stock"]):
@@ -904,13 +919,13 @@ def case_page(request: Request, db: Session = Depends(get_db)):
                 if not sections:
                     ba = arrangement_rows(db, [r], prm)[lid]
                     sections.append(section("before", _("Antes (hoje)"), "bi-clock-history",
-                                            [bin_card(arranger, b.type_id, tag(b), items, b.seq) for b, items in ba["before"]]))
+                                            [bin_card(arranger, b.type_id, tag(b), items, b.seq, vao) for b, items in ba["before"]]))
                 if c not in chosen:
                     break
                 addr, _x = load_addresses(db, [lid], c, load_types(db))
                 planned = {i.sku: i.qty for a in addr for i in a.items}
                 after = address_scenario(db, r, planned, prm)
-                bins = None if after is None else [bin_card(arranger, b.type_id, tag(b), items, b.seq) for b, items in after]
+                bins = None if after is None else [bin_card(arranger, b.type_id, tag(b), items, b.seq, vao) for b, items in after]
                 stock = sum(float(q) for q in db.scalars(select(StockItem.quantity).where(StockItem.location_id == lid)))
                 note = f"{r.status_label} · planejado {sum(planned.values()):g} un. · saldo hoje {stock:g} un."
                 if sum(planned.values()) > stock + 1e-9:
@@ -1088,17 +1103,20 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                 packs: dict = {}
                 where = lambda b: f"{locs[b.location_id][0]} · {b.tag}" if b.location_id in locs else f"bin nova · {b.tag}"  # noqa: E731
                 phys = physical_map(results)
+                vaos = _pool_vaos(db, [b for m in page_rows for b, _n in (*m["plan"].orig_bins, *m["plan"].allocations)])
                 for m in page_rows:
                     p = m["plan"]
                     before = list({b.id: b for b, _n in p.orig_bins}.values())
                     after = list({b.id: b for b, _n in p.allocations}.values())
                     case = case_link(qp, "pool", p.sku)
                     for i, b in enumerate(after):
-                        pk = arranger.view(b.type_id, after_items(b, phys), where(b), seq=b.seq)
+                        pk = arranger.view(b.type_id, after_items(b, phys), where(b), seq=b.seq,
+                                           vao=vaos.get(b.id, NO_VAO))
                         pk["url"] = f"{case}#b-after-{basis}-{i}"
                         packs[(p.sku, b.id)] = pk
                     for i, b in enumerate(before):
-                        pk = arranger.view(b.type_id, list(b.orig.items()), where(b), seq=b.seq)
+                        pk = arranger.view(b.type_id, list(b.orig.items()), where(b), seq=b.seq,
+                                           vao=vaos.get(b.id, NO_VAO))
                         pk["url"] = f"{case}#b-before-{i}"
                         packs[(p.sku, "o", b.id)] = pk
                 direct_packs = _direct_packs(db, [dp for r in results for dp in (r.direct or [])], prm)

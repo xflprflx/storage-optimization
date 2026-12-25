@@ -877,12 +877,12 @@ def _bin_context(db: Session, loc, error: str | None = None) -> dict:
     rot, comb, _o = arr_options()
     arranger = Arranger(db, rot, comb)
     tags = [f"{v['type'].code if v['type'] else '?'} #{v['bin'].seq}" + (f" ↳{v['bin'].level}" if v['bin'].level else "") for v in view]
-    case = case_url(_("endereço {address}", address=loc.address), rot,
-                    [("before", v["bin"].type_id, tags[i], [(c.product.sku, c.quantity) for c in v["contents"]])
-                     for i, v in enumerate(view)], comb)
     from services.bin_content_service import location_vaos
 
     vao = location_vaos(db, [loc.id]).get(loc.id)  # bins abertas em cima: a carga sobe até o vão do nível
+    case = case_url(_("endereço {address}", address=loc.address), rot,
+                    [("before", v["bin"].type_id, tags[i], [(c.product.sku, c.quantity) for c in v["contents"]])
+                     for i, v in enumerate(view)], comb, vao)
     for i, v in enumerate(view):
         items = [(c.product.sku, c.quantity) for c in v["contents"]]
         v["pack"] = arranger.view(v["bin"].type_id, items, f"{loc.address} · {tags[i]}", 60, seq=v["bin"].seq,

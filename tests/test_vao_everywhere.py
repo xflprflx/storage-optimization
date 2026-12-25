@@ -88,13 +88,14 @@ def test_result_drawings_stop_at_the_level(client, db):
     """600 un. por bin: sem o vão de 30 cm, o desenho subiria a 36,4 cm; com ele, para em 22 camadas (28,6 cm)."""
     from services.bin_content_service import refresh_contents
 
-    br, _bt, p, loc = _seed(db, "VE6", 30)
+    br, bt, p, loc = _seed(db, "VE6", 30)
     db.query(StockItem).filter_by(product_id=p.id).one().quantity = 5400
     db.flush()
     refresh_contents(db, [loc.id])
     db.commit()
     q = {"branch_id": br.id, "warehouse_id": "", "run": "1", "engine": "heuristic", "geometry": "1", "rotation": "upright",
-         "weight": "1", "fill_limit": "100", "growth": "0", "basis": "stock", "split": "1"}
+         "weight": "1", "fill_limit": "100", "growth": "0", "basis": "stock", "split": "1",
+         "types": str(bt.id)}  # só a BIN G: o banco de teste tem os tipos dos outros testes
     addr, pool = {**q, "bins_mode": "unlimited", "objective": "min_volume"}, {**q, "bins_mode": "existing", "objective": "min_bins"}
     # no Por endereço, a sugestão tem 12 bins de 450 un.: 21 camadas (27,3 cm)
     for extra, tops in (({**addr, "mode": "address", "key": loc.id}, {"28.6", "27.3"}),

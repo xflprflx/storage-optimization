@@ -1,6 +1,7 @@
 """Bin aberta em cima: a carga pode passar da borda — até o vão do nível (menos a folga) ou até o máximo acima da
 borda do tipo — no Por endereço, no Pool (a menor altura entre os níveis das bins do tipo) e no projeto de filial
-nova (só com o máximo; o nível precisa comportar a bin + o máximo)."""
+nova (só com o máximo; em cada nível, até o vão menos a folga)."""
+from dataclasses import replace
 from decimal import Decimal
 
 from services.bin_optimizer import BinSpec, Params, ProductUnit, at_vao, capacity, open_height
@@ -64,18 +65,54 @@ def test_pool_uses_the_smallest_height_among_the_levels(db):
     db.rollback()
 
 
-def test_new_branch_project_needs_the_maximum_and_a_level_that_holds_it():
-    from services.site_planner import SiteParams, StructureSpec, level_capacity
-    from services.site_service import open_types_for_plan
+G = BinSpec(15, "BIN G", 19, 29.5, 47.5, open_top=True, over_cm=20, ext_h=20.2, ext_w=30.2, ext_l=50)
 
-    capped = BinSpec(1, "PAL", 15, 100, 120, open_top=True, over_cm=40)
-    types, note = open_types_for_plan({1: capped, 2: PAL})
-    assert types[1].unit_h == 55 and types[2].unit_h is None and "PAL +40 cm" in note and "PAL" in note
-    prm = SiteParams()
-    low = StructureSpec(1, "E", "E", 270, 120, 300, 3, 50)  # vão de 50: não comporta 15 + 40 + 5
-    high = StructureSpec(2, "E2", "E2", 270, 120, 300, 3, 70)
-    assert level_capacity(types[1], low, prm) == 0 and level_capacity(types[1], high, prm) == 2
-    assert level_capacity(PAL, low, prm) == 2  # fechada (ou sem máximo): só a altura da bin
+
+def _project(vaos: list, units: int, over=20, skus=1, types=None, parents=None, **prm):
+    """Projeto com uma estante de 100 × 50 cm (3 bins por nível) e o SKU de 1,3 × 9 × 6 cm (22 por camada)."""
+    from services.site_planner import Building, Demand, SiteParams, StructureSpec, plan_site
+
+    st = StructureSpec(1, "E", "E", 100, 50, sum(vaos), len(vaos), vaos[0], level_hs=vaos)
+    dem = [Demand(f"S{i}", "s", "", ProductUnit(f"S{i}", units, 1.3, 9, 6)) for i in range(skus)]
+    return plan_site(Building(length_m=20, width_m=12, clear_height_m=4, aisle_m=2), [st],
+                     types or {15: replace(G, over_cm=over)}, dem, SiteParams(time_limit=5, fill_limit=1, **prm), parents)
+
+
+def _levels(plan) -> dict:
+    """{nível: unidades por bin} das posições do plano."""
+    return {p.level: p.units / p.bins for p in plan.positions}
+
+
+def test_new_branch_project_load_goes_up_to_the_level():
+    """Máximo de 20 cm cadastrado alto: os níveis de 26,5 cm não comportam a bin + 20 cm, mas recebem a bin com a carga
+    até o vão menos a folga de 5 cm (1,3 cm acima da borda: 15 camadas de 22)."""
+    plan = _project([26.5] * 3, 3300)
+    assert not plan.shortage and plan.demands[0].bins == {15: 10} and set(_levels(plan).values()) == {330}
+    assert any("BIN G +1.3 cm" in n for n in plan.notes)
+    plan = _project([26.5] * 3, 3300, over=None)  # sem o máximo: na borda, 14 camadas (308)
+    assert plan.demands[0].bins == {15: 11} and any("sem máximo acima da borda (BIN G)" in n for n in plan.notes)
+    assert _project([25] * 3, 3300).demands[0].status == "nao_cabe"  # nem a bin vazia cabe (20,2 + 5)
+
+
+def test_new_branch_project_each_level_has_its_own_height():
+    """Níveis de 26,5 e 50 cm: 330 un. por bin embaixo e 660 em cima; o plano volta com um tipo de bin só."""
+    plan = _project([26.5, 50], 1980, skus=2)  # em cima, 3 bins por SKU; embaixo, 6 (2 níveis)
+    assert not plan.shortage and {t.spec.id for t in plan.types} == {15} and set(plan.specs) == {15}
+    assert all(set(d.bins) == {15} for d in plan.demands) and len(plan.types) == 1
+    assert all(upb <= {"1": 330, "2": 660}[lv] for lv, upb in _levels(plan).items())
+    line = plan.types[0]
+    assert line.needed == line.placed == sum(p.bins for p in plan.positions) == plan.bins_needed
+    assert 0 < plan.bin_fill <= 100 and line.bin_fill == plan.bin_fill
+    # poucas unidades: uma bin basta em qualquer nível, e os dois níveis são usados
+    plan = _project([26.5, 50], 300, skus=6)
+    assert plan.total_modules == 1 and {p.level for p in plan.positions} == {"1", "2"} and plan.bins_needed == 6
+
+
+def test_new_branch_project_compartment_goes_up_with_its_parent():
+    half = BinSpec(16, "G/2", 19, 14.5, 47.5, open_top=True, over_cm=20)
+    plan = _project([26.5, 50], 600, types={15: G, 16: half}, parents={16: (G, 2)}, allowed_types={16})
+    assert not plan.shortage and set(plan.demands[0].bins) == {16} and plan.parents == {16: (G, 2)}
+    assert plan.types[0].parent_code == "BIN G" and plan.bins_placed == plan.demands[0].placed_bins
 
 
 def test_bin_type_form_import_and_packing_drawing(client, db):

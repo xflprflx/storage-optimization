@@ -55,7 +55,7 @@
  },
  " As estruturas com quantidade fixa não cabem.": {
   "src": [
-   "services/site_planner.py:1465"
+   "services/site_planner.py:1571"
   ]
  },
  " Atenção: ainda não há endereços na estante {aisle}-{bay}.": {
@@ -204,7 +204,7 @@
  },
  " · cabeceira girada 90°, de frente para {faces}": {
   "src": [
-   "services/site_planner.py:2306"
+   "services/site_planner.py:2414"
   ]
  },
  " · endereço padrão": {
@@ -289,7 +289,7 @@
  },
  " — na posição dos SKUs": {
   "src": [
-   "services/site_planner.py:1347"
+   "services/site_planner.py:1451"
   ]
  },
  " — no nível extra {level}": {
@@ -343,7 +343,7 @@
  },
  "% das saídas": {
   "src": [
-   "services/site_planner.py:1348",
+   "services/site_planner.py:1452",
    "services/slotting.py:662",
    "templates/insights/branch.html:159"
   ]
@@ -2320,7 +2320,7 @@
  },
  "A largura informada ({w} m) é menor que o espaço das zonas, obstáculos e setores com posição ({m} m).": {
   "src": [
-   "services/site_service.py:838"
+   "services/site_service.py:813"
   ]
  },
  "A lista com a coluna Saída não tem datas e não pode ser somada: escolha substituir.": {
@@ -2446,7 +2446,7 @@
  },
  "A planta não tem fileiras disponíveis.": {
   "src": [
-   "services/site_planner.py:1465"
+   "services/site_planner.py:1571"
   ]
  },
  "A posição dos SKUs pela saída está desligada no projeto, mas foi ligada em todas as variações para o trajeto ser comparável.": {
@@ -5340,12 +5340,12 @@
  },
  "Bins abertas em cima: a carga passa da borda ({v}); os níveis comportam a bin + a carga.": {
   "src": [
-   "services/site_service.py:382"
+   "services/site_planner.py:1260"
   ]
  },
  "Bins abertas sem máximo acima da borda ({v}): no projeto a carga fica na altura da bin (informe o máximo no cadastro do tipo).": {
   "src": [
-   "services/site_service.py:384"
+   "services/site_planner.py:1262"
   ]
  },
  "Bins acima da capacidade do nível foram para o nível de cima (quando ele suporta todo o excedente) ou para um nível dedicado criado ao endereço — ": {
@@ -8208,7 +8208,7 @@
  },
  "Conferindo o imóvel de {l} × {w} m": {
   "src": [
-   "services/site_service.py:909"
+   "services/site_service.py:884"
   ]
  },
  "Confiança da média": {
@@ -8759,7 +8759,7 @@
  },
  "Corredor {code}": {
   "src": [
-   "services/site_planner.py:2151"
+   "services/site_planner.py:2259"
   ]
  },
  "Corredor {esc}": {
@@ -9751,7 +9751,7 @@
  },
  "Definir o endereço padrão de cada produto na filial nova (o 1º endereço dele no plano)": {
   "src": [
-   "services/site_service.py:935"
+   "services/site_service.py:910"
   ],
   "lazy": true
  },
@@ -10824,7 +10824,7 @@
  },
  "Dividido em mais de uma posição.": {
   "src": [
-   "services/site_planner.py:1916"
+   "services/site_planner.py:2024"
   ]
  },
  "Dividir o SKU entre endereços": {
@@ -11334,13 +11334,13 @@
  "Embalagem: {n} SKU(s) com caixas por camada e camadas do palete calculadas pelas medidas.": {
   "src": [
    "services/site_import.py:539",
-   "services/site_service.py:485"
+   "services/site_service.py:462"
   ]
  },
  "Embalagem: {n} SKU(s) com unidades por caixa calculadas pelas medidas.": {
   "src": [
    "services/site_import.py:537",
-   "services/site_service.py:483"
+   "services/site_service.py:460"
   ]
  },
  "Embalagens": {
@@ -13288,7 +13288,7 @@
  "Estrutura {code}": {
   "src": [
    "services/recompose.py:634",
-   "services/site_service.py:1077",
+   "services/site_service.py:1052",
    "services/structure_service.py:328",
    "services/structure_service.py:422",
    "services/structure_service.py:572",
@@ -13297,7 +13297,7 @@
  },
  "Estrutura {code} ({height} cm) é mais alta que o pé-direito útil ({v} cm): descartada.": {
   "src": [
-   "services/site_planner.py:1235"
+   "services/site_planner.py:1326"
   ]
  },
  "Estrutura {code} não cadastrada": {
@@ -14329,8 +14329,8 @@
  },
  "Falta de bins (guardar toda a demanda)": {
   "src": [
-   "services/site_planner.py:1639",
-   "services/site_planner.py:1608"
+   "services/site_planner.py:1747",
+   "services/site_planner.py:1716"
   ]
  },
  "Faltam bins no escopo para corrigir (bins existentes) — simule com recurso infinito.": {
@@ -15283,7 +15283,7 @@
  },
  "Fonte da demanda = arquivo, mas nenhum SKU foi enviado. Importe a planilha (aba SKUs).": {
   "src": [
-   "services/site_service.py:563"
+   "services/site_service.py:540"
   ]
  },
  "Fonte da popularidade": {
@@ -17758,7 +17758,7 @@
  },
  "Limitado a {cap} un. (redução da demanda).": {
   "src": [
-   "services/site_planner.py:1286"
+   "services/site_planner.py:1381"
   ]
  },
  "Limitado pela cobertura": {
@@ -18909,7 +18909,7 @@
  },
  "Medidas ao longo da planta": {
   "src": [
-   "services/site_planner.py:2163"
+   "services/site_planner.py:2271"
   ],
   "lazy": true
  },
@@ -20469,7 +20469,7 @@
  },
  "Mínimo de {code} ({min_qty}) maior que o que cabe ({hi}).": {
   "src": [
-   "services/site_planner.py:1526"
+   "services/site_planner.py:1632"
   ]
  },
  "Módulos de estrutura": {
@@ -20733,7 +20733,7 @@
  },
  "Nem um imóvel de {m} m de lado comporta a demanda: revise as estruturas (quantidades máximas, pé-direito) e a demanda.": {
   "src": [
-   "services/site_service.py:887"
+   "services/site_service.py:862"
   ]
  },
  "Nem uma fração pequena da demanda cabe: confira as estruturas (ativas, fixas/máximas) e o imóvel.": {
@@ -21085,12 +21085,12 @@
  },
  "Nenhum tipo de bin permitido (que caiba nas estruturas) comporta uma unidade.": {
   "src": [
-   "services/site_planner.py:1298"
+   "services/site_planner.py:1393"
   ]
  },
  "Nenhum tipo de bin permitido cabe nos níveis das estruturas ativas (confira altura/vão, profundidade e frente).": {
   "src": [
-   "services/site_planner.py:1276"
+   "services/site_planner.py:1371"
   ]
  },
  "Nenhum tipo de bin permitido.": {
@@ -21226,7 +21226,7 @@
  },
  "Nenhuma estrutura ativa que caiba no imóvel. Cadastre estruturas e marque ao menos uma como \"Otimizar quantidade\" ou \"Quantidade fixa\".": {
   "src": [
-   "services/site_planner.py:1238"
+   "services/site_planner.py:1329"
   ]
  },
  "Nenhuma estrutura cadastrada.": {
@@ -21999,7 +21999,7 @@
  },
  "Não definir o endereço padrão": {
   "src": [
-   "services/site_service.py:936"
+   "services/site_service.py:911"
   ],
   "lazy": true
  },
@@ -22120,13 +22120,13 @@
  },
  "Não foi possível montar um plano com essas restrições (confira as quantidades fixas/mínimas e o tamanho do imóvel).": {
   "src": [
-   "services/site_planner.py:1629"
+   "services/site_planner.py:1737"
   ]
  },
  "Não foi possível rodar o plano.": {
   "src": [
-   "services/site_service.py:669",
-   "services/site_service.py:730"
+   "services/site_service.py:644",
+   "services/site_service.py:705"
   ]
  },
  "Não foi possível salvar: {e}": {
@@ -22710,7 +22710,7 @@
  },
  "O comprimento informado ({l} m) é menor que o espaço das zonas, obstáculos e setores com posição ({m} m).": {
   "src": [
-   "services/site_service.py:833"
+   "services/site_service.py:808"
   ]
  },
  "O conteúdo desta bin; abre em outra aba.": {
@@ -23456,7 +23456,7 @@
  },
  "O solver não encontrou nenhum plano no tempo limite. Aumente o tempo ou marque \"Sem limite de tempo\" (etapa Objetivo).": {
   "src": [
-   "services/site_planner.py:1626"
+   "services/site_planner.py:1734"
   ]
  },
  "O solver roda até comprovar a melhor solução. Pode demorar.": {
@@ -23478,7 +23478,7 @@
  },
  "O terreno informado ({l} × {w} m) é menor que o espaço das zonas, obstáculos e setores com posição.": {
   "src": [
-   "services/site_service.py:828"
+   "services/site_service.py:803"
   ]
  },
  "O texto que o botão Copiar prompt leva para o chat de IA, já com as medidas do formulário. Aparece aqui quando o navegador não deixa copiar sozinho: selecione e copie.": {
@@ -23542,7 +23542,7 @@
   "src": [
    "services/or_engine.py:147",
    "services/or_engine.py:608",
-   "services/site_planner.py:1471"
+   "services/site_planner.py:1577"
   ]
  },
  "Objetivo": {
@@ -23726,7 +23726,7 @@
  },
  "Ocultar medidas": {
   "src": [
-   "services/site_planner.py:2163"
+   "services/site_planner.py:2271"
   ],
   "lazy": true
  },
@@ -24350,8 +24350,8 @@
  },
  "Otimizando o plano atual": {
   "src": [
-   "services/site_service.py:665",
-   "services/site_service.py:727"
+   "services/site_service.py:640",
+   "services/site_service.py:702"
   ]
  },
  "Otimizar": {
@@ -24576,7 +24576,7 @@
    "services/product_importer.py:321"
   ]
  },
- "Palete, bandeja ou caixa sem tampa: a carga pode passar da altura da bin até o máximo acima da borda (vazio = para na borda; o palete fechado sobe até o vão). Nas filiais, limitado também ao vão do nível; no Pool, a menor entre os níveis onde as bins do tipo estão; no projeto de filial nova, até o máximo informado (o nível precisa comportar a bin + esse máximo).": {
+ "Palete, bandeja ou caixa sem tampa: a carga pode passar da altura da bin até o máximo acima da borda (vazio = para na borda; o palete fechado sobe até o vão). Nas filiais, limitado também ao vão do nível; no Pool, a menor entre os níveis onde as bins do tipo estão; no projeto de filial nova, até o vão de cada nível menos a folga.": {
   "src": [
    "services/field_help.py:695"
   ],
@@ -26043,7 +26043,7 @@
  },
  "Ponto de referência: {label}": {
   "src": [
-   "services/site_planner.py:2325"
+   "services/site_planner.py:2433"
   ]
  },
  "Ponto marcado na planta": {
@@ -26145,7 +26145,7 @@
  },
  "Por dentro (em cada zona e obstáculo)": {
   "src": [
-   "services/site_planner.py:2193"
+   "services/site_planner.py:2301"
   ],
   "lazy": true
  },
@@ -26208,7 +26208,7 @@
  },
  "Por fora da planta": {
   "src": [
-   "services/site_planner.py:2193"
+   "services/site_planner.py:2301"
   ],
   "lazy": true
  },
@@ -26429,7 +26429,7 @@
  },
  "Posição dos SKUs: a fonte de popularidade escolhida não tem dados (aba Pedidos ou coluna Saída) — os SKUs ficam na ordem de material/código. Importe os dados ou escolha a aproximação pelo max level.": {
   "src": [
-   "services/site_service.py:633"
+   "services/site_service.py:608"
   ]
  },
  "Posição em relação ao corredor": {
@@ -27016,8 +27016,8 @@
    "services/rearrange.py:191",
    "services/rearrange.py:1180",
    "services/recompose.py:523",
-   "services/site_service.py:711",
-   "services/site_service.py:770"
+   "services/site_service.py:686",
+   "services/site_service.py:745"
   ]
  },
  "Propor": {
@@ -27058,7 +27058,7 @@
  "Proporção comprimento ÷ largura": {
   "src": [
    "services/field_help.py:281",
-   "services/site_service.py:821",
+   "services/site_service.py:796",
    "templates/site/project.html:82"
   ],
   "help": true
@@ -27740,7 +27740,7 @@
  },
  "Quantidade fixa de {code} ({qty}) não cabe na planta (máximo {floor_cap}).": {
   "src": [
-   "services/site_planner.py:1521"
+   "services/site_planner.py:1627"
   ]
  },
  "Quantidade inválida (de 0 a {max}).": {
@@ -28669,7 +28669,7 @@
  },
  "Resumo (C × L)": {
   "src": [
-   "services/site_planner.py:2163"
+   "services/site_planner.py:2271"
   ],
   "lazy": true
  },
@@ -28837,12 +28837,12 @@
  },
  "Rua ": {
   "src": [
-   "services/site_planner.py:2150"
+   "services/site_planner.py:2258"
   ]
  },
  "Ruas ": {
   "src": [
-   "services/site_planner.py:2150"
+   "services/site_planner.py:2258"
   ]
  },
  "Ruas em serpentina": {
@@ -28928,7 +28928,7 @@
  },
  "SKU sem altura, largura ou comprimento.": {
   "src": [
-   "services/site_planner.py:1292"
+   "services/site_planner.py:1387"
   ]
  },
  "SKU sem dimensões: ": {
@@ -31787,14 +31787,14 @@
  },
  "Testando um imóvel de {l} × {w} m": {
   "src": [
-   "services/site_service.py:868"
+   "services/site_service.py:843"
   ]
  },
  "Testando {v}% da demanda": {
   "src": [
-   "services/site_service.py:753",
-   "services/site_service.py:703",
-   "services/site_service.py:765"
+   "services/site_service.py:728",
+   "services/site_service.py:678",
+   "services/site_service.py:740"
   ]
  },
  "Testando: {label}": {
@@ -32541,7 +32541,7 @@
  },
  "Trajeto/pega no objetivo: sem dados de saída (aba Pedidos ou coluna Saída), a posição dos SKUs não tem como priorizar os mais procurados; o trajeto vale só para a posição das estruturas.": {
   "src": [
-   "services/site_planner.py:1256"
+   "services/site_planner.py:1347"
   ]
  },
  "Transforme a planta baixa anexada (depósito/armazém) numa descrição para um software de armazém. Responda SOMENTE com um JSON, sem texto antes ou depois, neste formato:\n{{\"building\": {{\"length\": 60, \"width\": 35}},\n \"rows\": [{{\"aisle\": \"A\", \"bays\": \"odd\", \"x\": 4, \"y\": 2, \"direction\": \"horizontal\", \"length\": 20, \"depth\": 1.1, \"corridor_side\": \"below\", \"numbering_from\": \"start\"}}],\n \"obstacles\": [{{\"name\": \"Pilar\", \"x\": 10, \"y\": 10, \"length\": 0.4, \"width\": 0.4}}],\n \"reference\": {{\"x\": 1, \"y\": 17, \"label\": \"Expedição\"}}}}\n\nRegras:\n- Todas as medidas em METROS. Use as cotas da planta; sem cotas, estime pela escala ou pelas medidas das estantes abaixo.\n- Origem no canto de cima à esquerda do imóvel, como a planta aparece: x cresce para a direita, y para baixo. building.length = tamanho em x; building.width = tamanho em y.\n- rows: cada fileira de estantes encostadas lado a lado. x, y = canto de cima à esquerda do retângulo da fileira. direction \"horizontal\" (a fileira corre ao longo de x: length em x, depth em y) ou \"vertical\" (length em y, depth em x).\n- corridor_side = de que lado fica o corredor de onde se pegam os produtos: \"above\" ou \"below\" nas fileiras horizontais, \"left\" ou \"right\" nas verticais. Duas fileiras costas com costas são DUAS rows, cada uma com o seu lado de corredor.\n- aisle = o código do corredor (lista abaixo). bays = \"odd\" (estantes ímpares), \"even\" (pares), \"all\" (todas do corredor) ou a lista dos códigos das estantes daquela fileira, ex.: [\"01\", \"03\", \"05\"]. Normalmente as ímpares ficam de um lado do corredor e as pares do outro.\n- numbering_from = \"start\" se os números das estantes crescem com x (horizontal) ou com y (vertical); \"end\" se crescem no sentido contrário.\n- obstacles: pilares, paredes internas, escritórios, rampas, docas, áreas sem estantes (retângulos: x, y do canto de cima à esquerda, length em x, width em y).\n- reference: o ponto de onde a separação sai e para onde volta (expedição, doca, mesa de conferência).\n- Use só os corredores da lista. Se a planta não mostrar os códigos dos corredores, use \"aisle\": \"?\" e liste as fileiras na ordem da leitura (de cima para baixo, da esquerda para a direita): o software pede para o usuário escolher o corredor de cada uma. Não invente códigos.\n- Se a planta não tiver estantes, devolva \"rows\": [] com o imóvel, os obstáculos e a referência.\n\nCorredores e estantes cadastrados:\n{aisles}": {
@@ -34450,7 +34450,7 @@
  },
  "Zona de ouro da caminhada: até {m} m da referência": {
   "src": [
-   "services/site_planner.py:2323",
+   "services/site_planner.py:2431",
    "templates/layout/plan.html:450"
   ],
   "js": true
@@ -35401,7 +35401,7 @@
  },
  "coluna Saída da aba SKUs": {
   "src": [
-   "services/site_service.py:597"
+   "services/site_service.py:572"
   ]
  },
  "coluna da planilha → campo": {
@@ -35708,7 +35708,7 @@
  },
  "docas (centro da faixa da frente)": {
   "src": [
-   "services/site_planner.py:1951"
+   "services/site_planner.py:2059"
   ]
  },
  "domingo": {
@@ -36190,7 +36190,7 @@
  },
  "fileiras ao longo do {v}": {
   "src": [
-   "services/site_planner.py:2374",
+   "services/site_planner.py:2482",
    "services/site_report.py:425"
   ]
  },
@@ -36312,7 +36312,7 @@
  },
  "frente do imóvel (meio da parede das docas)": {
   "src": [
-   "services/site_planner.py:1952"
+   "services/site_planner.py:2060"
   ]
  },
  "frente livre": {
@@ -36402,7 +36402,7 @@
  },
  "histórico de pedidos ({orders} pedidos, {v})": {
   "src": [
-   "services/site_service.py:595"
+   "services/site_service.py:570"
   ]
  },
  "históricos de saídas": {
@@ -36510,7 +36510,7 @@
  },
  "indisponível": {
   "src": [
-   "services/site_planner.py:1470"
+   "services/site_planner.py:1576"
   ]
  },
  "informado": {
@@ -36532,10 +36532,10 @@
  },
  "inviável": {
   "src": [
-   "services/site_planner.py:1464",
-   "services/site_planner.py:1520",
-   "services/site_planner.py:1628",
-   "services/site_planner.py:1525"
+   "services/site_planner.py:1570",
+   "services/site_planner.py:1626",
+   "services/site_planner.py:1736",
+   "services/site_planner.py:1631"
   ]
  },
  "início da faixa": {
@@ -36684,7 +36684,7 @@
  },
  "linhas de pedido": {
   "src": [
-   "services/site_service.py:595"
+   "services/site_service.py:570"
   ],
   "lazy": true
  },
@@ -36768,7 +36768,7 @@
  },
  "m por saída": {
   "src": [
-   "services/site_planner.py:1348",
+   "services/site_planner.py:1452",
    "templates/site/layout_proposal.html:40"
   ]
  },
@@ -36855,7 +36855,7 @@
  },
  "melhor solução no tempo limite (não comprovada ótima)": {
   "src": [
-   "services/site_planner.py:1666"
+   "services/site_planner.py:1774"
   ]
  },
  "melhor trajeto": {
@@ -36948,8 +36948,8 @@
  },
  "máximo": {
   "src": [
-   "services/site_service.py:683",
-   "services/site_service.py:737"
+   "services/site_service.py:658",
+   "services/site_service.py:712"
   ],
   "lazy": true
  },
@@ -37355,7 +37355,7 @@
   "src": [
    "services/optimization_service.py:157",
    "services/pool_service.py:147",
-   "services/site_service.py:550",
+   "services/site_service.py:527",
    "templates/site/view3d.html:90",
    "templates/site/view3d.html:97"
   ]
@@ -37364,7 +37364,7 @@
   "src": [
    "services/optimization_service.py:157",
    "services/pool_service.py:147",
-   "services/site_service.py:550",
+   "services/site_service.py:527",
    "templates/site/view3d.html:90",
    "templates/site/view3d.html:97"
   ]
@@ -37724,13 +37724,13 @@
  },
  "palete no chao": {
   "src": [
-   "services/site_planner.py:2227"
+   "services/site_planner.py:2335"
   ],
   "lazy": true
  },
  "palete no chão": {
   "src": [
-   "services/site_planner.py:2227"
+   "services/site_planner.py:2335"
   ],
   "lazy": true
  },
@@ -38137,8 +38137,8 @@
  },
  "quantidade fixa": {
   "src": [
-   "services/site_service.py:683",
-   "services/site_service.py:737"
+   "services/site_service.py:658",
+   "services/site_service.py:712"
   ],
   "lazy": true
  },
@@ -38311,7 +38311,7 @@
  },
  "s por saída": {
   "src": [
-   "services/site_planner.py:1348"
+   "services/site_planner.py:1452"
   ]
  },
  "saldo": {
@@ -38583,7 +38583,7 @@
  },
  "sem solução no tempo limite": {
   "src": [
-   "services/site_planner.py:1625"
+   "services/site_planner.py:1733"
   ]
  },
  "sem tempo": {
@@ -38621,8 +38621,8 @@
  },
  "setor {name}": {
   "src": [
-   "services/site_planner.py:1944",
-   "services/site_planner.py:1949"
+   "services/site_planner.py:2052",
+   "services/site_planner.py:2057"
   ]
  },
  "setores": {
@@ -39579,8 +39579,8 @@
  },
  "{code}: a planta comporta no máximo {floor_max} módulo(s)": {
   "src": [
-   "services/site_service.py:685",
-   "services/site_service.py:739"
+   "services/site_service.py:660",
+   "services/site_service.py:714"
   ]
  },
  "{code}: a porta abre {leaf} cm no corredor e precisa de corredor de pelo menos {need} cm (folha + {p} cm de passagem): nenhum corredor comporta, a estrutura não foi usada.": {
@@ -39610,12 +39610,12 @@
  },
  "{code}: {v} de {v2} módulo(s)": {
   "src": [
-   "services/site_service.py:737"
+   "services/site_service.py:712"
   ]
  },
  "{code}: {v} de {v2} módulo(s) atingido": {
   "src": [
-   "services/site_service.py:683"
+   "services/site_service.py:658"
   ]
  },
  "{cur} exige {prev} preenchido (hierarquia estrita).": {
@@ -39770,7 +39770,7 @@
  },
  "{from_cat} SKU(s) do arquivo tiveram dimensões/peso completados pelo cadastro de produtos.": {
   "src": [
-   "services/site_service.py:481"
+   "services/site_service.py:458"
   ]
  },
  "{get} · resultado nº {id} · {v}": {
@@ -40289,12 +40289,12 @@
  },
  "{no_level} SKU(s) do arquivo sem {v} level: usou o saldo.": {
   "src": [
-   "services/site_service.py:479"
+   "services/site_service.py:456"
   ]
  },
  "{no_level} SKU(s) sem {label} cadastrado: usou o saldo atual.": {
   "src": [
-   "services/site_service.py:551"
+   "services/site_service.py:528"
   ]
  },
  "{n} SKU(s)": {
@@ -40360,7 +40360,7 @@
  },
  "{n} SKU(s) exigem a condição {c}, mas nenhuma estrutura ativa tem essa condição (tipo de estrutura): ficam sem lugar.": {
   "src": [
-   "services/site_planner.py:1251"
+   "services/site_planner.py:1342"
   ]
  },
  "{n} SKU(s) levado(s) para {address}.": {
@@ -41232,7 +41232,7 @@
  },
  "{shortage} bin(s) ficaram sem lugar: aumente as estruturas (ou libere o modo \"Otimizar quantidade\"), o imóvel ou reduza a demanda.": {
   "src": [
-   "services/site_planner.py:1351"
+   "services/site_planner.py:1455"
   ]
  },
  "{size}{desc} · amarelo = docas/áreas reservadas · azul = avenidas · verde = setores · preto = obstáculos · tracejado = cabeceiras": {
@@ -41294,7 +41294,7 @@
  },
  "{sum} SKU(s) com limite de quantidade (redução da demanda).": {
   "src": [
-   "services/site_service.py:572"
+   "services/site_service.py:549"
   ]
  },
  "{swaps} SKUs mudam · entre {mono} endereços com 1 SKU e as mesmas bins de outros ({groups} grupos) · só quando o mais procurado ganha {v} m ou mais": {
@@ -41483,13 +41483,13 @@
  },
  "{v} m (comprimento)": {
   "src": [
-   "services/site_planner.py:2350",
+   "services/site_planner.py:2458",
    "services/site_report.py:460"
   ]
  },
  "{v} m (largura)": {
   "src": [
-   "services/site_planner.py:2352",
+   "services/site_planner.py:2460",
    "services/site_report.py:469"
   ]
  },
@@ -42038,7 +42038,7 @@
  },
  "ótimo comprovado": {
   "src": [
-   "services/site_planner.py:1666"
+   "services/site_planner.py:1774"
   ]
  },
  "última em {d}": {

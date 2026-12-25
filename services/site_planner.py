@@ -27,7 +27,7 @@ from html import escape as _esc  # nomes de zonas, obstáculos e estruturas dent
 import math
 import string
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from services.bin_optimizer import BinSpec, Params, ProductUnit, _sku_options, _units, capacity
@@ -1224,6 +1224,97 @@ def _door_aisles(plan, floor, active: list[StructureSpec]) -> None:
                                 "passagem).", code=s.code, need=f"{need:g}", p=f"{DOOR_PASSAGE_CM:g}"))
 
 
+def _open_heights(types: dict, active: list, prm: SiteParams, parents: dict) -> tuple[dict, dict, dict, list[str]]:
+    """Bin aberta em cima com máximo acima da borda: em cada nível, a carga sobe até esse máximo ou até o vão menos a
+    folga, o que for menor. O tipo vira um tipo por altura de carga que os níveis das estruturas dão (`_open_options`
+    escolhe quais cada SKU pode usar, e o solver decide); o nível mais baixo que comporta a bin define a menor, que
+    fica com o id do tipo. A bin inteira (compartimentos) sobe junto. Sem o máximo, a carga fica na altura da bin.
+    Retorna (tipos, compartimentos, {id: id do tipo real}, observações)."""
+    out, par, base, used, no_max = dict(types), dict(parents), {t: t for t in types}, [], []
+    new = max(types, default=0)
+    for t, b in types.items():
+        if not (b.open_top and b.has_dims):
+            continue
+        if not b.over_cm:
+            no_max.append(b.code)
+            continue
+        body = parents[t][0] if t in parents else b  # quem ocupa o nível: a bin (ou a pai do compartimento)
+        extras = sorted({round(min(b.over_cm, s.vao(n) - prm.top_gap_cm - body.oh), 4) for s in active
+                         for n in range(1, s.levels + 1) if level_capacity(b, s, prm, parents.get(t), n) > 0})
+        over = [f"{e:g}" for e in extras if e > EPS]
+        if over:
+            used.append(f"{b.code} +{' / '.join(over)} cm")
+        for i, e in enumerate(extras):
+            e = max(0.0, e)
+            k = t
+            if i:
+                new += 1
+                k = new
+                base[k] = t
+            if e > EPS:
+                out[k] = replace(b, unit_h=b.h + e)
+                if t in parents:
+                    par[k] = (replace(body, unit_h=body.h + e), parents[t][1])
+    notes = []
+    if used:
+        notes.append(_("Bins abertas em cima: a carga passa da borda ({v}); os níveis comportam a bin + a carga.", v=", ".join(used)))
+    if no_max:
+        notes.append(_("Bins abertas sem máximo acima da borda ({v}): no projeto a carga fica na altura da bin (informe o máximo no cadastro do tipo).", v=", ".join(no_max)))
+    return out, par, base, notes
+
+
+def _open_options(units: int, caps: dict, types: dict, base: dict, prm: Params, several: bool) -> list[dict]:
+    """Opções de bins de um SKU quando há tipos com mais de uma altura de carga (`_open_heights`): as melhores com a
+    maior altura de cada tipo e, para cada uma, as alturas menores que cabem em mais níveis. Entre alturas que pedem o
+    mesmo nº de bins, fica a menor. `several` = o objetivo compara várias opções (custo, nº de bins)."""
+    heights: dict[int, list] = {}
+    for t in sorted(caps, key=lambda k: types[k].uh or 0.0):
+        heights.setdefault(base[t], []).append(t)
+    tops = {v[-1]: caps[v[-1]] for v in heights.values()}
+    best = _sku_options(units, tops, types, prm)
+    out: list[dict] = []
+    for o in best[:OPTIONS_COST] if several else best[:1]:
+        if len(o) == 1:
+            by_n: dict[int, int] = {}
+            for t in heights[base[next(iter(o))]]:
+                by_n.setdefault(math.ceil(units / caps[t]), t)
+            cand = [{t: n} for n, t in sorted(by_n.items())]
+        else:  # mais de um tipo de bin: a mistura e a melhor com a menor altura de cada tipo
+            cand = [dict(o), dict(_sku_options(units, {v[0]: caps[v[0]] for v in heights.values()}, types, prm)[0])]
+        out += [c for c in cand if c not in out]
+    return out
+
+
+def _merge_heights(plan: SitePlan, types: dict, base: dict) -> None:
+    """O plano volta aos tipos reais: as alturas de carga de um tipo (`_open_heights`) viram uma linha só."""
+    def joined(cfg: dict) -> dict:
+        out: dict = {}
+        for t, n in cfg.items():
+            out[base[t]] = out.get(base[t], 0) + n
+        return out
+    for d in plan.demands:
+        d.bins = joined(d.bins) if d.bins else d.bins
+    for s in plan.structs:
+        s.levels_by_type = joined(s.levels_by_type)
+    for m in plan.modules:
+        for lv in m.levels:
+            lv.type_id = base.get(lv.type_id)
+            for p in lv.positions:
+                p.type_id = base[p.type_id]
+    lines: dict[int, TypeLine] = {}
+    for line in plan.types:
+        t = line.spec.id
+        if t not in lines:
+            lines[t] = line
+            continue
+        a = lines[t]
+        a.needed, a.capacity, a.placed = a.needed + line.needed, a.capacity + line.capacity, a.placed + line.placed
+        a.parents += line.parents
+        if (line.spec.uh or 0.0) > (a.spec.uh or 0.0):  # o volume útil da linha: o da maior altura
+            a.spec = line.spec
+    plan.types = list(lines.values())
+
+
 def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpec], demands: list[Demand],
               prm: SiteParams, parents: Optional[dict] = None) -> SitePlan:
     parents = parents or {}
@@ -1258,19 +1349,23 @@ def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpe
                               "estruturas."))
 
     # ---- capacidade por (tipo, estrutura) ----
-    allowed = [t for t in types.values() if prm.allowed_types is None or t.id in prm.allowed_types]
-    caps = {(t.id, s.id): level_capacity(t, s, prm, parents.get(t.id)) for t in allowed for s in active}
+    raw, raw_parents = types, parents
+    types, parents, base, notes = _open_heights(types, active, prm, parents)  # carga acima da borda, até cada nível
+    plan.parents = parents  # (na alocação dos compartimentos; no fim, volta a dos tipos reais)
+    heights = len(base) > len(raw)  # algum tipo com mais de uma altura de carga
+    allowed = {t: spec for t, spec in types.items() if prm.allowed_types is None or base[t] in prm.allowed_types}
+    caps = {(t, s.id): level_capacity(spec, s, prm, parents.get(t)) for t, spec in allowed.items() for s in active}
     for s in active:  # vão por nível: em quais níveis cada tipo cabe (o solver e a distribuição nos níveis respeitam)
         s.fit_levels = {}
         if s.level_hs:
-            for t in allowed:
-                if caps[(t.id, s.id)] > 0:
-                    s.fit_levels[t.id] = [n for n in range(1, s.levels + 1)
-                                          if level_capacity(t, s, prm, parents.get(t.id), n) > 0]
-    fitting = {t.id for t in allowed if any(caps[(t.id, s.id)] > 0 for s in active)}
+            for t, spec in allowed.items():
+                if caps[(t, s.id)] > 0:
+                    s.fit_levels[t] = [n for n in range(1, s.levels + 1)
+                                       if level_capacity(spec, s, prm, parents.get(t), n) > 0]
+    fitting = {t for t in allowed if any(caps[(t, s.id)] > 0 for s in active)}
     # por condição: o SKU refrigerado só usa tipos de bin que cabem nas estruturas refrigeradas (uma caixa que só cabe
     # na estante do seco ficaria sem lugar)
-    fit_cond = {c: {t.id for t in allowed if any(caps[(t.id, s.id)] > 0 for s in active if s.condition == c)}
+    fit_cond = {c: {t for t in allowed if any(caps[(t, s.id)] > 0 for s in active if s.condition == c)}
                 for c in have}
     if not fitting:
         plan.errors.append(_("Nenhum tipo de bin permitido cabe nos níveis das estruturas ativas (confira altura/vão, "
@@ -1297,11 +1392,15 @@ def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpe
             d.status = "nao_cabe"
             d.note = _("Nenhum tipo de bin permitido (que caiba nas estruturas) comporta uma unidade.")
             continue
-        opts = _sku_options(d.units, sku_caps, types, bp)
+        several = bool(BIN_CRITERIA & set(prm.order))
+        opts = (_open_options(d.units, sku_caps, types, base, bp, several) if heights
+                else _sku_options(d.units, sku_caps, types, bp))
         d.bins = dict(opts[0]) if opts else None
         if not d.bins:
             d.status = "nao_cabe"
-        elif BIN_CRITERIA & set(prm.order) and len(opts) > 1:
+        elif heights and len(opts) > 1:  # o solver pesa menos bins (carga mais alta) contra os níveis que as comportam
+            choices.append((d, [dict(o) for o in opts]))
+        elif several and len(opts) > 1:
             # critério que depende das bins (custo, nº de bins): o solver escolhe entre as melhores opções de bins do
             # SKU (inclui a mais barata), pesando-as contra as estruturas que elas ocupam
             choices.append((d, [dict(o) for o in opts[:OPTIONS_COST]]))
@@ -1338,7 +1437,12 @@ def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpe
         _finish(plan, floor, structs, active, sol, caps, types, demands, prm, parents)
         if not plan.shortage or sol.get("error") or stat != "mean":
             break
-    compute_bin_fill(plan, types, demands)
+    compute_bin_fill(plan, types, demands, base)
+    if heights:
+        _merge_heights(plan, types, base)
+        types = {base[t]: types[t] for t in sorted(types, key=lambda k: types[k].uh or 0.0)}  # a maior altura de cada tipo
+    plan.notes.extend(notes)
+    plan.specs, plan.parents = types, raw_parents
     k = plan.slotting or {}
     for c in [c for c in prm.order if c in PLACEMENT_CRITERIA]:  # resultado do trajeto/pega (na posição dos SKUs)
         v = {"walk": k.get("avg_dist"), "time": k.get("time_pick_s")}.get(c, k.get("golden_picks"))
@@ -1352,10 +1456,12 @@ def plan_site(b: Building, structs: list[StructureSpec], types: dict[int, BinSpe
     return plan
 
 
-def compute_bin_fill(plan: SitePlan, types: dict, demands: list) -> None:
+def compute_bin_fill(plan: SitePlan, types: dict, demands: list, base: Optional[dict] = None) -> None:
     """Ocupação das bins por volume (unidades × volume da unidade ÷ bins × volume útil da bin), em cada endereço, por
     SKU, por tipo de bin e no total. É o "enchimento" dos outros modos de otimização: mostra quanto do espaço
-    comprado em bins fica de fato ocupado (a ocupação dos níveis diz quanto das posições das estruturas tem bin)."""
+    comprado em bins fica de fato ocupado (a ocupação dos níveis diz quanto das posições das estruturas tem bin).
+    `base`: tipo com altura de carga -> tipo real (`_open_heights`)."""
+    base = base or {}
     uvol = {d.sku: d.unit.volume_cm3 for d in demands if d.unit is not None}
     acc: dict = {"sku": {}, "type": {}, "all": [0.0, 0.0]}
     for pos in plan.positions:
@@ -1365,7 +1471,7 @@ def compute_bin_fill(plan: SitePlan, types: dict, demands: list) -> None:
             continue
         num, den = pos.units * uv, pos.bins * bv
         pos.fill = num / den * 100
-        for key, k in (("sku", pos.sku), ("type", pos.type_id)):
+        for key, k in (("sku", pos.sku), ("type", base.get(pos.type_id, pos.type_id))):
             a = acc[key].setdefault(k, [0.0, 0.0])
             a[0] += num
             a[1] += den
@@ -1594,6 +1700,8 @@ def _solve(floor: Layout, active: list[StructureSpec], need: dict[int, int], cap
             wd.append(int(round((abs(gx - ref["x"]) + abs(gy - ref["y"])) / 10)))
         exprs["walk"] = exprs["time"] = sum(v * wd[g] for (sid, g), v in n.items())
     stages = [("short", sum(short.values()) if short else 0)] + [(c, exprs[c]) for c in prm.order if c in exprs]
+    if choices and not BIN_CRITERIA & set(prm.order):  # alturas de carga: no empate, menos bins
+        stages.append(("bins", exprs["bins"]))
 
     solver = cp_model.CpSolver()
     solver.parameters.num_workers = 8

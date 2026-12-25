@@ -107,3 +107,67 @@ def test_endpoint(client, db):
     assert client.get("/layout/plan/levels3d.json?branch_id=999999").status_code == 404
     html = client.get(f"/layout/plan/3d?branch_id={bid}&warehouse_id=none").text
     assert 'id="nkHlBasis"' in html and f"/layout/plan/levels3d.json?branch_id={bid}" in html
+
+
+def _raw(db, br, basis=None):
+    from services.branch_layout import auto_layout, build, clean, layout_3d, scope_bays
+    from services.level_occupancy import level_stock
+
+    bays = scope_bays(db, br.id, None)
+    return layout_3d(db, build(clean(auto_layout(bays)), bays, with_net=True), br.id, None, None,
+                     level_stock(db, br.id, None, basis) if basis else None)
+
+
+def test_layout_3d_draws_the_level_in_the_same_bins(sess):
+    """Estoque representado: as bins são as mesmas, na mesma ordem; o conteúdo, a ocupação e o SKU são os do nível."""
+    br, bt = _branch(sess, "LVO7", {("a", "1"): 5, ("b", "3"): 7}, {"a": ("2", 4, 18)}, locations=("1", "2", "3"))
+    now, mx = _raw(sess, br), _raw(sess, br, "max")
+    assert [b[:7] + b[8:10] for b in mx["bins"]] == [b[:7] + b[8:10] for b in now["bins"]]
+    assert mx["bin_seq"] == now["bin_seq"]
+    content = lambda d: {a[-3]: e["items"] for a, e in d["stock"].items()}  # noqa: E731
+    a, b = "LVO7-a", "LVO7-b"
+    assert content(now) == {"1": [[a, 5.0, 5.0]], "3": [[b, 7.0, 7.0]]}
+    # o nível entra no endereço padrão (vazio hoje); o saldo dos outros endereços continua
+    assert content(mx) == {"1": [[a, 5.0, 5.0]], "2": [[a, 18.0, 18.0]], "3": [[b, 7.0, 7.0]]}
+    assert _qty(mx["stock"]["A-01-2-1"]) == {"0:1": [(a, 9.0, 10)], "0:2": [(a, 9.0, 10)]}
+    of = lambda d: {(x[9][-3], x[10], x[7]) for x in d["bins"]}  # noqa: E731
+    assert of(now) == {("1", a, 25.0), ("2", "", None), ("3", b, 35.0)}
+    assert of(mx) == {("1", a, 25.0), ("2", a, 90.0), ("3", b, 35.0)}
+
+
+def test_layout_3d_draws_the_level_directly_on_the_structure(client, db):
+    """Endereço sem bin em nível direto: o bloco tem a faixa de que o nível precisa (20 peças = 10 cm), mesmo sem
+    saldo no endereço."""
+    from models import Product, StockPolicy
+    from tests.test_direct_arrangement import _stock
+
+    br, locs = _stock(db, "LVO8", "free")
+    p = db.query(Product).filter_by(sku="LVO8-any").one()
+    db.add(StockPolicy(branch_id=br.id, product_id=p.id, default_location_id=locs[("2", "2")], min_level=D(15),
+                       max_level=D(60)))
+    db.commit()
+    lanes = lambda d: {b[9]: b[3] for b in d["bins"] if d["types"][b[6]].get("direct")}  # noqa: E731
+    one, two = "LVO8-S-01-2-1", "LVO8-S-01-2-2"
+    now, mn, mx = _raw(db, br), _raw(db, br, "min"), _raw(db, br, "max")
+    assert lanes(now) == {one: 20.0}
+    assert lanes(mn) == {one: 20.0, two: 10.0}
+    assert lanes(mx) == {one: 20.0, two: 30.0}
+    assert mx["stock"][two]["items"] == [["LVO8-any", 60.0, 60.0]]
+
+
+def test_plan3d_endpoint_with_the_level(client, db):
+    from models import BranchLayout
+    from services.branch_layout import auto_layout, clean, scope_bays
+
+    br, bt = _branch(db, "LVO9", {("a", "1"): 12, ("b", "1"): 1}, {"a": ("1", 4, 30)})
+    bid = br.id
+    db.commit()
+    db.add(BranchLayout(branch_id=bid, warehouse_id=None, data=clean(auto_layout(scope_bays(db, bid, None)))))
+    db.commit()
+    url = f"/layout/plan/plan3d.json?branch_id={bid}&warehouse_id=none"
+    now, mn = client.get(url).json(), client.get(url + "&basis=min").json()
+    assert "level" not in now and now["stock"]["A-01-1-1"]["items"] == [["LVO9-a", 12.0, 12.0], ["LVO9-b", 1.0, 1.0]]
+    assert mn["level"] == {"applied": 1, "missing": ["LVO9-b"]}
+    assert mn["stock"]["A-01-1-1"]["items"] == [["LVO9-a", 4.0, 4.0], ["LVO9-b", 1.0, 1.0]]
+    html = client.get(f"/layout/plan/3d?branch_id={bid}&warehouse_id=none").text
+    assert 'id="nkView"' in html

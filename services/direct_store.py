@@ -105,9 +105,11 @@ def product_handling(db: Session, pids) -> dict[int, str]:
     return {k: (v or "any") for k, v in out.items()}
 
 
-def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scope_ids=None) -> tuple[list[DLevel], list[str]]:
+def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scope_ids=None,
+                  level=None) -> tuple[list[DLevel], list[str]]:
     """Níveis diretos do depósito com o espaço de cada um (estrutura da estante + vão) e os endereços deles.
-    `scope_ids`: só os endereços desse conjunto (o escopo da otimização). Retorna (níveis, observações)."""
+    `scope_ids`: só os endereços desse conjunto (o escopo da otimização). `level`: ver `_share_front`.
+    Retorna (níveis, observações)."""
     from models import BayStructure, ShelfLevel, StorageLocation, StructureType
     from services.addressing import scope_filter
     from services.app_settings import canon
@@ -178,7 +180,7 @@ def direct_levels(db: Session, branch_id: int, warehouse_id: Optional[int], scop
                     if lid in ups_of else []
                 if ups:
                     lv.ups[lid] = ups
-        _share_front(db, out, branch_id)
+        _share_front(db, out, branch_id, level)
     if no_struct:
         notes.append(_("{n} nível(is) direto(s) sem estrutura ou sem vão cadastrado (ficam de fora): {v}",
                        n=len(no_struct), v=", ".join(no_struct[:8]) + ("…" if len(no_struct) > 8 else "")) + ".")
@@ -265,10 +267,11 @@ def _params(arranger):
     return Params(fill_limit=1.0, rotation=arranger.rotation, combine=arranger.combine, volume_cap=False)
 
 
-def _share_front(db: Session, levels: list[DLevel], branch_id: int) -> None:
+def _share_front(db: Session, levels: list[DLevel], branch_id: int, level=None) -> None:
     """Quanto da frente cada endereço pode usar, nos níveis de estantes com endereço em mais de um nível. Espaço fixo: a
     parte igual de sempre. Livre: primeiro os endereços do próprio nível (os que só têm ele, depois os outros), depois os
-    de outros níveis, cada um com o que sobra."""
+    de outros níveis, cada um com o que sobra. `level` (level_occupancy.LevelStock): o estoque no nível mínimo ou máximo
+    no lugar do saldo."""
     from models import Product, StockItem
     from routers.packing import Arranger
     from services.app_settings import arr_options
@@ -281,6 +284,8 @@ def _share_front(db: Session, levels: list[DLevel], branch_id: int) -> None:
                                     .join(Product, Product.id == StockItem.product_id)
                                     .where(StockItem.location_id.in_(ids[i:i + 900]), StockItem.quantity > 0)):
             stock.setdefault(lid, []).append((p, q))
+    if level is not None:
+        stock.update({lid: level.items(lid) for lid in ids if lid in level.stock})
     arr = Arranger(db, *arr_options()[:2])
     left: dict[int, float] = {}  # espaço livre: a frente que sobra em cada nível
     rest: dict[int, list] = {}  # o que não coube no nível do endereço

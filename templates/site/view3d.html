@@ -84,6 +84,12 @@
   <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkStructs" checked><label class="form-check-label" for="nkStructs">{{ _("Estruturas") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkGoldWrap"><input class="form-check-input" type="checkbox" id="nkGold" checked><label class="form-check-label" for="nkGold" title="{{ _("Faixa de altura da zona de ouro de cada estrutura") }}">{{ _("Zona de ouro") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkStockWrap" title="{{ _("Desenha os saldos dentro das bins: um bloco por SKU, com a altura proporcional ao volume do saldo ÷ a capacidade das bins do endereço. As bins ficam transparentes.") }}"><input class="form-check-input" type="checkbox" id="nkStock" checked><label class="form-check-label" for="nkStock">{{ _("Saldos nas bins") }}</label></div>
+  {% if v3.levels_url %}<div class="d-flex align-items-center gap-1" id="nkViewWrap" title="{{ _("Quantidade desenhada no 3D: o saldo de hoje ou o nível mínimo ou máximo de cada SKU na filial. Vale para os blocos dentro das bins, os endereços sem bin, a cor por ocupação e as embalagens. O destaque de ocupação tem a escolha dele.") }}">
+    <label class="text-muted text-nowrap" for="nkView">{{ _("Estoque representado:") }}</label>
+    <select class="form-select form-select-sm w-auto" id="nkView" autocomplete="off">
+      <option value="stock">{{ _("saldo atual") }}</option><option value="min">{{ _("nível mínimo") }}</option><option value="max">{{ _("nível máximo") }}</option>
+    </select>
+    <span id="nkViewMsg" class="small text-muted" role="status"></span></div>{% endif %}
   <div class="form-check form-switch mb-0" id="nkOverWrap" title="{{ _("Com os saldos ligados: o volume que passa da capacidade das bins vira um bloco vermelho acima da bin, com a altura proporcional ao excesso (limitada ao espaço livre até o nível de cima).") }}"><input class="form-check-input" type="checkbox" id="nkOver" checked><label class="form-check-label" for="nkOver">{{ _("Excesso acima da bin") }}</label></div>
   <div class="d-flex align-items-center gap-1 flex-wrap" id="nkHlWrap" title="{{ _("Destaca as bins cuja ocupação (saldo atual, nível mínimo ou nível máximo ÷ unidades que cabem na bin) está na faixa escolhida, com um aviso em cima de cada estante. À direita no máximo = sem limite.") }}">
     <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkHl" checked><label class="form-check-label" for="nkHl">{{ _("Destacar ocupação") }}</label></div>
@@ -251,7 +257,8 @@ if (data.error) {
 }
 msg.remove();
 const B = data.building;
-$('nk3dSummary').textContent = _t('{fmt} × {fmt2} m · pé-direito {fmt3} m · {modules} estantes · {bins} bins · ocupação das bins {fmt4}%{level_fill}{note}', {fmt: fmt(B.L / 100, 2), fmt2: fmt(B.W / 100, 2), fmt3: fmt(B.H / 100, 2), modules: data.kpis.modules, bins: data.bins.length, fmt4: fmt(data.kpis.bin_fill), level_fill: (data.kpis.level_fill != null ? ' ' + _t('· ocupação dos níveis {fmt}%', {fmt: fmt(data.kpis.level_fill)}) : ''), note: (data.note ? ` · ${data.note}` : '')});
+const summary = () => { $('nk3dSummary').textContent = _t('{fmt} × {fmt2} m · pé-direito {fmt3} m · {modules} estantes · {bins} bins · ocupação das bins {fmt4}%{level_fill}{note}', {fmt: fmt(B.L / 100, 2), fmt2: fmt(B.W / 100, 2), fmt3: fmt(B.H / 100, 2), modules: data.kpis.modules, bins: data.bins.length, fmt4: fmt(data.kpis.bin_fill), level_fill: (data.kpis.level_fill != null ? ' ' + _t('· ocupação dos níveis {fmt}%', {fmt: fmt(data.kpis.level_fill)}) : ''), note: (data.note ? ` · ${data.note}` : '')}); };
+summary();
 
 // ------------------------------------------------------------------ cena
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
@@ -451,10 +458,18 @@ scene.add(loads);
 // das bins (e.per), cada bin desenha o que guarda; sem ele, o saldo do endereço é espalhado igual pelas bins.
 // O saldo direto na estrutura (sem bin) é desenhado do mesmo jeito, no bloco do endereço.
 // A soma passa de 100% = bloco no topo; o que ficou fora das bins (e.out) não é desenhado, só avisado.
-const STOCK = data.stock || {}, SEG = [], BSEQ = data.bin_seq || [];
+// "Estoque representado": o desenho mostra o saldo atual ou o nível mínimo ou máximo. VIEWS guarda, para cada um, a parte
+// dos dados que muda (plan3d.json?basis=, carregado ao escolher); as bins saem iguais e na mesma ordem, e os blocos dos
+// endereços sem bin mudam de tamanho e de número. viewSwap troca os dados e refaz o que depende deles.
+const VIEW_KEYS = ['bins', 'bin_seq', 'stock', 'pbins', 'types', 'kpis', 'level'];
+const viewPart = d => Object.fromEntries(VIEW_KEYS.map(k => [k, d[k]]));
+const VIEWS = { stock: viewPart(data) };
+let VIEW = 'stock', viewReq = 0;
+const NOW = data.stock || {};  // o saldo atual, qualquer que seja o estoque representado
+let STOCK = NOW, SEG = [], BSEQ = data.bin_seq || [];
 const ARR = data.arr || ['upright', true];  // rotação e encaixe do conteúdo das bins (arranjo das unidades)
-const binContent = i => {  // {v: litros, items} da bin i, ou null (sem conteúdo por bin: espalha igual)
-  const e = STOCK[data.bins[i][9]];
+const binContent = (i, stock = STOCK) => {  // {v: litros, items} da bin i, ou null (sem conteúdo por bin: espalha igual)
+  const e = stock[data.bins[i][9]];
   if (!e || !e.per) return null;
   return e.per[data.bins[i][6] + ':' + BSEQ[i]] || { v: null, items: [] };
 };
@@ -467,7 +482,7 @@ const hasPacks = i => directOf(i) ? directItems(i).length > 0 : (binContent(i)?.
 // sem essa capacidade, litros do item ÷ litros da bin
 const itFrac = (it, c) => it[3] ? it[1] / it[3] : (it[2] != null && c && c.v ? it[2] / c.v : null);
 const binFill = c => c.items.reduce((a, it) => a + (itFrac(it, c) || 0), 0);
-data.bins.forEach((b, i) => {
+const segments = () => { SEG = []; data.bins.forEach((b, i) => {
   const e = STOCK[b[9]];
   if (!e) return;
   // direto na estrutura: o bloco do endereço (faixa da frente × profundidade × vão) no papel da bin
@@ -479,11 +494,20 @@ data.bins.forEach((b, i) => {
     const f1 = Math.min(1, f + x);
     SEG.push([i, f, f1, it[0]]); f = f1;
   });
-});
+}); };
+segments();
+// malha com lugar para n itens (os blocos do estoque representado mudam de número)
+const fitMesh = (mesh, n) => {
+  if (mesh.instanceMatrix.count < n) {
+    mesh.dispose();
+    mesh.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(n * 16), 16);
+    mesh.instanceColor = null;
+  }
+  mesh.count = n;
+};
 const stockMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), Math.max(1, SEG.length));
 stockMesh.count = SEG.length;
 scene.add(stockMesh);
-if (!SEG.length) document.getElementById('nkStockWrap').style.display = 'none';
 // saldo acima da capacidade: a bin em vermelho e, se ligado, o excesso num bloco vermelho acima dela
 // excedente fora das bins: a bin que guarda o SKU (ou todas do endereço, se ele não está em nenhuma) fica em
 // vermelho, sem bloco no topo
@@ -493,22 +517,28 @@ const outSkus = (e, i, c = binContent(i)) => {
   const inAny = new Set(Object.values(e.per || {}).flatMap(x => x.items.map(it => it[0])));
   return e.out.filter(([sku]) => here.has(sku) || !inAny.has(sku));
 };
-const OUTX = data.bins.map((b, i) => !data.types[b[6]]?.direct && outSkus(STOCK[b[9]], i).length > 0);
 // ocupação de cada bin (1 = cheia; null = sem como medir, ex. bloco direto na estrutura)
-const FILL = data.bins.map((b, i) => {
+const fillIn = (stock, i) => {
+  const b = data.bins[i];
   if (data.types[b[6]]?.direct || data.types[b[6]]?.shell) return null;
-  const e = STOCK[b[9]];
+  const e = stock[b[9]];
   if (!e) return 0;
-  const c = binContent(i);
+  const c = binContent(i, stock);
   if (c) return binFill(c);
   return e.cap ? e.items.reduce((a, it) => a + (it[2] || 0), 0) / e.cap : null;
-});
-const OVR = FILL.map(r => (r != null && r > 1.001 ? r : 0));
+};
+let OUTX, FILL, OVR;  // com o saldo atual: excedente e ocupação (o destaque); OVR = ocupação acima de 100% no desenho
+const fills = () => {
+  OUTX = data.bins.map((b, i) => !data.types[b[6]]?.direct && outSkus(NOW[b[9]], i, binContent(i, NOW)).length > 0);
+  FILL = data.bins.map((b, i) => fillIn(NOW, i));
+  OVR = (VIEW === 'stock' ? FILL : data.bins.map((b, i) => fillIn(STOCK, i))).map(r => (r != null && r > 1.001 ? r : 0));
+};
+fills();
 // destaque: as bins com a ocupação na faixa escolhida (e, se marcado, as com excedente fora delas)
 const HL = { on: true, lo: 101, hi: 200, out: true, basis: 'stock', idx: [], set: new Set() };
 try { Object.assign(HL, JSON.parse(localStorage.getItem('nk-3d-hl') || '{}')); } catch (e) { /* sem armazenamento */ }
 // a quantidade considerada: o saldo atual ou o min/max level de cada SKU (levels3d.json, carregado ao escolher). Só o
-// destaque muda; os blocos dentro das bins continuam sendo os saldos.
+// destaque muda; o que os blocos mostram é o "Estoque representado" (viewSwap).
 const LEVELS_URL = {{ (v3.levels_url or '')|tojson }}, LEVELS = {};
 const hlLevels = () => HL.basis === 'stock' ? null : LEVELS[HL.basis];
 // {e: endereço, c: bin} no nível escolhido; null = o endereço não usa o nível (vale o saldo atual)
@@ -529,7 +559,7 @@ function hlCompute() {
   HL.color = HL.lo > 100 ? '#ff1f1f' : '#f59f00';  // acima de 100%: vermelho; outras faixas: laranja
 }
 // sem bins com ocupação, ou sem saldos (e sem níveis a consultar): nada a destacar
-const HL_NONE = !FILL.some(r => r != null) || (!Object.keys(STOCK).length && !LEVELS_URL);
+const HL_NONE = !FILL.some(r => r != null) || (!Object.keys(NOW).length && !LEVELS_URL);
 if (HL_NONE) HL.on = false;
 const hlWanted = HL.basis;  // a escolha guardada: aplicada no fim da carga, quando os níveis chegarem
 HL.basis = 'stock';
@@ -613,7 +643,11 @@ function edgesOf(out, x, y, z, w, d, h) {  // as 12 arestas da caixa (planta x,y
   for (const [a, b] of [[[0,0,0],[1,0,0]],[[0,0,1],[1,0,1]],[[0,1,0],[1,1,0]],[[0,1,1],[1,1,1]],[[0,0,0],[0,1,0]],[[1,0,0],[1,1,0]],
     [[0,0,1],[0,1,1]],[[1,0,1],[1,1,1]],[[0,0,0],[0,0,1]],[[1,0,0],[1,0,1]],[[0,1,0],[0,1,1]],[[1,1,0],[1,1,1]]]) out.push(...P(...a), ...P(...b));
 }
-if (!OVR.some(r => r)) document.getElementById('nkOverWrap').style.display = 'none';
+const stockWraps = () => {  // sem saldos ou sem excesso no desenho: as chaves deles não aparecem
+  $('nkStockWrap').style.display = SEG.length ? '' : 'none';
+  $('nkOverWrap').style.display = OVR.some(r => r) ? '' : 'none';
+};
+stockWraps();
 try { const v = localStorage.getItem('nk-3d-over'); if (v != null) $('nkOver').checked = v === '1'; } catch (e) { /* sem armazenamento */ }
 const roomAbove = b => {  // espaço livre acima da bin até a bandeja do nível de cima (ou o alto da estante)
   const m = mods[b[8]], top = b[2] + b[5], up = m.levels.map(l => l.z).filter(z => z > top - 0.1).sort((x, y) => x - y)[0];
@@ -622,8 +656,9 @@ const roomAbove = b => {  // espaço livre acima da bin até a bandeja do nível
 try { const v = localStorage.getItem('nk-3d-stock'); if (v != null) $('nkStock').checked = v === '1'; } catch (e) { /* sem armazenamento */ }
 // compartimentos (services/site_3d.pbin_entry): a bin pai desenhada uma vez, com a aparência do tipo pai e as
 // divisórias do cadastro; os compartimentos (data.bins) ficam nas células
-const PB = data.pbins || [], CELL = {};
-PB.forEach((pb, k) => pb[10].forEach(i => { CELL[i] = k; }));
+let PB = data.pbins || [], CELL = {};
+const cells = () => { CELL = {}; PB.forEach((pb, k) => pb[10].forEach(i => { CELL[i] = k; })); };
+cells();
 const pbox = pb => { const c = data.bins[pb[0]]; return { x: c[0] + pb[1], y: c[1] + pb[2], z: c[2], w: pb[3], d: pb[4], h: pb[5], mi: c[8] }; };
 const shellLook = (pb, on) => on && !!data.types[pb[6]]?.look;
 const nDivs = PB.reduce((a, pb) => a + Math.max(0, pb[7] - 1) + Math.max(0, pb[8] - 1), 0);
@@ -653,11 +688,15 @@ const binsPick = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial({ visi
 binsPick.count = data.bins.length;
 const lookStructs = new THREE.Group(), lookBins = new THREE.Group(), LG = geometries(), LOOKS = [];
 scene.add(binsPick, lookStructs, lookBins);
+const looseBins = () => {  // tipo -> bins, fora os compartimentos (quem é desenhada é a bin pai)
+  const by = {};
+  data.bins.forEach((b, i) => { if (CELL[i] == null) (by[b[6]] ||= []).push(i); });
+  return by;
+};
 (function buildLooks() {
   const group = (arr, key) => arr.reduce((acc, x, i) => { (acc[key(x)] ||= []).push(i); return acc; }, {});
-  const modsBy = group(mods, m => m.s), binsBy = {}, pbBy = group(PB, pb => pb[6]);
-  data.bins.forEach((b, i) => { if (CELL[i] == null) (binsBy[b[6]] ||= []).push(i); });  // compartimentos: a bin pai
-  const add = (look, of, items, grp) => {
+  const modsBy = group(mods, m => m.s), binsBy = looseBins(), pbBy = group(PB, pb => pb[6]);
+  const add = (look, of, items, grp, ti) => {
     [true, false].forEach(fx => {
       const its = items.filter(i => !!(of === 'mod' ? mods[i] : of === 'pbin' ? mods[pbox(PB[i]).mi] : mods[data.bins[i][8]]).fx === fx);
       if (!its.length) return;
@@ -666,12 +705,12 @@ scene.add(binsPick, lookStructs, lookBins);
         const ax = place(p, { x: 0, y: 0, z: 0, W: 1, D: 1, H: 1, fx, ff: false }).ax;
         const mesh = new THREE.InstancedMesh(geoOf(LG, p, ax), material(p), Math.max(1, n));
         mesh.count = 0; grp.add(mesh);
-        LOOKS.push({ mesh, p, look, of, items: its });
+        LOOKS.push({ mesh, p, look, of, items: its, ti, fx });
       });
     });
   };
   data.structs.forEach(s => { if (s.look && modsBy[s.id]) add(s.look, 'mod', modsBy[s.id], lookStructs); });
-  data.types.forEach((t, ti) => { if (t.look && binsBy[ti]) add(t.look, 'bin', binsBy[ti], lookBins); });
+  data.types.forEach((t, ti) => { if (t.look && binsBy[ti]) add(t.look, 'bin', binsBy[ti], lookBins, ti); });
   data.types.forEach((t, ti) => { if (t.look && pbBy[ti]) add(t.look, 'pbin', pbBy[ti], lookBins); });
   const total = LOOKS.reduce((a, L) => a + L.mesh.instanceMatrix.count, 0);
   if (!LOOKS.length) $('nkLookWrap').style.display = 'none';
@@ -680,7 +719,8 @@ scene.add(binsPick, lookStructs, lookBins);
 // portas de giro (tipo de estrutura): o arco no piso e as folhas, que abrem quando um separador para na estante
 const doorGroup = new THREE.Group(), DOORS = [], ADDR_MOD = {};
 scene.add(doorGroup);
-data.bins.forEach(b => { if (b[9] != null && ADDR_MOD[b[9]] == null) ADDR_MOD[b[9]] = b[8]; });
+const addrMods = () => data.bins.forEach(b => { if (b[9] != null && ADDR_MOD[b[9]] == null) ADDR_MOD[b[9]] = b[8]; });
+addrMods();
 (function buildDoors() {
   const leafMat = new THREE.MeshLambertMaterial({ color: '#dfe6ea', transparent: true, opacity: 0.55, depthWrite: false });
   const arcMat = new THREE.LineDashedMaterial({ color: '#7b3fb5', dashSize: 0.12, gapSize: 0.08 });
@@ -846,6 +886,7 @@ async function packsShow(mi) {
     && (directOf(i) || (!data.types[b[6]]?.direct && data.types[b[6]]?.id >= 0)));
   if (!list.length) return { n: 0 };
   PACKS.busy = true;
+  const at = VIEW;
   try {
     const req = list.map(([b, i]) => {
       const dv = directOf(i);
@@ -858,6 +899,7 @@ async function packsShow(mi) {
     });
     const r = await (await fetch('/packing/many', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ rot: ARR[0], mix: ARR[1] ? 1 : 0, br: data.branch, bins: req }) })).json();
+    if (at !== VIEW) return { n: 0 };  // o estoque representado mudou enquanto calculava
     packsClear();
     const groups = {}, m = mods[mi];
     r.bins.forEach((a, k) => {
@@ -967,14 +1009,20 @@ function rebuild() {
     const b = data.bins[bi], vis = showMod(mods[b[8]]) && b[2] + b[5] <= cut + 0.1;
     setBox(overBins, k, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5], vis);
     if (vis) edgesOf(ev, b[0] + 0.5, b[1] + 0.5, b[2], b[3] - 1, b[4] - 1, b[5]);  // contorno vermelho da bin estourada
-    const h = Math.max(Math.min(Math.max(b[5] - 2, 0.5) * (OVR[bi] - 1), roomAbove(b)), 4);  // mínimo visível: 4 cm
-    setBox(overTop, k, b[0] + 2, b[1] + 2, b[2] + b[5], b[3] - 4, b[4] - 4, h, vis && overOn && OVR[bi] > 1.001 && SEG.length > 0);
     // faixa na frente: 1/4 de cima da face do lado do corredor
     const m = mods[b[8]], fh = Math.max(b[5] * 0.25, 3), fz = b[2] + b[5] - fh, t = 1.2;
     if (m.fx) setBox(overFront, k, b[0], m.ff ? b[1] + b[4] - 0.2 : b[1] - t + 0.2, fz, b[3], t, fh, vis);
     else setBox(overFront, k, m.ff ? b[0] + b[3] - 0.2 : b[0] - t + 0.2, b[1], fz, t, b[4], fh, vis);
   });
-  [overBins, overTop, overFront].forEach(x => { x.count = HL.idx.length; x.instanceMatrix.needsUpdate = true; x.computeBoundingSphere(); });
+  // o excesso: nas bins destacadas; com o desenho num nível, em todas as que passam (o destaque pode ser do saldo)
+  const tops = VIEW === 'stock' ? HL.idx : OVR.flatMap((r, i) => (r ? [i] : []));
+  tops.forEach((bi, k) => {
+    const b = data.bins[bi], vis = showMod(mods[b[8]]) && b[2] + b[5] <= cut + 0.1;
+    const h = Math.max(Math.min(Math.max(b[5] - 2, 0.5) * (OVR[bi] - 1), roomAbove(b)), 4);  // mínimo visível: 4 cm
+    setBox(overTop, k, b[0] + 2, b[1] + 2, b[2] + b[5], b[3] - 4, b[4] - 4, h, vis && overOn && OVR[bi] > 1.001 && SEG.length > 0);
+  });
+  overTop.count = tops.length; overTop.instanceMatrix.needsUpdate = true; overTop.computeBoundingSphere();
+  [overBins, overFront].forEach(x => { x.count = HL.idx.length; x.instanceMatrix.needsUpdate = true; x.computeBoundingSphere(); });
   BEACONS.forEach(sp => { sp.visible = showMod(mods[sp.userData.mi]); });
   overEdges.geometry.setAttribute('position', new THREE.Float32BufferAttribute(ev, 3)); overEdges.geometry.computeBoundingSphere();
   if (SEG.length) { stockMesh.instanceMatrix.needsUpdate = true; if (stockMesh.instanceColor) stockMesh.instanceColor.needsUpdate = true; stockMesh.computeBoundingSphere(); }
@@ -993,6 +1041,50 @@ function rebuild() {
   DOORS.forEach(D => { D.g.visible = showMod(mods[D.mi]); });
   FENCES.visible = mode === 'climate' || layer3('fences');
   legend(mode);
+  if (VIEW !== 'stock') $('nkLegend').insertAdjacentHTML('afterbegin', '<div class="fw-semibold text-primary mb-1" id="nkViewTag"><i class="bi bi-boxes"><\/i> ' + viewName() + '<\/div>');
+}
+const viewName = () => VIEW === 'min' ? _t('Estoque no nível mínimo') : VIEW === 'max' ? _t('Estoque no nível máximo') : _t('Estoque no saldo atual');
+
+// ------------------------------------------------------------------ estoque representado
+function viewLabel() {
+  const L = data.level, n = L ? L.missing.length : 0;
+  $('nkViewMsg').textContent = !L ? '' : !L.applied ? _t('Nenhum SKU com esse nível nos endereços: vale o saldo atual.')
+    : n ? _t('{n} SKU(s) sem esse nível: vale o saldo atual.', { n }) : '';
+  $('nkViewMsg').title = n ? L.missing.slice(0, 20).join(', ') + (n > 20 ? '…' : '') : '';
+}
+function viewSwap(v) {
+  const was = selected != null ? data.bins[selected] : null, wasSeq = was && BSEQ[selected], packs = [...PACKS.mods][0];
+  VIEW = v;
+  Object.assign(data, VIEWS[v]);
+  STOCK = data.stock || {}; BSEQ = data.bin_seq || []; PB = data.pbins || [];
+  segments(); fills(); cells(); addrMods(); stockWraps(); summary(); viewLabel();
+  const by = looseBins();
+  LOOKS.forEach(L => { if (L.of === 'bin') L.items = by[L.ti].filter(i => !!mods[data.bins[i][8]].fx === L.fx); });
+  [bins, binsPick, overBins, overFront, overTop].forEach(x => fitMesh(x, data.bins.length));
+  fitMesh(stockMesh, SEG.length);
+  packsClear();
+  hlCompute(); buildBeacons(); findBins(); rebuild();
+  if (was) {  // a mesma bin (ou o bloco do endereço, que pode ter mudado de tamanho ou sumido)
+    const same = data.bins.map((b, i) => i).filter(i => data.bins[i][9] === was[9]);
+    select(same.find(i => data.bins[i][2] === was[2] && BSEQ[i] === wasSeq && data.bins[i][6] === was[6]) ?? same[0] ?? null);
+  }
+  if (packs != null) packsShow(packs).then(() => { if (selected != null) select(selected); });
+}
+async function viewChange(v) {  // os níveis são buscados uma vez por abertura da tela
+  const req = ++viewReq;
+  if (!VIEWS[v]) {
+    $('nkViewMsg').textContent = _t('Calculando…');
+    let d = null;
+    try { const r = await fetch({{ v3.data_url|tojson }} + '&basis=' + v); if (r.ok) d = await r.json(); } catch (e) { /* avisado abaixo */ }
+    if (d && d.bins) { VIEWS[v] = viewPart(d); data.skus = { ...d.skus, ...data.skus }; }
+    if (req !== viewReq) return;  // o usuário já escolheu outro
+    if (!VIEWS[v]) {
+      $('nkView').value = VIEW;
+      viewLabel(); $('nkViewMsg').textContent = _t('Falha ao calcular o estoque nesse nível.');
+      return;
+    }
+  }
+  viewSwap(v);
 }
 
 function legend(mode) {
@@ -1092,7 +1184,7 @@ function select(i) {
 // saldos do endereço no painel (SKU, quantidade, % da capacidade das bins) e o arranjo das unidades de uma bin
 // a bin no nível mínimo/máximo, quando é essa a quantidade do destaque
 function levelHtml(i) {
-  const x = levelContent(i);
+  const x = HL.basis === VIEW ? null : levelContent(i);  // o mesmo nível do desenho: já está no conteúdo da bin
   if (!x) return '';
   const fill = binFill(x.c), ox = outSkus(x.e, i, x.c);
   return '<hr class="my-1"><div class="fw-semibold">' + (HL.basis === 'min' ? _t('Nesta bin, no nível mínimo') : _t('Nesta bin, no nível máximo')) + '<\/div>'
@@ -1104,13 +1196,17 @@ function levelHtml(i) {
 }
 
 function stockHtml(b, t, same) {
-  const e = STOCK[b[9]];
-  if (!e || !e.items.length) return '';
+  const e = STOCK[b[9]], now = NOW[b[9]]?.items || [];
+  const nowHtml = VIEW === 'stock' ? '' : '<hr class="my-1"><div class="fw-semibold">' + _t('Saldo atual no endereço') + '<\/div>' + (now.length
+    ? now.slice(0, 12).map(([sku, q]) => '<div class="d-flex gap-2"><span class="mono">' + esc(sku) + '<\/span><span class="ms-auto">' + fmt(q) + '<\/span><\/div>').join('')
+      + (now.length > 12 ? '<div class="text-muted">' + _t('+{n} SKU(s)', { n: now.length - 12 }) + '<\/div>' : '')
+    : '<div class="text-muted">' + _t('Sem saldo.') + '<\/div>');
+  if (!e || !e.items.length) return nowHtml;
   const bi = data.bins.indexOf(b), c = t?.direct ? null : binContent(bi);
   let inBin = '';
   if (c) {
     const fill = binFill(c);
-    inBin = '<hr class="my-1"><div class="fw-semibold">' + _t('Nesta bin') + '<\/div>' + (c.items.length ? c.items.slice(0, 12).map(it => { const [sku, q] = it, x = itFrac(it, c);
+    inBin = '<hr class="my-1"><div class="fw-semibold">' + (VIEW === 'min' ? _t('Nesta bin, no nível mínimo') : VIEW === 'max' ? _t('Nesta bin, no nível máximo') : _t('Nesta bin')) + '<\/div>' + (c.items.length ? c.items.slice(0, 12).map(it => { const [sku, q] = it, x = itFrac(it, c);
       return '<div class="d-flex gap-2"><span class="nk3d-sw" style="background:#' + stockColor(sku).getHexString() + '"><\/span>'
       + '<span class="mono">' + esc(sku) + '<\/span><span class="ms-auto text-nowrap">' + fmt(q) + (it[3] ? ' / ' + fmt(it[3]) : '') + (x != null ? ' · ' + fmt(x * 100) + '%' : '') + '<\/span><\/div>'
       + (it[4] != null ? '<div class="small text-warning-emphasis">' + _t('O peso limita: {cap} un. nesta bin (máx. {kg} kg); pelo encaixe caberiam {geo}.', { cap: fmt(it[3]), kg: fmt(it[4]), geo: fmt(it[5]) }) + '<\/div>' : ''); }).join('') : '<div class="text-muted">' + _t('Vazia.') + '<\/div>')
@@ -1145,7 +1241,7 @@ function stockHtml(b, t, same) {
     if (dv.items) inBin = '<hr class="my-1"><div class="fw-semibold">' + _t('Neste nível') + '<\/div>' + dv.items.map(([sku, q]) => '<div class="d-flex gap-2"><span class="mono">' + esc(sku) + '<\/span><span class="ms-auto">' + fmt(q) + '<\/span><\/div>').join('');
     link = '<a class="btn btn-sm btn-outline-primary mt-1" id="nkDirectArr" target="_blank" href="/packing/3d?' + qs + '" title="' + esc(_t('As unidades no espaço do endereço; abre em outra aba.')) + '"><i class="bi bi-box-seam"><\/i> ' + _t('Arranjo das unidades') + '<\/a>';
   }
-  return inBin + '<hr class="my-1"><div class="fw-semibold">' + _t('Saldos no endereço') + '<\/div>' + rows + more + over + noCap + link;
+  return inBin + '<hr class="my-1"><div class="fw-semibold">' + (VIEW === 'min' ? _t('No endereço, no nível mínimo') : VIEW === 'max' ? _t('No endereço, no nível máximo') : _t('Saldos no endereço')) + '<\/div>' + rows + more + over + noCap + link + nowHtml;
 }
 
 // medidas do tipo de bin no painel: externa (a bin por fora) e interna (o espaço do conteúdo), L × C × A
@@ -1304,6 +1400,7 @@ if ($('nkHlBasis')) {
   $('nkHlBasis').addEventListener('change', e => hlBasis(e.target.value));
   if (!HL_NONE && ['min', 'max'].includes(hlWanted)) { $('nkHlBasis').value = hlWanted; hlBasis(hlWanted); }
 }
+if ($('nkView')) $('nkView').addEventListener('change', e => viewChange(e.target.value));
 $('nkOver').addEventListener('change', () => { try { localStorage.setItem('nk-3d-over', $('nkOver').checked ? '1' : '0'); } catch (e) { /* idem */ } rebuild(); });
 $('nkStock').addEventListener('change', () => { try { localStorage.setItem('nk-3d-stock', $('nkStock').checked ? '1' : '0'); } catch (e) { /* idem */ } rebuild(); });
 $('nkWalls').addEventListener('change', e => { walls.visible = e.target.checked; });
@@ -1319,14 +1416,17 @@ document.querySelectorAll('.nk-layer3').forEach(e => e.addEventListener('change'
   if (e.dataset.layer === 'fences') rebuild(); else applyLayers3();
 }));
 applyLayers3();
+function findBins() {  // as bins da busca, no estoque representado
+  const q = $('nkFind').value.trim().toUpperCase();
+  findQ = q;  // também os SKUs dos saldos do endereço, não só o 1º
+  findSet = q ? new Set(data.bins.filter(b => b[10].toUpperCase().includes(q) || b[9].toUpperCase().includes(q)
+    || (STOCK[b[9]]?.items || []).some(it => it[0].toUpperCase().includes(q)))) : null;
+}
 let findTimer = null;
 $('nkFind').addEventListener('input', () => {
   clearTimeout(findTimer);
   findTimer = setTimeout(() => {
-    const q = $('nkFind').value.trim().toUpperCase();
-    findQ = q;  // também os SKUs dos saldos do endereço, não só o 1º
-    findSet = q ? new Set(data.bins.filter(b => b[10].toUpperCase().includes(q) || b[9].toUpperCase().includes(q)
-      || (STOCK[b[9]]?.items || []).some(it => it[0].toUpperCase().includes(q)))) : null;
+    findBins();
     rebuild();
     if (findSet && findSet.size) {  // aproxima da primeira bin encontrada
       const b = [...findSet][0];

@@ -180,7 +180,7 @@ TOURS: dict[str, dict] = {
           N_("Existentes: o plano só usa as bins que você já tem (não precisa comprar). Recurso infinito: o sistema diz quantas de cada tipo seriam necessárias, útil para planejar compras."),
           N_("Isso é uma restrição de recurso. Com bins existentes a solução pode ser um pouco pior, porque o sistema fica limitado ao que há no armazém.")),
         S('[data-tour="opt-basis"]', N_("Quantidade por SKU"),
-          N_("Saldo atual dimensiona para o estoque de hoje. Min/Max level dimensiona para o estoque mínimo ou máximo planejado do produto, evitando que a bin fique pequena quando o estoque subir.")),
+          N_("Saldo atual dimensiona para o estoque de hoje. Min/Max level dimensiona para o estoque mínimo ou máximo planejado do produto, evitando que a bin fique pequena quando o estoque subir. A Condição por SKU troca a quantidade só nos SKUs que atendem a ela (ex.: quando Saldo < Mín, considere Máx).")),
         S('[data-tour="opt-objective"]', N_("Objetivo"),
           N_("A meta a otimizar. Menos volume de bins (menos ar) é um bom começo: tira bins grandes demais. Menos bins reduz a quantidade; Mínimo de mudanças só corrige o que não comporta o saldo."),
           N_("Objetivo é o número que o sistema tenta deixar o menor (ou maior) possível. Restrições são regras que nunca podem ser quebradas, como o saldo caber na bin e a bin caber no nível.")),

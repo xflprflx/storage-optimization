@@ -26,18 +26,20 @@ from routers.packing import NO_VAO, Arranger, bin_card, section
 from services.plan_export import to_pdf, to_xlsx
 from services.pool_service import apply_pool, run_pool
 from services.i18n import N_, _, fmt_num
+from services.qty_rule import DEFAULTS as RULE_DEFAULTS, FIELDS as RULE_FIELDS, KEYS as RULE_KEYS, OPS as RULE_OPS
+from services.qty_rule import over_note, parse_rule
 
 router = APIRouter(prefix="/optimization", tags=[N_("Otimização de bins")])
 
 PER_PAGE = 200
 ENGINE_KEYS = ("engine", "time_limit", "tl_unlimited", "prio2", "prio3", "prio4", "bin_source", "orphans", "unitization")
-PARAM_KEYS = ENGINE_KEYS + ("focus", "staging", "bins_mode", "basis", "objective", "fill_limit", "growth", "geometry", "rotation", "weight", "mix", "single_type",
+PARAM_KEYS = ENGINE_KEYS + RULE_KEYS + ("focus", "staging", "bins_mode", "basis", "objective", "fill_limit", "growth", "geometry", "rotation", "weight", "mix", "single_type",
               "max_bins", "keep_space", "max_width", "max_height", "clear_empty", "levels", "other_levels", "uniform_levels", "types")
 ENGINE_DEFAULTS = {"engine": "or", "time_limit": "15", "tl_unlimited": "", "prio2": "", "prio3": "", "prio4": "", "bin_source": "free",
                    "orphans": "relocate", "unitization": "branch"}
 BIN_SOURCES = {"free": N_("Só bins livres (sem saldo)"), "any": N_("Qualquer bin (inclusive com saldo de outros itens)")}
 ORPHAN_MODES = {"relocate": N_("Realocar os itens desalojados"), "leave": N_("Deixar fora de bin (órfãos)")}
-DEFAULTS = {**ENGINE_DEFAULTS, "focus": "1", "staging": N_("ÁREA DE ESPERA"), "bins_mode": "existing", "basis": "stock", "objective": "min_volume", "fill_limit": "85", "growth": "0", "geometry": "1", "rotation": "upright",
+DEFAULTS = {**ENGINE_DEFAULTS, **RULE_DEFAULTS, "focus": "1", "staging": N_("ÁREA DE ESPERA"), "bins_mode": "existing", "basis": "stock", "objective": "min_volume", "fill_limit": "85", "growth": "0", "geometry": "1", "rotation": "upright",
             "weight": "1", "mix": "", "single_type": "", "max_bins": "", "keep_space": "1", "max_width": "",
             "max_height": "", "clear_empty": "", "levels": "1", "other_levels": "", "uniform_levels": ""}
 SORTS = {
@@ -118,6 +120,7 @@ def parse_params(src: Mapping) -> tuple[Params, dict, list[str]]:
     # bins existentes: o plano só usa as bins que já existem no escopo (trocam de endereço);
     # recurso infinito: pode sugerir bins novas (a capacidade dos níveis continua valendo)
     prm.limit_inventory = raw.get("bins_mode") != "unlimited"
+    prm.rule = parse_rule(raw, errors)
     prm.engine, prm.time_limit, prm.priority = parse_engine(raw, errors)
     prm.bin_source = "any" if raw.get("bin_source") == "any" else "free"
     prm.orphans = "leave" if raw.get("orphans") == "leave" else "relocate"
@@ -421,6 +424,7 @@ def _common_ctx(db: Session, mode: str, filters: dict, raw: dict, errors: list, 
 
     return {"mode": mode, "criteria": POOL_CRITERIA if mode == "pool" else CRITERIA, "crit_labels": CRIT_LABELS, "solvers": [], "bin_sources": BIN_SOURCES, "short_options": SHORT_OPTIONS,
             "orphan_modes": ORPHAN_MODES, "orphans": [], "displaced": 0, "filters": filters, "params": raw, "errors": errors, "objectives": objectives, "bases": BASES,
+            "rule_fields": RULE_FIELDS, "rule_ops": RULE_OPS,
             "bins_modes": BINS_MODES, "unlimited": unlimited, "results": None,
             "base_url": "/optimization" if mode == "address" else "/optimization/pool", **_lookups(db),
             "slot_info": _slot_setup(db, filters, raw), "slot": None, "unit_branch_label": _unit_branch_label(db, filters),
@@ -496,7 +500,7 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
                         for i, (b, items) in enumerate(ba[side]):
                             pk = arranger.view(b.type_id, items, tag(b), seq=b.seq, vao=vaos.get(lid)) if items else None
                             if pk:
-                                pk["url"] = f"{case}#b-{side if side == 'before' else 'after-' + prm.basis}-{i}"
+                                pk["url"] = f"{case}#b-{side if side == 'before' else 'after-' + _scenario(prm.basis, prm.rule)}-{i}"
                             label = tag(b) + " · " + ("+".join(f"{float(q):g}" for _s, q in items) if items else "vazia")
                             v[side].append((label, items, pk))
                     v["case"] = case
@@ -547,6 +551,8 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
                         notes.append(_("Faltaram bins nos outros endereços do escopo para o plano dos itens filtrados: ")
                                      + ", ".join(f"{n} × {types[t].code if t in types else t}" for t, n in sorted(unc.items()))
                                      + _(". O plano foi refeito com o que dá para liberar."))
+                if summary.over:
+                    notes.append(over_note(summary.over) + " " + _("O que passa não tem espaço reservado no plano."))
                 ctx.update(orphans=list(summary.orphans or []), addr_focus=dinfo,
                            splits=[{**s_, "parent_code": code_of(s_["parent"]), "child_code": code_of(s_["child"])}
                                    for s_ in (summary.splits or [])])
@@ -718,10 +724,10 @@ def _no_run(url: str) -> str:
 # --------------------------------------------------------------------------- #
 # Otimização cega aos endereços (pool de bins)
 # --------------------------------------------------------------------------- #
-POOL_KEYS = ENGINE_KEYS + ("focus", "staging", "split", "bins_mode", "basis", "objective", "fill_limit", "growth", "geometry", "rotation", "weight", "mix",
+POOL_KEYS = ENGINE_KEYS + RULE_KEYS + ("focus", "staging", "split", "bins_mode", "basis", "objective", "fill_limit", "growth", "geometry", "rotation", "weight", "mix",
              "single_type", "max_bins", "short_fill", "short_split", "short_reuse", "short_add", "short_staging")
 BINS_MODES = {"existing": N_("Bins existentes no escopo"), "unlimited": N_("Bins como recurso infinito")}
-POOL_DEFAULTS = {**ENGINE_DEFAULTS, "focus": "1", "staging": N_("ÁREA DE ESPERA"), "split": "", "bins_mode": "existing", "basis": "stock", "objective": "min_bins", "fill_limit": "85", "growth": "0", "geometry": "1",
+POOL_DEFAULTS = {**ENGINE_DEFAULTS, **RULE_DEFAULTS, "focus": "1", "staging": N_("ÁREA DE ESPERA"), "split": "", "bins_mode": "existing", "basis": "stock", "objective": "min_bins", "fill_limit": "85", "growth": "0", "geometry": "1",
                  "rotation": "upright", "weight": "1", "mix": "", "single_type": "", "max_bins": "",
                  "short_fill": "", "short_split": "", "short_reuse": "", "short_add": "", "short_staging": ""}
 # quando faltar bin para um SKU: o que o sistema pode fazer só para ele (services/pool_rescue)
@@ -814,11 +820,16 @@ def _direct_packs(db: Session, plans: list, prm) -> dict:
     return out
 
 
+def _scenario(basis: str, rule) -> str:
+    """Cenário da tela do caso que corresponde à rodada: a base ou, com a condição por SKU, "cond"."""
+    return "cond" if rule is not None else basis
+
+
 def _level_note(db: Session, skus, basis: str, branch_id: Optional[int] = None) -> str:
     """Aviso de SKUs sem o nível do cenário na política de estoque da filial (vazio ou 0 = usa o saldo)."""
     from models import Product, StockPolicy
 
-    if basis == "stock" or not skus:
+    if basis not in ("min", "max") or not skus:
         return ""
     col = StockPolicy.min_level if basis == "min" else StockPolicy.max_level
     miss = [sku for sku, v in db.execute(
@@ -840,11 +851,15 @@ def case_page(request: Request, db: Session = Depends(get_db)):
     key = qp.get("key", "")
     filters = {k: qp.get(k, "") for k in FILTER_KEYS}
     run_basis = qp.get("basis") if qp.get("basis") in BASES else "stock"
-    codes = [c for c, _x in SCENARIO_LABELS]
+    rule = parse_rule({k: qp.get(k, "") for k in RULE_KEYS}, [])
+    labels = list(SCENARIO_LABELS)
+    if rule is not None:
+        labels.append(("cond", _("Condição por SKU ({base}; {rule})", base=_(dict(SCENARIO_LABELS)[run_basis]), rule=rule.text())))
+    codes = [c for c, _x in labels]
     chosen = [c for c in codes if c in qp.getlist("sc")] if qp.get("scf") else codes
     hidden = [(k, v) for k, v in qp.multi_items() if k not in {"sc", "scf"}]
-    scen = {"options": SCENARIO_LABELS, "chosen": chosen, "run_basis": run_basis, "hidden": hidden}
-    icons = {"stock": "bi-box-seam", "min": "bi-arrow-down-circle", "max": "bi-arrow-up-circle"}
+    scen = {"options": labels, "chosen": chosen, "run_basis": _scenario(run_basis, rule), "hidden": hidden}
+    icons = {"stock": "bi-box-seam", "min": "bi-arrow-down-circle", "max": "bi-arrow-up-circle", "cond": "bi-signpost-split"}
     sections, title, errors, rotation = [], "", [], "upright"
     try:
         if not filters.get("branch_id"):
@@ -861,7 +876,8 @@ def case_page(request: Request, db: Session = Depends(get_db)):
             title = f"SKU {key}"
             before_done = False
             for c in (chosen or ["stock"]):
-                results, locs, types, notes = run_pool(db, ids, prm, c, focus)
+                prm.rule = rule if c == "cond" else None
+                results, locs, types, notes = run_pool(db, ids, prm, run_basis if c == "cond" else c, focus)
                 where = lambda b: f"{locs[b.location_id][0]} · {b.tag}" if b.location_id in locs else f"bin nova · {b.tag}"  # noqa: E731
                 plan = next((p for r in results for p in r.plans if p.sku == key), None)
                 if not before_done:
@@ -874,7 +890,7 @@ def case_page(request: Request, db: Session = Depends(get_db)):
                 if c not in chosen:
                     break
                 if plan is None:
-                    sections.append(section(f"after-{c}", _("Depois — {v}", v=dict(SCENARIO_LABELS)[c]), icons[c], [],
+                    sections.append(section(f"after-{c}", _("Depois — {v}", v=dict(labels)[c]), icons[c], [],
                                             _level_note(db, [key], c, to_int(filters.get("branch_id"))), _("SKU fora do plano neste cenário.")))
                     continue
                 phys = physical_map(results)
@@ -888,8 +904,10 @@ def case_page(request: Request, db: Session = Depends(get_db)):
                              "restante fica reservado (tracejado)"))
                 if plan.shortage:
                     note += _(" · sem bin: {shortage} un.", shortage=plan.shortage)
+                if plan.excess:
+                    note += _(" · acima da quantidade considerada, fora de bin: {n} un.", n=fmt_num(round(plan.excess, 2)))
                 lv = _level_note(db, [key], c, to_int(filters.get("branch_id")))
-                sections.append(section(f"after-{c}", _("Depois — {v}", v=dict(SCENARIO_LABELS)[c]), icons[c], bins,
+                sections.append(section(f"after-{c}", _("Depois — {v}", v=dict(labels)[c]), icons[c], bins,
                                         note + (" · " + lv if lv else "")))
         else:
             from services.bin_content_service import address_scenario, arrangement_rows, location_vaos
@@ -909,7 +927,7 @@ def case_page(request: Request, db: Session = Depends(get_db)):
             code = None
             ids, donors = address_scope(db, filters, raw)
             for c in (chosen or ["stock"]):
-                prm.basis = c
+                prm.basis, prm.rule = (run_basis, rule) if c == "cond" else (c, None)
                 results, summary, types = run(db, ids, prm, donors)
                 code = lambda t: types[t].code if t in types else "?"  # noqa: E731
                 tag = lambda b: f"{code(b.type_id)} #{b.seq}" + (f" ↳{b.level}" if b.level else "")  # noqa: E731
@@ -922,7 +940,7 @@ def case_page(request: Request, db: Session = Depends(get_db)):
                                             [bin_card(arranger, b.type_id, tag(b), items, b.seq, vao) for b, items in ba["before"]]))
                 if c not in chosen:
                     break
-                addr, _x = load_addresses(db, [lid], c, load_types(db))
+                addr, _x = load_addresses(db, [lid], prm.basis, load_types(db), rule=prm.rule)
                 planned = {i.sku: i.qty for a in addr for i in a.items}
                 after = address_scenario(db, r, planned, prm)
                 bins = None if after is None else [bin_card(arranger, b.type_id, tag(b), items, b.seq, vao) for b, items in after]
@@ -932,7 +950,7 @@ def case_page(request: Request, db: Session = Depends(get_db)):
                     note += (_(" · o planejado é maior que o saldo: o saldo é dividido entre as bins sugeridas e o "
                              "restante fica reservado (tracejado)"))
                 lv = _level_note(db, list(planned), c, to_int(filters.get("branch_id")))
-                sections.append(section(f"after-{c}", _("Depois — {v}", v=dict(SCENARIO_LABELS)[c]), icons[c], bins,
+                sections.append(section(f"after-{c}", _("Depois — {v}", v=dict(labels)[c]), icons[c], bins,
                                         note + (" · " + lv if lv else "")))
     except ValueError as exc:
         errors.append(str(exc))
@@ -972,6 +990,7 @@ def parse_pool_params(src: Mapping):
         errors.append(_("Máximo de bins: número inteiro inválido."))
     from services.pool_optimizer import POOL_CRITERIA
 
+    prm.rule = parse_rule(raw, errors)
     prm.engine, prm.time_limit, prm.priority = parse_engine(raw, errors, POOL_CRITERIA)
     prm.bin_source = "any" if raw.get("bin_source") == "any" else "free"
     prm.orphans = "leave" if raw.get("orphans") == "leave" else "relocate"
@@ -1006,12 +1025,13 @@ def pool_row(p, types: dict, unlimited: bool) -> dict:
     units = p.unit_vol * sum(p.current.values()) / 1000.0
     vb, va = vol(before.values()), vol(after.values())
     status = ("espera" if p.shortage and p.staged >= p.shortage else "sem_bin" if p.shortage else
+              "espera" if p.excess and not unlimited else
               "dimensionado" if unlimited else
               ("realocado" if p.secondary and p.moves else "mover" if p.moves else "manter"))
     return {"sku": p.sku, "plan": p, "status": status, "qty": p.needed,
             "bins_before": len(before), "bins_after": len(after), "bins_delta": len(after) - len(before),
             "volume_delta": va - vb, "width_delta": wid(after.values()) - wid(before.values()),
-            "fill_now": units / vb * 100 if vb else None, "fill_after": units / va * 100 if va else None,
+            "fill_now": units / vb * 100 if vb else None, "fill_after": (units - p.unit_vol * p.excess / 1000.0) / va * 100 if va else None,
             "moves": 0 if unlimited else len(p.moves)}
 
 
@@ -1112,7 +1132,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                     for i, b in enumerate(after):
                         pk = arranger.view(b.type_id, after_items(b, phys), where(b), seq=b.seq,
                                            vao=vaos.get(b.id, NO_VAO))
-                        pk["url"] = f"{case}#b-after-{basis}-{i}"
+                        pk["url"] = f"{case}#b-after-{_scenario(basis, prm.rule)}-{i}"
                         packs[(p.sku, b.id)] = pk
                     for i, b in enumerate(before):
                         pk = arranger.view(b.type_id, list(b.orig.items()), where(b), seq=b.seq,
@@ -1150,7 +1170,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                     from services.pool_service import pool_blocked
 
                     good, blocked_ = pool_blocked(results)
-                    n_complete = sum(1 for m in rows_all if m["status"] == "mover" and m["sku"] in good)
+                    n_complete = sum(1 for m in rows_all if m["status"] in ("mover", "espera") and m["sku"] in good)
                     n_blocked = len(blocked_)
                 ctx.update(n_complete=n_complete, n_blocked=n_blocked)
                 ctx.update(results=results, rows=page_rows, by_type=by_type, packs=packs, phys=phys,
@@ -1276,9 +1296,15 @@ def _staging(raw) -> str:
     return (str(raw.get("staging") or "").strip() or _("ÁREA DE ESPERA"))[:60]
 
 
+def _basis_desc(raw) -> str:
+    rule = parse_rule(raw, [])
+    base = _(BASES.get(raw.get("basis") or "stock", ""))
+    return f"{base}; {rule.text()}" if rule else base
+
+
 def _address_params_desc(db, raw) -> list[tuple[str, str]]:
     return [(N_("Bins"), BINS_MODES.get(raw.get("bins_mode") or "existing", "")),
-            (_("Quantidade considerada"), BASES.get(raw.get("basis") or "stock", "")),
+            (_("Quantidade considerada"), _basis_desc(raw)),
             (_("Objetivo"), OBJECTIVES.get(raw.get("objective"), raw.get("objective"))),
             (_("Tipos de bin permitidos"), _types_desc(db, raw.get("types"))),
             (_("Enchimento máximo"), f"{raw.get('fill_limit')}%"), (_("Margem sobre a quantidade"), f"{raw.get('growth') or 0}%"),
@@ -1294,7 +1320,7 @@ def _address_params_desc(db, raw) -> list[tuple[str, str]]:
 
 def _pool_params_desc(db, raw) -> list[tuple[str, str]]:
     return [(N_("Bins"), BINS_MODES.get(raw.get("bins_mode") or "existing", "")),
-            (_("Quantidade considerada"), BASES.get(raw.get("basis") or "stock", "")),
+            (_("Quantidade considerada"), _basis_desc(raw)),
             (_("Meta"), POOL_OBJECTIVES.get(raw.get("objective"), raw.get("objective"))),
             (_("Tipos de bin permitidos"), _types_desc(db, raw.get("types"))),
             (_("Enchimento máximo"), f"{raw.get('fill_limit')}%"), (_("Margem sobre a quantidade"), f"{raw.get('growth') or 0}%"),
@@ -1339,6 +1365,8 @@ def _build_plan(db: Session, qp, mode: str):
                 changes[r.id] = (cfg, own)
         plan = build_address_plan(results, summary, types, _scope_desc(db, filters), _address_params_desc(db, raw),
                                   content_changes(db, changes, prm), _staging(raw))
+        if summary.over:
+            plan.warnings.insert(0, over_note(summary.over))
         if raw.get("bins_mode") == "unlimited":
             plan.warnings.insert(0, _("Recurso infinito: o plano pode usar bins que não existem hoje no escopo "
                                     "(providencie as bins a mais antes de executar; veja Bins por tipo)."))

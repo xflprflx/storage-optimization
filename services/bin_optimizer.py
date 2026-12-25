@@ -182,6 +182,7 @@ class AddressIn:
     current_placement: dict = field(default_factory=dict)  # nível -> {tipo: qtd} (bins atuais por nível)
     bay_levels: list = field(default_factory=list)  # todos os níveis da estante (ordem natural)
     notes: list = field(default_factory=list)  # observações da carga (ex.: SKU sem max level -> usou saldo)
+    over: list = field(default_factory=list)  # (sku, saldo, considerado): a condição considera menos que o saldo
     vao: Optional[float] = None  # vão do nível do endereço (cm): até onde a carga das bins abertas em cima pode subir
 
 
@@ -309,6 +310,7 @@ class Params:
     allow_other_levels: bool = False  # pode sugerir usar outros níveis da estante com espaço livre
     mixed_level_types: bool = True  # permite tipos de bin diferentes no mesmo nível
     basis: str = "stock"  # quantidade considerada: "stock" (saldo atual) | "min" (min level) | "max" (max level)
+    rule: Optional[object] = None  # condição por SKU sobre a base (services/qty_rule.QtyRule)
     # True ("bins existentes"): o total de bins de cada tipo no plano não passa do que existe hoje no escopo
     # (as bins só trocam de endereço); False ("recurso infinito"): pode sugerir bins que não existem no escopo
     limit_inventory: bool = False
@@ -416,6 +418,7 @@ class Summary:
     orphans: list = field(default_factory=list)  # (sku, endereço, bin, qtd) que ficam fora de bin
     donors: Optional[dict] = None  # foco: endereços doadores {"free": n, "stocked": n, "uncovered": {tipo: n}}
     splits: list = field(default_factory=list)  # bins pai fracionadas: [{"parent", "child", "parents", "made", "spare"}]
+    over: list = field(default_factory=list)  # (sku, saldo, considerado): saldo acima do que a condição considera
 
     @property
     def fill_before(self) -> Optional[float]:

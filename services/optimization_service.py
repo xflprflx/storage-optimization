@@ -71,16 +71,18 @@ def derive_caps(caps: dict[int, int], types: dict[int, BinSpec],
 
 
 def load_addresses(db: Session, location_ids: list[int], basis: str = "stock",
-                   types: Optional[dict[int, BinSpec]] = None, unit_run: str = "branch"):
+                   types: Optional[dict[int, BinSpec]] = None, unit_run: str = "branch", rule=None):
     """Retorna (endereços, ledger de níveis). Chave de nível = (filial, armazém, corredor, estante, nível).
 
     `basis` define a quantidade de cada SKU no endereço:
       - "stock": saldo atual do endereço;
       - "min"/"max": nível mínimo/máximo do produto, no ENDEREÇO PADRÃO dele (o endereço onde ele fica),
         inclusive se ainda não houver saldo lançado. Nunca menos que o saldo físico do endereço. Sem o nível cadastrado (vazio ou 0), usa o saldo atual (com aviso).
-        Em endereços que não são o padrão do produto, vale o saldo atual."""
+        Em endereços que não são o padrão do produto, vale o saldo atual.
+    `rule` (services/qty_rule.QtyRule): condição por SKU sobre a base, também no endereço padrão."""
     from models import ProductPackaging
     from services.packaging import branch_modes, load_products, product_packs, run_mode
+    from services.qty_rule import over_text, quantity
 
     # unitização: embalagens dos produtos, no modo da filial de cada endereço (restringido pela rodada)
     bmodes = branch_modes(db)
@@ -125,12 +127,12 @@ def load_addresses(db: Session, location_ids: list[int], basis: str = "stock",
                 pl = a.current_placement.setdefault(where, {})
                 pl[tid] = pl.get(tid, 0) + qty
         seen: set[tuple[int, int]] = set()
-        missing: dict[int, list[str]] = {}
+        missing: dict[tuple[int, str], list[str]] = {}  # (endereço, nível que faltou) -> SKUs
         # endereço padrão e min/max level: política de estoque do produto na filial do endereço
-        level_col = StockPolicy.min_level if basis == "min" else StockPolicy.max_level
-        for lid, pid, sku, qty, h, w, ln, wt, dflt, lvl in db.execute(
+        levels = (StockPolicy.min_level, StockPolicy.max_level)
+        for lid, pid, sku, qty, h, w, ln, wt, dflt, mn, mx in db.execute(
             select(StockItem.location_id, Product.id, Product.sku, StockItem.quantity, Product.height, Product.width,
-                   Product.length, Product.weight, StockPolicy.default_location_id, level_col)
+                   Product.length, Product.weight, StockPolicy.default_location_id, *levels)
             .join(Product, Product.id == StockItem.product_id)
             .join(StorageLocation, StorageLocation.id == StockItem.location_id)
             .outerjoin(StockPolicy, (StockPolicy.product_id == Product.id)
@@ -139,25 +141,32 @@ def load_addresses(db: Session, location_ids: list[int], basis: str = "stock",
         ):
             seen.add((lid, pid))
             q = float(qty)
-            if basis != "stock" and dflt == lid:
-                if lvl is not None and float(lvl) > 0:  # 0 = não cadastrado
-                    q = max(float(lvl), q)  # nunca menos espaço que o saldo físico do endereço
-                else:
-                    missing.setdefault(lid, []).append(sku)
+            if dflt == lid:
+                stock = q
+                q, miss = quantity(basis, rule, stock, mn, mx)
+                if miss:
+                    missing.setdefault((lid, miss), []).append(sku)
+                if q < stock:
+                    out[lid].over.append((sku, stock, q))
             out[lid].items.append(ProductUnit(sku, q, _f(h), _f(w), _f(ln), _f(wt), *packs_of(pid, lid)))
-        for lid, pid, sku, h, w, ln, wt, lvl in db.execute(
+        for lid, pid, sku, h, w, ln, wt, mn, mx in db.execute(
             select(StockPolicy.default_location_id, Product.id, Product.sku, Product.height, Product.width,
-                   Product.length, Product.weight, level_col)
+                   Product.length, Product.weight, *levels)
             .join(Product, Product.id == StockPolicy.product_id).where(StockPolicy.default_location_id.in_(chunk))
         ):
             out[lid].linked_without_stock = True
-            if basis != "stock" and (lid, pid) not in seen and lvl is not None and float(lvl) > 0:
+            q = quantity(basis, rule, 0.0, mn, mx)[0] if (lid, pid) not in seen else 0.0
+            if q > 0:
                 # produto que fica aqui mas ainda sem saldo: dimensiona pelo min/max level
-                out[lid].items.append(ProductUnit(sku, float(lvl), _f(h), _f(w), _f(ln), _f(wt), *packs_of(pid, lid)))
-        label = _("nível mínimo") if basis == "min" else _("nível máximo")
-        for lid, skus in missing.items():
+                out[lid].items.append(ProductUnit(sku, q, _f(h), _f(w), _f(ln), _f(wt), *packs_of(pid, lid)))
+        for (lid, miss), skus in missing.items():
+            label = _("nível mínimo") if miss == "min" else _("nível máximo")
             out[lid].notes.append(_("Sem {label} cadastrado (usou o saldo atual): ", label=label) + ", ".join(skus[:5])
                                   + ("…" if len(skus) > 5 else "") + ".")
+        for lid in chunk:
+            if lid in out and out[lid].over:
+                out[lid].notes.append(_("Saldo acima da quantidade considerada pela condição: ")
+                                      + over_text(out[lid].over, 5) + ".")
 
     # ---- níveis das estantes envolvidas: capacidade e uso atual (de TODOS os endereços) ----
     bay_keys: dict[tuple, list[tuple]] = {}
@@ -290,7 +299,8 @@ def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[lis
     if prm.allowed_types is not None:
         prm.allowed_types = {t for t in prm.allowed_types if t in types}
     if not donors:
-        addresses, ledger = load_addresses(db, location_ids, prm.basis, types, prm.unitization)
+        addresses, ledger = load_addresses(db, location_ids, prm.basis, types, prm.unitization, prm.rule)
+        over = [x for a in addresses for x in a.over]
         addresses, direct = _direct_split(db, addresses, types)
         results, summary = optimize(addresses, types, prm, ledger)
         summary.splits = split_report(results, prm)
@@ -299,11 +309,12 @@ def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[lis
             solver, splits = summary.solver, summary.splits
             summary = summarize(results)
             summary.solver, summary.splits = solver, splits
+        summary.over = over
         return results, summary, types
     # foco: os endereços filtrados podem usar as bins dos doadores (outros endereços do escopo)
     focus = set(location_ids)
     every, ledger0 = load_addresses(db, list(location_ids) + [i for i in donors if i not in focus], prm.basis, types,
-                                   prm.unitization)
+                                   prm.unitization, prm.rule)
     addresses, direct = _direct_split(db, [a for a in every if a.id in focus], types)
     dn = [Donor(a) for a in every if a.id not in focus and a.current]
     pbins = _donor_bins(db, [d.a.id for d in dn if d.stocked], {})
@@ -324,6 +335,7 @@ def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[lis
     s.solver = summary.solver
     s.splits = split_report(results, dataclasses.replace(prm, extra_inventory=extra))
     s.orphans = orphans
+    s.over = [x for a in every if a.id in focus for x in a.over]
     s.donors = {"free": sum(1 for d in dn if not d.stocked), "stocked": sum(1 for d in dn if d.stocked),
                 "free_bins": sum(sum(d.a.current.values()) for d in dn if not d.stocked),
                 "used": len(dres), "uncovered": uncovered, "focus": len(addresses)}

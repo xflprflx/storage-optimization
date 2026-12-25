@@ -117,6 +117,7 @@ class PoolParams:
     # "abc": {sku: A/B/C}, "aff": {(a, b): força}}; fora do repr (o cache usa `slot_key`)
     slotting: Optional[dict] = field(default=None, repr=False, compare=False)
     slot_key: str = ""
+    rule: Optional[object] = None  # condição por SKU sobre a quantidade considerada (services/qty_rule.QtyRule)
     # bins existentes: compartimento -> (bin pai, k) dos tipos com "permitir fracionar a bin pai" (services/pool_family)
     splits: Optional[dict] = None
     unitization: str = "branch"  # unitização da rodada: "branch" | "off" | "cases" (só restringe a da filial)
@@ -158,6 +159,9 @@ class SkuPlan:
     secondary: bool = False  # produto desalojado e realocado (fora do foco)
     rescue: list = field(default_factory=list)  # alternativas usadas por faltar bin (services/pool_rescue)
     staged: int = 0  # unidades que ficam fora de bin, na área de espera (opção do usuário)
+    # condição que considera menos que o saldo: unidades além do planejado que ainda cabem nas bins do próprio SKU
+    top_up: dict = field(default_factory=dict)  # bin id -> unidades
+    _left: Optional[list] = None
     _moves: Optional[list] = None
     _phys: Optional[dict] = None
 
@@ -175,6 +179,8 @@ class SkuPlan:
         for b, q in self.allocations:
             want[b.id] = want.get(b.id, 0) + q
             bins[b.id] = b
+        for bid, q in self.top_up.items():
+            want[bid] = want.get(bid, 0) + q
         total = sum(self.current.values())
         if self.spread and want and total < sum(want.values()) - EPS:
             # plano maior que o saldo (min/max level ou margem): o saldo físico é dividido entre as bins planejadas
@@ -201,6 +207,7 @@ class SkuPlan:
         phys = {bid: min(have.get(bid, 0), q) for bid, q in want.items()}  # o que já está e fica
         key = lambda b: (b.address, b.type_id, b.seq)  # noqa: E731
         out = []
+        left = []
         for loc, sb, s in sorted(sources, key=lambda x: (x[1].address if x[1] else "", x[0] or 0)):
             order = sorted(deficits, key=lambda bid: (0 if bins[bid].location_id == loc else 1, key(bins[bid])))
             for bid in order:
@@ -217,6 +224,9 @@ class SkuPlan:
                     deficits[bid] -= m
                     if deficits[bid] <= EPS:
                         del deficits[bid]
+            if s > EPS:
+                left.append((loc, sb, s))
+        self._left = left
         self._moves = out
         self._phys = phys
         return out
@@ -227,6 +237,24 @@ class SkuPlan:
         (allocations) quando o plano usa nível mín./máx. ou margem de crescimento: a diferença é espaço reservado."""
         self.moves  # noqa: B018 (calcula)
         return self._phys or {}
+
+    @property
+    def excess(self) -> float:
+        """Unidades do saldo além do planejado e sem lugar nas bins do SKU (só com a condição por SKU, que pode
+        considerar menos que o saldo): ficam fora de bin."""
+        e = sum(self.current.values()) - self.needed - sum(self.top_up.values())
+        return e if e > EPS else 0.0
+
+    @property
+    def loose(self) -> float:
+        """Unidades que o plano deixa fora de bin: a falta de bin aceita (área de espera) e o excesso da condição."""
+        return self.staged + self.excess
+
+    @property
+    def left(self) -> list:
+        """[(endereço, bin ou None, unidades)] do saldo que não vai para nenhuma bin do plano."""
+        self.moves  # noqa: B018 (calcula)
+        return self._left or []
 
     @property
     def planned(self) -> dict:

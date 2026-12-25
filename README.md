@@ -325,6 +325,20 @@ flowchart TD
     H --> K[Aplicar Alterações no Banco]
 ```
 
+**Quantidade considerada e condição por SKU** (`services/qty_rule.py`, modos Por endereço e Pool): o seletor *Saldo atual /
+Min level / Max level* é a quantidade padrão. Com a chave **Condição por SKU** ligada, entra logo abaixo a regra
+"Quando [Saldo/Mín/Máx] [> < = ≥ ≤ ≠] [Saldo/Mín/Máx], considere [Saldo/Mín/Máx]", avaliada SKU a SKU:
+- Quem atende usa o *considere*; quem não atende, ou não tem um dos níveis comparados (vazio ou 0), usa o padrão. Se o nível
+  escolhido não estiver cadastrado, vale o saldo (com aviso). Ex.: padrão Saldo e "quando Saldo < Mín, considere Máx": com
+  mín. 50 e máx. 200, um SKU com 20 é dimensionado para 200 e um com 80, para 80.
+- Vale no endereço padrão do produto (como os níveis), e o saldo comparado é o desse endereço. Nos demais, vale o saldo.
+- O padrão nunca fica abaixo do saldo físico; o *considere* usa o **valor exato** e pode ficar. O resultado lista os SKUs com
+  saldo acima do considerado. No Pool, o excesso completa as bins que o SKU já usa sozinho no plano (até o enchimento
+  máximo); o que não couber fica fora de bin, e o plano de ação manda levá-lo para a área de espera antes das movimentações.
+  No Por endereço, ele fica nas bins do endereço, acima da capacidade. SKUs direto na estrutura reservam sempre ao menos o
+  espaço do saldo, porque ele vai inteiro para o nível.
+- A tela do antes e depois de um item ganha o cenário da condição, além dos três de sempre.
+
 **Pool com SKUs sem bin:** **Aplicar todos** não grava nada quando algum SKU ficou sem bin (os SKUs trocam de
 endereço em cadeia: aplicar só parte sem cuidado deixaria unidades sem bin) — a mensagem lista os SKUs sem bin
 agrupados pelo motivo. **Aplicar só os completos** (aparece quando há falta) grava o resto: deixa de fora os SKUs sem

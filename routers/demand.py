@@ -7,8 +7,8 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import Branch, PickHistory
-from routers.common import Page, Sort, render, to_int
-from services.i18n import N_
+from routers.common import Page, Sort, redirect, render, to_int
+from services.i18n import N_, _
 
 router = APIRouter(prefix="/demand", tags=[N_("Demanda")])
 PER_PAGE = 100
@@ -40,3 +40,37 @@ def demand_page(request: Request, branch_id: str = "", days: str = "", q: str = 
     pg.items = rows[(pg.page - 1) * per:pg.page * per]
     return render(request, "demand/index.html", **ctx, page=pg, q=q, abc=abc, pqr=pqr, days=days,
                   sort=Sort(key, direction))
+
+
+@router.get("/item")
+def item_page(request: Request, branch_id: str = "", sku: str = "", days: str = "", avg: str = "", recent: str = "",
+              peak: str = "", db: Session = Depends(get_db)):
+    """O comportamento de um SKU na filial. `avg`, `recent` e `peak` são os do Plano de ocupação, quando a tela é aberta
+    por ele, para os números serem os mesmos."""
+    from routers.occupancy import _positive
+    from services.demand_item import MARGIN_MID, TREND_WEEKS, WEEKDAY_ERRORS, WEEKDAYS, YEARS_ALIKE, build, num, pct
+    from services.demand_rate import HALF_LIFE, PEAK_TIMES
+    from services.occupancy_plan import TRUST
+
+    br = db.scalar(select(Branch).where(Branch.id == (to_int(branch_id) or 0)))
+    if br is None:
+        return redirect("/demand", _("Escolha a filial."), "danger")
+
+    def param(name: str, default: float):
+        if name not in request.query_params:
+            return default
+        try:
+            return _positive(request.query_params[name])
+        except ValueError:
+            return default
+
+    half_life, times = param("recent", HALF_LIFE), param("peak", PEAK_TIMES)
+    if times is not None and times < 1:
+        times = PEAK_TIMES
+    adjusted = avg != "simple"
+    d = build(db, br.id, sku, to_int(days), adjusted, half_life, times)
+    if d is None:
+        return redirect(f"/demand?branch_id={br.id}", _("O SKU {sku} não tem saída no histórico desta filial.", sku=sku), "warning")
+    return render(request, "demand/item.html", br=br, d=d, adjusted=adjusted, half_life=half_life, peak_times=times,
+                  trust=TRUST, num=num, pct=pct, weekdays=WEEKDAYS, trend_weeks=TREND_WEEKS, margin_mid=MARGIN_MID,
+                  weekday_errors=WEEKDAY_ERRORS, years_alike=YEARS_ALIKE)

@@ -202,6 +202,7 @@ def test_import_plan_page_and_export(client, db, branch):
     url = f"/optimization/occupancy?branch_id={br.id}&target=85&cover_days=2&run=1&recent="
     page = client.get(url).text
     assert "contado desde a 1ª saída: 20 dias" in page and "1 pico(s) limitado(s) a 10 un." in page and "confiança baixa" in page
+    assert f"/demand/item?branch_id={br.id}&amp;sku=" in page and "avg=adj&amp;recent=&amp;peak=" in page  # a análise com os ajustes do plano
     assert "1 SKU(s) estão com a média pouco confiável" in page and "Todos os dias do histórico pesam igual" in page
     ws = load_workbook(io.BytesIO(client.get(url.replace("occupancy?", "occupancy/plan.xlsx?")).content)).active
     head = [c.value for c in ws[2]]

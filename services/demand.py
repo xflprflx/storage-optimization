@@ -80,6 +80,14 @@ def period_days(data: dict, informed: Optional[int]) -> Optional[int]:
     return informed if informed and informed > 0 else None
 
 
+def branches_with(db: Session, sku: str) -> list:
+    """As filiais com saída do SKU no histórico de pedidos."""
+    from models import Branch, PickHistory
+
+    ids = [bid for bid, skus in db.execute(select(PickHistory.branch_id, PickHistory.data["skus"])) if sku in (skus or {})]
+    return list(db.scalars(select(Branch).where(Branch.id.in_(ids)).order_by(Branch.code)))
+
+
 def build(db: Session, branch_id: int, days: Optional[int] = None) -> Optional[dict]:
     """A demanda da filial (None = sem histórico de pedidos)."""
     from models import PickHistory, Product, StockItem, StockPolicy, StorageLocation

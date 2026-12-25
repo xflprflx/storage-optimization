@@ -49,6 +49,10 @@
       </table></div>
       <div class="card-body py-2 small text-muted border-top">{{ _("O cadastro do produto (nome, dimensões, peso) é o mesmo em todas as filiais; endereço padrão e níveis de estoque são de cada filial. O tipo de material é o geral, a não ser que a filial tenha um próprio.") }}</div>
     </div>
+    {% if demand_branches %}<div class="card mb-3"><div class="card-body py-2 small d-flex flex-wrap gap-2 align-items-center">
+      <strong><i class="bi bi-bar-chart-line"></i> {{ _("Análise das saídas") }}</strong>
+      {% for b in demand_branches %}<a class="btn btn-sm btn-outline-primary" href="/demand/item?{{ {'branch_id': b.id, 'sku': product.sku}|urlencode }}">{{ b.code }}</a>{% endfor %}
+      <span class="text-muted">{{ _("gráficos, tendência e sazonalidade pelo histórico de pedidos da filial") }}</span></div></div>{% endif %}
     <div class="card">
       <div class="card-header bg-white"><strong>{{ _("Saldo físico por endereço") }}</strong></div>
       <div class="table-responsive"><table class="table table-sm mb-0">

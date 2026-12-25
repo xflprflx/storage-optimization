@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}{{ d.sku }} — {{ _("Análise do item") }}{% endblock %}
+{% block head %}<style>
+  .di-key { display: inline-block; width: 14px; height: 10px; border-radius: 2px; vertical-align: baseline; }
+  .di-key.line { height: 3px; width: 18px; vertical-align: middle; }
+  .di-key.dash { height: 0; width: 18px; border-top: 2px dashed #5b6770; vertical-align: middle; border-radius: 0; }
+  .di-chart { position: relative; }
+  .di-chart svg { display: block; width: 100%; }
+  .di-chart text { font-size: 11px; fill: #5b6770; }
+  .di-chart text.val { fill: #24323a; }
+  .di-hit { fill: transparent; }
+  .di-hit:hover { fill: rgba(36,50,58,.06); }
+  #diTip { position: fixed; z-index: 1080; display: none; pointer-events: none; background: #fff; border: 1px solid #c9d3da; border-radius: .35rem;
+    box-shadow: 0 4px 14px rgba(15,35,45,.15); padding: .3rem .5rem; font-size: .78rem; white-space: nowrap; }
+  .di-eq { background: #f4f7f8; border-radius: .35rem; padding: .4rem .6rem; margin: .35rem 0; }
+  .di-calc > summary { font-weight: 600; padding: .6rem 0; }
+  .di-calc { border-top: 1px solid #e1e6ea; scroll-margin-top: 80px; }
+  .di-calc:first-child { border-top: 0; }
+</style>{% endblock %}
+{% macro kpi(label, value, sub='') -%}
+<div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
+  <div class="small text-muted">{{ label }}</div><div class="fs-4 fw-semibold">{{ value }}</div>
+  {% if sub %}<div class="small text-muted">{{ sub }}</div>{% endif %}
+</div></div></div>
+{%- endmacro %}
+{% macro bars(c, label, unit='', min_width=0) -%}
+<div class="di-chart table-responsive"><svg viewBox="0 0 {{ c.w }} {{ c.h }}" role="img" aria-label="{{ label }}"{% if min_width %} style="min-width:{{ min_width }}px"{% endif %}>
+  {% for y, v in c.ticks %}<line x1="{{ c.x0 }}" x2="{{ c.x1 }}" y1="{{ y }}" y2="{{ y }}" stroke="{{ '#b9c4cb' if loop.first else '#e9edf0' }}"/>
+  <text x="{{ c.x0 - 6 }}" y="{{ y + 4 }}" text-anchor="end">{{ v|dec }}{{ unit }}</text>{% endfor %}
+  {% for b in c.bars %}{% if b.h > 0 %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="{{ 2 if b.w > 5 else 0 }}" fill="{{ '#a9cbf3' if b.soft else '#257de0' }}"/>{% endif %}
+  {% if b.eh and b.eh > 0 %}<rect x="{{ b.x }}" y="{{ b.ey }}" width="{{ b.w }}" height="{{ [b.eh - 2, 1]|max }}" fill="#9aa7af"/>{% endif %}
+  {% if b.label %}<text x="{{ b.cx }}" y="{{ c.y0 + 17 }}" text-anchor="middle">{{ b.label }}</text>{% endif %}{% endfor %}
+  {% if c.line is not none %}<line x1="{{ c.x0 }}" x2="{{ c.x1 }}" y1="{{ c.line }}" y2="{{ c.line }}" stroke="#5b6770" stroke-width="2" stroke-dasharray="5 4"/>{% endif %}
+  {% if c.points %}<polyline points="{{ c.points }}" fill="none" stroke="#f47230" stroke-width="2.5" stroke-linejoin="round"/>{% endif %}
+  {% for b in c.bars %}{% for y in b.dy %}<circle cx="{{ b.cx }}" cy="{{ y }}" r="4" fill="#f47230" stroke="#fff" stroke-width="2"/>{% endfor %}
+  {% if b.text %}<text class="val" x="{{ b.cx }}" y="{{ [b.ey, b.dy|min if b.dy else b.y]|min - 6 }}" text-anchor="middle" stroke="#fff" stroke-width="3" paint-order="stroke">{{ b.text }}</text>{% endif %}
+  <rect class="di-hit" x="{{ b.hx }}" y="{{ c.y1 }}" width="{{ b.hw }}" height="{{ c.y0 - c.y1 }}" data-tip="{{ b.tip|join('\n') }}"/>{% endfor %}
+</svg></div>
+{%- endmacro %}
+{% macro level(l) -%}
+<span class="badge {{ {'high': 'text-bg-success', 'mid': 'text-bg-warning', 'low': 'text-bg-danger'}[l] }}">{{ _(trust[l]) }}</span>
+{%- endmacro %}
+{% block content %}
+{% set r = d.rate %}{% set a = d.a %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-bar-chart-line"></i> <span class="mono">{{ d.sku }}</span> <small class="text-muted fs-6">{{ d.product.name if d.product else _("fora do cadastro") }}</small></h1>
+    <div class="small text-muted">{{ br.code }} — {{ br.name }}{% if d.dates %} · {{ _("{a} a {b}", a=fmt_datetime(d.dates[0]|todate, false), b=fmt_datetime(d.dates[1]|todate, false)) }} · {{ _("{n} dias", n=d.days|dec) }}{% endif %}
+      · ABC <b>{{ d.abc }}</b>{% if d.pqr %} · PQR <b>{{ d.pqr }}</b>{% endif %}{% if r and r.trust %} · {{ _("Confiança da média") }}: {{ level(r.trust) }}{% endif %}</div>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-secondary" href="/demand?branch_id={{ br.id }}#dmSkus"><i class="bi bi-arrow-left"></i> {{ _("Demanda") }}</a>
+    {% if d.product %}<a class="btn btn-outline-primary" href="/products/{{ d.product.id }}"><i class="bi bi-tag"></i> {{ _("Produto") }}</a>{% endif %}
+  </div>
+</div>
+
+<div class="row g-2 mb-3">
+  {{ kpi(_("Unidades no período"), d.units|dec, _("{p}% das saídas da filial", p=(d.share * 100)|round(2)|dec)) }}
+  {% if d.by_lines %}{{ kpi(_("Linhas de pedido"), d.lines|dec if d.lines else '—', _("{n} unidades por linha", n=num(d.units / d.lines)) if d.lines else '') }}{% endif %}
+  {% if r %}{{ kpi(_("Saída por dia"), num(r.daily), _("margem de erro: ±{p}%", p=pct(r.margin)) if r.trust else _("média simples")) }}{% endif %}
+  {{ kpi(_("Saldo"), d.stock|dec, _("dura {n} dias", n=d.stock_days|dec) if d.stock_days is not none else '') }}
+  {% if a %}
+  {{ kpi(_("Dias com saída"), a.sales|dec, _("de {n} dias contados", n=a.days|dec)) }}
+  {{ kpi(_("Pedido típico"), num(a.typical), _("mediana do maior pedido de cada dia")) }}
+  {{ kpi(_("Dia de maior saída"), num(a.top.units), fmt_datetime(a.top.day, false)) }}
+  {{ kpi(_("Intervalo entre saídas"), _("{n} dias", n=num(a.gap)) if a.gap else '—', _("última em {d}", d=fmt_datetime(a.last_sale, false))) }}
+  {% endif %}
+</div>
+
+{% if not a %}
+<div class="alert alert-info d-flex flex-wrap justify-content-between align-items-center gap-2">
+  <span>{% if not d.by_lines %}{{ _("Este histórico veio da coluna Saída, com um número só por SKU. Para os gráficos, a tendência e a sazonalidade, importe os pedidos com a data.") }}
+  {% elif not d.dates %}{{ _("Os pedidos deste histórico não têm data. Para os gráficos, a tendência e a sazonalidade, importe os pedidos com a data.") }}
+  {% else %}{{ _("O histórico salvo não tem as saídas de cada dia deste SKU. Para os gráficos, a tendência e a sazonalidade, reenvie o arquivo de pedidos com a data e escolha substituir.") }}{% endif %}</span>
+  <a class="btn btn-accent" href="/imports/history?branch_id={{ br.id }}"><i class="bi bi-upload"></i> {{ _("Importar histórico") }}</a>
+</div>
+{% else %}
+{% set C = d.charts %}{% set T = a.trend %}{% set S = a.season %}{% set W = a.weekday %}{% set G = a.regular %}
+<div class="card mb-3">
+  <div class="card-header bg-white"><strong>{{ _("Como este item se comporta") }}</strong></div>
+  <div class="card-body"><div class="row g-3">
+    {% for x in d.readings %}<div class="col-md-6 col-xl-4 d-flex gap-2">
+      <i class="bi {{ x.icon }} fs-4 text-muted"></i>
+      <div><div class="small text-muted">{{ x.title }}</div><div class="fw-semibold">{{ x.head }}</div>
+        <div class="small">{{ x.text|join(' ') }} <a class="text-nowrap" href="#{{ x.calc }}">{{ _("Ver a conta") }}</a></div></div>
+    </div>{% endfor %}
+    <div class="col-md-6 col-xl-4 d-flex gap-2">
+      <i class="bi bi-shield-check fs-4 text-muted"></i>
+      <div><div class="small text-muted">{{ _("Confiança da média") }}</div><div class="fw-semibold">{{ _(trust[r.trust])|capitalize }}</div>
+        <div class="small">{% if r.why %}{{ _("Motivo: {m}.", m=r.why) }}{% else %}{{ _("Nenhuma regra baixou a confiança.") }}{% endif %} <a class="text-nowrap" href="#calc-trust">{{ _("Ver a conta") }}</a></div></div>
+    </div>
+  </div></div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header bg-white"><strong>{{ _("Saídas por semana e tendência") }}</strong></div>
+  <div class="card-body">
+    <div class="small mb-1 d-flex flex-wrap gap-3"><span><span class="di-key" style="background:#257de0"></span> {{ _("Unidades na semana") }}</span>
+      {% if r.peaks %}<span><span class="di-key" style="background:#9aa7af"></span> {{ _("Parte acima do limite do pico (não conta na média)") }}</span>{% endif %}
+      {% if a.weeks[0].days < 7 %}<span><span class="di-key" style="background:#a9cbf3"></span> {{ _("Semana incompleta") }}</span>{% endif %}
+      {% if C.weeks.points %}<span><span class="di-key line" style="background:#f47230"></span> {{ _("Tendência") }}</span>{% endif %}</div>
+    {{ bars(C.weeks, _("Unidades por semana"), '', 640) }}
+    <div class="small text-muted mt-1">{{ _("Cada barra soma 7 dias, contados do fim do histórico para trás. A data é a do primeiro dia.") }}{% if C.weeks.broken %} {{ _("A barra que chega ao alto foi cortada para não achatar as outras; o número acima dela é o total da semana.") }}{% endif %}{% if r.new_days %} {{ _("Item novo: conta desde a primeira saída, {n} dias.", n=r.new_days) }}{% endif %}</div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="{{ 'col-12' if a.months|length > 14 else 'col-xl-7' }}"><div class="card h-100">
+    <div class="card-header bg-white"><strong>{{ _("Saída por dia em cada mês") }}</strong></div>
+    <div class="card-body">
+      <div class="small mb-1 d-flex flex-wrap gap-3"><span><span class="di-key" style="background:#257de0"></span> {{ _("Unidades por dia") }}</span>
+        {% if a.months|rejectattr('full')|list %}<span><span class="di-key" style="background:#a9cbf3"></span> {{ _("Mês incompleto") }}</span>{% endif %}
+        <span><span class="di-key dash"></span> {{ _("Média do período: {n}", n=num(a.base)) }}</span></div>
+      {{ bars(C.months, _("Unidades por dia em cada mês"), '', 640 if a.months|length > 14 else 440) }}
+      <div class="small text-muted mt-1">{{ _("Unidades do mês ÷ dias do mês, para um mês curto não parecer mais fraco.") }}
+        {% if S.kind == 'short' %}<b>{{ _("Isto mostra como foi este período, não um padrão que se repete todo ano.") }}</b>{% endif %}</div>
+    </div>
+  </div></div>
+  {% if C.season %}<div class="col-12"><div class="card">
+    <div class="card-header bg-white"><strong>{{ _("Época do ano: os mesmos meses em anos diferentes") }}</strong></div>
+    <div class="card-body">
+      <div class="small mb-1 d-flex flex-wrap gap-3"><span><span class="di-key" style="background:#257de0"></span> {{ _("Média dos anos") }}</span>
+        <span><span class="di-key" style="background:#f47230;border-radius:50%;width:10px"></span> {{ _("Cada ano") }}</span><span><span class="di-key dash"></span> {{ _("100% = a média do ano") }}</span></div>
+      {{ bars(C.season, _("Cada mês comparado com a média do ano"), '%', 640) }}
+      <div class="small text-muted mt-1">{{ _("Pontos próximos entre si e longe dos 100% indicam um mês forte ou fraco que se repete.") }}</div>
+    </div>
+  </div></div>{% endif %}
+  <div class="col-xl-5"><div class="card h-100">
+    <div class="card-header bg-white"><strong>{{ _("Saída por dia da semana") }}</strong></div>
+    <div class="card-body">
+      <div class="small mb-1 d-flex flex-wrap gap-3"><span><span class="di-key" style="background:#257de0"></span> {{ _("Unidades por dia") }}</span>
+        {% if W.rows|rejectattr('open')|list %}<span><span class="di-key" style="background:#a9cbf3"></span> {{ _("Dia em que a filial quase não tem saída") }}</span>{% endif %}
+        {% if W.base %}<span><span class="di-key dash"></span> {{ _("Média: {n}", n=num(W.base)) }}</span>{% endif %}</div>
+      {{ bars(C.weekday, _("Unidades por dia da semana"), '', 330) }}
+    </div>
+  </div></div>
+</div>
+
+<div class="card mb-3" id="diCalc">
+  <div class="card-header bg-white"><strong>{{ _("Memória de cálculo") }}</strong> <span class="small text-muted">{{ _("cada conta com os números deste item, para refazer à mão ou no Excel") }}</span></div>
+  <div class="card-body py-2 small">
+    <details class="di-calc" id="calc-mean" open><summary>{{ _("Quanto sai por dia") }}</summary>
+      <p class="mb-1">{{ _h("<b>Média simples:</b> todas as unidades ÷ todos os dias do período.") }}</p>
+      <div class="di-eq mono">{{ d.units|dec }} ÷ {{ d.days|dec }} = <b>{{ r.simple|round(4)|dec }}</b></div>
+      {% if adjusted %}
+      <p class="mb-1 mt-2">{{ _h("<b>Média ajustada</b>, a que o sistema usa:") }}</p>
+      <ul class="mb-1">
+        <li>{% if half_life %}{{ _("Cada dia tem um peso: 1 no último dia do histórico, metade {d} dias antes e um quarto {e} dias antes. No Excel, peso = 0,5 ^ (dias até o fim ÷ {d}).", d=half_life|dec, e=(half_life * 2)|dec) }}{% else %}{{ _("Todos os dias do histórico pesam igual.") }}{% endif %}</li>
+        <li>{% if r.peaks %}{{ _("Pico: o pedido típico é {m}. O limite é {t} vezes isso, {l}. {n} pedido(s) passaram e contaram só até o limite.", m=num(r.peak_limit / peak_times), t=peak_times|dec, l=num(r.peak_limit), n=r.peaks) }}{% elif peak_times %}{{ _("Pico: nenhum pedido isolado passou do limite.") }}{% else %}{{ _("Picos: sem tratamento.") }}{% endif %}</li>
+        <li>{% if r.new_days %}{{ _("Item novo: contam só os {n} dias desde a primeira saída (no mínimo 14).", n=r.new_days) }}{% else %}{{ _("Não é item novo: contam todos os {n} dias.", n=a.days|dec) }}{% endif %}</li>
+      </ul>
+      {% endif %}
+      <p class="mb-1">{{ _("Soma das unidades × peso de cada dia ÷ soma dos pesos de todos os dias, inclusive os sem saída (totais da tabela por mês):") }}</p>
+      <div class="di-eq mono">{{ r.weighted|round(2)|dec }} ÷ {{ r.weight|round(2)|dec }} = <b>{{ a.avg|round(4)|dec }}</b></div>
+      {% if d.units > a.dated + 0.01 %}<p class="mb-1">{{ _("Parte dos pedidos não tem data. Eles entram na proporção: {n} unidades no total, {m} com data.", n=d.units|dec, m=a.dated|round(1)|dec) }}</p>
+      <div class="di-eq mono">{{ a.avg|round(4)|dec }} × {{ d.units|dec }} ÷ {{ a.dated|round(1)|dec }} = <b>{{ r.daily|round(4)|dec }}</b></div>{% endif %}
+      {% if d.stock_days is not none or d.max_days is not none %}<p class="mb-1">{{ _("Quantos dias dura:") }}</p>
+      <div class="di-eq mono">{% if d.stock_days is not none %}<div>{{ _("saldo") }}: {{ d.stock|dec }} ÷ {{ r.daily|round(4)|dec }} = <b>{{ _("{n} dias", n=d.stock_days|dec) }}</b></div>{% endif %}{% if d.max_days is not none %}<div>max level: {{ d.max|dec }} ÷ {{ r.daily|round(4)|dec }} = <b>{{ _("{n} dias", n=d.max_days|dec) }}</b></div>{% endif %}</div>{% endif %}
+    </details>
+
+    <details class="di-calc" id="calc-trust"><summary>{{ _("Confiança da média") }} · {{ level(r.trust) }}</summary>
+      <p class="mb-1">{{ _("A margem diz quanto a média pode estar errada. Quanto mais as saídas oscilam, ou quanto menos saídas há, maior ela é. O sistema calcula de duas formas e fica com a maior.") }}</p>
+      <ol class="mb-1">
+        <li>{{ _("Entre semanas: em cada semana, compare o que saiu com o esperado pela média (colunas “com peso” e “esperado” da tabela por semana). Eleve a diferença ao quadrado, some tudo, tire a raiz e divida pela soma dos pesos.") }}
+          <div class="di-eq mono">√{{ a.weeks_square|round(2)|dec }} ÷ {{ r.weight|round(2)|dec }} = {{ r.err_week|round(4)|dec }}</div></li>
+        <li>{{ _("Entre dias: a mesma conta, dia a dia. A primeira parcela é a soma da última coluna da tabela por dia; a segunda, a dos dias sem saída.") }}
+          <div class="di-eq mono">√({{ a.sales_square|round(2)|dec }} + {{ a.idle_square|round(2)|dec }}) ÷ {{ r.weight|round(2)|dec }} = {{ r.err_day|round(4)|dec }}</div></li>
+        <li>{{ _("Margem = o maior dos dois ÷ a média.") }}
+          <div class="di-eq mono">{{ [r.err_week, r.err_day]|max|round(4)|dec }} ÷ {{ a.avg|round(4)|dec }} = <b>±{{ pct(r.margin) }}%</b></div></li>
+      </ol>
+      <p class="mb-1">{{ _("Depois, cada regra dá uma nota, e vale a pior:") }}</p>
+      <div class="table-responsive"><table class="table table-sm mb-2"><thead><tr><th>{{ _("Regra") }}</th><th>{{ _("Este item") }}</th><th>{{ _("Média se") }}</th><th>{{ _("Baixa se") }}</th><th>{{ _("Nota") }}</th></tr></thead>
+        <tbody>{% for x in d.rules %}<tr><td>{{ x.name }}</td><td>{{ x.value }}</td><td>{{ x.mid }}</td><td>{{ x.low }}</td><td>{{ level(x.level) }}</td></tr>{% endfor %}</tbody></table></div>
+      {% if r.recent is not none %}<p class="mb-1">{{ _("Últimas 4 semanas: {a} por dia, contra {b} da média. Diferenças de até {c} por dia são a variação normal deste item e não contam.", a=num(r.recent), b=num(a.avg), c=num(r.recent_noise)) }}</p>{% endif %}
+    </details>
+
+    <details class="di-calc" id="calc-trend"><summary>{{ _("Tendência") }}</summary>
+      <p class="mb-1">{{ _("É a reta que passa mais perto de todas as semanas completas. No Excel, com a tabela por semana: INCLINAÇÃO(unidades contadas; nº da semana).") }}</p>
+      {% if 'slope' in T %}
+      <ul class="mb-1">
+        <li>{{ _("Inclinação: {n} unidades a mais ou a menos a cada semana (negativo = caindo).", n=num(T.slope)) }}</li>
+        <li>{{ _("Erro da inclinação: {n}. Só é tendência se a inclinação passar de 2 vezes o erro ({m}); abaixo disso, pode ser acaso.", n=num(T.err), m=num(T.err * 2)) }} {{ _("No Excel, o erro é ÍNDICE(PROJ.LIN(unidades contadas; nº da semana; VERDADEIRO; VERDADEIRO); 2; 1).") }}</li>
+        <li>{{ _("Diferença entre as pontas: inclinação × {s} semanas, {p}% da média. Só é tendência acima de {q}%.", s=num(T.span), p=pct(T.gap), q=pct(margin_mid)) }}</li>
+        <li>{{ _("“Estável” é quando a diferença, mesmo somando o erro, não passa de {q}% da média. Quando nem isso dá para garantir, fica “sem tendência clara”.", q=pct(margin_mid)) }}</li>
+      </ul>
+      <div class="di-eq mono">{{ _("Resultado") }}: <b>{{ {'up': _("Subindo"), 'down': _("Caindo"), 'stable': _("Estável"), 'unclear': _("Sem tendência clara")}[T.kind] }}</b></div>
+      {% else %}<p class="mb-1">{{ _("Não calculada: são precisas {n} semanas completas e 5 dias com saída.", n=trend_weeks) }}</p>{% endif %}
+    </details>
+
+    <details class="di-calc" id="calc-season"><summary>{{ _("Época do ano") }}</summary>
+      <p class="mb-1">{{ _("Para cada mês: unidades contadas ÷ dias = saída por dia. Dividindo pela média do período, 100% é um mês na média, 150% é um mês 50% mais forte (tabela por mês).") }}</p>
+      {% if S.kind == 'short' %}<p class="mb-1">{{ _("Sazonalidade é o que se repete todo ano. Com um ano só, um dezembro forte pode ser a época, um cliente novo ou acaso, e os números não separam uma coisa da outra. Por isso o sistema só avalia com 24 meses completos e seguidos. Há {n}.", n=S.months) }}</p>
+      {% else %}
+      <p class="mb-1">{{ _("Com {n} anos completos, cada mês é comparado com a média do próprio ano. O padrão se repete quando os anos se parecem e algum mês fica mais de {q}% acima ou abaixo da média em todos eles.", n=S.years, q=pct(margin_mid)) }}</p>
+      <p class="mb-1">{{ _("Semelhança entre os anos: {a}, de −1 (opostos) a 1 (iguais). O mínimo é {b}. É a correlação dos 12 meses, depois de descontar a reta de crescimento de cada ano.", a=S.alike|round(2)|dec, b=years_alike|dec) }}</p>
+      <div class="table-responsive"><table class="table table-sm mb-2"><thead><tr><th>{{ _("Mês") }}</th>{% for y in range(S.years) %}<th class="text-end">{{ _("{n}º ano", n=y + 1) }}</th>{% endfor %}<th class="text-end">{{ _("Média dos anos") }}</th></tr></thead>
+        <tbody>{% for t in S.table %}<tr><td>{{ '%02d'|format(t.month) }}</td>{% for y, v in t.years %}<td class="text-end">{{ pct(v) }}% <span class="text-muted">({{ y }})</span></td>{% endfor %}<td class="text-end fw-semibold">{{ pct(t.avg) }}%</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    </details>
+
+    <details class="di-calc" id="calc-weekday"><summary>{{ _("Dia da semana") }}</summary>
+      <p class="mb-1">{{ _("Unidades contadas em cada dia da semana ÷ quantas vezes esse dia aparece no período. Um dia se destaca quando fica mais de {q}% longe da média e a diferença passa de {k} vezes o erro dele; a exigência é maior porque são vários dias comparados juntos.", q=pct(margin_mid), k=weekday_errors) }} {{ _("Erro = desvio padrão das saídas por dia ({d}, nos dias comparados, inclusive os sem saída) ÷ raiz das vezes no período.", d=num(W.dev)) }}</p>
+      <div class="table-responsive"><table class="table table-sm mb-2"><thead><tr><th>{{ _("Dia") }}</th><th class="text-end">{{ _("Unidades contadas") }}</th><th class="text-end">{{ _("Vezes no período") }}</th><th class="text-end">{{ _("Por dia") }}</th><th class="text-end">{{ _("Comparado com a média") }}</th><th class="text-end">{{ _("Erro") }}</th><th></th></tr></thead>
+        <tbody>{% for x in W.rows %}<tr><td>{{ _(weekdays[x.wd]) }}</td><td class="text-end">{{ x.units|round(1)|dec }}</td><td class="text-end">{{ x.days }}</td><td class="text-end">{{ num(x.daily) }}</td>
+          <td class="text-end">{% if x.open and W.base %}{{ pct(x.daily / W.base) }}%{% else %}—{% endif %}</td><td class="text-end">±{{ num(x.err) }}</td>
+          <td>{% if not x.open %}<span class="text-muted">{{ _("fora da comparação: a filial quase não tem saída neste dia") }}</span>{% elif x.mark == 'high' %}<b>{{ _("acima da média") }}</b>{% elif x.mark == 'low' %}<b>{{ _("abaixo da média") }}</b>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+    </details>
+
+    <details class="di-calc" id="calc-regular"><summary>{{ _("Regularidade") }}</summary>
+      {% if G.kind == 'short' %}<p class="mb-1">{{ _("Não calculada: são precisas {n} semanas completas de histórico.", n=trend_weeks) }}</p>{% else %}
+      <p class="mb-1">{{ _("Duas perguntas sobre as semanas completas, com os cortes usados em gestão de estoques (Syntetos e Boylan):") }}</p>
+      <ul class="mb-2">
+        <li>{{ _("Sai com frequência? Saiu em {n} de {m} semanas, {p}%. A partir de 76%, é frequente; abaixo, esporádico.", n=G.sold, m=G.weeks, p=pct(G.share)) }}</li>
+        <li>{{ _("A quantidade é parecida? Nas semanas com saída, a média é {a} e o desvio padrão, {b}: {p}% da média. Até 70%, é parecida; acima, variável.", a=num(G.avg), b=num(G.dev), p=pct(G.varies)) }}</li>
+      </ul>{% endif %}
+    </details>
+  </div>
+</div>
+
+<div class="card mb-3">
+  <div class="card-header bg-white"><strong>{{ _("Tabelas de apoio") }}</strong> <span class="small text-muted">{{ _("“contadas” = já com os picos limitados; “com peso” = × o peso do dia") }}</span></div>
+  <div class="card-body py-2">
+    <details class="di-calc" open><summary>{{ _("Por mês") }}</summary>
+      <div class="table-responsive"><table class="table table-sm small mb-2"><thead><tr><th>{{ _("Mês") }}</th><th class="text-end">{{ _("Dias") }}</th><th class="text-end">{{ _("Unidades") }}</th><th class="text-end">{{ _("Unidades contadas") }}</th><th class="text-end">{{ _("Por dia") }}</th><th class="text-end">{{ _("Comparado com a média") }}</th><th class="text-end">{{ _("Unidades com peso") }}</th><th class="text-end">{{ _("Soma dos pesos dos dias") }}</th></tr></thead>
+        <tbody>{% for m in a.months %}<tr><td>{{ '%02d/%d'|format(m.ym[1], m.ym[0]) }}</td><td class="text-end">{{ m.days }}</td><td class="text-end">{{ m.units|round(2)|dec }}</td><td class="text-end">{{ m.counted|round(2)|dec }}</td><td class="text-end">{{ num(m.daily) }}</td><td class="text-end">{{ pct(m.index) }}%</td><td class="text-end">{{ m.weighted|round(2)|dec }}</td><td class="text-end">{{ m.wdays|round(3)|dec }}</td></tr>{% endfor %}
+        <tr class="fw-semibold"><td>{{ _("Total") }}</td><td class="text-end">{{ a.days }}</td><td class="text-end">{{ a.dated|round(2)|dec }}</td><td class="text-end">{{ a.counted|round(2)|dec }}</td><td class="text-end">{{ num(a.base) }}</td><td class="text-end">100%</td><td class="text-end">{{ r.weighted|round(2)|dec }}</td><td class="text-end">{{ r.weight|round(2)|dec }}</td></tr></tbody></table></div>
+    </details>
+    <details class="di-calc"><summary>{{ _("Por semana") }}</summary>
+      <div class="table-responsive"><table class="table table-sm small mb-2"><thead><tr><th>{{ _("Nº da semana") }}</th><th>{{ _("Início") }}</th><th>{{ _("Fim") }}</th><th class="text-end">{{ _("Dias") }}</th><th class="text-end">{{ _("Unidades") }}</th><th class="text-end">{{ _("Unidades contadas") }}</th><th class="text-end">{{ _("Reta da tendência") }}</th><th class="text-end">{{ _("Unidades com peso") }}</th><th class="text-end">{{ _("Soma dos pesos dos dias") }}</th><th class="text-end">{{ _("Esperado pela média") }}</th><th class="text-end">{{ _("Diferença²") }}</th></tr></thead>
+        <tbody>{% for w in a.weeks %}<tr><td>{{ num(w.x) if w.days == 7 else '—' }}</td><td>{{ fmt_datetime(w.a, false) }}</td><td>{{ fmt_datetime(w.b, false) }}</td><td class="text-end">{{ w.days }}</td><td class="text-end">{{ w.units|round(2)|dec }}</td><td class="text-end">{{ w.counted|round(2)|dec }}</td><td class="text-end">{{ num(w.line) if w.line is defined else '—' }}</td><td class="text-end">{{ w.weighted|round(2)|dec }}</td><td class="text-end">{{ w.wdays|round(3)|dec }}</td><td class="text-end">{{ w.expected|round(2)|dec }}</td><td class="text-end">{{ w.square|round(2)|dec }}</td></tr>{% endfor %}
+        <tr class="fw-semibold"><td>{{ _("Total") }}</td><td></td><td></td><td class="text-end">{{ a.days }}</td><td class="text-end">{{ a.dated|round(2)|dec }}</td><td class="text-end">{{ a.counted|round(2)|dec }}</td><td></td><td class="text-end">{{ r.weighted|round(2)|dec }}</td><td class="text-end">{{ r.weight|round(2)|dec }}</td><td class="text-end">{{ r.weighted|round(2)|dec }}</td><td class="text-end">{{ a.weeks_square|round(2)|dec }}</td></tr></tbody></table></div>
+    </details>
+    <details class="di-calc"><summary>{{ _("Por dia com saída") }} ({{ a.sales }})</summary>
+      <div class="table-responsive" style="max-height:420px"><table class="table table-sm small mb-2"><thead><tr><th>{{ _("Data") }}</th><th class="text-end">{{ _("Unidades") }}</th><th class="text-end">{{ _("Maior pedido") }}</th><th class="text-end">{{ _("Unidades contadas") }}</th><th class="text-end">{{ _("Peso do dia") }}</th><th class="text-end">{{ _("Unidades com peso") }}</th><th class="text-end">{{ _("(Peso × diferença para a média)²") }}</th></tr></thead>
+        <tbody>{% for e in a.rows %}<tr><td>{{ fmt_datetime(e.day, false) }}</td><td class="text-end">{{ e.units|dec }}</td><td class="text-end">{{ e.biggest|dec }}</td><td class="text-end">{{ e.counted|round(2)|dec }}</td><td class="text-end">{{ e.weight|round(4)|dec }}</td><td class="text-end">{{ e.weighted|round(2)|dec }}</td><td class="text-end">{{ e.square|round(2)|dec }}</td></tr>{% endfor %}</tbody></table></div>
+    </details>
+  </div>
+</div>
+<div id="diTip" role="tooltip"></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(() => {
+  const tip = document.getElementById('diTip');
+  if (!tip) return;
+  document.querySelectorAll('.di-chart svg').forEach(svg => {
+    svg.addEventListener('pointermove', e => {
+      const text = e.target.dataset && e.target.dataset.tip;
+      if (!text) { tip.style.display = 'none'; return; }
+      tip.replaceChildren(...text.split('\n').map((t, i) => Object.assign(document.createElement('div'), {textContent: t, className: i ? '' : 'fw-semibold'})));
+      tip.style.display = 'block';
+      tip.style.left = Math.max(4, Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 4)) + 'px';
+      tip.style.top = Math.max(4, e.clientY - tip.offsetHeight - 10) + 'px';
+    });
+    svg.addEventListener('pointerleave', () => { tip.style.display = 'none'; });
+  });
+  const open = () => {  // "Ver a conta" abre a conta recolhida
+    const el = location.hash.startsWith('#calc-') && document.getElementById(location.hash.slice(1));
+    if (el) { el.open = true; el.scrollIntoView(); }
+  };
+  window.addEventListener('hashchange', open);
+  document.querySelectorAll('a[href^="#calc-"]').forEach(a => a.addEventListener('click', () => setTimeout(open)));
+  open();
+})();
+</script>
+{% endblock %}

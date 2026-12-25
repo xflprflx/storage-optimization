@@ -116,6 +116,7 @@
       {% if d.by_lines %}<div class="col-6 col-md-2"><select class="form-select" name="pqr" aria-label="PQR"><option value="">{{ _("PQR: todas") }}</option>{% for p in 'PQR' %}<option {% if pqr == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>{% endif %}
       {% if q or abc or pqr %}<div class="col-auto"><a class="btn btn-link text-danger" href="{{ url_with(request, q=none, abc=none, pqr=none, page=none) }}"><i class="bi bi-x-circle"></i> {{ _("Limpar filtros") }}</a></div>{% endif %}
     </form>
+    <div class="small text-muted mt-2"><i class="bi bi-bar-chart-line"></i> {{ _("Clique neste ícone, ao lado do SKU, para ver os gráficos, a tendência, a sazonalidade e a memória de cálculo do item.") }}</div>
   </div>
   <div class="table-responsive"><table class="table table-sm table-hover mb-0 small">
     <thead><tr>
@@ -127,7 +128,7 @@
     </tr></thead>
     <tbody>
     {% for r in page.items %}<tr>
-      <td class="mono text-nowrap">{% if r.product_id %}<a href="/products/{{ r.product_id }}">{{ r.sku }}</a>{% else %}{{ r.sku }}{% endif %}</td><td>{% if r.product_id %}{{ r.name }}{% else %}<span class="text-muted">{{ _("fora do cadastro") }}</span>{% endif %}</td>
+      <td class="mono text-nowrap">{% if r.product_id %}<a href="/products/{{ r.product_id }}">{{ r.sku }}</a>{% else %}{{ r.sku }}{% endif %} <a class="ms-1" href="/demand/item?{{ {'branch_id': br.id, 'sku': r.sku, 'days': d.days if not d.dates and d.days else ''}|urlencode }}" title="{{ _("Análise do item: gráficos, tendência e sazonalidade") }}" aria-label="{{ _("Análise do item: gráficos, tendência e sazonalidade") }}"><i class="bi bi-bar-chart-line"></i></a></td><td>{% if r.product_id %}{{ r.name }}{% else %}<span class="text-muted">{{ _("fora do cadastro") }}</span>{% endif %}</td>
       <td>{{ badge(r.abc) }}</td>{% if d.by_lines %}<td>{{ badge(r.pqr) }}</td>{% endif %}
       <td class="text-end">{{ r.units|dec }}</td><td class="text-end">{{ r.units_pct|dec(2) }}%</td><td class="text-end text-muted">{{ r.units_cum|dec(1) }}%</td>
       {% if d.by_lines %}<td class="text-end">{{ r.lines|dec }}</td><td class="text-end">{{ r.lines_pct|dec(2) }}%</td><td class="text-end text-muted">{{ r.lines_cum|dec(1) }}%</td><td class="text-end">{{ r.per_line|dec(1) }}</td>{% endif %}

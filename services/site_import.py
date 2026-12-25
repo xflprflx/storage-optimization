@@ -1032,6 +1032,7 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
         if res.get("error"):
             errs.append(res["error"])
         else:
+            res.pop("flow", None)  # as saídas por dia são do histórico da filial; no projeto só aumentariam a configuração
             cfg["orders"] = res
             neg = (f" {res['neg']} quantidade(s) negativa(s) "
                    + ("convertida(s) para valor absoluto." if res["abs"] else _("ignorada(s) (sem a conversão)."))) if res["neg"] else ""
@@ -1177,6 +1178,8 @@ def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool, tz: Optional[dict
     from collections import Counter
     from itertools import combinations
 
+    from services.demand_rate import flow_of
+
     if len(rows_all) < 2:
         return {"error": _("Pedidos: a aba não tem linhas.")}
     _hdr, *rows = rows_all
@@ -1298,6 +1301,7 @@ def _orders(rows_all: list[list[str]], cm: dict, to_abs: bool, tz: Optional[dict
             "dates": [min(dates), max(dates)] if dates else None, "has_release": has_rel,
             "release_missing": sum(1 for o in orders if o not in rel_of) if has_rel else 0,
             "days": {d: n for d, n in sorted(per_day.items())}, "repeated": repeated, "undated": undated,
+            "flow": flow_of(lines, day_of) if per_day else None,
             # pedidos do primeiro e do último dia, que podem estar pela metade: para somar outro arquivo sem perder nem
             # repetir pedidos na emenda (known_days)
             "edge": {d: [o for o in ids if day_of.get(o) == d] for d in {min(per_day), max(per_day)}} if per_day else {}}

@@ -19,6 +19,7 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from services.demand_rate import rates
 from services.slotting import classify_abc, popularity
 
 ABC, PQR = "ABC", "PQR"
@@ -94,6 +95,8 @@ def build(db: Session, branch_id: int, days: Optional[int] = None) -> Optional[d
     abc, pqr = classify_abc(units), {s: _PQR[c] for s, c in classify_abc(lines).items()}
     u_sh, l_sh = _shares(units), _shares(lines)
     ndays = period_days(data, days)
+    flow = h.flow if ndays else None
+    rate = rates(data, flow, ndays) if ndays else {}  # a mesma média do Plano de ocupação, com os valores padrão
 
     prods: dict[str, tuple[int, str]] = {}
     skus = list(units)
@@ -113,7 +116,7 @@ def build(db: Session, branch_id: int, days: Optional[int] = None) -> Optional[d
     for sku in u_sh:
         pid, name = prods.get(sku, (None, ""))
         mn, mx = levels.get(pid, (None, None))
-        daily = units[sku] / ndays if ndays else None
+        daily = rate[sku].daily if sku in rate else None
         calc = PlanRow(product_id=pid or 0, sku=sku, name=name, daily=daily, min_level=float(mn) if mn else None)
         st = round(stock.get(pid, 0.0), 4)
         rows.append(Row(
@@ -128,7 +131,7 @@ def build(db: Session, branch_id: int, days: Optional[int] = None) -> Optional[d
     moved = {r.product_id for r in rows}
     return {
         "filename": h.filename, "updated": h.updated_at, "dates": data.get("dates"), "days": ndays, "by_lines": by_lines,
-        "rows": rows, "matrix": matrix(rows) if by_lines else None,
+        "adjusted": flow is not None, "rows": rows, "matrix": matrix(rows) if by_lines else None,
         "abc": totals(rows, "abc", ABC), "pqr": totals(rows, "pqr", PQR) if by_lines else None,
         "curves": {"units": curve(units), "lines": curve(lines)},
         "skus": len(rows), "orders": n_orders, "lines": n_lines, "units": n_units,

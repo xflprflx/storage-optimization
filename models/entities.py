@@ -1019,6 +1019,9 @@ class PickHistory(TenantMixin, TimestampMixin, Base):
                                            index=True)
     filename: Mapped[str] = mapped_column(String(200), nullable=False, default="")
     data: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    # saídas por dia de cada SKU (services/demand_rate.py), para a média da cobertura; None = histórico sem data ou
+    # salvo antes de elas serem guardadas. Só é lida quando usada: pode ser bem maior que `data`
+    flow: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True, deferred=True)
 
 
 class OptimizationRun(TenantMixin, TimestampMixin, Base):

@@ -191,6 +191,8 @@ def _add_missing_columns(conn) -> None:
         conn.execute(text("ALTER TABLE packaging_models ADD COLUMN appearance JSON"))
     if "storage_locations" in tables and "arranged_sig" not in {c["name"] for c in insp.get_columns("storage_locations")}:
         conn.execute(text("ALTER TABLE storage_locations ADD COLUMN arranged_sig VARCHAR(16)"))
+    if "pick_histories" in tables and "flow" not in {c["name"] for c in insp.get_columns("pick_histories")}:
+        conn.execute(text("ALTER TABLE pick_histories ADD COLUMN flow JSON"))
     if "storage_locations" in tables and "direct_levels" not in {c["name"] for c in insp.get_columns("storage_locations")}:
         conn.execute(text("ALTER TABLE storage_locations ADD COLUMN direct_levels JSON"))
     pcols = {c["name"] for c in insp.get_columns("products")} if "products" in tables else set()

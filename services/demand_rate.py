@@ -57,6 +57,14 @@ class Rate:
     trust: str = ""  # "high" | "mid" | "low"; "" = não avaliada (sem as saídas por dia)
     margin: Optional[float] = None  # erro padrão ÷ média
     why: str = ""  # o que baixou a confiança
+    # as parcelas da conta, para a memória de cálculo da tela do item (services/demand_item.py)
+    start: int = 0  # posição, nos dias cobertos, do primeiro dia contado
+    weighted: float = 0.0  # soma das unidades × peso do dia
+    weight: float = 0.0  # soma dos pesos dos dias contados
+    err_day: float = 0.0  # erro padrão da média (unidades por dia), pela variação entre dias
+    err_week: float = 0.0  # o mesmo, pela variação entre semanas
+    recent: Optional[float] = None  # saída por dia das últimas 4 semanas; None = pouco histórico para comparar
+    recent_noise: float = 0.0  # diferença até a qual `recent` é variação normal (2 desvios)
 
 
 def day_number(day: str) -> Optional[int]:
@@ -104,7 +112,7 @@ def rates(data: Optional[dict], flow: Optional[dict], ndays: int, half_life: Opt
         half_life = peak_times = None
     out = {s: Rate(float(v[1]) / ndays, float(v[1]) / ndays)
            for s, v in ((data or {}).get("skus") or {}).items() if v and len(v) > 1 and v[1]}
-    covered = _covered(data) if flow else []
+    covered = covered_days(data) if flow else []
     if not covered:
         return out
     end = covered[-1]
@@ -145,11 +153,14 @@ def rates(data: Optional[dict], flow: Optional[dict], ndays: int, half_life: Opt
             hi, lo = len(covered) - 7 * b, max(start, len(covered) - 7 * (b + 1))
             by_week += (weeks.get(b, 0.0) - mean * (weight[lo] - (weight[hi] if hi < len(covered) else 0.0))) ** 2
         r.margin = sqrt(max(var, by_week)) / weight[start] / mean
+        r.start, r.weighted, r.weight = start, units, weight[start]
+        r.err_day, r.err_week = sqrt(var) / weight[start], sqrt(by_week) / weight[start]
         r.trust, r.why = _trust(r.margin, len(entries), len(covered) - start)
         if len(covered) - start >= 2 * RECENT_DAYS:
             recent = sum(u for (u, _x), e in zip(sales, entries) if pos[e[0]] >= len(covered) - RECENT_DAYS) / RECENT_DAYS
+            r.recent, r.recent_noise = recent, 2 * sqrt(var / square[start] / RECENT_DAYS)
             gap = abs(recent / mean - 1)
-            if gap > MARGIN_MID and abs(recent - mean) > 2 * sqrt(var / square[start] / RECENT_DAYS) and r.trust != "low":
+            if gap > MARGIN_MID and abs(recent - mean) > r.recent_noise and r.trust != "low":
                 r.trust, r.why = "low" if gap > MARGIN_LOW else "mid", _("a demanda mudou: {n} por dia nas últimas 4 semanas", n=fmt_num(round(recent, 2)))
         if not adjusted and since > MARGIN_LOW * (len(covered) - since):
             r.trust, r.why = "low", _("item novo: a média simples conta dias sem ele")
@@ -159,7 +170,8 @@ def rates(data: Optional[dict], flow: Optional[dict], ndays: int, half_life: Opt
     return out
 
 
-def _covered(data: Optional[dict]) -> list[int]:
+def covered_days(data: Optional[dict]) -> list[int]:
+    """Os dias do período (date.toordinal), sem os intervalos entre arquivos somados."""
     from services.slotting import history_periods
 
     days: set[int] = set()

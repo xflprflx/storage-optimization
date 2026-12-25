@@ -1350,8 +1350,25 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
   dia usa a média ajustada do Plano de ocupação, com os valores padrão.
 
 O período vem das datas dos pedidos. Sem datas, a tela pede os *Dias do histórico* e, até lá, não mostra o que é por dia.
-O histórico pela coluna Saída tem um número só por SKU: sai só a ABC, sem PQR nem matriz. Não há ABC por valor,
-tendência nem previsão.
+O histórico pela coluna Saída tem um número só por SKU: sai só a ABC, sem PQR nem matriz. Não há ABC por valor nem
+previsão.
+
+### Análise do item
+
+`/demand/item?branch_id=…&sku=…` (`services/demand_item.py`), aberta pelo ícone de gráfico ao lado do SKU na Demanda e no
+Plano de ocupação (com os ajustes da média usados no plano) e pela tela do produto. Mostra o comportamento do SKU na filial
+em frases curtas e gráficos (semanas com a tendência, meses, dias da semana) e a **memória de cálculo** com os números do
+item, inclusive da média ajustada e da confiança, com tabelas por mês, semana e dia que dão para exportar. Precisa do
+histórico com a data dos pedidos. As leituras usam as unidades já com os picos limitados:
+
+- **Tendência**: reta de mínimos quadrados pelas semanas completas (mínimo 8, e 5 dias com saída). Sobe ou desce quando a
+  inclinação passa de 2 erros padrão e a diferença entre as pontas passa de 25% da média;
+- **Época do ano**: só com 24 meses completos e seguidos, pois sazonalidade é o que se repete. Os anos precisam se parecer
+  (correlação de 0,6 ou mais, descontada a reta de cada ano) e o mês ficar mais de 25% acima ou abaixo da média em todos.
+  Com menos histórico, mostra os meses e diz quando dará para avaliar;
+- **Dia da semana**: diferença de mais de 25% e de 3 erros padrão para a média dos dias em que a filial costuma ter saída;
+- **Regularidade**: saída em 76% das semanas ou mais = frequente; variação da quantidade até 70% = parecida (cortes de
+  Syntetos e Boylan).
 
 ## 6.0.11.2 Plano de ocupação X%
 

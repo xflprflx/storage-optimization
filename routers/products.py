@@ -738,6 +738,8 @@ def create_product(request: Request, form: FormData = Depends(form_data), db: Se
 
 @router.get("/{product_id}")
 def product_detail(product_id: int, request: Request, db: Session = Depends(get_db)):
+    from services.demand import branches_with
+
     prod = db.get(Product, product_id)
     if not prod:
         return redirect("/products", _("Produto não encontrado."), "danger")
@@ -755,7 +757,8 @@ def product_detail(product_id: int, request: Request, db: Session = Depends(get_
                                .options(joinedload(StockPolicy.branch),
                                         joinedload(StockPolicy.default_location).joinedload(StorageLocation.warehouse))))
     policies.sort(key=lambda p: p.branch.code)
-    return render(request, "products/detail.html", product=prod, stock=stock, total=total, policies=policies)
+    return render(request, "products/detail.html", product=prod, stock=stock, total=total, policies=policies,
+                  demand_branches=branches_with(db, prod.sku))
 
 
 @router.get("/{product_id}/edit")

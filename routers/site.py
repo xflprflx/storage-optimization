@@ -115,6 +115,12 @@ def _new_project(db: Session, name: str) -> SiteProject:
     return pr
 
 
+@router.get("/new", include_in_schema=False)
+def new_project_page():
+    """O projeto novo nasce do formulário da lista."""
+    return redirect("/optimization/site")
+
+
 @router.post("/new")
 async def create_project(request: Request, db: Session = Depends(get_db)):
     """Cria o projeto. Com arquivo (ou "exemplo"), segue direto para o mapeamento das colunas da planilha."""
@@ -362,7 +368,8 @@ def _wait_page(request: Request, pid: int, kind: str, token: str, pr):
         _("Sem o imóvel, o sistema procura o menor imóvel em que toda a demanda cabe: roda o projeto em vários tamanhos "
           "(rodadas rápidas) e depois otimiza o plano no tamanho escolhido. Isso <b>pode levar de 1 a 3 minutos</b>.") \
         if kind == "size" else None
-    return render(request, "site/running.html", project=pr, token=token, kind=kind, title=title, icon=icon, intro=intro)
+    return render(request, "site/running.html", project=pr, token=token, kind=kind, title=title, icon=icon, intro=intro,
+                  nk_here=f"/optimization/site/{pid}/job/{token}/result")
 
 
 @router.post("/{pid}/demand-suggestion")
@@ -478,7 +485,9 @@ def job_cancel(pid: int, token: str):
 def job_result(pid: int, token: str, request: Request, db: Session = Depends(get_db)):
     pr = _get(db, pid)
     j = _job(pid, token)
-    if not pr or j is None or not j["done"]:
+    if pr and j is not None and not j["done"]:  # ainda rodando (ex.: trocou o idioma na espera)
+        return _wait_page(request, pid, j["kind"], token, pr)
+    if not pr or j is None:
         return redirect(f"/optimization/site/{pid}", _("A busca expirou ou ainda não terminou: rode de novo."), "warning")
     res = j["res"]
     if j["error"] or not res or res.get("error"):
@@ -876,8 +885,9 @@ async def upload_data(pid: int, request: Request, file: UploadFile = File(...), 
     return _mapping_page(request, pr, token, file.filename or "")
 
 
-def _mapping_page(request: Request, pr: SiteProject, token: str, filename: str):
-    """Tela de mapeamento de abas/colunas de um arquivo já salvo em uploads (token)."""
+def _mapping_page(request: Request, pr: SiteProject, token: str, filename: str, chosen: dict | None = None):
+    """Tela de mapeamento de abas/colunas de um arquivo já salvo em uploads (token). `chosen` = o que já foi escolhido
+    na tela (troca de idioma); sem ele, o mapeamento automático."""
     from services.file_reader import UPLOAD_DIR, remove_upload
     from services.import_tz import DEFAULT_TO, options
     from services.site_import import FIELD_LABELS, KIND_LABELS, REQUIRED, auto_mapping, guess_columns, read_sheets
@@ -896,13 +906,14 @@ def _mapping_page(request: Request, pr: SiteProject, token: str, filename: str):
     guesses = {kind: {name: guess_columns(kind, sh["headers"], remembered.get(kind)) for name, sh in sheets.items()}
                for kind in KIND_LABELS}
     return render(request, "site/mapping.html", project=pr, token=token, filename=filename,
-                  sheets=sheets, mapping=auto_mapping(preview, remembered), guesses=guesses,
+                  sheets=sheets, mapping=auto_mapping(preview, remembered) if chosen is None else chosen, guesses=guesses,
+                  again=chosen is not None, nk_here=f"/optimization/site/{pr.id}",
                   KIND_LABELS=KIND_LABELS, FIELD_LABELS=FIELD_LABELS, REQUIRED=REQUIRED,
                   tz_options=options(), tz_default=DEFAULT_TO)
 
 
 @router.post("/{pid}/upload/confirm")
-def confirm_upload(pid: int, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+def confirm_upload(pid: int, request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     """2ª etapa: importa com as abas/colunas escolhidas."""
     from services.file_reader import remove_upload, token_path
     from services.import_tz import parse_choice
@@ -919,6 +930,7 @@ def confirm_upload(pid: int, form: FormData = Depends(form_data), db: Session = 
     if form.get("action") == "cancel":
         remove_upload(token)
         return redirect(f"/optimization/site/{pid}", _("Importação cancelada."), "secondary")
+    again = form.get("action") == "again"  # trocou o idioma: a mesma tela, com o que já foi escolhido
     mapping = {}
     for kind in KIND_LABELS:
         sheet = form.get(f"sheet_{kind}") or ""
@@ -934,7 +946,10 @@ def confirm_upload(pid: int, form: FormData = Depends(form_data), db: Session = 
             try:
                 mapping[kind]["tz"] = parse_choice(form.get("tz_from"), form.get("tz_to"))
             except ValueError as exc:
-                return redirect(f"/optimization/site/{pid}", str(exc), "danger")
+                if not again:
+                    return redirect(f"/optimization/site/{pid}", str(exc), "danger")
+    if again:
+        return _mapping_page(request, pr, token, str(form.get("filename") or ""), mapping)
     try:
         cfg, msgs, errs = import_file(db, path, merged(copy.deepcopy(pr.config)), mapping)
     except Exception as exc:

@@ -1,5 +1,5 @@
 {# Resultado da decisão sobre as linhas pendentes (Permitir / Não permitir) #}
-{% if decision %}
+{% if decision and decision.action != 'again' %}
 <div class="alert {{ 'alert-success' if decision.action == 'allow' else 'alert-secondary' }}">
   {% if not decision.n %}{{ _("Nenhuma linha selecionada.") }}
   {% elif decision.action == 'allow' %}<i class="bi bi-check-circle"></i> {{ _h("<b>Permitido</b>: {n} linha(s) importada(s) com o endereço genérico junto com os sub-endereços.", n=decision.n) }}

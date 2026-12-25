@@ -1,6 +1,6 @@
 {# Linhas aguardando decisão ("analisar caso a caso"): endereço genérico junto com os sub-endereços dele #}
 {% if pending_id and result.pending %}
-<form method="post" action="/imports/{{ kind }}/pending/{{ pending_id }}" class="card mb-3 border-warning" id="pendingCard">
+<form method="post" action="/imports/{{ kind }}/pending/{{ pending_id }}" class="card mb-3 border-warning" id="pendingCard" data-nk-again="decide=again">
   <div class="card-header bg-warning-subtle d-flex flex-wrap align-items-center gap-2">
     <strong><i class="bi bi-question-circle"></i> {{ _h("Aguardando decisão: {n} linha(s) com endereço genérico junto com sub-endereços", n=(result.pending|length)) }}</strong>
     <div class="ms-auto d-flex gap-2 align-items-center">

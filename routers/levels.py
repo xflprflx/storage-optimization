@@ -459,8 +459,17 @@ def recompose_start(request: Request, form: FormData = Depends(form_data), db: S
             return {**res, "stamp": st0} if not res.get("error") else res
 
     token = jobs.start(_recomp_owner(bid, wid), fn)
-    back = str(form.get("back") or "")
+    jobs.get(token, _recomp_owner(bid, wid))["back"] = str(form.get("back") or "")
+    return _recomp_wait(request, db, bid, wid, token)
+
+
+def _recomp_wait(request: Request, db: Session, bid: int, wid, token: str):
+    """Tela de espera da proposta de recomposição."""
+    from services import jobs
+
+    back = jobs.get(token, _recomp_owner(bid, wid)).get("back") or ""
     return render(request, "site/running.html", project={"id": 0, "name": _scope_label(db, bid, wid)}, token=token,
+                  nk_here=f"/levels/recompose/job/{token}/result",
                   title=_("Recomposição das estruturas"), icon="bi-bricks", job_base=f"/levels/recompose/job/{token}",
                   back_url=back if back.startswith("/optimization") else f"/levels?branch_id={bid}&warehouse_id={wid or 'none'}",
                   back_label=_("Voltar"),
@@ -492,7 +501,9 @@ def recompose_result(token: str, request: Request, db: Session = Depends(get_db)
 
     bid, wid, j = _recomp_job(db, token)
     back = f"/levels?branch_id={bid}&warehouse_id={wid or 'none'}" if bid else "/levels"
-    if j is None or not j["done"]:
+    if j is not None and not j["done"]:  # ainda rodando (ex.: trocou o idioma na espera)
+        return _recomp_wait(request, db, bid, wid, token)
+    if j is None:
         return redirect(back, _("A busca expirou ou ainda não terminou: rode de novo."), "warning")
     res = j["res"]
     if j["error"] or not res or res.get("error"):

@@ -71,3 +71,33 @@ def test_floor_kind_look_is_the_pallet_of_each_level(client, db):
     data = enrich(db, {"structs": [{"id": st.id, "floor": True}], "types": [], "modules": [], "bins": []})
     assert data["structs"][0]["look"]["pal"] == 14.0
     db.rollback()
+
+
+def test_stock_without_bin_sits_on_the_pallet(db):
+    """O saldo sem bin (direto na estrutura ou o bloco de alerta) começa no topo do palete, não dentro dele, e não
+    passa do vão da camada (em cima dela está o palete seguinte)."""
+    from models import Product, ShelfLevel, StockItem, StorageLocation
+    from services.branch_layout import PALLET_H, auto_layout, build, clean, layout_3d, scope_bays
+    from services.structure_service import apply_structure
+
+    br, st, _k = _bay(db, "FLP3", "Palete no chão")
+    st.levels, st.level_height, st.level_heights = 2, D(100), [100, 100]
+    prod = Product(sku="FLP3-P", name="p", height=D(10), width=D(10), length=D(10))
+    top = StorageLocation(branch_id=br.id, aisle="Z", bay="99", level="100", position="99", address="Z.99.100.99")
+    db.add_all([prod, top])
+    db.flush()
+    low = db.scalar(select(StorageLocation).where(StorageLocation.address == "Z.99.99.99",
+                                                  StorageLocation.branch_id == br.id))
+    db.add_all([StockItem(location_id=x.id, product_id=prod.id, quantity=D(40)) for x in (low, top)])
+    apply_structure(db, [(br.id, None, "Z", "99")], st, create_levels=True)
+    for direct in (False, True):
+        for sl in db.scalars(select(ShelfLevel).where(ShelfLevel.branch_id == br.id)):
+            sl.direct = direct
+        db.flush()
+        bays = scope_bays(db, br.id, None)
+        raw = layout_3d(db, build(clean(auto_layout(bays)), bays), br.id, None)
+        zs = [(lv["z"], lv["h"]) for lv in raw["modules"][0]["levels"]]
+        blocks = sorted((b[2], b[5]) for b in raw["bins"])
+        assert len(blocks) == 2 and all(raw["types"][b[6]].get("direct" if direct else "check") for b in raw["bins"])
+        assert blocks == [(z + PALLET_H, h - PALLET_H) for z, h in zs]
+    db.rollback()

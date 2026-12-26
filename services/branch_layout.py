@@ -1275,7 +1275,8 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
         front = p.w if front_x else p.d
         depth = p.d if front_x else p.w
         state = {x["n"]: [0.0, 0.0] for x in lv["levels"]}  # (ao longo da frente, profundidade) ocupados
-        floor_kind = st is not None and is_floor(st.kind)  # palete no chão: bins em cima do palete
+        # base do que fica no nível: em cima do palete (palete no chão) ou logo acima da bandeja
+        lift = PALLET_H if st is not None and is_floor(st.kind) else 2.0
         both = bool(row.get("both")) and key in g.back_nodes  # pega pelos dois lados: as bins do fundo saem pelo outro corredor
         seen_addr: set = set()
         lv_of = {x["n"]: x for x in lv["levels"]}
@@ -1343,7 +1344,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 seen_addr.add(r.address)
                 bx, by, bwx, bdy = rect(cur, across, bw, bd)
                 bi = len(out_bins)
-                out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + (PALLET_H if floor_kind else 2.0), 1),
+                out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + lift, 1),
                                  round(bwx, 1), round(bdy, 1),
                                  round(min(bh, x_["h"]), 1), tidx[tid], fill, mi, r.address, sku, x_["gold"],
                                  abc.get(sku, ""), wgold])
@@ -1393,7 +1394,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             if not free_lv:
                 state[n][0] = start + slot * len(rs)
             x_ = lv_of[n]
-            lh = max(1.0, x_["h"] - 2.0)
+            lh = max(1.0, x_["h"] - lift)
             for k, (r, pi) in enumerate(rs):
                 if not vol_of.get(r.id):
                     continue
@@ -1423,7 +1424,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                         dparts.setdefault(r.address, {})[len(out_bins)] = {**where, "items": its}
                 bx, by, bwx, bdy = rect(cur, 0.0, lane, depth)
                 sku = sku_of.get(r.id, ("", ""))[0]
-                out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + 2.0, 1), round(bwx, 1), round(bdy, 1),
+                out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + lift, 1), round(bwx, 1), round(bdy, 1),
                                  round(lh, 1), tidx[DIRECT], None, mi, r.address, sku, x_["gold"], abc.get(sku, ""),
                                  wgold])
                 bin_seq.append(None)
@@ -1439,7 +1440,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             c_rows.setdefault(n, []).append(r)
         for n, rs in c_rows.items():
             x_ = lv_of[n]
-            lh = max(1.0, x_["h"] - 2.0)
+            lh = max(1.0, x_["h"] - lift)
             cur = state[n][0] if state[n][1] <= 0 and front - state[n][0] >= 1.0 else 0.0
             wants = [max(1.0, vol_of[r.id] * 1000.0 / (depth * lh) if depth > 0 else 1.0) for r in rs]
             k = min(1.0, (front - cur) / sum(wants))
@@ -1447,7 +1448,7 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 lane = want * k
                 bx, by, bwx, bdy = rect(cur, 0.0, lane, depth)
                 sku = sku_of.get(r.id, ("", ""))[0]
-                out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + 2.0, 1), round(bwx, 1), round(bdy, 1),
+                out_bins.append([round(bx, 1), round(by, 1), round(x_["z"] + lift, 1), round(bwx, 1), round(bdy, 1),
                                  round(lh, 1), tidx[CHECK], None, mi, r.address, sku, x_["gold"], abc.get(sku, ""),
                                  wgold])
                 bin_seq.append(None)

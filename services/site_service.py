@@ -10,6 +10,7 @@ from typing import Mapping, Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from database import any_of, split_list
 from models import (
     BayStructure,
     BinType,
@@ -396,7 +397,7 @@ def load_uploaded_demand(db: Session, items: list[dict], dc: dict,
     notes: list[str] = []
     basis = dc.get("basis") if dc.get("basis") in BASES else "stock"
     factor = _factor(dc)
-    term = (dc.get("sku") or "").strip().casefold()
+    terms = [t for t in (t.replace('"', "").casefold() for t in split_list(dc.get("sku"))) if t]  # vírgula = qualquer um deles
     mat = (dc.get("material") or "").strip()
     skus = [it["sku"] for it in items]
     cat = {}
@@ -422,7 +423,7 @@ def load_uploaded_demand(db: Session, items: list[dict], dc: dict,
         p = cat.get(it["sku"])
         name = it.get("name") or (p.name if p else "")
         material = it.get("material") or (own.get(p.id, {}).get(ref) or p.material_type if p else "") or ""
-        if term and term not in it["sku"].casefold() and term not in name.casefold():
+        if terms and not any(t in it["sku"].casefold() or t in name.casefold() for t in terms):
             continue
         if mat and ((mat == "__none__" and material) or (mat != "__none__" and material != mat)):
             continue
@@ -481,10 +482,9 @@ def load_demand(db: Session, dc: dict) -> tuple[list[Demand], list[str]]:
     stock = {pid: float(q or 0) for pid, q in db.execute(stock_q.group_by(StockItem.product_id))}
     stmt = select(Product)
     stmt = stmt.where(*product_conditions(dc.get("material"), dc.get("pack"), int(bid) if str(bid).isdigit() else None))
-    term = (dc.get("sku") or "").strip()
-    if term:
-        like = f"%{term}%"
-        stmt = stmt.where(Product.sku.ilike(like) | Product.name.ilike(like))
+    likes = [f"%{t}%" for t in (t.replace('"', "") for t in split_list(dc.get("sku"))) if t]  # vírgula = qualquer um deles
+    if likes:
+        stmt = stmt.where(any_of([Product.sku.ilike(like) | Product.name.ilike(like) for like in likes]))
     basis = dc.get("basis") if dc.get("basis") in BASES else "stock"
     factor = _factor(dc)
     scoped = str(bid).isdigit()

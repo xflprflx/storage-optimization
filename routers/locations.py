@@ -302,25 +302,29 @@ def location_contents(db: Session, ids: list[int]) -> dict[int, list[dict]]:
     return out
 
 
-def linked_location_ids(sku_query: str = "", material: str = "", pack: str = ""):
+def linked_location_ids(sku_query: str = "", material: str = "", pack: str = "", product=None):
     """Subconsulta com os endereços ligados (saldo ou endereço padrão) a produtos que correspondem
-    à busca por SKU/nome, ao tipo de material e/ou ao tipo de embalagem."""
+    à busca por SKU/nome (vírgula = qualquer um deles), ao tipo de material, ao tipo de embalagem e/ou à condição
+    `product` sobre Product (as curvas ABC e PQR do escopo)."""
     via_stock = text_search(
         select(StockItem.location_id.label("lid")).join(Product, Product.id == StockItem.product_id),
-        sku_query, Product.sku, Product.name, fields=sku_name_fields(Product))
+        sku_query, Product.sku, Product.name, fields=sku_name_fields(Product), comma=True)
     via_default = text_search(
         select(StockPolicy.default_location_id.label("lid")).join(Product, Product.id == StockPolicy.product_id)
         .where(StockPolicy.default_location_id.is_not(None)),
-        sku_query, Product.sku, Product.name, fields=sku_name_fields(Product))
+        sku_query, Product.sku, Product.name, fields=sku_name_fields(Product), comma=True)
     if material or pack:  # o tipo de material é o da filial do endereço
         via_stock = (via_stock.join(StorageLocation, StorageLocation.id == StockItem.location_id)
                      .where(*product_conditions(material, pack, StorageLocation.branch_id)))
         via_default = via_default.where(*product_conditions(material, pack, StockPolicy.branch_id))
+    if product is not None:
+        via_stock, via_default = via_stock.where(product), via_default.where(product)
     return union(via_stock, via_default)
 
 
-def _apply_filters(stmt, f: dict):
-    """Filtros da lista de endereços (reutilizados pela atribuição em massa 'todos os filtrados')."""
+def _apply_filters(stmt, f: dict, product=None):
+    """Filtros da lista de endereços (reutilizados pela atribuição em massa 'todos os filtrados'). `product`: condição a mais
+    sobre os produtos do endereço."""
     L = StorageLocation
     bid = to_int(f.get("branch_id"))
     if bid:
@@ -334,9 +338,9 @@ def _apply_filters(stmt, f: dict):
     sku = (f.get("sku") or "").strip()
     material = (f.get("material") or "").strip()
     pack = (f.get("pack") or "").strip()
-    if sku or material or pack:
+    if sku or material or pack or product is not None:
         # Endereços ligados a um produto que corresponda (SKU/nome, material, embalagem): saldo ou endereço padrão
-        stmt = stmt.where(L.id.in_(linked_location_ids(sku, material, pack)))
+        stmt = stmt.where(L.id.in_(linked_location_ids(sku, material, pack, product)))
     occ = f.get("occupied") or ""
     if occ == "1":
         stmt = stmt.where(L.is_occupied.is_(True))

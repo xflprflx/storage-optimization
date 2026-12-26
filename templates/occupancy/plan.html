@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ _("Plano de ocupação") }}{% endblock %}
 {% block content %}
+{% from "_macros.html" import curve_filter %}
 {% macro kpi(label, before, after, unit='', good_up=True, hint='') -%}
 <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
   <div class="small text-muted" {% if hint %}title="{{ hint }}"{% endif %}>{{ label }}</div>
@@ -28,9 +29,10 @@
     <div class="col-md-2"><label class="form-label">{{ _("Endereço contém") }}</label>
       <input class="form-control" name="q" value="{{ filters.q }}" placeholder="{{ _("Ex.: A-01") }}"></div>
     <div class="col-md-2"><label class="form-label">SKU</label>
-      <input class="form-control" name="sku" value="{{ filters.sku }}"></div>
+      <input class="form-control" name="sku" value="{{ filters.sku }}" placeholder="{{ _("Ex.: 1001, 1002") }}"></div>
     <div class="col-md-2"><label class="form-label">{{ _("Tipo de material") }}</label>
       <input class="form-control" name="material" value="{{ filters.material }}"></div>
+    <div class="col-md-4">{{ curve_filter(filters, 'form-label') }}</div>
     <div class="col-md-2"><label class="form-label fw-semibold">{{ _("Ocupação desejada (%)") }}</label>
       <input class="form-control text-end fw-semibold" name="target" inputmode="decimal" value="{{ raw.target }}" required></div>
     <div class="col-md-2"><label class="form-label">{{ _("Dias do histórico") }}</label>

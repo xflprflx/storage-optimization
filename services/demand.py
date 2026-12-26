@@ -16,10 +16,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from sqlalchemy import func, select
+from sqlalchemy import bindparam, func, or_, select
 from sqlalchemy.orm import Session
 
 from services.demand_rate import rates
+from services.i18n import _
 from services.slotting import classify_abc, popularity
 
 ABC, PQR = "ABC", "PQR"
@@ -48,6 +49,56 @@ class Row:
     @property
     def per_line(self) -> Optional[float]:
         return self.units / self.lines if self.lines else None
+
+
+def classes(data: dict) -> dict[str, tuple[str, str]]:
+    """SKU com saída -> (ABC por unidades, PQR por frequência); PQR vazia no histórico pela coluna Saída."""
+    abc = classify_abc(popularity(data, "units"))
+    lines = popularity(data, "lines") if data.get("kind") != "column" else {}
+    pqr = {s: _PQR[c] for s, c in classify_abc(lines).items()}
+    return {s: (c, pqr.get(s, "")) for s, c in abc.items()}
+
+
+def curve_filter(filters: dict) -> tuple[str, str, bool]:
+    """(classes ABC, classes PQR, inclui os sem saída) escolhidos no escopo; vazio = sem filtro."""
+    abc, pqr = str(filters.get("abc") or "").upper(), str(filters.get("pqr") or "").upper()
+    return ("".join(c for c in ABC if c in abc), "".join(c for c in PQR if c in pqr),
+            str(filters.get("idle") or "") in ("1", "on", "true"))
+
+
+def curve_condition(db: Session, filters: dict):
+    """Condição SQL sobre Product das curvas do escopo (None = sem filtro): as classes ABC e PQR marcadas (as duas curvas
+    juntas = o cruzamento) e, com `idle`, também os produtos sem saída no histórico. As classes são as da filial inteira,
+    as mesmas da tela Demanda, sem depender dos outros filtros do escopo."""
+    from models import PickHistory, Product
+
+    abc, pqr, idle = curve_filter(filters)
+    if not (abc or pqr or idle):
+        return None
+    bid = str(filters.get("branch_id") or "")
+    if not bid.isdigit():
+        raise ValueError(_("Curvas ABC e PQR: escolha a filial."))
+    data = db.scalar(select(PickHistory.data).where(PickHistory.branch_id == int(bid))) or {}
+    cls = classes(data)
+    if not cls:
+        raise ValueError(_("Curvas ABC e PQR: a filial não tem histórico de pedidos. Importe o histórico ou limpe esse filtro."))
+    if pqr and data.get("kind") == "column":
+        raise ValueError(_("Curva PQR: o histórico desta filial veio pela coluna Saída, sem as linhas de pedido. Use só a ABC ou importe os pedidos."))
+    ids = {}
+    skus = list(cls)
+    for i in range(0, len(skus), 900):
+        ids.update((s, pid) for pid, s in db.execute(select(Product.id, Product.sku).where(Product.sku.in_(skus[i:i + 900]))))
+
+    def among(pids):  # os ids vão escritos no SQL: a lista pode passar do limite de parâmetros do banco
+        return Product.id.in_(bindparam(None, sorted(pids), expanding=True, literal_execute=True, unique=True))
+
+    conds = []
+    if abc or pqr:
+        conds.append(among(pid for s, pid in ids.items()
+                           if (not abc or cls[s][0] in abc) and (not pqr or (cls[s][1] and cls[s][1] in pqr))))
+    if idle:
+        conds.append(~among(ids.values()))
+    return or_(*conds)
 
 
 def _shares(pop: dict[str, float]) -> dict[str, tuple[float, float]]:
@@ -100,7 +151,7 @@ def build(db: Session, branch_id: int, days: Optional[int] = None) -> Optional[d
         return None
     by_lines = data.get("kind") != "column"
     lines = popularity(data, "lines") if by_lines else {}
-    abc, pqr = classify_abc(units), {s: _PQR[c] for s, c in classify_abc(lines).items()}
+    cls = classes(data)
     u_sh, l_sh = _shares(units), _shares(lines)
     ndays = period_days(data, days)
     flow = h.flow if ndays else None
@@ -129,7 +180,7 @@ def build(db: Session, branch_id: int, days: Optional[int] = None) -> Optional[d
         st = round(stock.get(pid, 0.0), 4)
         rows.append(Row(
             sku=sku, name=name, product_id=pid, units=units[sku], lines=int(lines[sku]) if sku in lines else None,
-            abc=abc[sku], pqr=pqr.get(sku, ""), units_pct=u_sh[sku][0], units_cum=u_sh[sku][1],
+            abc=cls[sku][0], pqr=cls[sku][1], units_pct=u_sh[sku][0], units_cum=u_sh[sku][1],
             lines_pct=l_sh[sku][0] if sku in l_sh else None, lines_cum=l_sh[sku][1] if sku in l_sh else None,
             daily=daily, stock=st, coverage=round(st / daily, 1) if daily and pid else None, per_month=calc.per_month(float(mx) if mx else None)))
 

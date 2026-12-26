@@ -17,7 +17,7 @@ from services.demand_rate import HALF_LIFE, NEW_MIN_DAYS, PEAK_TIMES
 from services.i18n import N_, _
 
 router = APIRouter(prefix="/optimization/occupancy", tags=[N_("Plano de ocupação")])
-KEYS = ("branch_id", "warehouse_id", "q", "sku", "material")
+KEYS = ("branch_id", "warehouse_id", "q", "sku", "material", "abc", "pqr", "idle")
 DEFAULTS = {"target": "85", "only_increase": "1", "round_packs": "1", "days": "30", "cover_days": "", "avg": "adj",
             "recent": f"{HALF_LIFE:g}", "peak": f"{PEAK_TIMES:g}", "unitization": "branch"}
 
@@ -69,7 +69,7 @@ def _positive(value: str) -> float | None:
 
 
 def _plan(db: Session, filters: dict, raw: dict):
-    from routers.optimization import _scope_ids
+    from routers.optimization import _scope_ids, scope_products
     from services.occupancy_plan import build
 
     ids = _scope_ids(db, {**{k: "" for k in ("occupied", "bin_type_id")}, **filters})
@@ -77,7 +77,8 @@ def _plan(db: Session, filters: dict, raw: dict):
     return build(db, int(filters["branch_id"]), ids, float(raw["target"].replace(",", ".")),
                  only_increase=on("only_increase"), round_packs=on("round_packs"), days=to_int(raw["days"]) or 30,
                  unit_run=raw["unitization"], cover_days=_positive(raw["cover_days"]),
-                 adjusted=raw["avg"] == "adj", half_life=_positive(raw["recent"]), peak_times=_positive(raw["peak"]))
+                 adjusted=raw["avg"] == "adj", half_life=_positive(raw["recent"]), peak_times=_positive(raw["peak"]),
+                 products=scope_products(db, filters))
 
 
 @router.get("")
@@ -89,7 +90,10 @@ def occupancy_page(request: Request, db: Session = Depends(get_db)):
         filters["branch_id"] = str(branches[0].id)
     plan = None
     if qp.get("run") and not errors and to_int(filters["branch_id"]):
-        plan = _plan(db, filters, raw)
+        try:
+            plan = _plan(db, filters, raw)
+        except ValueError as exc:  # curvas sem histórico
+            errors.append(str(exc))
         db.rollback()  # o cálculo não grava nada (o conteúdo presumido é refeito quando preciso)
     br = db.get(Branch, to_int(filters["branch_id"])) if to_int(filters["branch_id"]) else None
     from services.branch_insights import unit_label
@@ -107,7 +111,10 @@ def occupancy_xlsx(request: Request, db: Session = Depends(get_db)):
     filters, raw, errors = _params(request.query_params)
     if errors or not to_int(filters["branch_id"]):
         return redirect("/optimization/occupancy", " ".join(errors) or _("Escolha a filial."), "danger")
-    plan = _plan(db, filters, raw)
+    try:
+        plan = _plan(db, filters, raw)
+    except ValueError as exc:
+        return redirect("/optimization/occupancy", str(exc), "danger")
     db.rollback()
     br = db.get(Branch, int(filters["branch_id"]))
     title = _("Plano de ocupação {p}% — {branch}", p=raw["target"], branch=br.code if br else "")
@@ -127,7 +134,11 @@ def occupancy_apply(form: FormData = Depends(form_data), db: Session = Depends(g
     back = "/optimization/occupancy?" + urlencode({**filters, **raw, "run": "1"})
     if errors or not to_int(filters["branch_id"]):
         return redirect(back, " ".join(errors) or _("Escolha a filial."), "danger")
-    plan = _plan(db, filters, raw)
+    try:
+        plan = _plan(db, filters, raw)
+    except ValueError as exc:
+        db.rollback()
+        return redirect(back, str(exc), "danger")
     only = None if form.get("scope") == "all" else {i for i in (to_int(v) for v in form.getlist("ids")) if i}
     if only is not None and not only:
         db.rollback()

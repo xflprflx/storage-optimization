@@ -120,10 +120,11 @@ def cover_limit(daily: float, cover_days: float, min_level: Optional[float] = No
 def build(db: Session, branch_id: int, location_ids: list[int], target: float, only_increase: bool = True,
           round_packs: bool = True, days: int = 30, unit_run: str = "branch",
           cover_days: Optional[float] = None, adjusted: bool = True, half_life: Optional[float] = HALF_LIFE,
-          peak_times: Optional[float] = PEAK_TIMES) -> dict:
+          peak_times: Optional[float] = PEAK_TIMES, products: Optional[set[int]] = None) -> dict:
     """O plano de ocupação `target`% (1–100) nos endereços do escopo da filial; `cover_days` = por quantos dias, no
     máximo, o max level deve durar (None = sem limite pela demanda). `adjusted`, `half_life` e `peak_times`: a média da
-    saída por dia (services/demand_rate.py)."""
+    saída por dia (services/demand_rate.py). `products`: só estes SKUs entram no plano (None = todos do escopo); os outros
+    que dividem as bins com eles continuam contando no espaço."""
     from models import BinContent, BinType, PickHistory, Product, StockItem, StockPolicy, StorageLocation
     from services.bin_content_service import _caps, location_vaos, refresh_contents
     from services.bin_optimizer import Params
@@ -169,7 +170,7 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
         tv = sum(vols.values())
         for c in items:
             p = prods.get(c.product_id)
-            if p is None:
+            if p is None or (products is not None and p.id not in products):
                 continue
             r = rows.get(p.id)
             if r is None:

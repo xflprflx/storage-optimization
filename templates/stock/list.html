@@ -33,6 +33,7 @@
         <select class="form-select" name="only_positive">
           <option value="1" {% if only_positive == '1' %}selected{% endif %}>{{ _("Somente com saldo") }}</option>
           <option value="0" {% if only_positive == '0' %}selected{% endif %}>{{ _("Incluir zerados") }}</option>
+          <option value="zero" {% if only_positive == 'zero' %}selected{% endif %}>{{ _("Somente zerados") }}</option>
         </select>
       </div>
       {{ filter_buttons(request) }}

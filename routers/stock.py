@@ -60,8 +60,11 @@ def filtered_stock(p):
     base = text_search(base, p.get("sku") or "", Product.sku, Product.name, fields=sku_name_fields(Product))
     base = base.where(*product_conditions(p.get("material") or "", p.get("pack") or "", L.branch_id))
     base = text_search(base, p.get("address") or "", L.address, address_columns=(L.address,))
-    if (p.get("only_positive") if p.get("only_positive") is not None else "1") == "1":
+    only = p.get("only_positive") if p.get("only_positive") is not None else "1"  # 1 = com saldo, 0 = todos, zero = só zerados
+    if only == "1":
         base = base.where(StockItem.quantity != Decimal("0"))
+    elif only == "zero":
+        base = base.where(StockItem.quantity == Decimal("0"))
     return base
 
 

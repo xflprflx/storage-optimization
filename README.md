@@ -325,6 +325,18 @@ flowchart TD
     H --> K[Aplicar Alterações no Banco]
 ```
 
+**Filtros de produto do escopo** (modos Por endereço e Pool, e o Plano de ocupação):
+- **SKU ou produto** aceita vários, separados por vírgula: `1001, 1002` traz qualquer um dos dois. Cada parte aceita os
+  operadores da busca (`10*`, `=1001`) e, como antes, sem operador vale "contém". Texto com vírgula vai entre aspas
+  (`"cabo 1,5"`). Vale também na lista de Endereços e na etapa Demanda do Projeto de filial nova (lá, só "contém").
+- **Curvas ABC e PQR** (`services/demand.py`, `curve_condition`): as classes da tela Demanda (ABC por unidades, PQR por
+  linhas de pedido), calculadas com o histórico da filial inteira, sem depender dos outros filtros. Mais de uma classe na
+  mesma curva soma; as duas curvas juntas cruzam (A e B com P = AP + BP). **Sem saída** acrescenta os SKUs que não saíram
+  no histórico (sozinho: só eles). Sem histórico na filial, ou PQR com histórico pela coluna Saída, a tela avisa.
+- Somam-se ao tipo de material e de embalagem, e o **Foco nos SKUs filtrados** vale para todos. Por endereço, o endereço
+  com um SKU do filtro entra inteiro, com os outros SKUs dele. No Plano de ocupação, só os SKUs do filtro entram no plano;
+  os que dividem a bin com eles continuam contando no espaço.
+
 **Quantidade considerada e condição por SKU** (`services/qty_rule.py`, modos Por endereço e Pool): o seletor *Saldo atual /
 Min level / Max level* é a quantidade padrão. Com a chave **Condição por SKU** ligada, entra logo abaixo a regra
 "Quando [Saldo/Mín/Máx] [> < = ≥ ≤ ≠] [Saldo/Mín/Máx], considere [Saldo/Mín/Máx]", avaliada SKU a SKU:

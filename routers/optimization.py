@@ -16,6 +16,7 @@ from database import get_db
 from models import BinType, Branch, StockItem, StorageLocation, Warehouse, branch_warehouse
 from routers.common import form_data, redirect, render, to_int
 from routers.locations import FILTER_KEYS, _apply_filters
+from services.demand import curve_condition, curve_filter
 from services.bin_optimizer import BASES, CRITERIA, OBJECTIVES, STATUS_LABELS, Params, canonical_objective
 from services.action_plan import build_address_plan, build_pool_plan
 from services.file_reader import parse_decimal
@@ -33,6 +34,8 @@ router = APIRouter(prefix="/optimization", tags=[N_("Otimização de bins")])
 
 PER_PAGE = 200
 ENGINE_KEYS = ("engine", "time_limit", "tl_unlimited", "prio2", "prio3", "prio4", "bin_source", "orphans", "unitization")
+NO_PRODUCT = {k: "" for k in ("sku", "material", "pack", "abc", "pqr", "idle")}  # o escopo sem os filtros de produto
+SCOPE_KEYS = (*FILTER_KEYS, "abc", "pqr", "idle")  # abc="AB", pqr="P" (as classes juntas), idle="1" (sem saída)
 PARAM_KEYS = ENGINE_KEYS + RULE_KEYS + ("focus", "staging", "bins_mode", "basis", "objective", "fill_limit", "growth", "geometry", "rotation", "weight", "mix", "single_type",
               "max_bins", "keep_space", "max_width", "max_height", "clear_empty", "levels", "other_levels", "uniform_levels", "types")
 ENGINE_DEFAULTS = {"engine": "or", "time_limit": "15", "tl_unlimited": "", "prio2": "", "prio3": "", "prio4": "", "bin_source": "free",
@@ -137,11 +140,10 @@ def address_scope(db: Session, filters: dict, raw: dict) -> tuple[list[int], Opt
     endereços do escopo (sem o filtro de SKU/material) que podem ceder bins (doadores)."""
     ids = _scope_ids(db, filters)
     on = str(raw.get("focus") or "").lower() in {"1", "on", "true"}
-    sku, material = (filters.get("sku") or "").strip(), (filters.get("material") or "").strip()
-    if not on or not (sku or material or (filters.get("pack") or "").strip()) or raw.get("bins_mode") == "unlimited":
+    if not on or not _by_product(filters) or raw.get("bins_mode") == "unlimited":
         return ids, None
     mine = set(ids)
-    return ids, [i for i in _scope_ids(db, {**filters, "sku": "", "material": "", "pack": ""}) if i not in mine]
+    return ids, [i for i in _scope_ids(db, {**filters, **NO_PRODUCT}) if i not in mine]
 
 
 def _lookups(db: Session) -> dict:
@@ -157,8 +159,28 @@ def _lookups(db: Session) -> dict:
 
 
 def _scope_ids(db: Session, filters: dict) -> list[int]:
-    stmt = _apply_filters(select(StorageLocation.id), filters).order_by(StorageLocation.id)
+    stmt = _apply_filters(select(StorageLocation.id), filters, curve_condition(db, filters)).order_by(StorageLocation.id)
     return list(db.scalars(stmt))
+
+
+def _by_product(filters: dict) -> bool:
+    """O escopo tem algum filtro de produto (SKU, material, embalagem ou curvas)?"""
+    return any(str(filters.get(k) or "").strip() for k in NO_PRODUCT)
+
+
+def scope_products(db: Session, filters: dict) -> Optional[set[int]]:
+    """Ids dos produtos que passam nos filtros de produto do escopo (None = sem filtro de produto)."""
+    from models import Product
+    from routers.common import sku_name_fields, text_search
+    from services.material_service import product_conditions
+
+    if not _by_product(filters):
+        return None
+    get = lambda k: (filters.get(k) or "").strip()  # noqa: E731
+    stmt = text_search(select(Product.id), get("sku"), Product.sku, Product.name, fields=sku_name_fields(Product), comma=True)
+    stmt = stmt.where(*product_conditions(get("material"), get("pack"), to_int(filters.get("branch_id")) or None))
+    curves = curve_condition(db, filters)
+    return set(db.scalars(stmt.where(curves) if curves is not None else stmt))
 
 
 STATUS_CLS = {"melhoria": "primary", "corrigir": "danger", "liberar": "info", "ok": "success",
@@ -231,7 +253,12 @@ def _slot_setup(db: Session, filters: dict, raw: dict, location_ids: Optional[li
     out["layout_link"] = f"/layout/plan?branch_id={bid}&warehouse_id={wh if wh else ''}"
     from services.slotting import gold_sources
 
-    out["gold"] = gold_sources(db, location_ids if location_ids is not None else _scope_ids(db, filters))
+    if location_ids is None:
+        try:
+            gold_ids = _scope_ids(db, filters)
+        except ValueError:  # curvas sem histórico: o aviso sai ao otimizar
+            gold_ids = []
+    out["gold"] = gold_sources(db, location_ids if location_ids is not None else gold_ids)
     spec = slot_spec(raw)
     if not spec or h is None or location_ids is None:
         return out
@@ -404,7 +431,7 @@ def _save_run(db: Session, request: Request, kind: str, filters: dict, kpis: lis
                     ks.append({"label": label, "before": a.get(key), "after": z.get(key), "unit": unit, "places": 1,
                                "better": better})
         scope = " · ".join(x for x in (br.code if br else "", filters.get("warehouse_id") and _("armazém {warehouse_id}", warehouse_id=filters['warehouse_id']),
-                                       filters.get("sku") and f"SKU {filters['sku']}") if x)
+                                       filters.get("sku") and f"SKU {filters['sku']}", *(f"{a} {b}" for a, b in _curve_desc(filters))) if x)
         from services.run_history import KINDS
 
         run = save_run(db, kind, f"{KINDS[kind]} · {scope or _('todas as filiais')} · objetivo {params.get('objective', _('padrão'))}",
@@ -450,7 +477,7 @@ def _unit_branch_label(db: Session, filters: dict) -> str:
 @router.get("")
 def optimization_page(request: Request, db: Session = Depends(get_db)):
     qp = request.query_params
-    filters = {k: qp.get(k, "") for k in FILTER_KEYS}
+    filters = {k: qp.get(k, "") for k in SCOPE_KEYS}
     prm, raw, errors = parse_params(qp)
     _slot_raw(qp, raw)
     unlimited = raw.get("bins_mode") == "unlimited"
@@ -644,14 +671,17 @@ def _solver_txt(infos: list, prm) -> str:
 @router.post("/apply")
 def apply_page(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     prm, raw, errors = parse_params(form)
-    filters = {k: form.get(f"f_{k}", "") for k in FILTER_KEYS}
+    filters = {k: form.get(f"f_{k}", "") for k in SCOPE_KEYS}
     query = {**{k: v for k, v in filters.items() if v},
              **{k: v for k, v in raw.items() if k != "types" and v not in ("", None)}, "run": "1"}
     back_qs = urlencode(query) + "".join(f"&types={t}" for t in raw["types"])
     back = f"/optimization?{back_qs}"
     if errors:
         return redirect(back, " ".join(errors), "danger")
-    scope_ids, donors = address_scope(db, filters, raw) if filters.get("branch_id") else ([], None)
+    try:
+        scope_ids, donors = address_scope(db, filters, raw) if filters.get("branch_id") else ([], None)
+    except ValueError as exc:
+        return redirect(back, str(exc), "warning")
     only = None
     if form.get("scope") != "all":
         only = {i for i in (to_int(v) for v in form.getlist("ids")) if i}
@@ -748,20 +778,12 @@ def pool_scope(db: Session, filters: dict, raw: dict) -> tuple[list[int], Option
     Com foco, o filtro de SKU/material escolhe só os PRODUTOS; as bins vêm do restante do escopo (filial, armazém,
     endereço, bins atuais). Sem foco (ou sem filtro de SKU/material), o filtro escolhe os endereços, como antes."""
     on = str(raw.get("focus") or "").lower() in {"1", "on", "true"}
-    sku, material = (filters.get("sku") or "").strip(), (filters.get("material") or "").strip()
-    pack = (filters.get("pack") or "").strip()
-    if not on or not (sku or material or pack):
+    pids = scope_products(db, filters) if on else None
+    if pids is None:
         return _scope_ids(db, filters), None
-    from models import Product
-    from routers.common import sku_name_fields, text_search
-    from services.material_service import product_conditions
-
-    stmt = text_search(select(Product.id), sku, Product.sku, Product.name, fields=sku_name_fields(Product))
-    stmt = stmt.where(*product_conditions(material, pack, to_int(filters.get("branch_id")) or None))
-    pids = set(db.scalars(stmt))
     if not pids:
-        raise ValueError(_("Nenhum produto corresponde ao filtro de SKU / tipo de material / tipo de embalagem."))
-    return _scope_ids(db, {**filters, "sku": "", "material": "", "pack": ""}), pids
+        raise ValueError(_("Nenhum produto corresponde aos filtros de produto do escopo (SKU, material, embalagem, curvas)."))
+    return _scope_ids(db, {**filters, **NO_PRODUCT}), pids
 
 
 def case_link(qp, mode: str, key) -> str:
@@ -849,7 +871,7 @@ def case_page(request: Request, db: Session = Depends(get_db)):
     qp = request.query_params
     mode = "pool" if qp.get("mode") == "pool" else "address"
     key = qp.get("key", "")
-    filters = {k: qp.get(k, "") for k in FILTER_KEYS}
+    filters = {k: qp.get(k, "") for k in SCOPE_KEYS}
     run_basis = qp.get("basis") if qp.get("basis") in BASES else "stock"
     rule = parse_rule({k: qp.get(k, "") for k in RULE_KEYS}, [])
     labels = list(SCENARIO_LABELS)
@@ -1038,7 +1060,7 @@ def pool_row(p, types: dict, unlimited: bool) -> dict:
 @router.get("/pool")
 def pool_page(request: Request, db: Session = Depends(get_db)):
     qp = request.query_params
-    filters = {k: qp.get(k, "") for k in FILTER_KEYS}
+    filters = {k: qp.get(k, "") for k in SCOPE_KEYS}
     prm, basis, raw, errors = parse_pool_params(qp)
     _slot_raw(qp, raw)
     ctx = _common_ctx(db, "pool", filters, raw, errors, POOL_OBJECTIVES, prm.unlimited)
@@ -1206,7 +1228,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
 @router.post("/pool/apply")
 def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     prm, basis, raw, errors = parse_pool_params(form)
-    filters = {k: form.get(f"f_{k}", "") for k in FILTER_KEYS}
+    filters = {k: form.get(f"f_{k}", "") for k in SCOPE_KEYS}
     back = "/optimization/pool?" + urlencode({**{k: v for k, v in filters.items() if v},
                                               **{k: v for k, v in raw.items() if k != "types" and v not in ("", None)},
                                               "run": "1"}) + "".join(f"&types={t}" for t in raw["types"])
@@ -1257,6 +1279,13 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
 # --------------------------------------------------------------------------- #
 # Plano de ação (tela, Excel e PDF) — os dois modos
 # --------------------------------------------------------------------------- #
+def _curve_desc(filters: dict) -> list[tuple[str, str]]:
+    """As curvas do escopo por extenso: [(curva, classes)]."""
+    abc, pqr, idle = curve_filter(filters)
+    out = [(label, ", ".join(v)) for label, v in ((_("Curva ABC"), abc), (_("Curva PQR"), pqr)) if v]
+    return out + ([(_("Sem saída"), _("incluídos") if out else _("só eles"))] if idle else [])
+
+
 def _scope_desc(db: Session, filters: dict) -> list[tuple[str, str]]:
     out = []
     b = db.get(Branch, to_int(filters.get("branch_id"))) if filters.get("branch_id") else None
@@ -1268,6 +1297,7 @@ def _scope_desc(db: Session, filters: dict) -> list[tuple[str, str]]:
         if filters.get(k):
             v = filters[k]
             out.append((label, _("Sem tipo de material") if v == "__none__" else v))
+    out += _curve_desc(filters)
     pk = filters.get("pack") or ""
     if pk:
         from models import PackagingModel
@@ -1336,7 +1366,7 @@ def _pool_params_desc(db, raw) -> list[tuple[str, str]]:
 
 
 def _build_plan(db: Session, qp, mode: str):
-    filters = {k: qp.get(k, "") for k in FILTER_KEYS}
+    filters = {k: qp.get(k, "") for k in SCOPE_KEYS}
     if not filters.get("branch_id"):
         raise ValueError(_("Selecione ao menos a filial do escopo."))
     ids = _scope_ids(db, filters)

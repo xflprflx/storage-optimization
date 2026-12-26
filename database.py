@@ -18,7 +18,7 @@ from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Iterator
 
-from sqlalchemy import BigInteger, create_engine, event
+from sqlalchemy import BigInteger, case, create_engine, event, or_
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
@@ -45,6 +45,19 @@ def fold_text(value) -> str:
         return ""
     text = unicodedata.normalize("NFKD", str(value))
     return "".join(ch for ch in text if not unicodedata.combining(ch)).casefold()
+
+
+def split_list(q) -> list[str]:
+    """Partes de uma busca separadas por vírgula, sem as vazias ('1001, 1002' -> ['1001', '1002']). Entre aspas a vírgula
+    faz parte do texto ('"cabo 1,5"')."""
+    return [p for p in (m.strip() for m in re.findall(r'(?:"[^"]*"|[^,])+', str(q or ""))) if p]
+
+
+def any_of(conds: list):
+    """OU entre as condições, em blocos: o SQLite recusa uma expressão com mais de 1.000 níveis (listas longas)."""
+    if len(conds) <= 200:
+        return or_(*conds)
+    return or_(*(case((or_(*conds[i:i + 200]), 1), else_=0) == 1 for i in range(0, len(conds), 200)))
 
 
 def _sqlite_pragmas(dbapi_connection, _connection_record) -> None:

@@ -11,11 +11,11 @@ from urllib.parse import urlencode
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import false, func, or_, select
+from sqlalchemy import and_, false, func, or_, select
 from sqlalchemy.orm import Session
 from starlette.datastructures import FormData
 
-from database import BASE_DIR, fold_text
+from database import BASE_DIR, any_of, fold_text, split_list
 from services.file_reader import parse_decimal
 from services import i18n
 from services.i18n import N_, _, _h, fmt_num, seps
@@ -377,7 +377,7 @@ def sku_name_fields(P) -> dict:
 
 
 def text_search(stmt, q: str, *columns, address_columns=(), fields: Optional[dict] = None, mode: str = "contains",
-                only: Optional[str] = None):
+                only: Optional[str] = None, comma: bool = False):
     """Filtra `stmt` por `q` em várias colunas.
 
     - Ignora acentos e maiúsculas ('acucar' encontra 'Açúcar').
@@ -386,11 +386,18 @@ def text_search(stmt, q: str, *columns, address_columns=(), fields: Optional[dic
       uma lista de endereços separados por espaço (começa/termina/igual valem para cada endereço).
     - `mode`: contains | starts | ends | exact (padrão dos termos sem operador; ver `parse_search`).
     - `fields` {campo: (colunas, colunas de endereço)}: permite `campo:termo`; `only` restringe a um campo.
+    - `comma`: a vírgula separa alternativas (1001, 1002 = qualquer um dos dois; ver `split_list`).
     """
-    terms = parse_search(q, mode)
-    if not terms:
+    groups = [t for t in (parse_search(part, mode) for part in (split_list(q) if comma else [q])) if t]
+    if not groups:
         return stmt
-    fields = fields or {}
+    conds = [and_(*_term_conditions(terms, columns, address_columns, fields or {}, only)) for terms in groups]
+    return stmt.where(any_of(conds))
+
+
+def _term_conditions(terms, columns, address_columns, fields: dict, only: Optional[str]) -> list:
+    """Uma condição por termo: o termo aparece em alguma das colunas."""
+    out = []
     for fkey, word, md in terms:
         key = fkey or only
         if key and key in fields:
@@ -400,8 +407,8 @@ def text_search(stmt, q: str, *columns, address_columns=(), fields: Optional[dic
         folded = fold_text(word)
         conds = [func.nk_fold(col).like(_like_pattern(folded, md), escape="\\") for col in cols if col is not None]
         conds += [_address_like(col, folded, md) for col in addr if re.sub(r"[-./\s|\\]+", "", folded)]
-        stmt = stmt.where(or_(*conds) if conds else false())
-    return stmt
+        out.append(or_(*conds) if conds else false())
+    return out
 
 
 def _address_like(col, folded: str, md: str):

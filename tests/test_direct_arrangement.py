@@ -113,3 +113,70 @@ def test_3d_has_the_volume_of_the_direct_stock_and_tells_the_units_that_do_not_f
                                                                 "i": [["DS8-big", 2]]}]}).json()
     (item,) = r["bins"][0]["items"]
     assert item["boxes"] == [] and item["overflow"] == 2
+
+
+def _pair(db, code: str):
+    """O caso do endereço com 43,1 cm de frente × 32,5 de fundo × vão 27,5 e dois SKUs quase iguais."""
+    from models import Product
+
+    db.add_all([Product(sku=f"{code}-A", name="a", height=Decimal("7.4"), width=Decimal("13.5"), length=Decimal("23.5")),
+                Product(sku=f"{code}-B", name="b", height=Decimal("7.4"), width=Decimal("13.6"), length=Decimal("23.5"))])
+    db.commit()
+    return f"{code}-A", f"{code}-B", (43.1, 32.5, 27.5)
+
+
+def _lanes(arr) -> list[tuple]:
+    """(SKU, unidades, início da faixa, fim da faixa, unidades que não cabem) de cada item."""
+    return [(i.sku, len(i.boxes), min(b[0] for b in i.boxes), round(max(b[0] + b[3] for b in i.boxes), 1), i.overflow)
+            for i in arr.items]
+
+
+def test_two_skus_in_a_direct_address_are_side_by_side(client, db):
+    """Dois SKUs no mesmo endereço direto: cada um na sua faixa da frente, nenhum atrás do outro."""
+    from routers.packing import Arranger, bin_arrangement
+
+    a, b, space = _pair(db, "DL1")
+    arr = bin_arrangement(db, 0, [(a, 8), (b, 4)], "any", space=space)
+    assert _lanes(arr) == [(a, 8, 0, 23.5, 0), (b, 4, 23.5, 37.1, 0)]
+    # 1 unidade a mais do que cabe lado a lado: fica apontada, sem ir para a frente ou para trás do outro
+    arr = bin_arrangement(db, 0, [(a, 8), (b, 5)], "any", space=space)
+    assert _lanes(arr) == [(a, 8, 0, 23.5, 0), (b, 4, 23.5, 38.3, 1)]
+    # lotação máxima: as duas faixas cheias, sem sobra apontada
+    arr = bin_arrangement(db, 0, [(a, 8), (b, 5)], "any", space=space, full=True)
+    assert _lanes(arr) == [(a, 8, 0, 23.5, 0), (b, 4, 23.5, 37.1, 0)]
+    view = Arranger(db, "any").view(0, [(a, 8), (b, 5)], space=space)
+    assert view["overflow"] and "1 un. não cabem" in view["texts"][b] and "não cabem" not in view["texts"][a]
+    assert not Arranger(db, "any").view(0, [(a, 8), (b, 5)], space=space, full=True)["overflow"]
+
+
+def test_direct_lanes_without_measures_or_room(client, db):
+    """SKU sem medidas não impede o desenho dos outros; quando as faixas não cabem, todos ficam
+    com uma parte da frente (nenhum some do desenho)."""
+    from models import Product
+    from routers.packing import bin_arrangement
+
+    a, b, space = _pair(db, "DL2")
+    db.add(Product(sku="DL2-X", name="x"))
+    db.commit()
+    arr = bin_arrangement(db, 0, [(a, 8), ("DL2-X", 3)], "any", space=space)
+    assert [(i.sku, len(i.boxes)) for i in arr.items] == [(a, 8), ("DL2-X", 0)] and not arr.ok
+    arr = bin_arrangement(db, 0, [(a, 8), (b, 5)], "upright", space=space)
+    assert [(i.sku, len(i.boxes), i.overflow) for i in arr.items] == [(a, 6, 2), (b, 3, 2)]
+
+
+@pytest.mark.parametrize("code, space, width", [("DL3", "fixed", 33.3), ("DL4", "free", 30)])
+def test_the_lanes_drawn_are_the_occupied_front(client, db, code, space, width):
+    """A tela do endereço: 21 + 9 peças = 20 + 10 cm, a mesma faixa da ocupação, uma ao lado da outra."""
+    from models import StockItem
+
+    br, locs = _stock(db, code, space)
+    from models import Product
+
+    d1 = db.query(Product).filter_by(sku=f"{code}-d1").one()
+    db.add(StockItem(location_id=locs[("2", "1")], product_id=d1.id, quantity=Decimal(9)))
+    db.commit()
+    (url,) = _urls(client.get(f"/locations/{locs[('2', '1')]}/edit").text)
+    d = client.get(url.replace("/packing/3d?", "/packing/data?")).json()
+    assert d["w"] == width
+    assert [(i["sku"][4:], len(i["boxes"]), min(b[0] for b in i["boxes"]), max(b[0] + b[3] for b in i["boxes"]))
+            for i in d["items"]] == [("any", 30, 0, 20), ("d1", 9, 20, 30)]

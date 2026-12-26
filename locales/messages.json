@@ -3135,7 +3135,7 @@
  "Ajustar": {
   "src": [
    "templates/stock/form.html:3",
-   "templates/stock/list.html:64"
+   "templates/stock/list.html:65"
   ]
  },
  "Ajustar conteúdo": {
@@ -4959,7 +4959,7 @@
  "Atualizado": {
   "src": [
    "templates/site/index.html:53",
-   "templates/stock/list.html:48"
+   "templates/stock/list.html:49"
   ]
  },
  "Atualizar a embalagem dele": {
@@ -11993,7 +11993,7 @@
  },
  "Endereço {a} não encontrado na filial/armazém do saldo.": {
   "src": [
-   "routers/stock.py:145"
+   "routers/stock.py:148"
   ]
  },
  "Endereço {old} agora é {new}.": {
@@ -12610,12 +12610,6 @@
   "src": [
    "templates/site/view3d.html:79"
   ]
- },
- "Esconde os registros com quantidade zero (atribuições sem saldo).": {
-  "src": [
-   "services/field_help.py:774"
-  ],
-  "help": true
  },
  "Esconde tudo o que fica acima desta altura, para ver os níveis de baixo por dentro.": {
   "src": [
@@ -13955,7 +13949,7 @@
  },
  "Excluir o registro de saldo?": {
   "src": [
-   "templates/stock/list.html:66"
+   "templates/stock/list.html:67"
   ]
  },
  "Excluir o tipo ": {
@@ -16722,7 +16716,7 @@
  },
  "Informe a quantidade a mover.": {
   "src": [
-   "routers/stock.py:218",
+   "routers/stock.py:221",
    "templates/stock/move.html:93"
   ],
   "js": true
@@ -16969,7 +16963,7 @@
  },
  "Item não encontrado.": {
   "src": [
-   "routers/stock.py:201",
+   "routers/stock.py:204",
    "services/stock_move.py:88"
   ]
  },
@@ -17098,7 +17092,7 @@
  },
  "Já existe saldo deste produto neste endereço. Edite o registro existente.": {
   "src": [
-   "routers/stock.py:266"
+   "routers/stock.py:269"
   ]
  },
  "Já existe um armazém com o código {code}.": {
@@ -19946,6 +19940,12 @@
   ],
   "help": true
  },
+ "Mostra só os registros com saldo, inclui os de quantidade zero (atribuições sem saldo) ou lista só os zerados.": {
+  "src": [
+   "services/field_help.py:774"
+  ],
+  "help": true
+ },
  "Mostra só os resultados de um modo: Por endereço, Pool ou Projeto de filial nova.": {
   "src": [
    "services/field_help.py:368"
@@ -20272,7 +20272,7 @@
   "src": [
    "templates/locations/form.html:113",
    "templates/products/detail.html:66",
-   "templates/stock/list.html:65"
+   "templates/stock/list.html:66"
   ]
  },
  "Mudar item de endereço": {
@@ -21111,7 +21111,7 @@
  },
  "Nenhum saldo encontrado.": {
   "src": [
-   "templates/stock/list.html:70"
+   "templates/stock/list.html:71"
   ]
  },
  "Nenhum saldo sem endereço.": {
@@ -27666,7 +27666,7 @@
    "routers/packagings_bulk.py:138",
    "routers/product_packagings.py:56",
    "routers/site.py:199",
-   "routers/stock.py:147"
+   "routers/stock.py:150"
   ],
   "lazy": true,
   "help": true,
@@ -27830,7 +27830,7 @@
  },
  "Quantidade inválida (de 0 a {max}).": {
   "src": [
-   "routers/stock.py:151",
+   "routers/stock.py:154",
    "services/stock_move.py:100"
   ]
  },
@@ -27917,8 +27917,8 @@
  },
  "Quantidade é obrigatória.": {
   "src": [
-   "routers/stock.py:264",
-   "routers/stock.py:303"
+   "routers/stock.py:267",
+   "routers/stock.py:306"
   ]
  },
  "Quantidade: quantas unidades vão no modelo, ou quantas embalagens de dentro com Feita de = o código de outro modelo do mesmo produto (em linha anterior ou já cadastrado): display de 6 un. → caixa com 4 displays → master com 2 caixas. Vazia = calculada pelas medidas.": {
@@ -28350,7 +28350,7 @@
  },
  "Registro de saldo excluído.": {
   "src": [
-   "routers/stock.py:327"
+   "routers/stock.py:330"
   ]
  },
  "Registros que já existem são atualizados com os dados do arquivo.": {
@@ -28991,7 +28991,7 @@
  },
  "SKU não encontrado.": {
   "src": [
-   "routers/stock.py:257",
+   "routers/stock.py:260",
    "services/map_edit.py:666"
   ]
  },
@@ -29248,13 +29248,14 @@
  },
  "Saldo": {
   "src": [
+   "services/field_help.py:774",
    "services/insight_cases.py:145",
    "services/insight_cases.py:108",
    "services/insight_cases.py:115",
    "services/insight_cases.py:128",
-   "services/occupancy_plan.py:328",
-   "services/qty_rule.py:17"
+   "services/occupancy_plan.py:328"
   ],
+  "help": true,
   "lazy": true
  },
  "Saldo a conferir": {
@@ -29301,12 +29302,12 @@
  },
  "Saldo de {sku} em {address} atualizado.": {
   "src": [
-   "routers/stock.py:312"
+   "routers/stock.py:315"
   ]
  },
  "Saldo de {sku} em {address} registrado.": {
   "src": [
-   "routers/stock.py:281"
+   "routers/stock.py:284"
   ]
  },
  "Saldo depois": {
@@ -29332,20 +29333,20 @@
  },
  "Saldo não encontrado.": {
   "src": [
-   "routers/stock.py:291",
-   "routers/stock.py:299",
-   "routers/stock.py:319"
+   "routers/stock.py:294",
+   "routers/stock.py:302",
+   "routers/stock.py:322"
   ]
  },
  "Saldo pendente de {sku} ({q} un., antes em {a}) descartado.": {
   "src": [
-   "routers/stock.py:182"
+   "routers/stock.py:185"
   ]
  },
  "Saldo pendente não encontrado.": {
   "src": [
-   "routers/stock.py:133",
-   "routers/stock.py:181"
+   "routers/stock.py:136",
+   "routers/stock.py:184"
   ]
  },
  "Saldo sem bin, e o nível não está marcado como direto na estrutura. Cadastre a bin do endereço ou marque o nível em Capacidade dos níveis.": {
@@ -29829,7 +29830,7 @@
  },
  "Selecione um endereço válido.": {
   "src": [
-   "routers/stock.py:260"
+   "routers/stock.py:263"
   ]
  },
  "Selecione...": {
@@ -30906,6 +30907,11 @@
    "templates/locations/list.html:42"
   ]
  },
+ "Somente zerados": {
+  "src": [
+   "templates/stock/list.html:36"
+  ]
+ },
  "Sua senha é provisória. Defina uma senha nova para continuar usando o sistema.": {
   "src": [
    "templates/account.html:6"
@@ -31151,12 +31157,6 @@
   "src": [
    "templates/slotting/routes.html:59"
   ]
- },
- "Só com saldo": {
-  "src": [
-   "services/field_help.py:774"
-  ],
-  "help": true
  },
  "Só direto na estrutura (sem bin)": {
   "src": [
@@ -32605,7 +32605,7 @@
  },
  "Total filtrado": {
   "src": [
-   "templates/stock/list.html:74"
+   "templates/stock/list.html:75"
   ]
  },
  "Total: {n} palete(s), ocupando {w} de frente.": {
@@ -41333,7 +41333,7 @@
  },
  "{q} un. de {sku} endereçada(s) em {a}.": {
   "src": [
-   "routers/stock.py:166"
+   "routers/stock.py:169"
   ]
  },
  "{q} un. de {sku} movida(s) de {a} para {b}.": {

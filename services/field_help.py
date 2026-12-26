@@ -771,7 +771,7 @@ R(PPEND, "quantity", "Quantidade a endereçar", "Quanto deste saldo vai para o e
 R(PPEND, "branch_id", "Filial", "Mostra só os saldos sem endereço de uma filial.", "scope:branch")
 PSTK = r"/stock"
 R(PSTK, "address", "Endereço", "Procura pelo código do endereço onde o saldo está.", "addr:all")
-R(PSTK, "only_positive", "Só com saldo", "Esconde os registros com quantidade zero (atribuições sem saldo).", "stock:qty")
+R(PSTK, "only_positive", "Saldo", "Mostra só os registros com saldo, inclui os de quantidade zero (atribuições sem saldo) ou lista só os zerados.", "stock:qty")
 R(PSTK, "sku|product_label|product_id", "SKU ou produto", "Produto a que o saldo pertence. Aceita 10*, *10 e =10 na busca.", "prod:sku")
 R(PSTK, "material", "Tipo de material", "Mostra só os saldos de produtos deste tipo de material.", "prod:material")
 R(PSTK, "quantity", "Quantidade", "Saldo físico do produto neste endereço.", "stock:qty")

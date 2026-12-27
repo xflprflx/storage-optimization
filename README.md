@@ -433,7 +433,7 @@ flowchart TD
   2. usa o **catavento** na base (quatro blocos nos cantos, alternando a orientação, e um no meio — o arranjo clássico de paletização), quando as peças por lado são poucas o bastante;
   3. com a rotação **"qualquer"**, escolhe camada a camada que medida fica na vertical (ex.: camadas em pé e, na altura que sobra, uma deitada).
 
-  Com a rotação "altura na vertical", só as orientações do plano se combinam. Ex.: base 50 × 50 e peça 20 × 30 → 4 por camada (a grade dava 2). Vários SKUs na mesma bin continuam divididos ao longo do comprimento, cada um em grade numa orientação (aproximação). A paletização sugerida pelas medidas escolhe as caixas por camada que dão o **maior total** com o limite de peso do palete (às vezes menos caixas por camada, com mais camadas); o aviso de lastro maior que a base compara com o máximo geométrico.
+  Com a rotação "altura na vertical", só as orientações do plano se combinam. Ex.: base 50 × 50 e peça 20 × 30 → 4 por camada (a grade dava 2). Vários SKUs na mesma bin continuam divididos ao longo do comprimento, cada um em grade numa orientação (aproximação); direto na estrutura, ficam lado a lado na frente (7.2). A paletização sugerida pelas medidas escolhe as caixas por camada que dão o **maior total** com o limite de peso do palete (às vezes menos caixas por camada, com mais camadas); o aviso de lastro maior que a base compara com o máximo geométrico.
 
 ---
 
@@ -1727,6 +1727,11 @@ bin, em 2D e 3D. Aparece em:
 - quadro *Direto na estrutura* do Pool: hoje (endereços diretos) e no endereço planejado, com a reserva tracejada
   quando o plano é maior que o saldo;
 - Otimização por endereço, na coluna de hoje (o nível direto não recebe sugestão).
+
+Com vários SKUs no mesmo endereço, cada um fica na sua **faixa da frente, lado a lado** e com a profundidade toda, para
+nenhum obstruir o outro (a mesma faixa da ocupação e do Pool). Quando as faixas não cabem na frente, ela é
+repartida na mesma proporção das quantidades, e o que não cabe é apontado, sem ir para trás nem para a frente de outro. A
+*Lotação máxima* aumenta todos na mesma proporção enquanto as faixas cabem lado a lado e enche cada faixa.
 
 Um endereço de nível direto com bins cadastradas continua mostrando as bins.
 

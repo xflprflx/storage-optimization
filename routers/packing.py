@@ -162,6 +162,93 @@ def full_items(bt, items: list, products: dict, mode: str, branch=None, vao=NO_V
     return [(it[0], math.floor(float(it[1]) / fill + 1e-9) if c else it[1]) for it, c in zip(items, caps)]
 
 
+def _lane_of(bt, p, mode: str, branch, rotation: str, combine: bool):
+    """(faixa mínima da frente para n unidades, unidades que cabem em w cm) de um SKU no espaço do nível direto: o mesmo
+    cálculo do planejamento e da ocupação (direct_store.lane_width). None = sem medidas."""
+    import math
+
+    from services.bin_optimizer import Params, capacity
+    from services.direct_store import DLevel, _spec, lane_width
+    from services.packaging import ANY, unit_of
+
+    u = unit_of(p, 0, mode, ANY if branch is None else branch) if p is not None else None
+    if u is None or not u.has_dims:
+        return None
+    lv = DLevel((), 0, _f(bt.width), _f(bt.length), _f(bt.height))
+    prm = Params(fill_limit=1.0, rotation=rotation, combine=combine, volume_cap=False)
+    return (lambda n: lane_width(u, float(n), lv, prm)), (lambda w: int(capacity(u, _spec(lv, math.floor(w + 1e-6)), prm)))
+
+
+def _share_lanes(lanes: list, qtys: list, front: float, top: float) -> Optional[list]:
+    """As faixas de cada SKU com todos na mesma proporção da quantidade: a maior, até `top` (1 = a quantidade toda), em
+    que elas cabem lado a lado na `front`, com ao menos uma unidade de cada. None = nem uma de cada cabe."""
+    import math
+
+    def widths(f: float) -> Optional[list]:
+        ws = [ln[0](max(1, math.floor(q * f + 1e-9))) for q, ln in zip(qtys, lanes)]
+        return ws if None not in ws and sum(ws) <= front + 1e-6 else None
+
+    best = widths(top) or widths(0.0)
+    if best is None or best == widths(top):
+        return best
+    lo, hi = 0.0, top
+    for _i in range(30):
+        mid = (lo + hi) / 2
+        ws = widths(mid)
+        if ws is None:
+            hi = mid
+        else:
+            lo, best = mid, ws
+    return best
+
+
+def full_lanes(bt, items: list, products: dict, mode: str, branch, rotation: str, combine: bool) -> list:
+    """Lotação máxima de um endereço direto com vários SKUs: todos na mesma proporção do saldo, a maior em que as faixas
+    deles cabem lado a lado na frente, e cada faixa cheia. Se nem uma unidade de cada cabe lado a lado, ou falta medida
+    de algum, vale a conta de `full_items`."""
+    lanes = [_lane_of(bt, products.get(it[0]), mode, branch, rotation, combine) for it in items]
+    qtys, front = [float(it[1]) for it in items], _f(bt.width)
+    ws = None
+    if None not in lanes and all(q > 0 for q in qtys):  # acima de `top`, um dos SKUs já não cabe nem sozinho
+        ws = _share_lanes(lanes, qtys, front, min(ln[1](front) / q for q, ln in zip(qtys, lanes)))
+    if ws is None:
+        return full_items(bt, items, products, mode, branch)
+    return [(it[0], ln[1](w)) for it, ln, w in zip(items, lanes, ws)]
+
+
+def _arrange_lanes(bt, items: list, products: dict, mode: str, branch, rotation: str, combine: bool, packs=None):
+    """Endereço de nível direto na estrutura com vários SKUs: cada um na sua faixa da frente, lado a lado e com a
+    profundidade toda, para nenhum ficar atrás do outro. A faixa é a mínima para a quantidade; quando as faixas não
+    cabem na frente, ela é repartida na mesma proporção das quantidades e o que não cabe é apontado."""
+    from services.packing import PALETTE
+
+    front = _f(bt.width)
+    lanes = [_lane_of(bt, products.get(it[0]), mode, branch, rotation, combine) for it in items]
+    qtys = [float(it[1]) + float((it[2] if len(it) > 2 else 0) or 0) for it in items]
+    known = [i for i, ln in enumerate(lanes) if ln is not None and qtys[i] > 0]
+    kept = dict(zip(known, _share_lanes([lanes[i] for i in known], [qtys[i] for i in known], front, 1.0) or []))
+    out, x0 = None, 0.0
+    for i, (sku, q, *res) in enumerate(items):
+        p, r = products.get(sku), (res[0] if res else 0) or 0
+        room = max(front - x0 - sum(w for k, w in kept.items() if k > i), 0.01)  # sem a faixa dos próximos
+        w = min((lanes[i][0](qtys[i]) if lanes[i] else None) or room, room)
+        sub = space_type((w, bt.length, bt.height))
+        arr = _arrange_bt(sub, [_item(sub, p, sku, q, r, mode, branch, packs)], rotation, None, combine)
+        end = x0
+        for it in arr.items:
+            it.boxes = [(round(x + x0, 3), *b) for x, *b in it.boxes]
+            end = max([end, *(b[0] + b[3] for b in it.boxes)])
+        x0 = end
+        if out is None:
+            out = arr
+        else:
+            out.items += arr.items
+    out.code, out.dims = bt.code, (_f(bt.height), front, _f(bt.length))
+    for i, it in enumerate(out.items):
+        it.color = PALETTE[i % len(PALETTE)]
+    return out
+
+
 def _tok(item) -> str:
     """(SKU, qtd[, reserva]) -> 'SKU:qtd' ou 'SKU:qtd+reserva' (reserva = espaço planejado além do saldo)."""
     sku, q = item[0], item[1]
@@ -216,9 +303,15 @@ def bin_arrangement(db: Session, bin_type_id: int, items: list[tuple[str, float]
     prods = {p.sku: p for p in db.scalars(select(Product).where(Product.sku.in_(skus)))} if skus else {}
     data = []
     mode = _unit_mode(db, branch)
+    lanes = bool(space) and len(items) > 1  # direto na estrutura: os SKUs lado a lado
     if full:  # lotação máxima
-        items = full_items(bt, items, prods, mode, branch, vao)
+        items = full_lanes(bt, items, prods, mode, branch, rotation, combine) if lanes \
+            else full_items(bt, items, prods, mode, branch, vao)
     packs: dict = {}
+    if lanes:
+        arr = _arrange_lanes(bt, items, prods, mode, branch, rotation, combine, packs)
+        pack_looks(db, arr, packs, prods)
+        return arr
     for sku, q, *res in items:
         data.append(_item(bt, prods.get(sku), sku, q, res[0] if res else 0, mode, branch, packs, vao))
     arr = _arrange_bt(bt, data, rotation, seq, combine, vao)
@@ -358,10 +451,14 @@ class Arranger:
         bt = space_type(space) if space else self.types.get(type_id)
         data = []
         mode = self._mode(branch) if branch else self.unit_mode
-        shown = full_items(bt, items, self.products, mode, branch, vao) if full else items
-        for sku, q, *res in shown:
-            data.append(_item(bt, self.products.get(sku), sku, q, res[0] if res else 0, mode, branch, vao=vao))
-        arr = _arrange_bt(bt, data, self.rotation, seq, self.combine, vao)
+        if space and len(items) > 1:  # direto na estrutura: os SKUs lado a lado
+            shown = full_lanes(bt, items, self.products, mode, branch, self.rotation, self.combine) if full else items
+            arr = _arrange_lanes(bt, shown, self.products, mode, branch, self.rotation, self.combine)
+        else:
+            shown = full_items(bt, items, self.products, mode, branch, vao) if full else items
+            for sku, q, *res in shown:
+                data.append(_item(bt, self.products.get(sku), sku, q, res[0] if res else 0, mode, branch, vao=vao))
+            arr = _arrange_bt(bt, data, self.rotation, seq, self.combine, vao)
         q = [("bt", 0 if space else type_id), ("rot", self.rotation), ("title", title)] \
             + ([("space", ",".join(f"{float(v):g}" for v in space))] if space else []) + ([] if self.combine else [("mix", "0")]) \
             + ([] if vao is NO_VAO else [("vao", "" if vao is None else f"{vao:g}")]) + ([("br", branch)] if branch else []) + ([("full", "1")] if full else []) \

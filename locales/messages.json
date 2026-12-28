@@ -3954,6 +3954,12 @@
   "help": true,
   "lazy": true
  },
+ "Aplicar Embalagem nas Filiais": {
+  "src": [
+   "templates/packagings/list.html:64",
+   "templates/packagings/list.html:74"
+  ]
+ },
  "Aplicar TODAS as sugestões do escopo analisado (recalculadas com os mesmos parâmetros)?": {
   "src": [
    "templates/optimization/index.html:277"
@@ -4761,6 +4767,11 @@
  "As embalagens (caixa, display, master…) e os paletes ficam em Embalagens do produto. Elas só entram nas otimizações das filiais com a unitização ligada.": {
   "src": [
    "templates/products/form.html:51"
+  ]
+ },
+ "As embalagens passam a valer também nas filiais marcadas. As filiais em que já estão habilitadas continuam, e a quantidade, o peso e os paletes não mudam.": {
+  "src": [
+   "templates/packagings/list.html:82"
   ]
  },
  "As estantes filtradas têm travas diferentes: Salvar travas grava o que estiver marcado em todas elas.": {
@@ -16230,6 +16241,11 @@
   ],
   "help": true
  },
+ "Habilitar as embalagens em outras filiais, sem mudar as filiais em que já estão": {
+  "src": [
+   "templates/packagings/list.html:64"
+  ]
+ },
  "Habilitar nas filiais": {
   "src": [
    "services/field_help.py:160"
@@ -18788,14 +18804,20 @@
  },
  "Marque ao menos uma embalagem.": {
   "src": [
-   "templates/packagings/list.html:75",
-   "templates/packagings/list.html:78"
+   "templates/packagings/list.html:96",
+   "templates/packagings/list.html:100",
+   "templates/packagings/list.html:112"
   ],
   "js": true
  },
  "Marque ao menos uma filial (ou escolha \"Todas as filiais\").": {
   "src": [
    "routers/users.py:48"
+  ]
+ },
+ "Marque ao menos uma filial.": {
+  "src": [
+   "routers/packagings_bulk.py:181"
   ]
  },
  "Marque as embalagens para aplicar um nível acima ou remover.": {
@@ -21267,7 +21289,8 @@
  },
  "Nenhum produto ou embalagem selecionado.": {
   "src": [
-   "routers/packagings_bulk.py:111"
+   "routers/packagings_bulk.py:111",
+   "routers/packagings_bulk.py:186"
   ]
  },
  "Nenhum produto selecionado.": {
@@ -21523,6 +21546,7 @@
    "templates/branches/list.html:41",
    "templates/imports/history.html:53",
    "templates/packagings/apply.html:45",
+   "templates/packagings/list.html:81",
    "templates/product_packagings/form.html:50",
    "templates/users/form.html:43"
   ]
@@ -25058,7 +25082,7 @@
  },
  "Para remover, marque as embalagens.": {
   "src": [
-   "templates/packagings/list.html:77"
+   "templates/packagings/list.html:111"
   ],
   "js": true
  },
@@ -27040,7 +27064,7 @@
  },
  "Produto não encontrado.": {
   "src": [
-   "routers/packagings_bulk.py:316",
+   "routers/packagings_bulk.py:354",
    "routers/product_packagings.py:146",
    "routers/product_packagings.py:160",
    "routers/product_packagings.py:177",
@@ -27050,7 +27074,7 @@
  },
  "Produto ou modelo de embalagem não encontrado.": {
   "src": [
-   "routers/packagings_bulk.py:274"
+   "routers/packagings_bulk.py:312"
   ]
  },
  "Produto {sku} atualizado.": {
@@ -28767,7 +28791,7 @@
  },
  "Remover marcadas": {
   "src": [
-   "templates/packagings/list.html:64"
+   "templates/packagings/list.html:65"
   ]
  },
  "Remover medida": {
@@ -28837,7 +28861,7 @@
  },
  "Remover {n} embalagem(ns)?": {
   "src": [
-   "templates/packagings/list.html:79"
+   "templates/packagings/list.html:113"
   ],
   "js": true
  },
@@ -33484,7 +33508,7 @@
  },
  "Unidades na embalagem": {
   "src": [
-   "routers/packagings_bulk.py:280",
+   "routers/packagings_bulk.py:318",
    "services/field_help.py:165",
    "templates/packagings/walk.html:126"
   ],
@@ -33600,6 +33624,11 @@
    "services/field_help.py:432"
   ],
   "help": true
+ },
+ "Unitização desligada em {branches}: a otimização só usa embalagens depois de ligá-la no cadastro da filial.": {
+  "src": [
+   "routers/packagings_bulk.py:196"
+  ]
  },
  "Unitização do SKU": {
   "src": [
@@ -39625,6 +39654,7 @@
  "unitização desligada": {
   "src": [
    "templates/packagings/apply.html:44",
+   "templates/packagings/list.html:80",
    "templates/packagings/walk.html:95",
    "templates/product_packagings/form.html:49"
   ]
@@ -40461,7 +40491,7 @@
   "src": [
    "routers/packaging_models.py:76",
    "routers/packagings_bulk.py:139",
-   "routers/packagings_bulk.py:280",
+   "routers/packagings_bulk.py:318",
    "routers/product_packagings.py:56",
    "routers/product_packagings.py:80"
   ]
@@ -41076,6 +41106,11 @@
    "templates/insights/branch.html:57"
   ]
  },
+ "{n} embalagem(ns) aplicada(s) em: {branches}.": {
+  "src": [
+   "routers/packagings_bulk.py:190"
+  ]
+ },
  "{n} embalagem(ns) habilitada(s) nesta filial, mas a unitização da filial está desligada: elas não entram nas otimizações.": {
   "src": [
    "services/branch_insights.py:418"
@@ -41083,8 +41118,14 @@
  },
  "{n} embalagem(ns) removida(s).": {
   "src": [
-   "routers/packagings_bulk.py:191"
+   "routers/packagings_bulk.py:229"
   ]
+ },
+ "{n} embalagem(ns): em quais filiais aplicar?": {
+  "src": [
+   "templates/packagings/list.html:101"
+  ],
+  "js": true
  },
  "{n} endereço(s)": {
   "src": [
@@ -41197,6 +41238,11 @@
    "routers/structure_kinds.py:323"
   ]
  },
+ "{n} fica(m) atrás de outra embalagem do mesmo SKU habilitada na filial: a otimização usa a 1ª da ordem, a não ser com Embalagens diferentes por bin no produto.": {
+  "src": [
+   "routers/packagings_bulk.py:201"
+  ]
+ },
  "{n} fileira(s) com corredor que não existe nos endereços da filial ({list}): entraram sem corredor (em vermelho); escolha o corredor de cada uma na tabela abaixo ou no editor.": {
   "src": [
    "services/plan_ai.py:290"
@@ -41260,6 +41306,11 @@
    "templates/bulk/confirm.html:30"
   ]
  },
+ "{n} já estava(m) habilitada(s).": {
+  "src": [
+   "routers/packagings_bulk.py:192"
+  ]
+ },
  "{n} lateral(is) a mais (estantes vizinhas que compartilhavam a lateral ficam separadas):": {
   "src": [
    "templates/layout/rearrange.html:46"
@@ -41299,7 +41350,7 @@
  },
  "{n} mantida(s): usadas dentro de outra embalagem.": {
   "src": [
-   "routers/packagings_bulk.py:192"
+   "routers/packagings_bulk.py:230"
   ]
  },
  "{n} módulo(s) com as estruturas alteradas atualizados na planta e no 3D.": {
@@ -41463,6 +41514,11 @@
    "templates/levels/recompose.html:36"
   ],
   "html": true
+ },
+ "{n} sem quantidade: fora da otimização até ser(em) preenchida(s).": {
+  "src": [
+   "routers/packagings_bulk.py:199"
+  ]
  },
  "{n} tipo(s)": {
   "src": [

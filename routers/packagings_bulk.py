@@ -59,7 +59,7 @@ def list_packagings(request: Request, q: str = "", model: str = "", branch: str 
                   branches=list(db.scalars(select(Branch).order_by(Branch.code))))
 
 
-def _targets(db: Session, form: FormData):
+def _targets(db: Session, form: FormData, load: tuple = ()):
     """(modo, alvos, ids, descrição): modo "skus" (produtos marcados ou filtrados) ou "level" (embalagens marcadas
     ou filtradas: o nível acima)."""
     mode = "level" if f_str(form, "mode") == "level" else "skus"
@@ -72,7 +72,7 @@ def _targets(db: Session, form: FormData):
             ids = _ids(form, "ids")
         ks = []
         for i in range(0, len(ids), 900):
-            ks += list(db.scalars(select(ProductPackaging).where(ProductPackaging.id.in_(ids[i:i + 900]))))
+            ks += list(db.scalars(select(ProductPackaging).where(ProductPackaging.id.in_(ids[i:i + 900])).options(*load)))
         return mode, [(k.product, k) for k in ks], ids
     if f_str(form, "scope") == "filtered":
         from routers.products import _filtered
@@ -163,6 +163,44 @@ def apply_confirm(request: Request, form: FormData = Depends(form_data), db: Ses
     if warns:
         msg += " " + _("Avisos:") + " " + " · ".join(warns[:5]) + (" …" if len(warns) > 5 else "")
     return redirect(f"/packagings?model={model.id}", msg, "warning" if warns else "success")
+
+
+@router.post("/branches")
+def enable_branches(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Aplicar Embalagem nas Filiais: habilita as embalagens marcadas (ou todas as filtradas) nas filiais escolhidas,
+    sem mudar mais nada nelas nem tirar das filiais em que já estão."""
+    from services.bin_content_service import refresh_products
+    from services.packaging import enable_in_branches
+
+    back = f_str(form, "back") or "/packagings"
+    if not back.startswith("/packagings"):
+        back = "/packagings"
+    wanted = _ids(form, "branch_ids")
+    branches = list(db.scalars(select(Branch).where(Branch.id.in_(wanted)).order_by(Branch.code))) if wanted else []
+    if not branches:
+        return redirect(back, _("Marque ao menos uma filial."), "warning")
+    packs = selectinload(ProductPackaging.product).selectinload(Product.packagings)
+    _mode, targets, _sel = _targets(db, form, (packs.selectinload(ProductPackaging.branches),
+                                               packs.selectinload(ProductPackaging.inner)))
+    if not targets:
+        return redirect(back, _("Nenhum produto ou embalagem selecionado."), "warning")
+    res = enable_in_branches(db, [k for _p, k in targets], branches)
+    refresh_products(db, res["product_ids"])
+    db.commit()
+    msg = [_("{n} embalagem(ns) aplicada(s) em: {branches}.", n=res["changed"], branches=", ".join(b.code for b in branches))]
+    if res["kept"]:
+        msg.append(_("{n} já estava(m) habilitada(s).", n=res["kept"]))
+    warns = []
+    off = [b.code for b in branches if (b.unitization or "off") == "off"]
+    if off:
+        warns.append(_("Unitização desligada em {branches}: a otimização só usa embalagens depois de ligá-la no cadastro da "
+                       "filial.", branches=", ".join(off)))
+    if res["no_qty"]:
+        warns.append(_("{n} sem quantidade: fora da otimização até ser(em) preenchida(s).", n=res["no_qty"]))
+    if res["shadowed"]:
+        warns.append(_("{n} fica(m) atrás de outra embalagem do mesmo SKU habilitada na filial: a otimização usa a 1ª da "
+                       "ordem, a não ser com Embalagens diferentes por bin no produto.", n=res["shadowed"]))
+    return redirect(back, " ".join(msg + warns), "warning" if warns else "success")
 
 
 @router.post("/delete")

@@ -60,6 +60,14 @@
       <input class="form-control text-end" name="peak" inputmode="decimal" value="{{ raw.peak }}" placeholder="{{ _("não tratar") }}"></div>
     <div class="col-md-3"><button class="btn btn-accent w-100"><i class="bi bi-calculator"></i> {{ _("Gerar plano") }}</button></div>
   </div>
+  {% if branch %}<div class="card-footer bg-white d-flex flex-wrap gap-2 align-items-center small">
+    {% if plan %}<input type="hidden" name="has_plan" value="1">{% endif %}
+    <span class="me-auto text-muted" id="ocSaved" data-saved="{{ stored|tojson|forceescape }}">
+      <span data-same{% if not is_saved %} hidden{% endif %}>{{ _("Valores padrão do sistema.") if is_default else _("Valores salvos para a filial {code}.", code=branch.code) }}</span>
+      <span data-diff class="text-warning-emphasis"{% if is_saved %} hidden{% endif %}><i class="bi bi-exclamation-triangle"></i> {{ _("Valores diferentes dos da filial: valem só para este plano. A Demanda usa os da filial.") }}</span></span>
+    <button class="btn btn-sm btn-outline-primary" formmethod="post" formaction="/optimization/occupancy/params" title="{{ _("Salva ocupação desejada, cobertura máxima, dias do histórico e os três campos da média") }}"><i class="bi bi-save"></i> {{ _("Salvar para a filial") }}</button>
+    {% if not is_default %}<button class="btn btn-sm btn-outline-secondary" formmethod="post" formaction="/optimization/occupancy/params" formnovalidate name="action" value="reset"><i class="bi bi-arrow-counterclockwise"></i> {{ _("Voltar aos padrões") }}</button>{% endif %}
+  </div>{% endif %}
   {% if errors %}<div class="alert alert-danger m-3 mt-0">{{ errors|join(' ') }}</div>{% endif %}
 </form>
 
@@ -162,6 +170,17 @@
   const show = () => document.querySelectorAll('[data-avg-adj]').forEach(e => { e.hidden = avg.value !== 'adj'; });
   avg.addEventListener('change', show);
   show();
+  const box = document.getElementById('ocSaved');  // avisa quando os campos saem dos valores da filial
+  if (!box) return;
+  const saved = JSON.parse(box.dataset.saved), form = document.getElementById('ocForm');
+  const norm = v => { const t = String(v).trim().replace(',', '.'); return t !== '' && !isNaN(t) ? Number(t) : t; };
+  const check = () => {
+    const same = Object.keys(saved).every(k => norm(form.elements[k].value) === norm(saved[k]));
+    box.querySelector('[data-same]').hidden = !same;
+    box.querySelector('[data-diff]').hidden = same;
+  };
+  form.addEventListener('input', check);
+  form.addEventListener('change', check);
 })();
 document.getElementById('ocApplyBtn')?.addEventListener('click', e => {
   const f = document.getElementById('ocApply'), all = f.scope.value === 'all';

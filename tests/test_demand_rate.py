@@ -218,7 +218,7 @@ def test_import_plan_page_and_export(client, db, branch):
         assert "Aplicar max levels" not in client.get(url.replace("&recent=", "") + "&" + bad).text
     # a tela Demanda usa a mesma média, com os valores padrão
     demand = client.get(f"/demand?branch_id={br.id}").text
-    assert "média ajustada do Plano de ocupação" in demand
+    assert "média ajustada (demanda recente" in demand
 
     # histórico salvo antes desta versão: média simples, com aviso, também depois de somar outro período
     db.expire_all()

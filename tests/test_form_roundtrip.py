@@ -198,7 +198,8 @@ def rich(client):
 
     D = Decimal
     with SessionLocal() as db, tenancy.use(1):
-        br = Branch(code=f"{P}B", name="Filial ida e volta", unitization="full")
+        br = Branch(code=f"{P}B", name="Filial ida e volta", unitization="full",
+                    plan_params={"target": "70", "cover_days": "45", "days": "30", "avg": "adj", "recent": "20", "peak": ""})
         wh = Warehouse(code=f"{P}W", name="Armazém ida e volta")
         br.warehouses.append(wh)
         cx = BinType(code=f"{P}-CX", name="Caixa", height=D(30), width=D(40), length=D(60), ext_height=D(32), ext_width=D(42), ext_length=D(62), max_weight=D(25),

@@ -95,6 +95,8 @@ class Branch(TenantMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(150), nullable=False)
     # unitização na filial: "off" (desligada: tudo em unidades soltas) | "cases" (só caixas) | "full" (caixas e paletes)
     unitization: Mapped[str] = mapped_column(String(10), nullable=False, default="off", server_default="off")
+    # parâmetros do Plano de ocupação e da média da saída por dia (services/plan_params.py); None = os padrões
+    plan_params: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)
 
     warehouses: Mapped[list["Warehouse"]] = relationship(
         secondary=branch_warehouse, back_populates="branches", order_by="Warehouse.code"

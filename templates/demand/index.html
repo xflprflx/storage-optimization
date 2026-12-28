@@ -135,7 +135,8 @@
   </table></div>
 </div>
 {{ pagination(request, page) }}
-<div class="small text-muted mt-2">{% if d.days %}{% if d.adjusted %}{{ _("Unidades por dia, por SKU: média ajustada do Plano de ocupação (demanda recente com mais peso, picos isolados limitados e itens novos contados desde a primeira saída). Por isso pode diferir de unidades ÷ dias.") }} {% endif %}{{ _("Cobertura = saldo ÷ unidades por dia. Reposições por mês = unidades por dia × 30 ÷ (max − min level); sem max level cadastrado, fica vazio.") }}{% else %}{{ _("O histórico não tem datas: informe os dias do histórico, no alto da tela, para ver a saída por dia, a cobertura e as reposições.") }}{% endif %}</div>
+<div class="small text-muted mt-2">{% if d.days %}{% if d.adjusted %}{{ _("Unidades por dia, por SKU: média ajustada (demanda recente com mais peso, picos isolados limitados e itens novos contados desde a primeira saída). Por isso pode diferir de unidades ÷ dias.") }} {% else %}{{ _("Unidades por dia, por SKU: média simples, unidades ÷ dias.") }} {% endif %}
+  {% if d.adjusted %}{{ _("Saída vale metade após (dias)") }}: <b>{{ d.mean.half_life|dec if d.mean.half_life else _("todos os dias iguais") }}</b> · {{ _("Pedido de pico: acima de (× o típico)") }}: <b>{{ d.mean.peak_times|dec if d.mean.peak_times else _("não tratar") }}</b>. {% endif %}<a href="/optimization/occupancy?branch_id={{ br.id }}">{{ _("Mudar os parâmetros da filial") }}</a>. {{ _("Cobertura = saldo ÷ unidades por dia. Reposições por mês = unidades por dia × 30 ÷ (max − min level); sem max level cadastrado, fica vazio.") }}{% else %}{{ _("O histórico não tem datas: informe os dias do histórico, no alto da tela, para ver a saída por dia, a cobertura e as reposições.") }}{% endif %}</div>
 {% endif %}
 {% endblock %}
 {% block scripts %}

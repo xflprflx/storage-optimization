@@ -2115,7 +2115,7 @@
  },
  "A cobertura máxima não foi aplicada: a filial não tem histórico de saídas. Importe o histórico de pedidos para limitar pela demanda.": {
   "src": [
-   "templates/occupancy/plan.html:108"
+   "templates/occupancy/plan.html:116"
   ]
  },
  "A coluna Posição/Endereço é obrigatória.": {
@@ -2145,7 +2145,7 @@
  },
  "A confiança só avisa: não muda o max sugerido. Confira os SKUs de confiança baixa antes de aplicar.": {
   "src": [
-   "templates/occupancy/plan.html:101"
+   "templates/occupancy/plan.html:109"
   ]
  },
  "A confirmação é diferente da senha nova.": {
@@ -2358,7 +2358,7 @@
  },
  "A margem (±%) estima o quanto a média pode estar errada, pela variação das saídas entre dias e entre semanas. Cresce com poucas saídas, pouco histórico ou demanda irregular.": {
   "src": [
-   "templates/occupancy/plan.html:98"
+   "templates/occupancy/plan.html:106"
   ]
  },
  "A margem diz quanto a média pode estar errada. Quanto mais as saídas oscilam, ou quanto menos saídas há, maior ela é. O sistema calcula de duas formas e fica com a maior.": {
@@ -2576,7 +2576,7 @@
  },
  "A saída por dia está pela média simples: o histórico salvo não tem as saídas de cada dia. Para a média ajustada e a confiança dela, reenvie o arquivo de pedidos com a data e escolha substituir.": {
   "src": [
-   "templates/occupancy/plan.html:86"
+   "templates/occupancy/plan.html:94"
   ]
  },
  "A senha atual não confere.": {
@@ -3759,7 +3759,7 @@
  "Análise do item: gráficos, tendência e sazonalidade": {
   "src": [
    "templates/demand/index.html:127",
-   "templates/occupancy/plan.html:144"
+   "templates/occupancy/plan.html:152"
   ]
  },
  "Ao enviar a aba SKUs, o projeto passa a usar o arquivo como fonte da demanda (substitui a lista anterior).": {
@@ -4039,7 +4039,7 @@
  },
  "Aplicar max levels": {
   "src": [
-   "templates/occupancy/plan.html:124"
+   "templates/occupancy/plan.html:132"
   ]
  },
  "Aplicar modelo": {
@@ -5205,7 +5205,7 @@
  },
  "Baixa: margem acima de 50%, menos de 5 dias com saída, menos de 14 dias contados ou item novo na média simples. Média: margem acima de 25% ou menos de 30 dias contados. Alta: o resto.": {
   "src": [
-   "templates/occupancy/plan.html:100"
+   "templates/occupancy/plan.html:108"
   ]
  },
  "Baixar modelo (com os dados atuais)": {
@@ -7273,12 +7273,12 @@
  },
  "Cobertura (dias)": {
   "src": [
-   "templates/occupancy/plan.html:130"
+   "templates/occupancy/plan.html:138"
   ]
  },
  "Cobertura = saldo ÷ unidades por dia. Reposições por mês = unidades por dia × 30 ÷ (max − min level); sem max level cadastrado, fica vazio.": {
   "src": [
-   "templates/demand/index.html:138"
+   "templates/demand/index.html:139"
   ]
  },
  "Cobertura atual (dias)": {
@@ -7300,7 +7300,7 @@
  },
  "Cobertura máxima: informe um número de dias maior que zero ou deixe vazio.": {
   "src": [
-   "routers/occupancy.py:54"
+   "services/plan_params.py:49"
   ]
  },
  "Cobertura nova (dias)": {
@@ -7721,7 +7721,7 @@
  },
  "Com “Só aumentar” marcado, o max atual que já passa do limite é mantido; desmarque para reduzi-lo.": {
   "src": [
-   "templates/occupancy/plan.html:111"
+   "templates/occupancy/plan.html:119"
   ]
  },
  "Combinado (peças giradas nas sobras)": {
@@ -7759,7 +7759,7 @@
  },
  "Como a confiança da média é avaliada": {
   "src": [
-   "templates/occupancy/plan.html:96"
+   "templates/occupancy/plan.html:104"
   ]
  },
  "Como a câmera acompanha a caminhada ao abrir a simulação.": {
@@ -7787,7 +7787,7 @@
  },
  "Como a saída por dia foi calculada: {n} SKU(s) contados desde a primeira saída, {p} com pico limitado": {
   "src": [
-   "templates/occupancy/plan.html:88"
+   "templates/occupancy/plan.html:96"
   ]
  },
  "Como a área aparece na planta. A referência presa à área acompanha o nome.": {
@@ -8304,7 +8304,7 @@
    "templates/demand/item.html:49",
    "templates/demand/item.html:89",
    "templates/demand/item.html:161",
-   "templates/occupancy/plan.html:79"
+   "templates/occupancy/plan.html:87"
   ]
  },
  "Configurar": {
@@ -9227,7 +9227,7 @@
  },
  "Curva PQR: o histórico desta filial veio pela coluna Saída, sem as linhas de pedido. Use só a ABC ou importe os pedidos.": {
   "src": [
-   "services/demand.py:84"
+   "services/demand.py:85"
   ]
  },
  "Curva acumulada das saídas pelos SKUs, do que mais sai para o que menos sai": {
@@ -9244,12 +9244,12 @@
  },
  "Curvas ABC e PQR: a filial não tem histórico de pedidos. Importe o histórico ou limpe esse filtro.": {
   "src": [
-   "services/demand.py:82"
+   "services/demand.py:83"
   ]
  },
  "Curvas ABC e PQR: escolha a filial.": {
   "src": [
-   "services/demand.py:78"
+   "services/demand.py:79"
   ]
  },
  "Custo": {
@@ -9991,7 +9991,7 @@
  },
  "Demanda recente: as saídas de {d} dias antes do fim do histórico valem metade das do último dia, e as de {e} dias, um quarto.": {
   "src": [
-   "templates/occupancy/plan.html:90"
+   "templates/occupancy/plan.html:98"
   ]
  },
  "Denver (montanhas dos EUA)": {
@@ -12567,10 +12567,11 @@
  },
  "Escolha a filial.": {
   "src": [
-   "routers/demand.py:57",
+   "routers/demand.py:56",
    "routers/levels.py:448",
-   "routers/occupancy.py:113",
-   "routers/occupancy.py:136",
+   "routers/occupancy.py:105",
+   "routers/occupancy.py:86",
+   "routers/occupancy.py:133",
    "routers/optimization.py:1630"
   ]
  },
@@ -14314,7 +14315,7 @@
    "routers/export.py:10",
    "templates/base.html:521",
    "templates/layout/workplan.html:28",
-   "templates/occupancy/plan.html:119"
+   "templates/occupancy/plan.html:127"
   ],
   "lazy": true,
   "js": true
@@ -16054,7 +16055,7 @@
  },
  "Gravar o max level sugerido em {n} SKU(s) na política de estoque da filial?": {
   "src": [
-   "templates/occupancy/plan.html:170"
+   "templates/occupancy/plan.html:189"
   ],
   "js": true
  },
@@ -16322,7 +16323,7 @@
  },
  "Histórico: {d} dias": {
   "src": [
-   "templates/occupancy/plan.html:80"
+   "templates/occupancy/plan.html:88"
   ]
  },
  "Históricos salvos": {
@@ -16566,7 +16567,7 @@
    "templates/demand/item.html:75",
    "templates/imports/index.html:77",
    "templates/imports/mapping_history.html:56",
-   "templates/occupancy/plan.html:86"
+   "templates/occupancy/plan.html:94"
   ]
  },
  "Importar modelos": {
@@ -17138,7 +17139,7 @@
  },
  "Itens novos: contam desde a primeira saída, no mínimo {n} dias. É novo o SKU que ficou mais tempo sem sair antes da primeira saída do que em qualquer intervalo depois dela.": {
   "src": [
-   "templates/occupancy/plan.html:92"
+   "templates/occupancy/plan.html:100"
   ]
  },
  "Itens não verificados": {
@@ -18738,8 +18739,8 @@
  },
  "Marque ao menos um SKU (ou escolha aplicar em todos).": {
   "src": [
-   "routers/occupancy.py:145",
-   "templates/occupancy/plan.html:169"
+   "routers/occupancy.py:142",
+   "templates/occupancy/plan.html:188"
   ],
   "js": true
  },
@@ -18930,7 +18931,7 @@
  },
  "Max atual": {
   "src": [
-   "templates/occupancy/plan.html:129"
+   "templates/occupancy/plan.html:137"
   ]
  },
  "Max level": {
@@ -18951,17 +18952,17 @@
  },
  "Max level atualizado em {n} SKU(s) na política de estoque da filial.": {
   "src": [
-   "routers/occupancy.py:148"
+   "routers/occupancy.py:145"
   ]
  },
  "Max level por SKU": {
   "src": [
-   "templates/occupancy/plan.html:118"
+   "templates/occupancy/plan.html:126"
   ]
  },
  "Max level sobe": {
   "src": [
-   "templates/occupancy/plan.html:73"
+   "templates/occupancy/plan.html:81"
   ]
  },
  "Max level sugerido": {
@@ -18981,7 +18982,7 @@
  },
  "Max sugerido": {
   "src": [
-   "templates/occupancy/plan.html:129"
+   "templates/occupancy/plan.html:137"
   ]
  },
  "Maximiza a vista 3D (Esc volta)": {
@@ -19462,7 +19463,7 @@
  },
  "Min": {
   "src": [
-   "templates/occupancy/plan.html:129"
+   "templates/occupancy/plan.html:137"
   ]
  },
  "Min level": {
@@ -20429,6 +20430,11 @@
    "templates/products/detail.html:43"
   ]
  },
+ "Mudar os parâmetros da filial": {
+  "src": [
+   "templates/demand/index.html:139"
+  ]
+ },
  "Muitas tentativas erradas. Tente de novo em {m} min.": {
   "src": [
    "routers/auth.py:42"
@@ -20961,7 +20967,7 @@
  },
  "Nenhum SKU com saldo nas bins do escopo.": {
   "src": [
-   "templates/occupancy/plan.html:150"
+   "templates/occupancy/plan.html:158"
   ]
  },
  "Nenhum SKU completo para aplicar: todos têm falta de bin ou dependem de um que tem ({why}).": {
@@ -22854,7 +22860,7 @@
  },
  "O SKU {sku} não tem saída no histórico desta filial.": {
   "src": [
-   "routers/demand.py:73"
+   "routers/demand.py:63"
   ]
  },
  "O administrador acessa todas as filiais.": {
@@ -23123,7 +23129,7 @@
  },
  "O histórico não tem datas: informe os dias do histórico, no alto da tela, para ver a saída por dia, a cobertura e as reposições.": {
   "src": [
-   "templates/demand/index.html:138"
+   "templates/demand/index.html:139"
   ]
  },
  "O histórico salvo não tem as saídas de cada dia deste SKU. Para os gráficos, a tendência e a sazonalidade, reenvie o arquivo de pedidos com a data e escolha substituir.": {
@@ -23189,7 +23195,7 @@
  },
  "O max sugerido é o menor entre o que cabe nas bins e a saída de {d} dias. Ele só passa desse limite para não ficar abaixo do saldo, do min level ou de uma embalagem inteira.": {
   "src": [
-   "templates/occupancy/plan.html:110"
+   "templates/occupancy/plan.html:118"
   ]
  },
  "O modelo aplicado em todos os SKUs (ou embalagens) marcados: as medidas e a tara vêm dele.": {
@@ -24017,7 +24023,7 @@
  },
  "Ocupação com o saldo atual": {
   "src": [
-   "templates/occupancy/plan.html:75"
+   "templates/occupancy/plan.html:83"
   ]
  },
  "Ocupação das bins": {
@@ -24043,7 +24049,7 @@
  },
  "Ocupação das bins com o max level": {
   "src": [
-   "templates/occupancy/plan.html:68"
+   "templates/occupancy/plan.html:76"
   ]
  },
  "Ocupação das bins por endereço": {
@@ -24071,7 +24077,7 @@
  },
  "Ocupação desejada: informe um número de 1 a 100.": {
   "src": [
-   "routers/occupancy.py:38"
+   "services/plan_params.py:35"
   ]
  },
  "Ocupação dos endereços": {
@@ -25144,6 +25150,11 @@
    "templates/runs/detail.html:36"
   ]
  },
+ "Parâmetros da filial {code} de volta aos padrões.": {
+  "src": [
+   "routers/occupancy.py:111"
+  ]
+ },
  "Parâmetros diferentes": {
   "src": [
    "templates/runs/compare.html:32"
@@ -25154,6 +25165,11 @@
    "services/field_help.py:413"
   ],
   "help": true
+ },
+ "Parâmetros salvos para a filial {code}. A Demanda e a Análise do item usam a mesma média.": {
+  "src": [
+   "routers/occupancy.py:119"
+  ]
  },
  "Passa pela área de espera": {
   "src": [
@@ -25240,12 +25256,13 @@
  },
  "Pedido de pico: acima de (× o típico)": {
   "src": [
+   "templates/demand/index.html:139",
    "templates/occupancy/plan.html:59"
   ]
  },
  "Pedido de pico: informe um número a partir de 1 ou deixe vazio.": {
   "src": [
-   "routers/occupancy.py:50"
+   "services/plan_params.py:45"
   ]
  },
  "Pedido típico": {
@@ -25652,7 +25669,7 @@
  },
  "Peso da demanda recente: informe um número de dias maior que zero ou deixe vazio.": {
   "src": [
-   "routers/occupancy.py:44"
+   "services/plan_params.py:39"
   ]
  },
  "Peso da embalagem cheia": {
@@ -25887,12 +25904,12 @@
  "Picos: sem tratamento.": {
   "src": [
    "templates/demand/item.html:149",
-   "templates/occupancy/plan.html:91"
+   "templates/occupancy/plan.html:99"
   ]
  },
  "Picos: um pedido isolado acima de {n} vezes o pedido típico do SKU (mediana) conta só até esse limite. Vale para SKU com saída em 5 dias ou mais; se os pedidos grandes passam de 1 em cada 10 dias com saída, são demanda normal.": {
   "src": [
-   "templates/occupancy/plan.html:91"
+   "templates/occupancy/plan.html:99"
   ]
  },
  "Pilar": {
@@ -26069,7 +26086,7 @@
  },
  "Plano de ocupação": {
   "src": [
-   "routers/occupancy.py:19",
+   "routers/occupancy.py:18",
    "services/occupancy_plan.py:328",
    "templates/base.html:233",
    "templates/layout/workplan.html:43",
@@ -26080,7 +26097,7 @@
  },
  "Plano de ocupação {p}% — {branch}": {
   "src": [
-   "routers/occupancy.py:120"
+   "routers/occupancy.py:93"
   ]
  },
  "Plano detalhado": {
@@ -28405,7 +28422,7 @@
  },
  "Reduzidos pela cobertura": {
   "src": [
-   "templates/occupancy/plan.html:77"
+   "templates/occupancy/plan.html:85"
   ]
  },
  "Redução da demanda — {name}": {
@@ -28751,12 +28768,12 @@
  "Reposições por mês": {
   "src": [
    "templates/demand/index.html:123",
-   "templates/occupancy/plan.html:70"
+   "templates/occupancy/plan.html:78"
   ]
  },
  "Reposições/mês": {
   "src": [
-   "templates/occupancy/plan.html:130"
+   "templates/occupancy/plan.html:138"
   ]
  },
  "Reposições/mês atuais": {
@@ -29250,7 +29267,7 @@
  },
  "SKUs no plano": {
   "src": [
-   "templates/occupancy/plan.html:72"
+   "templates/occupancy/plan.html:80"
   ]
  },
  "SKUs não alocados": {
@@ -29580,6 +29597,11 @@
    "templates/site/project.html:338"
   ]
  },
+ "Salva ocupação desejada, cobertura máxima, dias do histórico e os três campos da média": {
+  "src": [
+   "templates/occupancy/plan.html:68"
+  ]
+ },
  "Salvar": {
   "src": [
    "services/onboarding.py:58",
@@ -29638,6 +29660,11 @@
    "templates/layout/index.html:814"
   ],
   "js": true
+ },
+ "Salvar para a filial": {
+  "src": [
+   "templates/occupancy/plan.html:68"
+  ]
  },
  "Salvar planta": {
   "src": [
@@ -29719,6 +29746,7 @@
  "Saída vale metade após (dias)": {
   "src": [
    "services/field_help.py:401",
+   "templates/demand/index.html:139",
    "templates/occupancy/plan.html:57"
   ],
   "help": true
@@ -29756,7 +29784,7 @@
  },
  "Se a saída das últimas 4 semanas difere da média mais que a variação normal do SKU, a confiança cai: média com diferença acima de 25%, baixa acima de 50%. Para a média acompanhar mais rápido, diminua “Saída vale metade após”.": {
   "src": [
-   "templates/occupancy/plan.html:99"
+   "templates/occupancy/plan.html:107"
   ]
  },
  "Se as bins passarem da capacidade do nível do endereço (ex.: cabem 3 e são 6), o excedente ocupa automaticamente o(s) <b>nível(is) de cima, dedicado(s) a este endereço</b> — um nível cheio por vez. Para colocar em <b>outro nível</b>, adicione uma linha e escolha o nível na coluna \"Nível\": essa escolha é mantida. O 3D desenha as bins no nível escolhido, e a zona de ouro da pega usa o nível onde as bins estão.": {
@@ -29881,7 +29909,7 @@
  "Selecionar todos": {
   "src": [
    "templates/imports/history.html:41",
-   "templates/occupancy/plan.html:127",
+   "templates/occupancy/plan.html:135",
    "templates/users/list.html:13"
   ]
  },
@@ -29993,7 +30021,7 @@
  },
  "Sem aumento pelo tipo de material": {
   "src": [
-   "templates/occupancy/plan.html:76"
+   "templates/occupancy/plan.html:84"
   ]
  },
  "Sem bin": {
@@ -30136,7 +30164,7 @@
  },
  "Sem histórico de pedidos: sem reposições e cobertura.": {
   "src": [
-   "templates/occupancy/plan.html:80"
+   "templates/occupancy/plan.html:88"
   ]
  },
  "Sem histórico de saídas. Envie a aba <b>Pedidos</b> (pedido, SKU, quantidade) ou a coluna <b>Saída</b>.": {
@@ -30166,7 +30194,7 @@
  },
  "Sem max level hoje": {
   "src": [
-   "templates/occupancy/plan.html:74"
+   "templates/occupancy/plan.html:82"
   ]
  },
  "Sem medida cadastrada: desenho aproximado.": {
@@ -30388,7 +30416,7 @@
  },
  "Sem saída no histórico (só espaço)": {
   "src": [
-   "templates/occupancy/plan.html:78"
+   "templates/occupancy/plan.html:86"
   ]
  },
  "Sem saída no histórico: só pelo espaço": {
@@ -30994,7 +31022,7 @@
  },
  "Soma dos max levels (un.)": {
   "src": [
-   "templates/occupancy/plan.html:69"
+   "templates/occupancy/plan.html:77"
   ]
  },
  "Soma dos pesos dos dias": {
@@ -32688,7 +32716,7 @@
  "Todos os dias do histórico pesam igual.": {
   "src": [
    "templates/demand/item.html:148",
-   "templates/occupancy/plan.html:90"
+   "templates/occupancy/plan.html:98"
   ]
  },
  "Todos os endereços do filtro atual": {
@@ -33405,7 +33433,12 @@
    "templates/demand/item.html:114"
   ]
  },
- "Unidades por dia, por SKU: média ajustada do Plano de ocupação (demanda recente com mais peso, picos isolados limitados e itens novos contados desde a primeira saída). Por isso pode diferir de unidades ÷ dias.": {
+ "Unidades por dia, por SKU: média ajustada (demanda recente com mais peso, picos isolados limitados e itens novos contados desde a primeira saída). Por isso pode diferir de unidades ÷ dias.": {
+  "src": [
+   "templates/demand/index.html:138"
+  ]
+ },
+ "Unidades por dia, por SKU: média simples, unidades ÷ dias.": {
   "src": [
    "templates/demand/index.html:138"
   ]
@@ -33860,9 +33893,24 @@
    "services/structure_importer.py:46"
   ]
  },
+ "Valores diferentes dos da filial: valem só para este plano. A Demanda usa os da filial.": {
+  "src": [
+   "templates/occupancy/plan.html:67"
+  ]
+ },
  "Valores iniciais do tempo de separação no simulador de trajeto, na caminhada em 3D (também a velocidade do vídeo e a câmera), no resultado das otimizações (hoje × proposta e objetivo \"Menor tempo\") e nos projetos novos. Em cada tela dá para mudar na hora, sem alterar o padrão.": {
   "src": [
    "templates/settings.html:41"
+  ]
+ },
+ "Valores padrão do sistema.": {
+  "src": [
+   "templates/occupancy/plan.html:66"
+  ]
+ },
+ "Valores salvos para a filial {code}.": {
+  "src": [
+   "templates/occupancy/plan.html:66"
   ]
  },
  "Variação": {
@@ -34273,6 +34321,11 @@
    "templates/site/running.html:9"
   ]
  },
+ "Voltar aos padrões": {
+  "src": [
+   "templates/occupancy/plan.html:69"
+  ]
+ },
  "Voltar as estantes da última recomposição à estrutura, aos vãos e às capacidades de antes?": {
   "src": [
    "templates/levels/index.html:32"
@@ -34640,7 +34693,7 @@
  },
  "X% é o teto de ocupação por volume em cada bin; o arranjo físico das unidades (medidas, rotação, peso) também limita — por isso a ocupação final pode ficar abaixo de X% quando unidades rígidas não preenchem o volume.": {
   "src": [
-   "templates/occupancy/plan.html:84"
+   "templates/occupancy/plan.html:92"
   ]
  },
  "X: ao longo do comprimento (m)": {
@@ -35155,7 +35208,7 @@
  },
  "acima do limite": {
   "src": [
-   "templates/occupancy/plan.html:77"
+   "templates/occupancy/plan.html:85"
   ]
  },
  "administrador": {
@@ -35198,7 +35251,7 @@
  "alta": {
   "src": [
    "services/occupancy_plan.py:36",
-   "templates/occupancy/plan.html:79"
+   "templates/occupancy/plan.html:87"
   ],
   "lazy": true
  },
@@ -35451,7 +35504,7 @@
  "baixa": {
   "src": [
    "services/occupancy_plan.py:36",
-   "templates/occupancy/plan.html:79"
+   "templates/occupancy/plan.html:87"
   ],
   "lazy": true
  },
@@ -35811,7 +35864,7 @@
  },
  "confiança {t}": {
   "src": [
-   "templates/occupancy/plan.html:144"
+   "templates/occupancy/plan.html:152"
   ]
  },
  "confirma que é você": {
@@ -35832,7 +35885,7 @@
  },
  "contado desde a 1ª saída: {n} dias": {
   "src": [
-   "templates/occupancy/plan.html:145"
+   "templates/occupancy/plan.html:153"
   ]
  },
  "contém": {
@@ -35916,7 +35969,7 @@
  "de {n}": {
   "src": [
    "templates/layout/index.html:704",
-   "templates/occupancy/plan.html:72"
+   "templates/occupancy/plan.html:80"
   ],
   "js": true
  },
@@ -35945,7 +35998,7 @@
  },
  "desce": {
   "src": [
-   "templates/occupancy/plan.html:73"
+   "templates/occupancy/plan.html:81"
   ]
  },
  "descrição que aparece nas telas": {
@@ -36111,7 +36164,7 @@
  },
  "em todos os {n} SKUs do plano": {
   "src": [
-   "templates/occupancy/plan.html:122"
+   "templates/occupancy/plan.html:130"
   ],
   "html": true
  },
@@ -36139,7 +36192,7 @@
  },
  "embalagem de {k} un.": {
   "src": [
-   "templates/occupancy/plan.html:141"
+   "templates/occupancy/plan.html:149"
   ]
  },
  "embalagens": {
@@ -36327,7 +36380,7 @@
  },
  "espaço: {a} · cobertura: {b}": {
   "src": [
-   "templates/occupancy/plan.html:141"
+   "templates/occupancy/plan.html:149"
   ]
  },
  "espera média de {m} min · {n} pedidos liberados por dia": {
@@ -36598,7 +36651,7 @@
  },
  "fora do plano": {
   "src": [
-   "templates/occupancy/plan.html:74"
+   "templates/occupancy/plan.html:82"
   ]
  },
  "fracionar": {
@@ -37287,7 +37340,7 @@
  "média": {
   "src": [
    "services/occupancy_plan.py:36",
-   "templates/occupancy/plan.html:79"
+   "templates/occupancy/plan.html:87"
   ],
   "lazy": true
  },
@@ -37298,7 +37351,7 @@
  },
  "média simples: {n}": {
   "src": [
-   "templates/occupancy/plan.html:144"
+   "templates/occupancy/plan.html:152"
   ]
  },
  "mês incompleto: {n} dia(s)": {
@@ -37439,7 +37492,7 @@
  },
  "nos SKUs marcados": {
   "src": [
-   "templates/occupancy/plan.html:121"
+   "templates/occupancy/plan.html:129"
   ]
  },
  "nos endereços selecionados": {
@@ -37615,6 +37668,7 @@
  },
  "não tratar": {
   "src": [
+   "templates/demand/index.html:139",
    "templates/occupancy/plan.html:60"
   ]
  },
@@ -38683,7 +38737,7 @@
  },
  "saída por dia × 30 ÷ lote (max − min); só SKUs com saída no histórico": {
   "src": [
-   "templates/occupancy/plan.html:70"
+   "templates/occupancy/plan.html:78"
   ]
  },
  "saídas irregulares": {
@@ -39283,6 +39337,7 @@
  },
  "todos os dias iguais": {
   "src": [
+   "templates/demand/index.html:139",
    "templates/occupancy/plan.html:58"
   ]
  },
@@ -39594,7 +39649,7 @@
  },
  "volume das unidades no max level ÷ volume das bins dos SKUs": {
   "src": [
-   "templates/occupancy/plan.html:68"
+   "templates/occupancy/plan.html:76"
   ]
  },
  "volume dos SKUs ÷ volume das bins": {
@@ -40705,7 +40760,7 @@
  },
  "{n} SKU(s) estão com a média pouco confiável, e o limite pela cobertura depende dela. Confira-os antes de aplicar.": {
   "src": [
-   "templates/occupancy/plan.html:105"
+   "templates/occupancy/plan.html:113"
   ]
  },
  "{n} SKU(s) exigem a condição {c}, mas nenhuma estrutura ativa tem essa condição (tipo de estrutura): ficam sem lugar.": {
@@ -41222,7 +41277,7 @@
  },
  "{n} pico(s) limitado(s) a {q} un.": {
   "src": [
-   "templates/occupancy/plan.html:146"
+   "templates/occupancy/plan.html:154"
   ]
  },
  "{n} por dia": {
@@ -41231,7 +41286,7 @@
    "services/demand_item.py:407",
    "templates/demand/index.html:46",
    "templates/demand/index.html:48",
-   "templates/occupancy/plan.html:144"
+   "templates/occupancy/plan.html:152"
   ]
  },
  "{n} produto(s) atualizado(s) ({what}).": {
@@ -41486,7 +41541,7 @@
  "{p}% das linhas": {
   "src": [
    "templates/demand/index.html:63",
-   "templates/demand/index.html:156"
+   "templates/demand/index.html:157"
   ],
   "js": true
  },
@@ -41498,18 +41553,18 @@
  "{p}% das unidades": {
   "src": [
    "templates/demand/index.html:63",
-   "templates/demand/index.html:155"
+   "templates/demand/index.html:156"
   ],
   "js": true
  },
  "{p}% do volume das bins de cada SKU": {
   "src": [
-   "templates/occupancy/plan.html:118"
+   "templates/occupancy/plan.html:126"
   ]
  },
  "{p}% dos SKUs": {
   "src": [
-   "templates/demand/index.html:155"
+   "templates/demand/index.html:156"
   ],
   "js": true
  },

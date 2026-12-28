@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import material_select, pack_select, search_help %}
+{% from "_macros.html" import balance_select, material_select, pack_select, search_help %}
 {% block title %}{{ _("Coleta de embalagens") }}{% endblock %}
 {% block head %}
 <style>
@@ -24,7 +24,7 @@
       <strong><i class="bi bi-funnel"></i> {{ _("1. Quais SKUs visitar") }}</strong>
       <button class="btn btn-sm btn-outline-secondary ms-auto d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#pwFilter">{{ _("Filtros") }}</button>
     </div>
-    <div class="collapse d-md-block{% if q or material or pack or branch_id or show_all %} show{% endif %}" id="pwFilter">
+    <div class="collapse d-md-block{% if q or material or pack or branch_id or show_all or balance != 'with' %} show{% endif %}" id="pwFilter">
       <form class="card-body row g-2" method="get">
         <div class="col-12 col-md-4"><select class="form-select" name="branch_id" title="{{ _("Filial onde você vai percorrer os endereços") }}">
           <option value="">{{ _("Todas as filiais") }}</option>
@@ -37,7 +37,8 @@
           {% for k, v in search_modes.items() %}<option value="{{ k }}" {% if mode == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
         <div class="col-12 col-md-3">{{ material_select(material) }}</div>
         <div class="col-12 col-md-3">{{ pack_select(pack) }}</div>
-        <div class="col-12 col-md-3 d-flex align-items-center">
+        <div class="col-12 col-md-3">{{ balance_select(balance) }}</div>
+        <div class="col-12 col-md-9 d-flex align-items-center">
           <div class="form-check"><input class="form-check-input" type="checkbox" name="all" value="1" id="pwAll" {% if show_all %}checked{% endif %}>
             <label class="form-check-label small" for="pwAll">{{ _("Mostrar também os que já têm embalagem") }}</label></div>
         </div>
@@ -47,6 +48,7 @@
     <div class="card-footer bg-white small">
       {{ _h("<b>{total}</b> SKU(s) na lista, na ordem dos endereços.", total=total) }}
       {% if not show_all %}{{ _("Só os que ainda não têm embalagem.") }}{% endif %}
+      {% if balance == 'with' %}{{ _("Só os que têm saldo.") }}{% elif balance == 'without' %}{{ _("Só os que não têm saldo.") }}{% endif %}
       {% if total > limit %}<span class="text-warning-emphasis">{{ _h("Mostrando os {limit} primeiros: filtre mais para ver o resto.", limit=limit) }}</span>{% endif %}
     </div>
   </div>

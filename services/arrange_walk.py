@@ -7,6 +7,9 @@ sozinho, enquanto continuar coerente com o saldo.
 Endereços de nível direto na estrutura (sem bin) também entram: o espaço do endereço faz o papel da bin — a frente
 do nível dividida igualmente entre os endereços dele (cada endereço é um nicho/vaga do mesmo tamanho) × a
 profundidade da estrutura × o vão do nível. "Arranjado" ali guarda a assinatura do saldo no endereço (vale enquanto o saldo não mudar).
+
+O filtro de saldo separa os endereços com saldo dos vazios (visita só para confirmar que não há material). O vazio
+conferido guarda EMPTY_SIG no endereço; quando entra saldo, bin_content_service.refresh_contents a apaga.
 """
 from __future__ import annotations
 
@@ -30,16 +33,22 @@ def signature(rows) -> str:
     return hashlib.sha1(key.encode()).hexdigest()[:16]
 
 
+EMPTY_SIG = signature(())  # endereço sem saldo conferido: "não há material aqui"
+
+
 def _chunks(ids, n=900):
     ids = list(ids)
     for i in range(0, len(ids), n):
         yield ids[i:i + n]
 
 
-def walk_items(db: Session, location_ids: list[int], status: str = "pending") -> tuple[list[dict], int]:
+def walk_items(db: Session, location_ids: list[int], status: str = "pending", balance: str = "with",
+               sku_stocked: Optional[set[int]] = None) -> tuple[list[dict], int]:
     """Endereços com bins e conteúdo (ou saldo fora das bins), na ordem de visita, com o arranjo de cada bin.
     status: "pending" = ainda não conferidos (conteúdo calculado pelo sistema); "issues" = com bin acima de 100% ou
-    saldo fora das bins; "all" = todos."""
+    saldo fora das bins; "all" = todos.
+    balance: "with" = endereços com saldo; "without" = sem saldo; "all" = os dois. Com busca de SKU, `sku_stocked` são os
+    endereços com saldo do SKU buscado, e é esse saldo que conta."""
     from routers.packing import Arranger
     from services.app_settings import arr_options
     from services.bin_content_service import _caps, _loc_mode, cap_limit, location_vaos, physical_bins
@@ -59,6 +68,7 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
         for lid, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
                                       .where(StockItem.location_id.in_(ch), StockItem.quantity > 0)):
             stock.setdefault(lid, {})[pid] = q
+    empty: set[int] = set()  # com bins ou direto na estrutura, sem saldo nem conteúdo
     cand = [lid for lid in with_bins if lid in contents or lid in stock]
     if status == "pending":
         cand = [lid for lid in cand if any(c.presumed for c in contents.get(lid, []))
@@ -74,6 +84,15 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
         arranged.update(dict(db.execute(select(StorageLocation.id, StorageLocation.arranged_sig)
                                         .where(StorageLocation.id.in_(ch))).all()))
     cand += [lid for lid in dsig if status != "pending" or arranged.get(lid) != dsig[lid]]
+    if balance != "with" and status != "issues":  # endereço vazio não tem bin acima de 100% nem saldo fora
+        empty = {lid for lid in with_bins if lid not in contents and lid not in stock} | (set(direct) - set(dsig))
+        for ch in _chunks(empty):
+            arranged.update(dict(db.execute(select(StorageLocation.id, StorageLocation.arranged_sig)
+                                            .where(StorageLocation.id.in_(ch))).all()))
+        cand += [lid for lid in empty if status != "pending" or arranged.get(lid) != EMPTY_SIG]
+    if balance != "all":
+        has = stock if sku_stocked is None else sku_stocked
+        cand = [lid for lid in cand if (lid in has) == (balance == "with")]
     locs = {l.id: l for ch in _chunks(cand) for l in db.scalars(select(StorageLocation).where(StorageLocation.id.in_(ch)))}
     branches = dict(db.execute(select(Branch.id, Branch.code)).all())
     order = sorted(locs.values(), key=lambda l: (branches.get(l.branch_id, ""), natural_key(l.aisle or ""),
@@ -85,13 +104,21 @@ def walk_items(db: Session, location_ids: list[int], status: str = "pending") ->
     types = {t.id: t for t in db.scalars(select(BinType))}
     rot, comb, _o = arr_options()
     arranger = Arranger(db, rot, comb)
-    phys = physical_bins(db, [l.id for l in order])
-    vaos = location_vaos(db, [l.id for l in order])
+    filled = [l.id for l in order if l.id not in empty]
+    phys = physical_bins(db, filled)
+    vaos = location_vaos(db, filled)
     caps: dict[tuple, Optional[int]] = {}
     limits: dict[tuple, Optional[dict]] = {}
     out = []
     total = 0
     for loc in order:
+        if loc.id in empty:
+            total += 1
+            if len(out) < WALK_LIMIT:
+                out.append({"id": loc.id, "address": loc.address, "branch": branches.get(loc.branch_id, ""), "bins": [],
+                            "excess": [], "issues": False, "checked": arranged.get(loc.id) == EMPTY_SIG,
+                            "sig": EMPTY_SIG, "empty": True})
+            continue
         if loc.id in dsig:  # nível direto na estrutura
             d = _direct_item(loc, direct[loc.id], stock[loc.id], products, arranger, dsig[loc.id],
                              arranged.get(loc.id) == dsig[loc.id], branches)
@@ -168,12 +195,12 @@ def _direct_item(loc, lv, stock: dict, products: dict, arranger, sig: str, check
 
 def confirm(db: Session, location_id: int, sig: str) -> tuple[Optional[list], Optional[str]]:
     """Marca o conteúdo do endereço como conferido (informado). Retorna (estado anterior para desfazer, erro).
-    Endereço sem conteúdo de bin (nível direto na estrutura): guarda a assinatura do saldo."""
+    Endereço sem conteúdo de bin (nível direto na estrutura, ou sem saldo): guarda a assinatura do saldo."""
     cs = list(db.scalars(select(BinContent).where(BinContent.location_id == location_id, BinContent.quantity > 0)))
     if not cs:
         stock = db.execute(select(StockItem.product_id, StockItem.quantity)
                            .where(StockItem.location_id == location_id, StockItem.quantity > 0)).all()
-        if not stock or signature((0, 0, p, q) for p, q in stock) != sig:
+        if signature((0, 0, p, q) for p, q in stock) != sig:
             return None, _("O conteúdo deste endereço mudou desde que a lista foi aberta. Atualize a lista.")
         loc = db.get(StorageLocation, location_id)
         prev = {"direct": loc.arranged_sig}
@@ -191,7 +218,7 @@ def confirm(db: Session, location_id: int, sig: str) -> tuple[Optional[list], Op
 
 def restore(db: Session, location_id: int, prev: list) -> None:
     """Desfaz o "arranjado": volta cada linha de conteúdo ao estado anterior (calculado ou informado)."""
-    if isinstance(prev, dict):  # nível direto na estrutura
+    if isinstance(prev, dict):  # nível direto na estrutura ou endereço sem saldo
         loc = db.get(StorageLocation, location_id)
         if loc is not None:
             loc.arranged_sig = prev.get("direct")

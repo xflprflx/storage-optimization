@@ -398,14 +398,17 @@ def measures_apply(form: FormData = Depends(form_data), db: Session = Depends(ge
 # Coleta de medidas (como uma lista de separação): endereço a endereço
 # --------------------------------------------------------------------------- #
 WALK_LIMIT = 1000
+BALANCES = ("with", "without", "all")  # filtro de saldo das coletas: com saldo, sem saldo, todos
 WALK_KEYS = ("height", "width", "length", "weight")
 
 
 def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, field: str, mode: str,
-                include_filled: bool, need: str = "dims", pack: str = "") -> tuple[list[dict], int]:
+                include_filled: bool, need: str = "dims", pack: str = "", balance: str = "with") -> tuple[list[dict], int]:
     """SKUs do filtro com o endereço onde estão (o padrão da filial primeiro, depois o de maior saldo), na ordem dos
     endereços, para percorrer o estoque. Por padrão, só os que faltam: sem altura, largura ou comprimento
-    (`need` = "dims", coleta de medidas) ou sem embalagem ("pack", coleta de embalagens)."""
+    (`need` = "dims", coleta de medidas) ou sem embalagem ("pack", coleta de embalagens).
+    `balance`: "with" = só SKUs com saldo, e só os endereços onde ele está (o padrão sem saldo não é visitado);
+    "without" = só SKUs sem saldo; "all" = os dois. Conta o saldo da filial e dos endereços da busca."""
     from sqlalchemy import or_
 
     from models import Branch, StockPolicy
@@ -418,6 +421,7 @@ def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, fi
     products = list(db.scalars(stmt.order_by(Product.sku)))
     by_address = has_address_terms(q, field or None)
     places: dict[int, list[tuple]] = {}
+    has: set[int] = set()  # SKUs com saldo
     ids = [p.id for p in products]
     for i in range(0, len(ids), 900):
         part = ids[i:i + 900]
@@ -435,12 +439,18 @@ def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, fi
         if by_address:  # a busca é por endereço: só os endereços que casam com ela (não outro onde o SKU também está)
             st = address_terms_filter(st, q, StorageLocation.address, mode, only=field or None)
             pol = address_terms_filter(pol, q, StorageLocation.address, mode, only=field or None)
+        stocked = db.execute(st).all()
+        has.update(pid for pid, *_r in stocked)
+        there = {(pid, addr, code) for pid, addr, code, _q in stocked}
         for pid, addr, code in db.execute(pol):
-            places.setdefault(pid, []).append((0, 0, addr, code))  # endereço padrão primeiro
-        for pid, addr, code, qty in db.execute(st):
+            if balance != "with" or (pid, addr, code) in there:
+                places.setdefault(pid, []).append((0, 0, addr, code))  # endereço padrão primeiro
+        for pid, addr, code, qty in stocked:
             places.setdefault(pid, []).append((1, -float(qty), addr, code))
     items = []
     for p in products:
+        if balance != "all" and (p.id in has) != (balance == "with"):
+            continue
         pl = sorted(places.get(p.id, []))
         if (branch_id or by_address) and not pl:
             continue  # o SKU não está nesta filial (ou não num endereço da busca)
@@ -459,7 +469,7 @@ def _walk_items(db: Session, branch_id: Optional[int], q: str, material: str, fi
 
 @router.get("/measures/walk")
 def measures_walk(request: Request, q: str = "", material: str = "", field: str = "", mode: str = "contains",
-                  branch_id: str = "", all: str = "", pack: str = "", db: Session = Depends(get_db)):
+                  branch_id: str = "", all: str = "", pack: str = "", balance: str = "with", db: Session = Depends(get_db)):
     from models import Branch
     from routers.common import to_int
 
@@ -471,11 +481,12 @@ def measures_walk(request: Request, q: str = "", material: str = "", field: str 
         bid = None
     from services.standard_measures import as_dict, ordered
 
-    items, total = _walk_items(db, bid, q, material, field, mode, bool(all), pack=pack)
+    balance = balance if balance in BALANCES else "with"
+    items, total = _walk_items(db, bid, q, material, field, mode, bool(all), pack=pack, balance=balance)
     return render(request, "products/measures_walk.html", items=items, total=total, limit=WALK_LIMIT, q=q,
                   measures=[as_dict(m) for m in ordered(db)], hidden=_walk_hidden(db),
                   material=material, pack=pack, field=field, mode=mode, branch_id=bid, branches=branches,
-                  show_all=bool(all), search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES)
+                  show_all=bool(all), balance=balance, search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES)
 
 
 def _walk_user(db: Session):

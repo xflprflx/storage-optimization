@@ -197,3 +197,73 @@ def test_walk_direct_free_space_shows_the_lane(client, db):
     assert b["fill"] is None and not b["over"] and "faixa de 40 cm de 100 cm" in b["level"]
     d = client.get(b["url"].replace("/packing/3d?", "/packing/data?")).json()
     assert d["w"] == 40 and len(d["items"][0]["boxes"]) == 20
+
+
+def test_walk_balance_filter_and_empty_addresses(client, db):
+    """Com saldo (padrão), sem saldo (endereços vazios, com bins ou diretos na estrutura) e todos; "Está vazio" tira o
+    endereço dos pendentes até entrar saldo. Com busca de SKU, conta o saldo do SKU buscado."""
+    import json
+    import re
+
+    from models import (BinType, Branch, LocationBin, Product, ShelfLevel, StockItem, StockPolicy, StorageLocation,
+                        StructureType)
+    from services.bin_content_service import refresh_contents
+    from services.structure_service import apply_structure
+
+    br = Branch(code="AWB", name="Saldo")
+    bt = BinType(code="AWB-B", name="Bin", height=Decimal(20), width=Decimal(30), length=Decimal(40))
+    st = StructureType(code="AWB-E", name="E", width=Decimal(100), depth=Decimal(30), height=Decimal(30), levels=1,
+                       level_height=Decimal(25), first_level_cm=Decimal(0), level_heights=[25])
+    p, z = [Product(sku=s, name="x", height=Decimal(5), width=Decimal(5), length=Decimal(5)) for s in ("AWB-P", "AWB-Z")]
+    db.add_all([br, bt, st, p, z])
+    db.flush()
+    full, empty, direct, nothing = [StorageLocation(branch_id=br.id, aisle="A", bay=b, level="1", position="1", compartment="",
+                                                    address=f"AWB-{b}") for b in ("01", "02", "03", "04")]
+    db.add_all([full, empty, direct, nothing])  # nothing: sem bin nem direto, não há o que arrumar
+    db.flush()
+    db.add_all([LocationBin(location_id=x.id, bin_type_id=bt.id, quantity=1) for x in (full, empty)])
+    apply_structure(db, [(br.id, None, "A", "03")], st)
+    for sl in db.query(ShelfLevel).filter_by(branch_id=br.id, bay="03"):
+        sl.direct = True
+    db.add_all([StockItem(location_id=full.id, product_id=p.id, quantity=Decimal(4)),
+                StockPolicy(product_id=z.id, branch_id=br.id, default_location_id=full.id)])
+    db.flush()
+    refresh_contents(db, [full.id])
+    db.commit()
+
+    def items(extra=""):
+        r = client.get(f"/locations/arrange-walk?branch_id={br.id}{extra}")
+        assert r.status_code == 200
+        return json.loads(re.search(r"const ITEMS = (\[.*?\]);\n", r.text).group(1))
+
+    addr = lambda extra="": [x["address"] for x in items(extra)]  # noqa: E731
+    assert addr() == ["AWB-01"]
+    assert addr("&balance=without") == ["AWB-02", "AWB-03"]
+    assert addr("&balance=all") == ["AWB-01", "AWB-02", "AWB-03"]
+    assert addr("&balance=without&status=issues") == []
+    # o endereço padrão do Z tem saldo, mas não do Z
+    assert addr("&sku=AWB-Z") == [] and addr("&sku=AWB-Z&balance=without") == ["AWB-01"]
+    assert addr("&sku=AWB-P") == ["AWB-01"] and addr("&sku=AWB-P&balance=without") == []
+
+    # conferido vazio: sai dos pendentes; desfazer volta
+    it = items("&balance=without")[0]
+    assert it["empty"] and it["bins"] == [] and not it["checked"]
+    done = lambda **k: client.post("/locations/arrange-walk/set", json={"location_id": empty.id, **k})  # noqa: E731
+    prev = done(sig=it["sig"]).json()["prev"]
+    assert addr("&balance=without") == ["AWB-03"]
+    assert [x["checked"] for x in items("&balance=without&status=all")] == [True, False]
+    done(restore=prev)
+    assert addr("&balance=without") == ["AWB-02", "AWB-03"]
+    # entrou e saiu saldo: precisa conferir de novo
+    done(sig=it["sig"])
+    si = StockItem(location_id=empty.id, product_id=p.id, quantity=Decimal(2))
+    db.add(si)
+    db.flush()
+    refresh_contents(db, [empty.id])
+    db.commit()
+    assert done(sig=it["sig"]).status_code == 409  # a lista aberta dizia vazio
+    db.delete(si)
+    db.flush()
+    refresh_contents(db, [empty.id])
+    db.commit()
+    assert addr("&balance=without") == ["AWB-02", "AWB-03"]

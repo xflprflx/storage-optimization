@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import balance_select %}
 {% block title %}{{ _("Ajuste do arranjo") }}{% endblock %}
 {% block head %}
 <style>
@@ -30,7 +31,7 @@
       <strong><i class="bi bi-funnel"></i> {{ _("Quais endereços visitar") }}</strong>
       <button class="btn btn-sm btn-outline-secondary ms-auto d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#awFilter">{{ _("Filtros") }}</button>
     </div>
-    <div class="collapse d-md-block{% if branch_id or q or sku or status != 'pending' %} show{% endif %}" id="awFilter">
+    <div class="collapse d-md-block{% if branch_id or q or sku or status != 'pending' or balance != 'with' %} show{% endif %}" id="awFilter">
       <form class="card-body row g-2" method="get">
         <div class="col-12 col-md-4"><select class="form-select" name="branch_id" title="{{ _("Filial onde você vai percorrer os endereços") }}">
           <option value="">{{ _("Todas as filiais") }}</option>
@@ -42,14 +43,16 @@
         <div class="col-12 col-md-4"><select class="form-select" name="status">
           <option value="pending" {% if status == 'pending' %}selected{% endif %}>{{ _("Ainda não arranjados") }}</option>
           <option value="issues" {% if status == 'issues' %}selected{% endif %}>{{ _("Só com bin acima de 100% ou saldo fora") }}</option>
-          <option value="all" {% if status == 'all' %}selected{% endif %}>{{ _("Todos com conteúdo") }}</option></select></div>
-        <div class="col-6 col-md-4"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _("Endereço (ex.: A-01*)") }}"></div>
-        <div class="col-6 col-md-4"><input class="form-control" type="search" name="sku" value="{{ sku }}" placeholder="{{ _("SKU ou produto") }}"></div>
-        <div class="col-12 col-md-4"><button class="btn btn-outline-secondary w-100"><i class="bi bi-search"></i> {{ _("Filtrar") }}</button></div>
+          <option value="all" {% if status == 'all' %}selected{% endif %}>{{ _("Arranjados ou não") }}</option></select></div>
+        <div class="col-12 col-md-3">{{ balance_select(balance) }}</div>
+        <div class="col-6 col-md-3"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _("Endereço (ex.: A-01*)") }}"></div>
+        <div class="col-6 col-md-3"><input class="form-control" type="search" name="sku" value="{{ sku }}" placeholder="{{ _("SKU ou produto") }}"></div>
+        <div class="col-12 col-md-3"><button class="btn btn-outline-secondary w-100"><i class="bi bi-search"></i> {{ _("Filtrar") }}</button></div>
       </form>
     </div>
     <div class="card-footer bg-white small">
       {{ _h("<b>{total}</b> endereço(s) na lista, na ordem de visita.", total=total) }}
+      {% if balance == 'with' %}{{ _("Só os que têm saldo.") }}{% elif balance == 'without' %}{{ _("Só os que não têm saldo.") }}{% endif %}
       {% set n_over = items|selectattr("issues")|list|length %}
       {% if n_over %}<span class="badge text-bg-danger"><i class="bi bi-exclamation-triangle-fill"></i> {{ _("{n} com bin acima de 100% ou saldo fora", n=n_over) }}</span>{% endif %}
       {% if total > limit %}<span class="text-warning-emphasis">{{ _h("Mostrando os {limit} primeiros: filtre mais para ver o resto.", limit=limit) }}</span>{% endif %}
@@ -77,7 +80,7 @@
     <div class="small text-muted" id="awBranch"></div>
     <div class="nk-walk-addr mono" id="awAddr"></div>
     <div id="awFlags" class="mt-1"></div>
-    <div class="btn-group btn-group-sm mt-2" role="group" title="{{ _("Quantidade atual: o saldo de hoje. Lotação máxima: a bin cheia, com a capacidade da conta (encaixe, vão do nível, peso, caixas e peças soltas); com vários SKUs, todos sobem na mesma proporção.") }}">
+    <div class="btn-group btn-group-sm mt-2" id="awQty" role="group" title="{{ _("Quantidade atual: o saldo de hoje. Lotação máxima: a bin cheia, com a capacidade da conta (encaixe, vão do nível, peso, caixas e peças soltas); com vários SKUs, todos sobem na mesma proporção.") }}">
       <button type="button" class="btn btn-outline-primary" id="awQtyNow">{{ _("Quantidade atual") }}</button>
       <button type="button" class="btn btn-outline-primary" id="awQtyFull">{{ _("Lotação máxima") }}</button>
     </div>
@@ -88,7 +91,7 @@
     <button type="button" class="btn btn-outline-secondary" id="awPrev" title="{{ _("Anterior") }}"><i class="bi bi-chevron-left"></i></button>
     <a class="btn btn-outline-secondary" id="awEdit" target="_blank" title="{{ _("Ajustar conteúdo (abre o endereço em outra aba)") }}"><i class="bi bi-pencil-square"></i><span class="d-none d-sm-inline"> {{ _("Ajustar conteúdo") }}</span></a>
     <button type="button" class="btn btn-outline-secondary" id="awSkip">{{ _("Pular") }} <i class="bi bi-chevron-right"></i></button>
-    <button type="button" class="btn btn-accent flex-fill" id="awDoneBtn"><i class="bi bi-check2-square"></i> {{ _("Arranjado") }}</button>
+    <button type="button" class="btn btn-accent flex-fill" id="awDoneBtn"><i class="bi bi-check2-square"></i> <span id="awDoneTxt">{{ _("Arranjado") }}</span></button>
     <button type="button" class="btn btn-outline-danger" id="awUndo" title="{{ _("Desfazer último") }}" disabled><i class="bi bi-arrow-counterclockwise"></i></button>
   </div>
 </div>
@@ -165,13 +168,15 @@ import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
     $('awBar').style.width = `${100 * idx / ITEMS.length}%`;
     $('awBranch').textContent = it.branch ? _t('Filial {v}', { v: it.branch }) : '';
     $('awAddr').textContent = it.address;
-    $('awFlags').innerHTML = (it.checked ? `<span class="badge text-bg-success"><i class="bi bi-check2"></i> ${esc(_t('arranjado'))}</span> ` : '')
+    $('awFlags').innerHTML = (it.checked ? `<span class="badge text-bg-success"><i class="bi bi-check2"></i> ${esc(it.empty ? _t('conferido vazio') : _t('arranjado'))}</span> ` : '')
       + (it.issues ? `<span class="badge text-bg-danger"><i class="bi bi-exclamation-triangle-fill"></i> ${esc(_t('acima de 100% ou saldo fora'))}</span>` : '');
     $('awExcess').innerHTML = it.excess.length ? `<div class="card mb-2 nk-aw-excess"><div class="card-body py-2">
         <div class="fw-semibold text-danger"><i class="bi bi-box-arrow-right"></i> ${esc(_t('Fora das bins (excedente)'))}</div>
         ${it.excess.map(e => `<div class="d-flex gap-2"><span class="mono">${esc(e.sku)}</span><span class="text-muted small text-truncate">${esc(e.name)}</span><span class="ms-auto fw-bold">${esc(q(e.qty))} ${esc(_t('un.'))}</span></div>`).join('')}
         <div class="small text-muted">${esc(_t('Não cabe nas bins do endereço: deixe separado, como excedente.'))}</div></div></div>` : '';
-    $('awBins').innerHTML = it.bins.map(binCard).join('');
+    $('awBins').innerHTML = it.empty ? `<div class="col-12"><div class="alert alert-info mb-0"><i class="bi bi-inbox"></i> ${esc(_t('Sem saldo neste endereço. Confira se está vazio; se houver material, corrija o saldo.'))}</div></div>` : it.bins.map(binCard).join('');
+    $('awDoneTxt').textContent = it.empty ? _t('Está vazio') : _t('Arranjado');
+    $('awQty').hidden = !!it.empty;
     drawQtyMode();
     mount3d();
     $('awEdit').href = `/locations/${it.id}/edit#conteudo`;
@@ -225,7 +230,7 @@ import { binViewer } from '/static/bin3d.js?v={{ static_v() }}';
       const j = await post({ location_id: it.id, sig: it.sig });
       undo.push({ idx, id: it.id, address: it.address, prev: j.prev, was: it.checked });
       it.checked = true; done++;
-      status(`<i class="bi bi-check-circle"></i> <span>${esc(_t('{address} arranjado.', { address: it.address }))}</span>`);
+      status(`<i class="bi bi-check-circle"></i> <span>${esc(it.empty ? _t('{address} conferido: vazio.', { address: it.address }) : _t('{address} arranjado.', { address: it.address }))}</span>`);
       idx++; drawItem();
     } catch (e) { status(esc(e.message), false); } finally { saving = false; }
   });

@@ -151,6 +151,7 @@ R(PPKB, "branch", "Filial", "Mostra as embalagens habilitadas na filial, ou as s
 R(PPKB, "noqty", "Só sem quantidade", "Mostra só as embalagens sem a quantidade de dentro (o \"?\"), com o motivo: elas não entram na otimização nem no arranjo. A quantidade é calculada sozinha quando as medidas que faltam (do produto, do modelo ou da embalagem de dentro) são informadas.", "bin:h")
 PPW = r"/packagings/walk"
 R(PPW, "branch_id", "Filial", "A filial onde você vai percorrer os endereços. A lista traz só os SKUs com saldo ou endereço padrão nela, na ordem dos endereços.", "scope:branch")
+R(PPW, "balance", "Saldo", "Com saldo (padrão): só os SKUs com saldo, e só os endereços onde ele está. Sem saldo: só os SKUs sem saldo, no endereço padrão deles. Todos: os dois. Conta o saldo da filial e dos endereços da busca.", "stock:qty")
 R(PPW, "all", "Mostrar também os que já têm embalagem", "Desmarcado (padrão): só os SKUs sem nenhuma embalagem. Marcado: todos os do filtro, para conferir ou trocar.", "bin:h")
 R(PPW, "#pwPickQ", "Filtrar modelos", "Mostra só os modelos cujo código, nome ou medidas contêm o texto. \"Todas\" e \"Nenhuma\" valem para os que o filtro mostra.", "bin:h")
 R(PPW, "#pwm_code", "Código", "Código curto e único do modelo de embalagem (ex.: CX-P). É o texto do botão na coleta.", "bin:h")
@@ -572,7 +573,8 @@ R(r"/stock/move", "set_default|#mvDefault", "Endereço padrão", "Marcado: o des
 R(PLOC + r"/\d+/delete", "items", "O que fazer com os itens", "Mover: todo o saldo e o endereço padrão vão para o destino. Deixar sem endereço: o saldo vai para Saldos sem endereço. Apagar: o saldo some com o endereço.", "del:cascade")
 R(PLOC + r"/\d+/delete", "to_label|to_id", "Endereço de destino", "Para onde levar os itens do endereço que vai ser excluído (mesma filial).", "addr:all")
 R(PLOC + r"/\d+/delete", "drop_levels|#delLevels", "Excluir também a posição física", "O nível da estante que ficar sem nenhum endereço também é excluído.", "del:levels")
-R(PLOC + r"/arrange-walk", "status", "Quais endereços", "Ainda não arranjados: o conteúdo foi calculado pelo sistema e ninguém conferiu. Só com problema: alguma bin acima de 100% ou saldo fora das bins. Todos: qualquer endereço com conteúdo.", "find:status")
+R(PLOC + r"/arrange-walk", "status", "Quais endereços", "Ainda não arranjados: o conteúdo foi calculado pelo sistema e ninguém conferiu. Só com problema: alguma bin acima de 100% ou saldo fora das bins. Arranjados ou não: todos os endereços.", "find:status")
+R(PLOC + r"/arrange-walk", "balance", "Saldo", "Com saldo (padrão): só os endereços com material para arrumar. Sem saldo: os endereços vazios, para confirmar que não há material neles. Todos: os dois. Com busca de SKU, conta o saldo do SKU buscado.", "stock:qty")
 R(PLOC, "arr_rotation", "Rotação das unidades", "Só no plano: a altura do produto fica para cima. Qualquer: as unidades também podem deitar.", "fit:rotation")
 R(PLOC, "arr_combine", "Encaixe", "Combinado: as sobras da grade recebem peças giradas (mais unidades por bin). Padrão: uma orientação só, em grade.", "fit:mix")
 R(PLOC, "arr_overflow", "O que passa da capacidade", "Tudo nas bins: o excesso vai para a última bin do SKU, que fica acima de 100%. Até o topo: cada bin só até a capacidade; o resto fica fora das bins, como excedente do endereço.", "fit:mix")
@@ -726,6 +728,7 @@ R(PSTD, "apply_ids|#smCheckAll", "SKUs que recebem a medida", "Os SKUs que estav
 R(PSTD, "apply", "Aplicar para todos os itens que usam", "Sim: os SKUs que estavam com a medida anterior (mesma A × L × C e, se a medida tem peso, o mesmo peso) recebem a nova, e a distribuição nas bins deles é recalculada. Não: muda só a medida padrão.", "prod:h")
 PMW = r"/products/measures/walk"
 R(PMW, "branch_id", "Filial", "A filial onde você vai percorrer os endereços. A lista traz só os SKUs com saldo ou endereço padrão nela, na ordem dos endereços.", "scope:branch")
+R(PMW, "balance", "Saldo", "Com saldo (padrão): só os SKUs com saldo, e só os endereços onde ele está. Sem saldo: só os SKUs sem saldo, no endereço padrão deles. Todos: os dois. Conta o saldo da filial e dos endereços da busca.", "stock:qty")
 R(PMW, "all", "Mostrar também os que já têm medidas", "Desmarcado (padrão): só os SKUs sem altura, largura ou comprimento. Marcado: todos os do filtro, para conferir ou corrigir.", "prod:h")
 R(PMW, r"#wkp_(h|w|l)|#wkn_(h|w|l)", "Medida (cm)", "Altura, largura e comprimento da unidade do produto. Na coleta, cada medida padrão vira um botão.", "prod:h")
 R(PMW, r"#wkp_kg|#wkn_kg", "Peso (kg), opcional", "Peso da unidade. Vazio = o peso atual do SKU não muda.", "prod:weight")

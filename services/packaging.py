@@ -3,6 +3,8 @@
 - embalagens: N por produto (ProductPackaging). Cada uma é feita de `inner_qty` unidades da embalagem de dentro
   (vazio = unidades do produto): display de 6 un. → caixa de 4 displays → master de 2 caixas. Medidas externas e peso
   da embalagem cheia; sem medidas, as do modelo de embalagem. Uma é a padrão (a primeira opção em toda bin);
+- herança: a embalagem do SKU que vai dentro de outro modelo ("Contém" dos modelos) dá ao SKU também o modelo de fora,
+  sem cadastro (`inherited`), a não ser que ele esteja nas exceções do SKU (Product.skip_models);
 - paletizações: X por embalagem (PackagingPallet) — caixas por camada × camadas num tipo de palete (tipo de bin com
   Armazena em = palete). Palete sem paletização cadastrada: calculada pelo arranjo das caixas (e avisada);
 - chave de unitização: filial ("off" desligada / "cases" só caixas / "full" caixas e paletes), rodada (só restringe)
@@ -12,6 +14,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from functools import lru_cache
 from typing import Optional
 
 from sqlalchemy import select
@@ -165,29 +168,149 @@ def default_of(product):
 
 def product_packs(product, mode: str, branch=ANY) -> tuple:
     """(1ª embalagem habilitada, as outras habilitadas) do otimizador para o modo de unitização; "off", SKU "never" ou
-    nenhuma habilitada = (None, ()). Sem embalagens diferentes por bin, só a 1ª habilitada vale."""
+    nenhuma habilitada = (None, ()). Sem embalagens diferentes por bin, só a 1ª habilitada vale. As herdadas da
+    hierarquia dos modelos entram depois das cadastradas, nunca como a 1ª."""
     if product is None or mode == "off" or getattr(product, "unitization", "branch") == "never":
         return None, ()
     packs = [pk for pk in (pack_from(k, product) for k in ordered(product, branch)) if pk is not None and pk.ok]
     if not packs:
         return None, ()
+    if getattr(product, "mixed_packs", False):
+        packs += [pk for pk in (pack_from(k, product) for k in inherited(product, branch)) if pk is not None and pk.ok]
     if mode == "cases":
         packs = [replace(pk, no_pallet=True) for pk in packs]
     alts = tuple(packs[1:]) if getattr(product, "mixed_packs", False) else ()
     return packs[0], alts
 
 
+def _fit_model(inner, outer) -> Optional[int]:
+    """Quantos modelos `inner` cabem no `outer` pelas medidas (None = não cabe ou falta medida)."""
+    return _fit_dims((_f(inner.height), _f(inner.width), _f(inner.length)), inside_of(outer)) or None
+
+
+@lru_cache(maxsize=2048)
+def _fit_dims(inner: tuple, space: tuple) -> int:
+    return fit_in_case(inner, None, space)
+
+
+def inherited(product, branch=ALL, skipped: bool = False) -> list:
+    """Embalagens que o SKU herda da hierarquia dos modelos, sem cadastro: se ele tem a embalagem X e o modelo Y contém
+    X, ele tem Y (e o que contém Y). Quantidade do "Contém" (vazia = quantas cabem), peso = conteúdo + tara, nas mesmas
+    filiais da embalagem de dentro; da menor para a maior. A embalagem cadastrada no SKU vale no lugar da herdada, e os
+    modelos de `skip_models` ficam de fora (com o que só chega por meio deles). `skipped=True`: devolve só esses, para
+    a tela."""
+    own = {k.model_id: k for k in product.packagings if k.model is not None}
+    skip = {m.id for m in product.skip_models} - set(own)
+    reach, out = {mid: k.model for mid, k in own.items()}, {}
+    todo = list(reach.values())
+    while todo:
+        for c in todo.pop().used_in:
+            if c.model_id in skip:
+                out[c.model_id] = c.model
+            elif c.model_id not in reach:
+                reach[c.model_id] = c.model
+                todo.append(c.model)
+    made: dict = dict(own)
+
+    def make(m, seen=()):
+        if m.id in made:
+            return made[m.id]
+        c = next((c for c in m.contents if c.inner_model_id in reach and c.inner_model_id not in seen), None)
+        inner = make(c.inner_model, (*seen, m.id)) if c is not None else None
+        if inner is None:  # hierarquia em círculo (importação): não há de onde herdar
+            return None
+        k = _K(name=m.code, model=m, model_id=m.id, inner=inner, inner_qty=c.qty or _fit_model(c.inner_model, m),
+               weight=None, branches=list(inner.branches), skipped=m.id in skip)
+        if m.id not in skip:
+            made[m.id] = k
+        return k
+
+    ks = [make(m) for mid, m in (out if skipped else reach).items() if mid not in own]
+    size = lambda k: math.prod(d or 0.0 for d in dims_of(k))  # noqa: E731
+    return sorted((k for k in ks if k is not None and enabled_in(k, branch)), key=lambda k: (size(k), k.name))
+
+
+def _links(db: Session) -> dict[int, set[int]]:
+    """{modelo: modelos que ele contém}."""
+    from models import PackagingModelContent
+
+    out: dict[int, set[int]] = {}
+    for mid, iid in db.execute(select(PackagingModelContent.model_id, PackagingModelContent.inner_model_id)).all():
+        out.setdefault(mid, set()).add(iid)
+    return out
+
+
+def inheriting_ids(db: Session, model_ids) -> set[int]:
+    """Produtos cujo resultado pode mudar com a hierarquia destes modelos: os que têm um modelo que vai dentro deles
+    (direta ou indiretamente) e usam embalagens diferentes por bin (sem isso, as herdadas não entram na conta)."""
+    from models import PackagingModel, Product, ProductPackaging
+
+    for x in db.identity_map.values():  # o "vai dentro de" já lido pode ser o de antes da mudança
+        if isinstance(x, PackagingModel):
+            db.expire(x, ["used_in"])
+    links, seen, todo = _links(db), set(), list(model_ids)
+    while todo:
+        new = links.get(todo.pop(), set()) - seen
+        seen |= new
+        todo += new
+    if not seen:
+        return set()
+    return set(db.scalars(select(ProductPackaging.product_id).join(Product, Product.id == ProductPackaging.product_id)
+                          .where(ProductPackaging.model_id.in_(seen), Product.mixed_packs.is_(True))))
+
+
+def outer_models(db: Session, m) -> list[dict]:
+    """Os modelos que contêm `m`, para a tela dele: {model, qty, heirs, skipped, own} — dos SKUs que têm `m`, quantos
+    herdam o de fora, quantos o deixaram de fora e quantos o têm no próprio cadastro."""
+    from models import ProductPackaging
+    from models.entities import product_packaging_skips as S
+
+    rows = list(m.used_in)
+    if not rows:
+        return []
+    links, own, skip = _links(db), {}, {}
+
+    def ids(cache, stmt, mid):
+        if mid not in cache:
+            cache[mid] = set(db.scalars(stmt(mid)))
+        return cache[mid]
+
+    def own_of(mid):
+        return ids(own, lambda i: select(ProductPackaging.product_id).where(ProductPackaging.model_id == i), mid)
+
+    def skip_of(mid):  # só dos produtos da empresa: o modelo já é dela
+        return ids(skip, lambda i: select(S.c.product_id).where(S.c.model_id == i), mid) - own_of(mid)
+
+    def reach(mid, seen=()):
+        got = set(own_of(mid))
+        for iid in links.get(mid, ()):
+            if iid not in seen:
+                got |= reach(iid, (*seen, mid)) - skip_of(mid)
+        return got
+
+    have = reach(m.id)
+    out = []
+    for c in rows:
+        o, s = own_of(c.model_id) & have, skip_of(c.model_id) & have
+        out.append({"model": c.model, "qty": c.qty or _fit_model(m, c.model), "heirs": len(have - o - s),
+                    "skipped": len(s), "own": len(o)})
+    return sorted(out, key=lambda r: r["model"].code)
+
+
 def load_products(db: Session, product_ids) -> dict:
     """{id: produto} com as embalagens, modelos e paletizações carregados (só os que têm embalagem)."""
-    from models import Product, ProductPackaging
+    from models import PackagingModel, PackagingModelContent, Product, ProductPackaging
 
     ids = list({i for i in product_ids if i})
     out = {}
     opts = selectinload(Product.packagings).options(
-        selectinload(ProductPackaging.pallets), selectinload(ProductPackaging.model),
+        selectinload(ProductPackaging.pallets),
+        selectinload(ProductPackaging.model).selectinload(PackagingModel.used_in)
+        .selectinload(PackagingModelContent.model).selectinload(PackagingModel.contents),
         selectinload(ProductPackaging.inner), selectinload(ProductPackaging.branches))
+    skips = selectinload(Product.skip_models)
     for i in range(0, len(ids), 900):
-        q = (select(Product).where(Product.id.in_(ids[i:i + 900]), Product.packagings.any()).options(opts))
+        q = (select(Product).where(Product.id.in_(ids[i:i + 900]), Product.packagings.any()).options(opts, skips))
         for p in db.scalars(q):
             out[p.id] = p
     return out
@@ -629,6 +752,7 @@ def item_packs(it: dict, product, models: dict, pallets: dict, mode: str, sheet:
     mixed = it.get("mixed_packs") if it.get("mixed_packs") is not None else (
         getattr(product, "mixed_packs", False) if product is not None else False)
     sug: set = set()
+    heirs: list = []  # herdadas da hierarquia dos modelos: só depois das do SKU
     if sheet:
         prod = SimpleNamespace(height=it.get("h"), width=it.get("w"), length=it.get("l"), weight=it.get("wt"),
                                store_pref=pref)
@@ -645,14 +769,18 @@ def item_packs(it: dict, product, models: dict, pallets: dict, mode: str, sheet:
         k, prod, sug = item_packaging(it, product, models, pallets)
         first = default_of(product) if product is not None else None
         ks = [k] + [x for x in ordered(product, branch) if x is not first] if product is not None else [k]
+        if product is not None and mixed:
+            heirs = [x for x in inherited(product, branch) if x.model is not k.model]
     elif product is not None and product.packagings:
         prod, ks = product, ordered(product, branch)
+        heirs = inherited(product, branch) if mixed else []
     else:
         return None, (), set()
     unit = SimpleNamespace(weight=_f(getattr(prod, "weight", None)), store_pref=pref)
     packs = [pk for pk in (pack_from(k, unit) for k in ks) if pk is not None and pk.ok]
     if not packs or unitization == "never":
         return None, (), sug
+    packs += [pk for pk in (pack_from(k, unit) for k in heirs) if pk is not None and pk.ok]
     if mode == "cases":
         packs = [replace(pk, no_pallet=True) for pk in packs]
     return packs[0], (tuple(packs[1:]) if mixed else ()), sug

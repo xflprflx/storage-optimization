@@ -192,20 +192,22 @@ def apply(db: Session, m, pids: set[int], content_ids: set[int]) -> tuple[int, i
     return len(p.rows), len(done)
 
 
-def after_import(db: Session, codes: set[str]) -> list[str]:
+def after_import(db: Session, codes: set[str], linked: set[str] = frozenset()) -> list[str]:
     """Depois de importar medidas novas em modelos existentes: refaz a distribuição das bins dos SKUs que os usam e
-    avisa os modelos com quantidade gravada diferente da calculada."""
+    avisa os modelos com quantidade gravada diferente da calculada. `linked`: modelos com o "Contém" informado (os SKUs
+    que usam o que vai dentro deles os herdam)."""
     from models import PackagingModel
     from services.bin_content_service import refresh_products
-    from services.packaging import refill_missing
+    from services.packaging import inheriting_ids, refill_missing
 
-    if not codes:
+    if not codes and not linked:
         return []
     db.flush()
-    ms = [m for m in db.scalars(select(PackagingModel).order_by(PackagingModel.code)) if m.code in codes]
+    found = list(db.scalars(select(PackagingModel).order_by(PackagingModel.code)))
+    ms = [m for m in found if m.code in codes]
     pids = product_ids(db, [m.id for m in ms])
     refill_missing(db, pids)
-    refresh_products(db, pids)
+    refresh_products(db, pids | inheriting_ids(db, [m.id for m in found if m.code in codes or m.code in linked]))
     notes = []
     for m in ms:
         n = len(plan(db, m).outdated)

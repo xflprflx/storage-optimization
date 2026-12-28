@@ -761,8 +761,10 @@ def product_detail(product_id: int, request: Request, db: Session = Depends(get_
                                .options(joinedload(StockPolicy.branch),
                                         joinedload(StockPolicy.default_location).joinedload(StorageLocation.warehouse))))
     policies.sort(key=lambda p: p.branch.code)
+    from services.packaging import inherited
+
     return render(request, "products/detail.html", product=prod, stock=stock, total=total, policies=policies,
-                  demand_branches=branches_with(db, prod.sku))
+                  demand_branches=branches_with(db, prod.sku), heirs=inherited(prod))
 
 
 @router.get("/{product_id}/edit")

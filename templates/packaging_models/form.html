@@ -42,8 +42,8 @@
         <input class="form-control" name="notes" maxlength="200" value="{{ data.get('notes') or '' }}" placeholder="{{ _("Fornecedor, material, empilhamento máximo…") }}">
       </div>
     </div>
-    <h6 class="text-muted text-uppercase small mt-4 mb-1"><i class="bi bi-diagram-2"></i> {{ _("Contém (hierarquia)") }}</h6>
-    <div class="form-text mt-0 mb-2">{{ _("O que este modelo pode conter, na ordem de preferência (ex.: o MASTER contém 4 CX-P ou 2 CX-M). Ao aplicar este modelo num produto, vale o 1º da lista que o produto já tem; se ele não tiver nenhum, o 1º é criado nele — não precisa ter a caixa antes. Sem linhas = unidades do produto. Quantidade vazia = quantos cabem.") }}</div>
+    <h6 class="text-muted text-uppercase small mt-4 mb-1"><i class="bi bi-diagram-2"></i> {{ _("O que vai dentro deste modelo") }}</h6>
+    <div class="form-text mt-0 mb-2">{{ _("O que este modelo pode conter, na ordem de preferência (ex.: o MASTER contém 4 CX-P ou 2 CX-M). Ao aplicar este modelo num produto, vale o 1º da lista que o produto já tem; se ele não tiver nenhum, o 1º é criado nele — não precisa ter a caixa antes. Sem linhas = unidades do produto. Quantidade vazia = quantos cabem.") }} {{ _("Todo SKU que usa um dos modelos da lista herda este automaticamente.") }}</div>
     {% if errors.get('contents') %}<div class="alert alert-danger py-1 small">{{ errors.get('contents') }}</div>{% endif %}
     <table class="table table-sm align-middle mb-1" id="contTable" data-no-resize>
       <thead class="small"><tr><th>{{ _("Modelo de dentro") }}</th><th style="width:160px">{{ _("Quantidade") }}</th><th style="width:140px" class="small text-muted">{{ _("Cabem") }}</th><th style="width:70px" class="text-center">{{ _("Remover") }}</th></tr></thead>
@@ -70,6 +70,18 @@
       <div class="small" id="modelInfo"></div>
     </div>
     <div class="form-text mt-2">{{ _("Altura, largura e comprimento: medidas externas da caixa, usadas para arrumá-la nas bins e nos paletes. As medidas internas, se informadas, valem para calcular quantas peças ou caixas de dentro cabem. A tara (caixa vazia) entra no peso da caixa cheia quando o produto não informa o peso da caixa: unidades × peso da unidade + tara.") }}</div>
+    {% if outers %}
+    <h6 class="text-muted text-uppercase small mt-4 mb-1"><i class="bi bi-box-arrow-in-up"></i> {{ _("Este modelo vai dentro de") }}</h6>
+    <div class="form-text mt-0 mb-2">{{ _("Todo SKU que usa {code} herda estas embalagens automaticamente. Para mudar a quantidade, abra o modelo de fora.", code=item.code) }}</div>
+    <table class="table table-sm align-middle mb-0" id="outerTable" data-no-resize>
+      <thead class="small"><tr><th>{{ _("Modelo de fora") }}</th><th>{{ _("Contém") }}</th><th>{{ _("Herdada por") }}</th></tr></thead>
+      <tbody>{% for r in outers %}
+        <tr><td><a class="mono fw-semibold" href="/packaging-models/{{ r.model.id }}/edit">{{ r.model.code }}</a><div class="small text-muted">{{ r.model.name }}</div></td>
+          <td>{{ r.qty or '?' }} × {{ item.code }}</td>
+          <td>{{ _("{n} SKU(s)", n=r.heirs) }}{% if r.skipped %}<div class="small text-muted">{{ _("{n} marcado(s) para não usar", n=r.skipped) }}</div>{% endif %}{% if r.own %}<div class="small text-muted">{{ _("{n} com cadastro próprio", n=r.own) }}</div>{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table>
+    {% endif %}
     {{ look_section('pack', data, errors, look_choices('pack'), look_prompt('pack')) }}
     <div class="mt-4">
       <button class="btn btn-accent" data-tour="form-save"><i class="bi bi-check-lg"></i> {{ _("Salvar") }}</button>

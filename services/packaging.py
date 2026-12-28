@@ -800,6 +800,31 @@ def apply_bulk(db: Session, targets: list, model, qty: Optional[int], weight, br
     return out
 
 
+def enable_in_branches(db: Session, packs: list, branches: list) -> dict:
+    """Habilita as embalagens (já cadastradas) nas filiais dadas, sem tirar das outras em que já estão. Retorna
+    {changed: embalagens habilitadas em alguma filial nova, kept: as que já estavam em todas, product_ids: produtos
+    alterados, no_qty: as sem quantidade de dentro (não entram na otimização), shadowed: as que ficam atrás de outra
+    embalagem do SKU na filial (só a 1ª habilitada vale sem "Embalagens diferentes por bin")}."""
+    out = {"changed": 0, "kept": 0, "product_ids": set(), "no_qty": 0, "shadowed": 0}
+    for k in packs:
+        have = k.branch_ids
+        new = [b for b in branches if b.id not in have]
+        if new:
+            k.branches.extend(new)
+            out["changed"] += 1
+            out["product_ids"].add(k.product_id)
+        else:
+            out["kept"] += 1
+    for k in packs:  # depois de habilitar todas: a ordem entre as embalagens do mesmo SKU já é a final
+        if not k.units():
+            out["no_qty"] += 1
+        elif not k.product.mixed_packs and any(
+                next(x for x in ordered(k.product, b.id) if x is k or x.units()) is not k for b in branches):
+            out["shadowed"] += 1
+    db.flush()
+    return out
+
+
 def parse_contents(text: str, qty=None) -> list[tuple[str, Optional[int]]]:
     """Coluna "Contém" das importações: um ou mais modelos separados por vírgula/ponto e vírgula, cada um "CÓDIGO",
     "CÓDIGO:QTD" ou "QTD × CÓDIGO" (ex.: "CX-P:4, CX-M:2"). Com um só código, a coluna Quantidade vale."""

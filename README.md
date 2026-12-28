@@ -1533,6 +1533,9 @@ vazia = quantas cabem; ao salvar, quantidade maior que a que cabe é recusada).
 - **níveis acima:** em **Cadastros → Embalagens dos produtos** (`/packagings`), filtre pelo modelo (ex.: as caixas),
   marque as embalagens (ou "todas as filtradas") → **Aplicar nível acima**: o modelo escolhido (ex.: master) passa a
   conter a embalagem marcada de cada SKU (quantidade vazia = quantas cabem). A mesma tela remove em lote;
+- **outras filiais:** na mesma tela, marque as embalagens (ou "todas as filtradas") → **Aplicar Embalagem nas
+  Filiais** → escolha as filiais. Elas são habilitadas também nessas filiais, sem sair das que já estavam e sem mudar
+  quantidade, peso ou paletes;
 - o botão **Calcular** da embalagem de um produto preenche a quantidade, as paletizações e o **peso da embalagem
   cheia** (conteúdo + tara do modelo, pela cadeia inteira); ao salvar (ou aplicar em lote), o peso calculado fica
   gravado.

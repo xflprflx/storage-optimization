@@ -61,18 +61,52 @@
       <option value="filtered">{{ _h("em TODAS as {total} embalagem(ns) filtradas", total=page.total) }}</option>
     </select>
     <button class="btn btn-sm btn-accent" formaction="/packagings/apply" id="pkLevel"><i class="bi bi-layers"></i> {{ _("Aplicar nível acima") }}</button>
+    <button type="button" class="btn btn-sm btn-accent" id="pkBranches" title="{{ _("Habilitar as embalagens em outras filiais, sem mudar as filiais em que já estão") }}"><i class="bi bi-building-check"></i> {{ _("Aplicar Embalagem nas Filiais") }}</button>
     <button class="btn btn-sm btn-outline-danger" formaction="/packagings/delete" id="pkDel"><i class="bi bi-trash"></i> {{ _("Remover marcadas") }}</button>
   </div>
   {% endif %}
   </form>
 </div>
 {{ pagination(request, page) }}
+{% if page.items %}
+<div class="modal fade" id="pkBrModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+    <div class="modal-header py-2"><h6 class="modal-title"><i class="bi bi-building-check"></i> {{ _("Aplicar Embalagem nas Filiais") }}</h6>
+      <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body small">
+      <p class="mb-2"><b id="pkBrCount"></b></p>
+      {% for b in branches %}
+      <div class="form-check"><input class="form-check-input pk-branch" type="checkbox" form="pkSel" name="branch_ids" value="{{ b.id }}" id="pkBr{{ b.id }}">
+        <label class="form-check-label" for="pkBr{{ b.id }}"><span class="mono">{{ b.code }}</span> {{ b.name }}{% if (b.unitization or 'off') == 'off' %} <span class="text-muted">({{ _("unitização desligada") }})</span>{% endif %}</label></div>
+      {% else %}<div class="text-muted">{{ _("Nenhuma filial cadastrada.") }}</div>{% endfor %}
+      <div class="form-text mt-2">{{ _("As embalagens passam a valer também nas filiais marcadas. As filiais em que já estão habilitadas continuam, e a quantidade, o peso e os paletes não mudam.") }}</div>
+    </div>
+    <div class="modal-footer py-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">{{ _("Cancelar") }}</button>
+      <button class="btn btn-sm btn-accent" form="pkSel" formaction="/packagings/branches" id="pkBrOk" disabled><i class="bi bi-check2-all"></i> {{ _("Aplicar") }}</button>
+    </div>
+  </div></div>
+</div>
+{% endif %}
 {% endblock %}
 {% block scripts %}
 <script>
 (function () {
   const n = () => document.getElementById('pkScope').value === 'filtered' ? {{ page.total }} : document.querySelectorAll('.pk-check:checked').length;
   document.getElementById('pkLevel')?.addEventListener('click', e => { if (!n()) { e.preventDefault(); alert(_t('Marque ao menos uma embalagem.')); } });
+  const brs = [...document.querySelectorAll('.pk-branch')], brOk = document.getElementById('pkBrOk');
+  const brSync = () => { brOk.disabled = !brs.some(c => c.checked); };
+  document.getElementById('pkBranches')?.addEventListener('click', () => {
+    const k = n(); if (!k) { alert(_t('Marque ao menos uma embalagem.')); return; }
+    document.getElementById('pkBrCount').textContent = _t('{n} embalagem(ns): em quais filiais aplicar?', {n: k});
+    brSync();
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('pkBrModal')).show();
+  });
+  brs.forEach(c => {
+    c.addEventListener('change', brSync);
+    // Enter na caixa enviaria o formulário pelo 1º botão da página (Aplicar nível acima)
+    c.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!brOk.disabled) brOk.click(); } });
+  });
   document.getElementById('pkDel')?.addEventListener('click', e => {
     if (document.getElementById('pkScope').value === 'filtered') { e.preventDefault(); alert(_t('Para remover, marque as embalagens.')); return; }
     const k = n(); if (!k) { e.preventDefault(); alert(_t('Marque ao menos uma embalagem.')); return; }

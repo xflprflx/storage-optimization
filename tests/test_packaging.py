@@ -936,3 +936,79 @@ def test_drawing_says_why_loose_units(db):
     db.commit()
     t = text(bb)
     assert "unidades soltas:" not in t and "× pkw-cx de 12 un." in t  # caixas (e peças soltas nas sobras)
+
+
+def test_apply_packagings_to_branches(client, db):
+    """Aplicar Embalagem nas Filiais: habilita nas filiais escolhidas sem tirar das outras nem mudar o resto."""
+    from urllib.parse import unquote
+
+    from models import Branch, PackagingModel, Product, ProductPackaging
+
+    brs = [Branch(code=f"PKF{i}", name=f"Filial {i}", unitization=u) for i, u in enumerate(("full", "full", "off"))]
+    cx, ms = (PackagingModel(code=c, name=c, height=Decimal(20), width=Decimal(30), length=Decimal(20)) for c in ("PKF-CX", "PKF-MS"))
+    db.add_all(brs + [cx, ms])
+    db.flush()
+    ps = [Product(sku=f"PKF-{x}", name=x, height=Decimal(10), width=Decimal(10), length=Decimal(10)) for x in "AB"]
+    for p in ps:
+        p.packagings.append(ProductPackaging(model_id=cx.id, name=cx.code, inner_qty=7, weight=Decimal(3), sort=1, branches=[brs[0]]))
+    db.add_all(ps)
+    db.commit()
+    ka, kb = (p.packagings[0].id for p in ps)
+    b0, b1, b2 = (b.id for b in brs)
+    codes = lambda kid: [b.code for b in db.get(ProductPackaging, kid).branches]  # noqa: E731
+    page = client.get(f"/packagings?model={cx.id}").text
+    assert "Aplicar Embalagem nas Filiais" in page and f'id="pkBr{b1}"' in page
+
+    def post(**data):
+        r = client.post("/packagings/branches", data={"mode": "level", "back": f"/packagings?model={cx.id}", **data},
+                        follow_redirects=False)
+        db.expire_all()
+        assert r.status_code == 303 and r.headers["location"].startswith("/packagings?model=")
+        return unquote(r.headers["location"]).replace("+", " ")
+
+    # sem filial (ou filial que não existe): nada muda
+    assert "Marque ao menos uma filial" in post(ids=str(ka)) and "Marque ao menos uma filial" in post(ids=str(ka), branch_ids="999999")
+    assert codes(ka) == ["PKF0"]
+    # só a marcada; a filial de antes continua, e a quantidade e o peso ficam
+    assert "1 embalagem(ns) aplicada(s) em: PKF1." in post(ids=str(ka), branch_ids=str(b1))
+    k = db.get(ProductPackaging, ka)
+    assert codes(ka) == ["PKF0", "PKF1"] and codes(kb) == ["PKF0"] and (k.inner_qty, float(k.weight)) == (7, 3.0)
+    # todas as filtradas, em mais de uma filial; repetir não duplica; avisa a unitização desligada
+    msg = post(scope="filtered", f_model=str(cx.id), branch_ids=[str(b1), str(b2)])
+    assert "2 embalagem(ns) aplicada(s)" in msg and "Unitização desligada em PKF2" in msg
+    assert codes(ka) == codes(kb) == ["PKF0", "PKF1", "PKF2"]
+    msg = post(scope="filtered", f_model=str(cx.id), branch_ids=str(b1))
+    assert "0 embalagem(ns)" in msg and "2 já estava(m) habilitada(s)" in msg and codes(ka) == ["PKF0", "PKF1", "PKF2"]
+    # 2ª embalagem do SKU atrás da 1ª na filial, e embalagem sem quantidade: avisa
+    db.get(Product, ps[0].id).packagings.append(ProductPackaging(model_id=ms.id, name=ms.code, inner_qty=9, sort=2))
+    db.get(Product, ps[1].id).packagings.append(ProductPackaging(model_id=ms.id, name=ms.code, sort=2))
+    db.commit()
+    msg = post(scope="filtered", f_model=str(ms.id), branch_ids=str(b0))
+    assert "1 fica(m) atrás de outra embalagem" in msg and "1 sem quantidade" in msg
+
+
+def test_restricted_user_applies_only_to_allowed_branches(client, db):
+    """Usuário com filiais definidas: não vê nem habilita outra filial, e as que ele não vê continuam habilitadas."""
+    from models import Branch, PackagingModel, Product, ProductPackaging
+    from tests.test_multicompany import _login
+
+    a, b, c = (Branch(code=f"PKR{x}", name=x, unitization="full") for x in "ABC")
+    m = PackagingModel(code="PKR-CX", name="CX", height=Decimal(20), width=Decimal(30), length=Decimal(20))
+    db.add_all([a, b, c, m])
+    db.flush()
+    p = Product(sku="PKR-1", name="R", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    p.packagings.append(ProductPackaging(model_id=m.id, name=m.code, inner_qty=7, sort=1, branches=[b]))
+    db.add(p)
+    db.commit()
+    kid = p.packagings[0].id
+    r = client.post("/users/new", data={"username": "pkr_user", "password": "pkrSenha123", "branch_scope": "some",
+                                        "branch_ids": [str(a.id)]}, follow_redirects=False)
+    assert r.status_code == 303, r.text
+    u = _login("pkr_user", "pkrSenha123")
+    page = u.get(f"/packagings?model={m.id}").text
+    assert f'id="pkBr{a.id}"' in page and f'id="pkBr{c.id}"' not in page
+    r = u.post("/packagings/branches", data={"mode": "level", "ids": str(kid), "branch_ids": [str(a.id), str(c.id)]},
+               follow_redirects=False)
+    assert r.status_code == 303
+    db.expire_all()
+    assert [x.code for x in db.get(ProductPackaging, kid).branches] == ["PKRA", "PKRB"]

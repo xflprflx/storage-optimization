@@ -207,9 +207,13 @@
         <div class="small fw-semibold mb-1">{{ _("Motor") }}</div>
         <div class="btn-group btn-group-sm w-100 mb-1" role="group">
           <input type="radio" class="btn-check" name="engine" id="eng_or" value="or" {% if params.engine == 'or' %}checked{% endif %}>
-          <label class="btn btn-outline-secondary" for="eng_or" title="{{ _("Modelo matemático (OR-Tools CP-SAT) resolvido para o escopo inteiro") }}"><i class="bi bi-diagram-3"></i> {{ _("Pesquisa operacional") }}</label>
+          <label class="btn btn-outline-secondary" for="eng_or" title="{{ _("Modelo matemático (OR-Tools CP-SAT) resolvido para o escopo inteiro") }}"><i class="bi bi-diagram-3"></i> {{ _("Exato") }}</label>
           <input type="radio" class="btn-check" name="engine" id="eng_h" value="heuristic" {% if params.engine != 'or' %}checked{% endif %}>
           <label class="btn btn-outline-secondary" for="eng_h" title="{{ _("Decide um item por vez (rápido)") }}"><i class="bi bi-lightning"></i> {{ _("Heurística") }}</label>
+        </div>
+        <div class="form-text mt-0 mb-2" id="engHelp">
+          <div>{{ _h("<b>Exato:</b> busca a melhor solução possível e pode demorar mais.") }}</div>
+          <div>{{ _h("<b>Heurística:</b> chega rápido a uma boa solução, sem garantia de ser a melhor.") }}</div>
         </div>
         <div class="d-flex align-items-center gap-2 mb-1 flex-wrap" id="tlBox">
           <label class="small mb-0" for="time_limit">{{ _("Tempo limite") }}</label>
@@ -219,7 +223,7 @@
             <label class="form-check-label" for="tl_unlimited"><b>{{ _("Sem limite de tempo") }}</b></label></div>
         </div>
         <div class="alert alert-warning py-1 px-2 small mb-1" id="tlWarn"><i class="bi bi-exclamation-triangle"></i> {{ _h("Com tempo limite, o resultado pode vir da <b>heurística</b> (se o solver não achar solução melhor a tempo) ou ser só a melhor solução encontrada, sem prova de que é a ótima. Para a solução do solver a qualquer custo, marque <b>Sem limite de tempo</b> (escopos grandes podem levar muitos minutos).") }}</div>
-        <div class="form-text">{{ _("Pesquisa operacional: modelo de otimização inteira resolvido para o escopo todo, critério a critério na ordem acima, partindo da solução da heurística (nunca fica pior). O resultado mostra de onde veio: ótimo comprovado, melhor no tempo ou heurística.") }}</div>
+        <div class="form-text">{{ _("O Exato resolve um modelo matemático do escopo todo, critério a critério na ordem acima, partindo da solução da heurística (nunca fica pior). O resultado mostra de onde veio: ótimo comprovado, melhor no tempo ou heurística.") }}</div>
         </div>
       </div>
     </div>
@@ -409,13 +413,13 @@
     </div></div>
     {% else %}
 
-    {# ---- pesquisa operacional: como o solver se saiu ---- #}
+    {# ---- motor exato: como o solver se saiu ---- #}
     {% for sv in solvers or [] %}{% if sv %}
     {% set ok_cls = {'optimal': 'success', 'feasible': 'primary', 'heuristic': 'warning', 'fallback': 'secondary'}[sv.status] %}
     <div class="card mb-3 border-{{ ok_cls }}" data-tour="opt-solver">
       <div class="card-body py-2 small">
         <div class="d-flex flex-wrap gap-2 align-items-center mb-1">
-          <i class="bi bi-diagram-3 text-{{ ok_cls }}"></i><b>{{ _("Pesquisa operacional") }}</b>
+          <i class="bi bi-diagram-3 text-{{ ok_cls }}"></i><b>{{ _("Exato") }}</b>
           <span class="badge text-bg-{{ ok_cls }}">{{ sv.status_txt }}</span>
           <span class="text-muted">{{ sv.seconds|dec(1) }} s{% if solvers|length > 1 %} {{ _h("· pool {index}", index=(loop.index)) }}{% endif %}</span>
           {% if sv.note %}<span class="text-muted">· {{ sv.note }}</span>{% endif %}
@@ -423,7 +427,7 @@
         </div>
         {% set opt = {} %}{% for st in sv.stages %}{% set _ = opt.update({st.criterion: st.optimal}) %}{% endfor %}
         <table class="table table-sm mb-0 small w-auto" data-no-resize>
-          <thead><tr><th>{{ _("Critério (na ordem)") }}</th><th class="text-end">{{ _("Heurística") }}</th><th class="text-end">{{ _("Pesquisa operacional") }}</th><th></th></tr></thead>
+          <thead><tr><th>{{ _("Critério (na ordem)") }}</th><th class="text-end">{{ _("Heurística") }}</th><th class="text-end">{{ _("Exato") }}</th><th></th></tr></thead>
           <tbody>
           {% for c in ['short'] + sv.order %}{% if c in sv.final %}
             {% set h, f = sv.heuristic[c], sv.final[c] %}
@@ -846,7 +850,7 @@
   });
 });
 (function () {
-  // prioridades: sem repetir critério; tempo limite só com pesquisa operacional
+  // prioridades: sem repetir critério; tempo limite só com o motor exato
   const prios = [...document.querySelectorAll('.nk-prio')];
   const syncPrio = () => {
     const obj = (document.querySelector('input[name=objective]:checked') || {}).value || '';

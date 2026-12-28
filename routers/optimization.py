@@ -61,7 +61,7 @@ def _getlist(src, key: str) -> list[str]:
 
 
 def parse_engine(raw: dict, errors: list, criteria: Optional[dict] = None) -> tuple[str, Optional[float], Optional[list]]:
-    """Motor (heurística ou pesquisa operacional), tempo limite (s; None = sem limite) e ordem dos critérios."""
+    """Motor (heurística ou exato), tempo limite (s; None = sem limite) e ordem dos critérios."""
     engine = "or" if raw.get("engine") == "or" else "heuristic"
     prio = [raw.get(k) for k in ("prio2", "prio3", "prio4") if raw.get(k) in (criteria or CRITERIA)]
     if str(raw.get("tl_unlimited") or "").lower() in {"1", "on", "true"}:
@@ -664,7 +664,7 @@ def _solver_txt(infos: list, prm) -> str:
     if getattr(prm, "engine", "heuristic") != "or":
         return _("heurística (escolhida)")
     sts = [i.get("status_txt") or i.get("status") for i in infos if i]
-    txt = " / ".join(dict.fromkeys(s for s in sts if s)) or _("pesquisa operacional")
+    txt = " / ".join(dict.fromkeys(s for s in sts if s)) or _("exato")
     return txt + (_(" · sem limite de tempo") if prm.time_limit is None else f" · limite {prm.time_limit:g} s")
 
 

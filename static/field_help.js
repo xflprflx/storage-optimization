@@ -309,7 +309,7 @@
     s += `<path d="M34 24 C 70 80, 120 98, 266 102" fill="none" stroke="${BL}" stroke-width="2"/>`;
     if (h === 'time') s += L(170, 14, 170, 110, true, { 'stroke-dasharray': '4 2' }) + T(210, 30, _t('tempo limite'), true, { 'font-size': 9 });
     if (h === 'unlimited') s += arrow(200, 30, 266, 30, true) + T(226, 22, _t('até provar o ótimo'), true, { 'font-size': 8 });
-    if (h === 'engine') s += C(60, 68, 4, true) + T(96, 60, _t('heurístico'), true, { 'font-size': 8 }) + C(260, 102, 4, true) + T(232, 92, _t('pesquisa operacional'), true, { 'font-size': 8 });
+    if (h === 'engine') s += C(60, 68, 4, true) + T(96, 60, _t('heurístico'), true, { 'font-size': 8 }) + C(260, 102, 4, true) + T(232, 92, _t('exato'), true, { 'font-size': 8 });
     return s;
   };
   // ------------------------------------------------------------------ posição pela saída (slotting)

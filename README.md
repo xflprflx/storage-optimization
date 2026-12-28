@@ -301,7 +301,7 @@ O **cadastro do produto é único** e vale para todas as filiais: SKU, nome, tip
 
 ## 3. Otimização de Bins
 
-A ferramenta principal para compactar o armazém ou reorganizar SKUs, usando modelos matemáticos (Pesquisa Operacional com OR-Tools CP-SAT) ou Heurística.
+A ferramenta principal para compactar o armazém ou reorganizar SKUs, usando o motor **Exato** (modelo matemático resolvido com OR-Tools CP-SAT; busca a melhor solução possível e pode demorar mais) ou a **Heurística** (chega rápido a uma boa solução, sem garantia de ser a melhor).
 
 **Como as peças são encaixadas na bin:** o sistema não posiciona peça a peça. A capacidade de um SKU numa bin é o menor entre o **encaixe em grade** (todas as peças do SKU na mesma orientação, a melhor das permitidas: 2 em "só girar no plano", com a altura para cima, ou 6 em "qualquer orientação"), o **volume × enchimento máximo** e o **peso máximo**. Vários SKUs na mesma bin ficam em faixas ao longo do comprimento, cada um com a sua melhor orientação (o arranjo desenhado é aproximado). O solver escolhe tipos, quantidades e endereços das bins sobre essa capacidade já calculada; não faz empacotamento 3D com orientações misturadas, então o cálculo é conservador (um arranjo fora da grade pode caber mais peças do que o sistema conta).
 
@@ -316,7 +316,7 @@ flowchart TD
     D --> E
 
     E --> F[Aplica Regras: Min/Max Level, Peso, Enchimento]
-    F --> G[Motor: Pesquisa Operacional ou Heurística]
+    F --> G[Motor: Exato ou Heurística]
 
     G --> H[Resultados e Simulações]
 
@@ -376,7 +376,7 @@ O resultado lista o que foi feito por SKU e quantas bins novas providenciar; o p
 "Acrescentar bin" (antes das movimentações) e "Para a espera". O Aplicar grava as bins nos endereços (LocationBin) e o
 Desfazer da aplicação volta tudo.
 
-**Desempenho do motor de pesquisa operacional (Por endereço):** para montar as opções de cada endereço, o motor
+**Desempenho do motor exato (Por endereço):** para montar as opções de cada endereço, o motor
 simula o endereço sobre o uso dos níveis da filial; essa simulação usa uma cópia que só duplica os níveis que o
 endereço mexe (antes, a filial inteira era copiada a cada endereço — numa filial de 3.200 endereços, 73 dos 93 s da
 rodada). As opções que entram no solver são as mesmas de antes. No **Pool**, a heurística (que também é o ponto de
@@ -586,7 +586,7 @@ Já existem, sem precisar de objetivo novo: **ponderar pela saída** (medida *Un
 
 ## 5.1 Tempo limite × solução do solver a qualquer custo
 
-No projeto (etapa Objetivo) e nos modos Por endereço e Pool (motor *Pesquisa operacional*) há a opção **Sem limite de tempo**. Com ela, o solver vai até **provar o ótimo** em cada critério, o que pode levar muitos minutos em escopos grandes.
+No projeto (etapa Objetivo) e nos modos Por endereço e Pool (motor *Exato*) há a opção **Sem limite de tempo**. Com ela, o solver vai até **provar o ótimo** em cada critério, o que pode levar muitos minutos em escopos grandes.
 
 Com tempo limite, a tela avisa que o resultado pode ser só a melhor solução encontrada ou vir da **heurística**, e o resultado mostra a origem:
 - **ótimo comprovado;**
@@ -1628,7 +1628,7 @@ As estruturas cadastradas também descrevem as estantes que já existem (víncul
 - **Gerar endereços em lote**: as estantes geradas podem receber uma estrutura na hora.
 - **Mapa do estoque**: a estante mostra a estrutura (▤ código, com as medidas no tooltip). A largura do nível passa a ser a frente do módulo, e o vão da estrutura vale quando o nível não tem vão próprio.
 - **Projeto de filial nova → Gerar cadastro da filial**: cada estante criada já fica vinculada à estrutura do plano.
-- **Otimização por endereço e pool**: novo critério/objetivo **Menor custo de bins (R$)**, na heurística e na pesquisa operacional, que também pode entrar na ordem de prioridade.
+- **Otimização por endereço e pool**: novo critério/objetivo **Menor custo de bins (R$)**, na heurística e no motor exato, que também pode entrar na ordem de prioridade.
 - Uma estrutura em uso por alguma estante não pode ser excluída.
 
 ### 7.1 Capacidade calculada × limite manual

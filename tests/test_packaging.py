@@ -944,11 +944,11 @@ def test_apply_packagings_to_branches(client, db):
 
     from models import Branch, PackagingModel, Product, ProductPackaging
 
-    brs = [Branch(code=f"PKF{i}", name=f"Filial {i}", unitization=u) for i, u in enumerate(("full", "full", "off"))]
-    cx, ms = (PackagingModel(code=c, name=c, height=Decimal(20), width=Decimal(30), length=Decimal(20)) for c in ("PKF-CX", "PKF-MS"))
+    brs = [Branch(code=f"KBF{i}", name=f"Filial {i}", unitization=u) for i, u in enumerate(("full", "full", "off"))]
+    cx, ms = (PackagingModel(code=c, name=c, height=Decimal(20), width=Decimal(30), length=Decimal(20)) for c in ("KBF-CX", "KBF-MS"))
     db.add_all(brs + [cx, ms])
     db.flush()
-    ps = [Product(sku=f"PKF-{x}", name=x, height=Decimal(10), width=Decimal(10), length=Decimal(10)) for x in "AB"]
+    ps = [Product(sku=f"KBF-{x}", name=x, height=Decimal(10), width=Decimal(10), length=Decimal(10)) for x in "AB"]
     for p in ps:
         p.packagings.append(ProductPackaging(model_id=cx.id, name=cx.code, inner_qty=7, weight=Decimal(3), sort=1, branches=[brs[0]]))
     db.add_all(ps)
@@ -968,23 +968,27 @@ def test_apply_packagings_to_branches(client, db):
 
     # sem filial (ou filial que não existe): nada muda
     assert "Marque ao menos uma filial" in post(ids=str(ka)) and "Marque ao menos uma filial" in post(ids=str(ka), branch_ids="999999")
-    assert codes(ka) == ["PKF0"]
+    assert codes(ka) == ["KBF0"]
     # só a marcada; a filial de antes continua, e a quantidade e o peso ficam
-    assert "1 embalagem(ns) aplicada(s) em: PKF1." in post(ids=str(ka), branch_ids=str(b1))
+    assert "1 embalagem(ns) aplicada(s) em: KBF1." in post(ids=str(ka), branch_ids=str(b1))
     k = db.get(ProductPackaging, ka)
-    assert codes(ka) == ["PKF0", "PKF1"] and codes(kb) == ["PKF0"] and (k.inner_qty, float(k.weight)) == (7, 3.0)
+    assert codes(ka) == ["KBF0", "KBF1"] and codes(kb) == ["KBF0"] and (k.inner_qty, float(k.weight)) == (7, 3.0)
     # todas as filtradas, em mais de uma filial; repetir não duplica; avisa a unitização desligada
     msg = post(scope="filtered", f_model=str(cx.id), branch_ids=[str(b1), str(b2)])
-    assert "2 embalagem(ns) aplicada(s)" in msg and "Unitização desligada em PKF2" in msg
-    assert codes(ka) == codes(kb) == ["PKF0", "PKF1", "PKF2"]
+    assert "2 embalagem(ns) aplicada(s)" in msg and "Unitização desligada em KBF2" in msg
+    assert codes(ka) == codes(kb) == ["KBF0", "KBF1", "KBF2"]
     msg = post(scope="filtered", f_model=str(cx.id), branch_ids=str(b1))
-    assert "0 embalagem(ns)" in msg and "2 já estava(m) habilitada(s)" in msg and codes(ka) == ["PKF0", "PKF1", "PKF2"]
+    assert "0 embalagem(ns)" in msg and "2 já estava(m) habilitada(s)" in msg and codes(ka) == ["KBF0", "KBF1", "KBF2"]
     # 2ª embalagem do SKU atrás da 1ª na filial, e embalagem sem quantidade: avisa
     db.get(Product, ps[0].id).packagings.append(ProductPackaging(model_id=ms.id, name=ms.code, inner_qty=9, sort=2))
     db.get(Product, ps[1].id).packagings.append(ProductPackaging(model_id=ms.id, name=ms.code, sort=2))
     db.commit()
     msg = post(scope="filtered", f_model=str(ms.id), branch_ids=str(b0))
     assert "1 fica(m) atrás de outra embalagem" in msg and "1 sem quantidade" in msg
+    # não deixa a embalagem sem quantidade para os outros testes: salvar um modelo preenche todas as que faltam
+    pb = db.get(Product, ps[1].id)
+    pb.packagings.remove(next(x for x in pb.packagings if x.model_id == ms.id))
+    db.commit()
 
 
 def test_restricted_user_applies_only_to_allowed_branches(client, db):

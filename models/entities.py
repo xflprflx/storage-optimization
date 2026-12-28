@@ -506,6 +506,9 @@ class PackagingModel(TenantMixin, TimestampMixin, Base):
     contents: Mapped[list["PackagingModelContent"]] = relationship(
         foreign_keys="PackagingModelContent.model_id", back_populates="model", cascade="all, delete-orphan",
         passive_deletes=True, order_by="(PackagingModelContent.sort, PackagingModelContent.id)")
+    # em que modelos este vai dentro (só leitura): os SKUs que usam este modelo herdam os de fora
+    used_in: Mapped[list["PackagingModelContent"]] = relationship(
+        foreign_keys="PackagingModelContent.inner_model_id", viewonly=True, order_by="PackagingModelContent.id")
 
     @property
     def contents_label(self) -> str:
@@ -526,6 +529,14 @@ class PackagingModelContent(TenantMixin, Base):
 
     model: Mapped[PackagingModel] = relationship(foreign_keys=[model_id], back_populates="contents")
     inner_model: Mapped[PackagingModel] = relationship(foreign_keys=[inner_model_id])
+
+
+product_packaging_skips = Table(  # exceções da herança: modelos de fora que o SKU não usa ("Não usar neste SKU")
+    "product_packaging_skips",
+    Base.metadata,
+    Column("product_id", ForeignKey("products.id", ondelete="CASCADE"), primary_key=True),
+    Column("model_id", ForeignKey("packaging_models.id", ondelete="CASCADE"), primary_key=True),
+)
 
 
 class Product(TenantMixin, TimestampMixin, Base):
@@ -567,6 +578,7 @@ class Product(TenantMixin, TimestampMixin, Base):
     packagings: Mapped[list["ProductPackaging"]] = relationship(
         back_populates="product", cascade="all, delete-orphan", passive_deletes=True,
         order_by="(ProductPackaging.sort, ProductPackaging.id)")
+    skip_models: Mapped[list[PackagingModel]] = relationship(secondary=product_packaging_skips, passive_deletes=True)
 
     dimensions: Mapped[Dimensions] = composite("height", "width", "length", "weight")
 

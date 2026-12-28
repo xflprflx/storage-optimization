@@ -139,7 +139,7 @@ def _packaging_data(k: ProductPackaging) -> dict:
 
 @router.get("")
 def list_packagings(product_id: int, request: Request, db: Session = Depends(get_db)):
-    from services.packaging import ALL, check, dims_of, ordered, weight_of
+    from services.packaging import ALL, check, dims_of, inherited, ordered, weight_of
 
     prod = db.get(Product, product_id)
     if not prod:
@@ -150,7 +150,27 @@ def list_packagings(product_id: int, request: Request, db: Session = Depends(get
         rows.append({"k": k, "units": k.units(), "dims": dims_of(k), "weight": weight_of(k, prod),
                      "warnings": check(k, prod),
                      "missing": [b.code for b in pals if not any(pp.pallet_type_id == b.id for pp in k.pallets)]})
-    return render(request, "product_packagings/list.html", product=prod, rows=rows, pallet_types=pals)
+    heirs = [{"k": k, "units": k.units(), "dims": dims_of(k), "weight": weight_of(k, prod),
+              "warnings": [] if k.skipped else check(k, prod)} for k in inherited(prod) + inherited(prod, skipped=True)]
+    return render(request, "product_packagings/list.html", product=prod, rows=rows, heirs=heirs, pallet_types=pals)
+
+
+@router.post("/inherited/{mid}")
+def use_inherited(product_id: int, mid: int, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Embalagem herdada da hierarquia dos modelos: "Não usar neste SKU" e "Voltar a usar" (use=1)."""
+    prod, m = db.get(Product, product_id), db.get(PackagingModel, mid)
+    if not prod or not m:
+        return redirect(f"/products/{product_id}/packagings", _("Embalagem não encontrada."), "danger")
+    use = f_str(form, "use") == "1"
+    if use and m in prod.skip_models:
+        prod.skip_models.remove(m)
+    elif not use and m not in prod.skip_models:
+        prod.skip_models.append(m)
+    _refresh(db, prod)
+    db.commit()
+    return redirect(f"/products/{prod.id}/packagings",
+                    _("{code} volta a ser usada neste SKU.", code=m.code) if use
+                    else _("{code} não é mais usada neste SKU.", code=m.code))
 
 
 @router.get("/new")

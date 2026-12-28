@@ -1526,6 +1526,17 @@ tem; se não tiver nenhum, o 1º é criado nele (com a cadeia de baixo), nas mes
 antes. O botão **Calcular** da tela do modelo mostra quantos de cada modelo cabem e avisa o que não cabe (quantidade
 vazia = quantas cabem; ao salvar, quantidade maior que a que cabe é recusada).
 
+**Herança pela hierarquia** (`services/packaging.py`, `inherited`): o SKU que tem a embalagem X tem também, sem
+cadastro, todo modelo que contém X (e o que contém esse modelo). Nada é gravado no SKU: mudar o *Contém* vale na hora.
+- Quantidade do *Contém* (vazia = quantas cabem), peso = conteúdo + tara, paletização calculada, nas mesmas filiais da
+  embalagem de dentro. Mais de um modelo de fora: o SKU herda todos, do menor para o maior.
+- Entram na otimização **depois** das embalagens cadastradas, e por isso só com *Embalagens diferentes por bin*.
+- O modelo cadastrado no SKU vale no lugar do herdado (mesmo sem filial habilitada).
+- **Não usar neste SKU** (Embalagens do produto) deixa um modelo de fora, com o que só chega por meio dele; **Voltar a
+  usar** desfaz. A tela do modelo lista em quais modelos ele vai dentro e quantos SKUs os herdam.
+- O filtro por tipo de embalagem e a lista *Embalagens dos produtos* mostram só as cadastradas. No projeto de filial nova,
+  o SKU com lista na aba *Embalagens dos SKUs* usa só a lista.
+
 **Cadastro em lote (o jeito rápido):**
 - **1º nível:** em **Produtos**, marque os SKUs (ou escolha "todos os filtrados") → **Aplicar embalagem**: escolha o
   modelo, as filiais habilitadas e o palete; quantidade, peso cheia e caixas por camada × camadas vazios são

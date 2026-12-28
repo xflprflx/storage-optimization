@@ -861,6 +861,14 @@ def _fingerprint(db) -> tuple:
         f"SELECT COUNT(*), {T('pb.packaging_id')}, {T('pb.branch_id')}, {T('1.0 * pb.packaging_id * pb.branch_id')} "
         "FROM packaging_branches pb JOIN product_packagings k ON k.id = pb.packaging_id WHERE k.company_id = :c"),
         {"c": tenancy.current()}).one()))
+    # herança pela hierarquia dos modelos: o que cada um contém e as exceções dos SKUs
+    out.append(tuple(db.execute(text(
+        f"SELECT COUNT(*), {T('qty')}, {T('sort')}, {T('1.0 * model_id * inner_model_id')}, {T('model_id')} "
+        "FROM packaging_model_contents WHERE company_id = :c"), {"c": tenancy.current()}).one()))
+    out.append(tuple(db.execute(text(
+        f"SELECT COUNT(*), {T('s.product_id')}, {T('s.model_id')}, {T('1.0 * s.product_id * s.model_id')} "
+        "FROM product_packaging_skips s JOIN products p ON p.id = s.product_id WHERE p.company_id = :c"),
+        {"c": tenancy.current()}).one()))
     return tuple(out)
 
 

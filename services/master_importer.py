@@ -661,6 +661,7 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
     res = MasterResult(counters={N_("Modelos criados"): 0, N_("Modelos atualizados"): 0})
     models = {m.code: m for m in db.scalars(select(PackagingModel))}
     changed: set[str] = set()  # modelos que já existiam e mudaram de medida
+    linked: set[str] = set()  # modelos com o "Contém" informado
 
     def num(row, key):
         raw = get_cell(row, mapping.get(key)).strip()
@@ -731,10 +732,11 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
                     c = PackagingModelContent(inner_model=inner, sort=len(m.contents) + 1)
                     m.contents.append(c)
                 c.qty = q or fit
+            linked.add(code)
         db.flush()
 
     _run(db, path, opts, res, handle)
-    res.notes += after_import(db, changed)
+    res.notes += after_import(db, changed, linked)
     db.commit()
     return res
 

@@ -168,10 +168,12 @@ def list_models(request: Request, q: str = "", sort: str = "", dir: str = "", pa
 
 
 def _form(request: Request, db: Session, m, data: dict, errors, status_code: int = 200, **extra):
+    from services.packaging import outer_models
+
     others = [x for x in db.scalars(select(PackagingModel).order_by(PackagingModel.code))
               if m is None or (x.id != m.id and not _contains(db, x.id, m.id))]
     return render(request, "packaging_models/form.html", status_code=status_code, item=m, data=data, errors=errors,
-                  fields=FIELDS, inside=INSIDE, others=others, **extra)
+                  fields=FIELDS, inside=INSIDE, others=others, outers=outer_models(db, m) if m is not None else [], **extra)
 
 
 def _model_data(m: PackagingModel) -> dict:
@@ -208,16 +210,27 @@ def _refill(db: Session) -> list[str]:
     return [_("Quantidade de dentro calculada pelas medidas nas embalagens de {n} produto(s) que estavam sem.", n=len(pids))]
 
 
+def _refresh_heirs(db: Session, pids: set[int]) -> None:
+    """A hierarquia mudou: a divisão calculada do saldo nas bins dos SKUs que herdam o modelo é refeita."""
+    from services.bin_content_service import refresh_products
+
+    if pids:
+        refresh_products(db, pids)
+
+
 @router.post("/new")
 def create_model(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     errors, data = _validate(db, form, None)
     if errors:
         return _form(request, db, None, data, errors, 422)
+    from services.packaging import inheriting_ids
+
     m = PackagingModel(code=data["code"], name=data["name"])
     _save(db, m, data)
     db.add(m)
     db.flush()
     notes = _refill(db)
+    _refresh_heirs(db, inheriting_ids(db, [m.id]))
     db.commit()
     back = str(form.get("back") or "")
     return redirect(back if back.startswith("/") and not back.startswith("//") else "/packaging-models",
@@ -241,14 +254,18 @@ def update_model(mid: int, request: Request, form: FormData = Depends(form_data)
     if errors:
         return _form(request, db, m, data, errors, 422)
     from services.bin_content_service import refresh_products
+    from services.packaging import inheriting_ids
     from services.packaging_recalc import measures, plan, product_ids
 
-    before = measures(m)
+    before, inside = measures(m), [(c.inner_model_id, c.qty) for c in m.contents]
+    heirs = inheriting_ids(db, [m.id])  # os de antes: quem deixa de herdar também é recalculado
     _save(db, m, data)
     db.flush()
     notes = _refill(db)
     msg, level = [_("Modelo de embalagem {code} atualizado.", code=m.code)] + notes, "success"
     recalc = f_str(form, "then") == "recalc"  # botão Recalcular Capacidade: salva e abre a conferência
+    if measures(m) != before or [(c.inner_model_id, c.qty) for c in m.contents] != inside:
+        _refresh_heirs(db, heirs | inheriting_ids(db, [m.id]))
     if measures(m) != before:
         refresh_products(db, product_ids(db, [m.id]))  # a caixa ocupa outro espaço: refaz a divisão nas bins
         n = len(plan(db, m).outdated)
@@ -299,7 +316,12 @@ def delete_model(mid: int, db: Session = Depends(get_db)):
     n = _usage(db).get(m.id, 0)
     if n:
         return redirect("/packaging-models", _("O modelo {code} é usado por {n} produto(s): troque a embalagem deles antes de excluir.", code=m.code, n=n), "danger")
-    code = m.code
+    from services.packaging import inheriting_ids
+
+    code, heirs = m.code, inheriting_ids(db, [m.id])
     db.delete(m)
+    db.flush()
+    db.expire_all()  # os modelos de dentro e de fora ainda o tinham na hierarquia
+    _refresh_heirs(db, heirs)
     db.commit()
     return redirect("/packaging-models", _("Modelo de embalagem {code} excluído.", code=code))

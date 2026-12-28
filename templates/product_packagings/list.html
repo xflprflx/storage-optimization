@@ -37,6 +37,26 @@
       {% else %}
         <tr><td colspan="8" class="text-center text-muted py-4">{{ _("Nenhuma embalagem cadastrada: o produto fica em unidades soltas.") }}</td></tr>
       {% endfor %}
+      {% if heirs %}
+        <tr class="table-light"><td colspan="8" class="small text-muted"><i class="bi bi-diagram-2"></i> <b>{{ _("Herdadas da hierarquia dos modelos") }}</b> · {{ _("quantidade e peso calculados, sem cadastro no SKU") }} · {{ _("entram na otimização depois das cadastradas, só com Embalagens diferentes por bin marcado no produto") }}</td></tr>
+      {% for r in heirs %}{% set k = r.k %}{% set off = 'opacity-50' if k.skipped else '' %}
+        <tr>
+          <td class="fw-semibold {{ off }}"><a class="mono" href="/packaging-models/{{ k.model.id }}/edit">{{ k.model.code }}</a><div class="small text-muted fw-normal">{{ k.model.name }}</div><span class="badge text-bg-light border fw-normal"><i class="bi bi-diagram-2"></i> {{ _("herdada de {code}", code=k.inner.model.code) }}</span></td>
+          <td class="{{ off }}">{% if k.inner_qty %}{{ k.inner_qty }}{% else %}<span class="badge text-bg-warning" title="{{ _("Sem quantidade: a embalagem não entra na otimização nem no arranjo.") }}">?</span>{% endif %} × {{ k.inner.model.code }}</td>
+          <td class="text-end {{ off }}">{{ r.units or '—' }}</td>
+          <td class="{{ off }}">{% if r.dims[0] %}{{ r.dims[0]|dec }} × {{ r.dims[1]|dec }} × {{ r.dims[2]|dec }}{% else %}—{% endif %}</td>
+          <td class="text-end {{ off }}">{{ r.weight|dec(3) if r.weight is not none else '—' }}</td>
+          <td class="small {{ off }}">{% if k.skipped %}<span class="text-muted">{{ _("não usada neste SKU") }}</span>{% else %}{% for b in k.branches %}<span class="badge text-bg-success fw-normal me-1">{{ b.code }}</span>{% else %}<span class="text-muted">{{ _("nenhuma (não entra na otimização)") }}</span>{% endfor %}<div class="text-muted">{{ _("as mesmas de {code}", code=k.inner.model.code) }}</div>{% endif %}</td>
+          <td class="small {{ off }}">{% if pallet_types and not k.skipped %}<span class="text-muted">{{ _("calculada pelas medidas") }}</span>{% endif %}
+            {% for w in r.warnings %}<div class="text-warning-emphasis"><i class="bi bi-exclamation-triangle"></i> {{ w }}</div>{% endfor %}</td>
+          <td class="text-end text-nowrap">
+            <form method="post" action="/products/{{ product.id }}/packagings/inherited/{{ k.model.id }}" class="d-inline">
+              {% if k.skipped %}<button class="btn btn-sm btn-outline-primary" name="use" value="1">{{ _("Voltar a usar") }}</button>
+              {% else %}<button class="btn btn-sm btn-outline-secondary" name="use" value="0">{{ _("Não usar neste SKU") }}</button>{% endif %}
+            </form>
+          </td>
+        </tr>
+      {% endfor %}{% endif %}
       </tbody>
     </table>
   </div>

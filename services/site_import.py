@@ -797,6 +797,7 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
         by_code = {m.code: m for m in db.scalars(select(PackagingModel))}
         created = updated = 0
         resized: set[str] = set()  # modelos que já existiam e mudaram de medida
+        linked: set[str] = set()  # modelos com o "Contém" informado
         for i, row in enumerate(rows, start=2):
             code = normalize_code(_cell(row, cm["code"]))
             if not code:
@@ -836,9 +837,10 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
                 if not q and all(getattr(m, a_) for a_ in ("height", "width", "length")):
                     q = fit_in_case((float(im.height), float(im.width), float(im.length)), None, inside_of(m)) or None
                 c.qty = q
+                linked.add(m.code)
         db.flush()
         msgs.append(_("Embalagens: {created} modelo(s) cadastrado(s), {updated} atualizado(s).", created=created, updated=updated))
-        msgs += after_import(db, resized)
+        msgs += after_import(db, resized, linked)
 
     # ---- Estruturas ----
     if "structures" in sheets and len(sheets["structures"]) > 1:

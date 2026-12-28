@@ -288,6 +288,8 @@ def _add_missing_columns(conn) -> None:
         conn.execute(text("UPDATE packaging_models SET inner_model_id = NULL, inner_qty = NULL"))
     if "branches" in tables and "unitization" not in {c["name"] for c in insp.get_columns("branches")}:
         conn.execute(text("ALTER TABLE branches ADD COLUMN unitization VARCHAR(10) NOT NULL DEFAULT 'off'"))
+    if "branches" in tables and "plan_params" not in {c["name"] for c in insp.get_columns("branches")}:
+        conn.execute(text("ALTER TABLE branches ADD COLUMN plan_params JSON"))
     if "products" in tables and "storage_condition" not in {c["name"] for c in insp.get_columns("products")}:
         conn.execute(text("ALTER TABLE products ADD COLUMN storage_condition VARCHAR(20) NOT NULL DEFAULT ''"))
     if "structure_types" in tables and "kind_id" not in stcols:  # tipo de estrutura cadastrado

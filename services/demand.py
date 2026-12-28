@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from services.demand_rate import rates
 from services.i18n import _
+from services.plan_params import mean_args, saved, saved_days
 from services.slotting import ABC, PQR, classify_abc, popularity
 
 CURVE_POINTS = 200  # pontos do desenho da curva (a tabela tem todos os SKUs)
@@ -138,8 +139,8 @@ def branches_with(db: Session, sku: str) -> list:
 
 
 def build(db: Session, branch_id: int, days: Optional[int] = None) -> Optional[dict]:
-    """A demanda da filial (None = sem histórico de pedidos)."""
-    from models import PickHistory, Product, StockItem, StockPolicy, StorageLocation
+    """A demanda da filial (None = sem histórico de pedidos), com a média da saída por dia salva para ela."""
+    from models import Branch, PickHistory, Product, StockItem, StockPolicy, StorageLocation
     from services.occupancy_plan import PlanRow
 
     h = db.scalar(select(PickHistory).where(PickHistory.branch_id == branch_id))
@@ -151,9 +152,11 @@ def build(db: Session, branch_id: int, days: Optional[int] = None) -> Optional[d
     lines = popularity(data, "lines") if by_lines else {}
     cls = classes(data)
     u_sh, l_sh = _shares(units), _shares(lines)
-    ndays = period_days(data, days)
+    branch = db.scalar(select(Branch).where(Branch.id == branch_id))
+    ndays = period_days(data, days or saved_days(branch))
+    mean = mean_args(saved(branch))
     flow = h.flow if ndays else None
-    rate = rates(data, flow, ndays) if ndays else {}  # a mesma média do Plano de ocupação, com os valores padrão
+    rate = rates(data, flow, ndays, **mean) if ndays else {}  # a mesma média do Plano de ocupação
 
     prods: dict[str, tuple[int, str]] = {}
     skus = list(units)
@@ -188,7 +191,7 @@ def build(db: Session, branch_id: int, days: Optional[int] = None) -> Optional[d
     moved = {r.product_id for r in rows}
     return {
         "filename": h.filename, "updated": h.updated_at, "dates": data.get("dates"), "days": ndays, "by_lines": by_lines,
-        "adjusted": flow is not None, "rows": rows, "matrix": matrix(rows) if by_lines else None,
+        "adjusted": flow is not None and mean["adjusted"], "mean": mean, "rows": rows, "matrix": matrix(rows) if by_lines else None,
         "abc": totals(rows, "abc", ABC), "pqr": totals(rows, "pqr", PQR) if by_lines else None,
         "curves": {"units": curve(units), "lines": curve(lines)},
         "skus": len(rows), "orders": n_orders, "lines": n_lines, "units": n_units,

@@ -1377,7 +1377,7 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
 - **Concentração da demanda**: a curva acumulada das unidades e das linhas pelos SKUs;
 - **Por SKU** (busca, ordenação e exportação para Excel/CSV): unidades, linhas, unidades por linha e por dia, saldo,
   cobertura do saldo em dias e reposições por mês (do min ao max level, a mesma conta do Plano de ocupação). A saída por
-  dia usa a média ajustada do Plano de ocupação, com os valores padrão.
+  dia usa a média do Plano de ocupação, com os parâmetros salvos para a filial.
 
 O período vem das datas dos pedidos. Sem datas, a tela pede os *Dias do histórico* e, até lá, não mostra o que é por dia.
 O histórico pela coluna Saída tem um número só por SKU: sai só a ABC, sem PQR nem matriz. Não há ABC por valor nem
@@ -1444,6 +1444,11 @@ eliminar a ociosidade volumétrica e aumentar o lote de reposição — a filial
 
   A tabela e a planilha mostram a média simples ao lado e os ajustes de cada SKU. Histórico sem data, salvo antes desta
   versão ou copiado de um projeto fica na média simples, com aviso: reenvie o arquivo e escolha *substituir*;
+- **Parâmetros por filial** (`branches.plan_params`, `services/plan_params.py`): **Salvar para a filial** guarda a
+  ocupação desejada, a cobertura máxima, os dias do histórico e os três campos da média. Eles preenchem o formulário ao
+  abrir a tela ou trocar de filial, e a média vale também na Demanda e na Análise do item. Gerar um plano com outros
+  valores é uma simulação: não muda as outras telas, e a tela avisa. A Análise do item aberta pelo plano usa os valores
+  dele. **Voltar aos padrões** apaga os salvos. *Só aumentar*, *Arredondar* e *Unitização* não são salvos;
 - **Filtros**: filial, armazém, endereço, SKU, tipo de material e tipo de embalagem;
 - **Ações**: **Exportar** (planilha com todos os números por SKU) e **Aplicar max levels** (nos SKUs marcados ou em
   todos) — grava na política de estoque da filial.

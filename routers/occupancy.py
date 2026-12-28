@@ -2,8 +2,6 @@
 (services/occupancy_plan.py)."""
 from __future__ import annotations
 
-import math
-
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 from sqlalchemy import select
@@ -13,59 +11,33 @@ from starlette.datastructures import FormData
 from database import get_db
 from models import Branch
 from routers.common import form_data, redirect, render, to_int
-from services.demand_rate import HALF_LIFE, NEW_MIN_DAYS, PEAK_TIMES
+from services.demand_rate import NEW_MIN_DAYS
 from services.i18n import N_, _
+from services.plan_params import DEFAULTS, errors_of, mean_args, positive, same, saved
 
 router = APIRouter(prefix="/optimization/occupancy", tags=[N_("Plano de ocupação")])
 KEYS = ("branch_id", "warehouse_id", "q", "sku", "material", "abc", "pqr", "idle")
-DEFAULTS = {"target": "85", "only_increase": "1", "round_packs": "1", "days": "30", "cover_days": "", "avg": "adj",
-            "recent": f"{HALF_LIFE:g}", "peak": f"{PEAK_TIMES:g}", "unitization": "branch"}
-
+OPTIONS = {"only_increase": "1", "round_packs": "1", "unitization": "branch"}  # só deste plano: não são salvos na filial
 CHECKS = ("only_increase", "round_packs")
 
 
-def _params(src) -> tuple[dict, dict, list[str]]:
+def _params(src, branch) -> tuple[dict, dict, list[str]]:
+    """Filtros, valores do formulário e erros. Antes de gerar o plano (ou ao trocar de filial), valem os da filial."""
     filters = {k: str(src.get(k) or "") for k in KEYS}
+    run = bool(src.get("run"))
+    given = lambda k: src.get(k) if run or k in OPTIONS else None  # noqa: E731
     # caixa desmarcada não vem no formulário; os outros campos só faltam em endereços salvos antes de eles existirem
-    raw = {k: str(src.get(k) if src.get(k) is not None else ("" if src.get("run") and k in CHECKS else v))
-           for k, v in DEFAULTS.items()}
-    errors = []
-    try:
-        t = float(raw["target"].replace(",", "."))
-        if not 1 <= t <= 100:
-            raise ValueError
-    except ValueError:
-        errors.append(_("Ocupação desejada: informe um número de 1 a 100."))
+    raw = {k: str(given(k) if given(k) is not None else ("" if run and k in CHECKS else v))
+           for k, v in {**saved(branch), **OPTIONS}.items()}
     if raw["avg"] not in ("adj", "simple"):
         raw["avg"] = "adj"
-    try:
-        _positive(raw["recent"])
-    except ValueError:
-        errors.append(_("Peso da demanda recente: informe um número de dias maior que zero ou deixe vazio."))
-    try:
-        times = _positive(raw["peak"])
-        if times is not None and times < 1:
-            raise ValueError
-    except ValueError:
-        errors.append(_("Pedido de pico: informe um número a partir de 1 ou deixe vazio."))
-    try:
-        _positive(raw["cover_days"])
-    except ValueError:
-        errors.append(_("Cobertura máxima: informe um número de dias maior que zero ou deixe vazio."))
     if raw["unitization"] not in ("branch", "off", "cases", "full"):
         raw["unitization"] = "branch"
-    return filters, raw, errors
+    return filters, raw, errors_of(raw)
 
 
-def _positive(value: str) -> float | None:
-    """Número maior que zero; vazio = None (sem limite, sem peso ou sem tratamento)."""
-    text = value.strip().replace(",", ".")
-    if not text:
-        return None
-    d = float(text)
-    if not (d > 0 and math.isfinite(d)):
-        raise ValueError
-    return d
+def _branch(db: Session, value) -> Branch | None:
+    return db.scalar(select(Branch).where(Branch.id == (to_int(value) or 0)))
 
 
 def _plan(db: Session, filters: dict, raw: dict):
@@ -76,18 +48,18 @@ def _plan(db: Session, filters: dict, raw: dict):
     on = lambda k: raw.get(k) in ("1", "on", "true")  # noqa: E731
     return build(db, int(filters["branch_id"]), ids, float(raw["target"].replace(",", ".")),
                  only_increase=on("only_increase"), round_packs=on("round_packs"), days=to_int(raw["days"]) or 30,
-                 unit_run=raw["unitization"], cover_days=_positive(raw["cover_days"]),
-                 adjusted=raw["avg"] == "adj", half_life=_positive(raw["recent"]), peak_times=_positive(raw["peak"]),
-                 products=scope_products(db, filters))
+                 unit_run=raw["unitization"], cover_days=positive(raw["cover_days"]),
+                 products=scope_products(db, filters), **mean_args(raw))
 
 
 @router.get("")
 def occupancy_page(request: Request, db: Session = Depends(get_db)):
     qp = request.query_params
-    filters, raw, errors = _params(qp)
     branches = list(db.scalars(select(Branch).order_by(Branch.code)))
-    if not filters["branch_id"] and branches:
-        filters["branch_id"] = str(branches[0].id)
+    br = _branch(db, qp.get("branch_id")) if qp.get("branch_id") else next(iter(branches), None)
+    filters, raw, errors = _params(qp, br)
+    if br is not None:
+        filters["branch_id"] = str(br.id)
     plan = None
     if qp.get("run") and not errors and to_int(filters["branch_id"]):
         try:
@@ -95,11 +67,12 @@ def occupancy_page(request: Request, db: Session = Depends(get_db)):
         except ValueError as exc:  # curvas sem histórico
             errors.append(str(exc))
         db.rollback()  # o cálculo não grava nada (o conteúdo presumido é refeito quando preciso)
-    br = db.get(Branch, to_int(filters["branch_id"])) if to_int(filters["branch_id"]) else None
     from services.branch_insights import unit_label
     from services.occupancy_plan import TRUST
 
-    return render(request, "occupancy/plan.html", filters=filters, raw=raw, errors=errors, plan=plan,
+    stored = saved(br)
+    return render(request, "occupancy/plan.html", stored=stored, is_saved=same(raw, stored),
+                  is_default=br is None or not br.plan_params, defaults=DEFAULTS, filters=filters, raw=raw, errors=errors, plan=plan,
                   branches=branches, warehouses=list(br.warehouses) if br is not None else [], branch=br,
                   unit_label=unit_label, new_min_days=NEW_MIN_DAYS, trust=TRUST)
 
@@ -108,7 +81,7 @@ def occupancy_page(request: Request, db: Session = Depends(get_db)):
 def occupancy_xlsx(request: Request, db: Session = Depends(get_db)):
     from services.occupancy_plan import to_xlsx
 
-    filters, raw, errors = _params(request.query_params)
+    filters, raw, errors = _params(request.query_params, _branch(db, request.query_params.get("branch_id")))
     if errors or not to_int(filters["branch_id"]):
         return redirect("/optimization/occupancy", " ".join(errors) or _("Escolha a filial."), "danger")
     try:
@@ -122,6 +95,30 @@ def occupancy_xlsx(request: Request, db: Session = Depends(get_db)):
                     headers={"Content-Disposition": f'attachment; filename="plano_ocupacao_{raw["target"]}.xlsx"'})
 
 
+@router.post("/params")
+def occupancy_params(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Salva na filial os parâmetros do formulário (ou volta aos padrões, com action = reset)."""
+    from urllib.parse import urlencode
+
+    br = _branch(db, form.get("branch_id"))
+    if br is None:
+        return redirect("/optimization/occupancy", _("Escolha a filial."), "danger")
+    filters, raw, errors = _params({**form, "run": "1"}, br)
+    home = f"/optimization/occupancy?branch_id={br.id}"
+    if form.get("action") == "reset":
+        br.plan_params = None
+        db.commit()
+        return redirect(home, _("Parâmetros da filial {code} de volta aos padrões.", code=br.code))
+    back = "/optimization/occupancy?" + urlencode({**filters, **raw, "run": "1"})
+    if errors:
+        return redirect(back, " ".join(errors), "danger")
+    br.plan_params = {k: raw[k].strip() for k in DEFAULTS}
+    db.commit()
+    # com um plano na tela, ele continua nela
+    return redirect(back if form.get("has_plan") else home + "&" + urlencode({k: v for k, v in filters.items() if k != "branch_id"}),
+                    _("Parâmetros salvos para a filial {code}. A Demanda e a Análise do item usam a mesma média.", code=br.code))
+
+
 @router.post("/apply")
 def occupancy_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     """Grava os max levels sugeridos (dos SKUs marcados, ou de todos) na política de estoque da filial."""
@@ -130,7 +127,7 @@ def occupancy_apply(form: FormData = Depends(form_data), db: Session = Depends(g
     from services.occupancy_plan import apply
 
     src = {k[2:]: v for k, v in form.items() if k.startswith("p_")}
-    filters, raw, errors = _params({**src, "run": "1"})
+    filters, raw, errors = _params({**src, "run": "1"}, _branch(db, src.get("branch_id")))
     back = "/optimization/occupancy?" + urlencode({**filters, **raw, "run": "1"})
     if errors or not to_int(filters["branch_id"]):
         return redirect(back, " ".join(errors) or _("Escolha a filial."), "danger")

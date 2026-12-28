@@ -240,11 +240,55 @@ def update_model(mid: int, request: Request, form: FormData = Depends(form_data)
     errors, data = _validate(db, form, mid)
     if errors:
         return _form(request, db, m, data, errors, 422)
+    from services.bin_content_service import refresh_products
+    from services.packaging_recalc import measures, plan, product_ids
+
+    before = measures(m)
     _save(db, m, data)
     db.flush()
     notes = _refill(db)
+    msg, level = [_("Modelo de embalagem {code} atualizado.", code=m.code)] + notes, "success"
+    recalc = f_str(form, "then") == "recalc"  # botão Recalcular Capacidade: salva e abre a conferência
+    if measures(m) != before:
+        refresh_products(db, product_ids(db, [m.id]))  # a caixa ocupa outro espaço: refaz a divisão nas bins
+        n = len(plan(db, m).outdated)
+        if n:
+            recalc, level = True, "warning"
+            msg.append(_("{n} SKU(s) estão com quantidade ou paletização diferente da calculada pelas medidas novas: "
+                         "confira abaixo e recalcule.", n=n))
     db.commit()
-    return redirect("/packaging-models", " ".join([_("Modelo de embalagem {code} atualizado.", code=m.code)] + notes))
+    return redirect(f"/packaging-models/{m.id}/recalc" if recalc else "/packaging-models", " ".join(msg), level)
+
+
+@router.get("/{mid}/recalc")
+def recalc_form(mid: int, request: Request, db: Session = Depends(get_db)):
+    """Recalcular Capacidade: o gravado × o que cabe pelas medidas atuais, em cada SKU que usa o modelo."""
+    from services.packaging_recalc import plan
+
+    m = db.get(PackagingModel, mid)
+    if not m:
+        return redirect("/packaging-models", _("Modelo de embalagem não encontrado."), "danger")
+    return render(request, "packaging_models/recalc.html", item=m, plan=plan(db, m))
+
+
+@router.post("/{mid}/recalc")
+def recalc_apply(mid: int, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Grava o recálculo nos SKUs (e nos itens do "Contém") marcados."""
+    from services.packaging_recalc import apply
+
+    m = db.get(PackagingModel, mid)
+    if not m:
+        return redirect("/packaging-models", _("Modelo de embalagem não encontrado."), "danger")
+    ids = lambda key: {i for i in (to_int(v) for v in form.getlist(key)) if i}  # noqa: E731
+    pids, cids = ids("ids"), ids("cont_ids")
+    if not pids and not cids:
+        return redirect(f"/packaging-models/{mid}/recalc", _("Nada marcado para recalcular."), "warning")
+    n, c = apply(db, m, pids, cids)
+    db.commit()
+    msg = [_("Capacidade recalculada em {n} SKU(s).", n=n)]
+    if c:
+        msg.append(_("{n} quantidade(s) do Contém atualizada(s).", n=c))
+    return redirect(f"/packaging-models/{mid}/recalc", " ".join(msg))
 
 
 @router.post("/{mid}/delete")

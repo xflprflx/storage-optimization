@@ -307,16 +307,9 @@ def _apply_dims(db: Session, ids: list[int], vals: dict) -> int:
 
 
 def _refresh_products(db: Session, ids) -> None:
-    """A distribuição presumida nas bins depende das medidas e das embalagens: recalcula onde os produtos estão."""
-    from services.bin_content_service import refresh_contents
+    from services.bin_content_service import refresh_products
 
-    ids = list(ids)
-    locs = set()
-    for i in range(0, len(ids), 900):
-        locs |= set(db.scalars(select(StockItem.location_id).where(StockItem.product_id.in_(ids[i:i + 900]),
-                                                                  StockItem.quantity > 0)))
-    if locs:
-        refresh_contents(db, sorted(locs))
+    refresh_products(db, ids)
 
 
 def _dims_message(n: int, total: int, vals: dict) -> str:

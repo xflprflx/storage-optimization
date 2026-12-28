@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Recalcular Capacidade") }}{% endblock %}
+{% macro diff(old, new) %}{% if old != new %}<span class="text-muted">{{ old }}</span> <i class="bi bi-arrow-right small"></i> <strong>{{ new }}</strong>{% else %}{{ old }}{% endif %}{% endmacro %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-arrow-repeat"></i> {{ _("Recalcular Capacidade") }} · <span class="mono">{{ item.code }}</span></h1>
+  <div class="d-flex gap-2"><a href="/packaging-models/{{ item.id }}/edit" class="btn btn-outline-secondary"><i class="bi bi-pencil"></i> {{ _("Editar modelo") }}</a>
+  <a href="/packaging-models" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar") }}</a></div>
+</div>
+<div class="small text-muted mb-3">
+  {{ _("Medidas atuais do modelo") }}: {{ item.height|dec }} × {{ item.width|dec }} × {{ item.length|dec }} cm{% if item.in_height and item.in_width and item.in_length %} · {{ _("internas") }}: {{ item.in_height|dec }} × {{ item.in_width|dec }} × {{ item.in_length|dec }} cm{% endif %}.
+  {{ _("A lista mostra o que está gravado e o que cabe hoje pelas medidas, nos SKUs que usam este modelo e nas embalagens que o contêm. Só os marcados são gravados: desmarque os que têm quantidade definida por você ou pelo fornecedor.") }}
+</div>
+{% if plan.rows or plan.contents %}
+<form method="post" autocomplete="off">
+  {% if plan.contents %}
+  <div class="card mb-3"><div class="card-header bg-white"><strong>{{ _("Contém (hierarquia)") }}</strong></div>
+    <div class="table-responsive"><table class="table table-sm align-middle mb-0">
+      <thead class="small"><tr><th style="width:32px"></th><th>{{ _("Modelo") }}</th><th>{{ _("Modelo de dentro") }}</th><th>{{ _("Quantidade") }}</th></tr></thead>
+      <tbody>{% for c in plan.contents %}
+        <tr><td>{% if c.fit %}<input type="checkbox" class="form-check-input" name="cont_ids" value="{{ c.c.id }}" checked>{% endif %}</td>
+          <td class="mono">{{ c.c.model.code }}</td><td class="mono">{{ c.c.inner_model.code }}</td>
+          <td>{% if c.fit %}{{ diff(c.c.qty or '?', c.fit) }}{% else %}{{ c.c.qty or '?' }} <span class="text-danger small">{{ _("não cabe pelas medidas atuais") }}</span>{% endif %}</td></tr>
+      {% endfor %}</tbody></table></div></div>
+  {% endif %}
+  {% if plan.rows %}
+  <div class="card mb-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+    <thead class="small"><tr><th style="width:32px"><input type="checkbox" class="form-check-input" data-check-all=".recalc-sku" title="{{ _("Marcar todos") }}"></th><th>SKU</th><th>{{ _("Embalagem") }}</th><th>{{ _("Quantidade") }}</th><th>{{ _("Peso cheia (kg)") }}</th><th>{{ _("Palete: por camada × camadas") }}</th></tr></thead>
+    {% for r in plan.rows %}<tbody>
+      {% for ln in r.lines %}<tr>
+        {% if loop.first %}<td rowspan="{{ r.lines|length }}"><input type="checkbox" class="form-check-input recalc-sku" name="ids" value="{{ r.product.id }}" {% if not r.only_weight %}checked{% endif %}></td>
+        <td rowspan="{{ r.lines|length }}"><a class="mono fw-semibold" href="/products/{{ r.product.id }}/packagings">{{ r.product.sku }}</a><div class="small text-muted">{{ r.product.name }}</div>{% if r.only_weight %}<span class="badge text-bg-light border">{{ _("só o peso difere") }}</span>{% endif %}</td>{% endif %}
+        <td class="mono">{{ ln.k.name }}</td>
+        <td>{{ diff(ln.k.inner_qty or '?', ln.qty or '?') }} <span class="small text-muted">× {{ ln.k.inner.name if ln.k.inner else _("unidades") }}</span>{% if ln.why %}<div class="small text-danger">{{ _("não calculada") }}: {{ ln.why }}</div>{% endif %}</td>
+        <td>{% if ln.weight_changed %}{{ diff(ln.k.weight|dec(3) if ln.k.weight is not none else '?', ln.weight|dec(3)) }}{% else %}{{ ln.k.weight|dec(3) if ln.k.weight is not none else '' }}{% endif %}</td>
+        <td>{% for pp, a, b in ln.pallets %}<div><span class="mono small">{{ pp.pallet_type.code }}</span> {{ diff((pp.layer or '?') ~ ' × ' ~ (pp.layers or '?'), (a or '?') ~ ' × ' ~ (b or '?')) }}</div>{% endfor %}</td>
+      </tr>{% endfor %}
+    </tbody>{% endfor %}
+  </table></div></div>
+  {% endif %}
+  <button class="btn btn-accent"><i class="bi bi-arrow-repeat"></i> {{ _("Recalcular os marcados") }}</button>
+  <a href="/packaging-models" class="btn btn-link">{{ _("Cancelar") }}</a>
+  <div class="form-text mt-2">{{ _("Ao gravar, a divisão calculada do saldo nas bins é refeita. O arranjo conferido ou digitado à mão e o max level não mudam: para eles, use Refazer arranjo das bins (Endereços) e o Plano de ocupação.") }}</div>
+</form>
+{% else %}
+<div class="alert alert-success">{% if plan.total %}{{ _("Nada a recalcular: as quantidades, os pesos e as paletizações gravados são os calculados pelas medidas atuais.") }}{% else %}{{ _("Nenhum produto usa este modelo de embalagem.") }}{% endif %}</div>
+{% endif %}
+{% if plan.blocked %}
+<div class="alert alert-warning small mt-3"><strong>{{ _h("{n} SKU(s) sem cálculo: fica a quantidade gravada", n=plan.blocked|length) }}</strong>
+  <ul class="mb-0 mt-1" style="max-height: 240px; overflow: auto">{% for r in plan.blocked %}<li><a class="mono" href="/products/{{ r.product.id }}/packagings">{{ r.product.sku }}</a> — {{ r.problems|join(' · ') }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% endblock %}

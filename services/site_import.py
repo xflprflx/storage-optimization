@@ -790,11 +790,13 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
     if "packaging" in sheets and len(sheets["packaging"]) > 1:
         from models import PackagingModel, PackagingModelContent
         from services.packaging import fit_in_case, inside_of, parse_contents
+        from services.packaging_recalc import after_import, measures
 
         hdr, *rows = sheets["packaging"]
         cm = cms["packaging"]
         by_code = {m.code: m for m in db.scalars(select(PackagingModel))}
         created = updated = 0
+        resized: set[str] = set()  # modelos que já existiam e mudaram de medida
         for i, row in enumerate(rows, start=2):
             code = normalize_code(_cell(row, cm["code"]))
             if not code:
@@ -814,9 +816,12 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
             else:
                 updated += 1
             m.name = (_cell(row, cm.get("name")) or m.name or code)[:150]
+            before = measures(m)
             for k, v in vals.items():
                 if v is not None:
                     setattr(m, k, Decimal(str(v)))
+            if any(b is not None for b in before) and measures(m) != before:
+                resized.add(m.code)
             qv = _dec(row, cm.get("inner_qty"), "inner_qty", errs, i)
             items = parse_contents(_cell(row, cm.get("inner")), int(qv) if qv else None)
             for icode, q in items:  # hierarquia: um ou mais modelos (CX-P:4, CX-M:2), em linhas anteriores ou já cadastrados
@@ -833,6 +838,7 @@ def import_file(db: Session, path: Path, cfg: dict, mapping: Optional[dict] = No
                 c.qty = q
         db.flush()
         msgs.append(_("Embalagens: {created} modelo(s) cadastrado(s), {updated} atualizado(s).", created=created, updated=updated))
+        msgs += after_import(db, resized)
 
     # ---- Estruturas ----
     if "structures" in sheets and len(sheets["structures"]) > 1:

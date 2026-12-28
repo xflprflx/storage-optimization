@@ -22,7 +22,7 @@
     <table class="table table-hover mb-0">
       <thead><tr>{{ th(request, sort, 'code', _('Código')) }}{{ th(request, sort, 'name', _('Nome')) }}
         <th class="text-end">{{ _("Altura") }}</th><th class="text-end">{{ _("Largura") }}</th><th class="text-end">{{ _("Comprimento") }}</th>
-        <th class="text-end">{{ _("Tara (kg)") }}</th><th class="text-end">{{ _("Produtos") }}</th><th class="text-end" style="width:110px">{{ _("Ações") }}</th></tr></thead>
+        <th class="text-end">{{ _("Tara (kg)") }}</th><th class="text-end">{{ _("Produtos") }}</th><th class="text-end" style="width:150px">{{ _("Ações") }}</th></tr></thead>
       <tbody>
       {% for m in page.items %}
         <tr>
@@ -33,6 +33,7 @@
           <td class="text-end">{{ usage.get(m.id) or '' }}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="/packaging-models/{{ m.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a>
+            <a class="btn btn-sm btn-outline-primary" href="/packaging-models/{{ m.id }}/recalc" title="{{ _("Recalcular Capacidade") }}"><i class="bi bi-arrow-repeat"></i></a>
             {{ dup_button('/packaging-models/new?copy=' ~ m.id) }}
             {{ delete_button('/packaging-models/' ~ m.id ~ '/delete', '', _('Excluir o modelo de embalagem ') ~ m.code ~ '?') }}
           </td>

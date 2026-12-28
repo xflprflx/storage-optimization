@@ -166,6 +166,10 @@ R(PPW, "#pw_qty", "Unidades na embalagem", "Quantas unidades do SKU vão na emba
 R(PPKB, "ids", "Marcar", "Marque as embalagens para aplicar um nível acima ou remover.", "tag:name")
 R(PPKB, "scope", "Onde aplicar", "Nas embalagens marcadas ou em todas as filtradas.", "tag:name")
 PPKM = r"/packaging-models"
+PPKR = r"/packaging-models/\d+/recalc"
+R(PPKR, "ids", "Recalcular este SKU", "Marcado: grava no SKU a quantidade, o peso cheia e a paletização calculados pelas medidas atuais. Desmarcado: fica o que está gravado (ex.: quantidade definida pelo fornecedor).", "bin:h")
+R(PPKR, "cont_ids", "Recalcular o Contém", "Marcado: a quantidade do modelo de dentro passa a ser a que cabe pelas medidas atuais. Vale para os próximos SKUs que receberem o modelo.", "bin:h")
+R(PPKR, "#check-all", "Marcar todos", "Marca ou desmarca todos os SKUs da lista.", "tag:name")
 R(PPKM, "code", "Código do modelo de embalagem", "Identificador curto da caixa padrão (ex.: CX-40).", "tag:code")
 R(PPKM, "name", "Nome", "Descrição da caixa (ex.: Caixa padrão 40 × 30 × 20).", "tag:name")
 R(PPKM, "height", "Altura", "Medida externa da caixa (cm).", "bin:h")

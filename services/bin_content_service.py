@@ -336,6 +336,16 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
     return dropped
 
 
+def refresh_products(db: Session, product_ids: Iterable[int]) -> None:
+    """A distribuição presumida nas bins depende das medidas e das embalagens: recalcula onde os produtos têm saldo.
+    O conteúdo informado (conferido, digitado ou de plano aplicado) fica como está."""
+    locs: set[int] = set()
+    for ch in _chunks({i for i in product_ids if i}):
+        locs |= set(db.scalars(select(StockItem.location_id).where(StockItem.product_id.in_(ch), StockItem.quantity > 0)))
+    if locs:
+        refresh_contents(db, sorted(locs))
+
+
 def rearrange_contents(db: Session, location_ids: Iterable[int], include_informed: bool = False) -> dict:
     """Refaz em lote a distribuição dos saldos pelas bins com a capacidade atual (ex.: depois de uma melhora no
     encaixe das unidades). Endereços com conteúdo informado (manual ou de um plano aplicado) ficam como estão,

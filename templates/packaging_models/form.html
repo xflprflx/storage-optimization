@@ -73,6 +73,7 @@
     {{ look_section('pack', data, errors, look_choices('pack'), look_prompt('pack')) }}
     <div class="mt-4">
       <button class="btn btn-accent" data-tour="form-save"><i class="bi bi-check-lg"></i> {{ _("Salvar") }}</button>
+      {% if item %}<button class="btn btn-outline-primary" name="then" value="recalc" title="{{ _("Salva o modelo e mostra, em cada SKU que o usa, a quantidade, o peso cheia e a paletização gravados ao lado dos calculados pelas medidas atuais.") }}"><i class="bi bi-arrow-repeat"></i> {{ _("Recalcular Capacidade") }}</button>{% endif %}
       <a href="/packaging-models" class="btn btn-link">{{ _("Cancelar") }}</a>
     </div>
   </form>

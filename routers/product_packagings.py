@@ -112,6 +112,14 @@ def _save(db: Session, prod: Product, k: ProductPackaging, data: dict) -> list[s
     return notes + check(k, prod)
 
 
+def _refresh(db: Session, prod: Product) -> None:
+    """Embalagem mudou: a distribuição calculada do saldo nas bins do produto é refeita."""
+    from services.bin_content_service import refresh_products
+
+    db.flush()
+    refresh_products(db, [prod.id])
+
+
 def _form(request: Request, db: Session, prod: Product, k, data: dict, errors, status_code: int = 200, **extra):
     inners = [x for x in prod.packagings if not k or x.id not in _descendants(prod, k.id)]
     return render(request, "product_packagings/form.html", status_code=status_code, product=prod, item=k, data=data,
@@ -173,6 +181,7 @@ def create_packaging(product_id: int, request: Request, form: FormData = Depends
     k = ProductPackaging(product_id=prod.id, sort=len(prod.packagings))
     prod.packagings.append(k)
     notes = _save(db, prod, k, data)
+    _refresh(db, prod)
     db.commit()
     return redirect(f"/products/{prod.id}/packagings", " ".join([_("Embalagem {name} criada.", name=k.name)] + notes),
                     "warning" if notes else "success")
@@ -198,6 +207,7 @@ def update_packaging(product_id: int, kid: int, request: Request, form: FormData
     if errors:
         return _form(request, db, prod, k, data, errors, 422)
     notes = _save(db, prod, k, data)
+    _refresh(db, prod)
     db.commit()
     return redirect(f"/products/{prod.id}/packagings", " ".join([_("Embalagem {name} atualizada.", name=k.name)] + notes),
                     "warning" if notes else "success")
@@ -216,6 +226,7 @@ def delete_packaging(product_id: int, kid: int, db: Session = Depends(get_db)):
                           others=", ".join(users)), "danger")
     name = k.name
     prod.packagings.remove(k)
+    _refresh(db, prod)
     db.commit()
     return redirect(f"/products/{prod.id}/packagings", _("Embalagem {name} excluída.", name=name))
 

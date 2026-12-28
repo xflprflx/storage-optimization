@@ -931,7 +931,7 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
         "all": todos; "none": não altera);
       - `fences`: cercas de condição da planilha do projeto (aba Cercas, em m): entram na planta da filial.
     A condição de armazenagem e a faixa (temperatura, umidade, luz, classe de risco) do SKU vão para o produto."""
-    from services.bin_content_service import refresh_contents
+    from services.bin_content_service import refresh_contents, refresh_products
     from services.stock_service import refresh_occupancy
 
     by_item = {it["sku"]: it for it in (items or [])}
@@ -976,6 +976,7 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
     pk_models, pk_pallets = catalogs(db)
     pending_levels: dict[str, dict] = {}  # sku -> min/max da filial nova (gravados na política depois)
     pending_material: dict[str, str] = {}
+    resized: set[int] = set()  # produtos existentes atualizados: o conteúdo das bins das outras filiais é refeito
     for sku in skus:
         it, d = by_item.get(sku, {}), demand.get(sku)
         vals = {"name": (it.get("name") or (d.name if d else "") or sku)[:255],
@@ -1011,6 +1012,8 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
                     setattr(pr, k, v)
                     changed = True
             changed = pack_into(pr, it, sku) or changed
+            if changed:
+                resized.add(pr.id)
             stats["products_updated"] += int(changed)
         if vals["material_type"] and own_material(vals["material_type"], pr.material_type):
             pending_material[sku] = vals["material_type"]  # o produto já existe com outro tipo: este é só da filial nova
@@ -1097,6 +1100,7 @@ def create_branch(db: Session, plan: SitePlan, code: str, name: str, wh_code: st
     recalc_capacities(db, new_bays)  # capacidade de cada nível pela estrutura, com as folgas do projeto
     refresh_occupancy(db, new_ids)
     refresh_contents(db, new_ids)
+    refresh_products(db, resized)
     # planta da filial: a do plano (o simulador de trajeto, a caminhada da posição pela saída e o 3D usam os
     # corredores do projeto, sem precisar desenhar)
     from models import BranchLayout

@@ -208,6 +208,7 @@ def import_products(
     master = MasterDataCache(db)
     resolver = LocationResolver(db)
     touched_products: set[int] = set()
+    resized: set[int] = set()  # produtos existentes com medidas ou embalagem mudadas: o conteúdo das bins é refeito
 
     for chunk in chunked(iter_rows(path, opts.has_header), CHUNK_SIZE):
         result.chunks += 1
@@ -225,7 +226,7 @@ def import_products(
         counters = (result.products_created, result.products_updated, result.locations_created, result.rows_ok,
                     result.default_locations_set)
         try:
-            _process_chunk(db, parsed, master, resolver, opts, result, touched_products)
+            _process_chunk(db, parsed, master, resolver, opts, result, touched_products, resized)
             db.commit()
         except Exception as exc:  # falha inesperada: descarta somente este lote
             db.rollback()
@@ -248,7 +249,11 @@ def import_products(
         # embalagens sem quantidade: com as medidas importadas, calcula
         from services.packaging import refill_missing
 
-        result.notes += refill_missing(db, touched_products)[0][:20]
+        notes, filled = refill_missing(db, touched_products)
+        result.notes += notes[:20]
+        from services.bin_content_service import refresh_products
+
+        refresh_products(db, resized | filled)
         db.commit()
 
     if opts.sync:
@@ -277,6 +282,7 @@ def _process_chunk(
     opts: ImportOptions,
     result: ImportResult,
     touched_products: set[int],
+    resized: set[int],
 ) -> None:
     # 1) Filiais e armazéns (criação automática apenas por código)
     master.ensure_branches(p["branch_code"] for p in parsed)
@@ -296,6 +302,8 @@ def _process_chunk(
     products: dict[str, Product] = {sku: by_id[pid] for sku, pid in sku_ids.items() if pid in by_id}
     existing_skus = set(products.keys())
     updated_skus: set[str] = set()
+    size = lambda prod: tuple(getattr(prod, f) for f in ("height", "width", "length", "weight"))  # noqa: E731
+    before = {sku: size(prod) for sku, prod in products.items()}
     from services.packaging import apply_item_pack, catalogs
 
     pk_models, pk_pallets = catalogs(db)
@@ -366,6 +374,9 @@ def _process_chunk(
         for k in prod.packagings:
             for n_ in fill(k, prod) + check(k, prod):
                 result.warn(lines[sku], f"{sku}: {n_}")
+
+    refit = packed | {p["sku"] for p in parsed if p.get("store_pref") or p.get("unitization") or p.get("mixed_packs") is not None}
+    resized |= {products[sku].id for sku in before if sku in refit or size(products[sku]) != before[sku]}
 
     # filiais em que cada produto já está (saldo ou política): decide se o tipo da linha é o geral ou só da filial
     in_branches: dict[int, set] = {}

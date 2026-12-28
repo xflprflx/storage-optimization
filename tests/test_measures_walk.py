@@ -31,7 +31,10 @@ def test_measures_walk(client, db):
     assert [(x["sku"], x["address"]) for x in it] == [("WLK-1", "B-01"), ("WLK-2", "A-01")][::-1]
     it = items(f"/products/measures/walk?branch_id={br.id}&q=WLK-&all=1")
     assert [x["sku"] for x in it] == ["WLK-2", "WLK-1", "WLK-3"]
-    assert "WLK-4" in [x["sku"] for x in items("/products/measures/walk?q=WLK-")]  # sem filial: entra sem endereço
+    # o padrão é só com saldo; sem saldo ou todos: o SKU sem saldo entra sem endereço
+    assert [x["sku"] for x in items("/products/measures/walk?q=WLK-")] == ["WLK-2", "WLK-1"]
+    assert [(x["sku"], x["address"]) for x in items("/products/measures/walk?q=WLK-&balance=without")] == [("WLK-4", "")]
+    assert [x["sku"] for x in items("/products/measures/walk?q=WLK-&balance=all")] == ["WLK-2", "WLK-1", "WLK-4"]
 
     # um toque grava (peso opcional não muda); desfazer volta ao que era
     pid = prods[2].id
@@ -138,3 +141,45 @@ def test_walk_address_search_shows_only_matching_addresses(client, db):
     # sem busca por endereço continua mostrando o principal
     r = client.get(f"/products/measures/walk?branch_id={br.id}&q=WADR-1&all=1")
     assert json.loads(re.search(r"const ITEMS = (\[.*?\]);\n", r.text).group(1))[0]["address"] == "A.01.1"
+
+
+def test_walk_balance_filter(client, db):
+    """Com saldo: só onde o material está (o endereço padrão vazio não é visitado). Sem saldo: no endereço padrão.
+    Vale para as coletas de medidas e de embalagens."""
+    import json
+    import re
+
+    from models import Branch, Product, StockItem, StockPolicy, StorageLocation
+
+    br, other = Branch(code="WBAL", name="Saldo"), Branch(code="WBAL2", name="Outra")
+    db.add_all([br, other])
+    db.flush()
+    a, b, c = [StorageLocation(branch_id=br.id, aisle=x, bay="01", address=f"WB{x}-01") for x in "ABC"]
+    o = StorageLocation(branch_id=other.id, aisle="O", bay="01", address="WBO-01")
+    p1, p2, p3 = [Product(sku=f"WBAL-{i}", name="x") for i in (1, 2, 3)]
+    db.add_all([a, b, c, o, p1, p2, p3])
+    db.flush()
+    db.add_all([
+        StockPolicy(product_id=p1.id, branch_id=br.id, default_location_id=a.id),  # padrão vazio, saldo em B
+        StockItem(product_id=p1.id, location_id=b.id, quantity=Decimal(5)),
+        StockPolicy(product_id=p2.id, branch_id=br.id, default_location_id=c.id),  # zerado aqui, saldo só na outra
+        StockItem(product_id=p2.id, location_id=c.id, quantity=Decimal(0)),
+        StockItem(product_id=p2.id, location_id=o.id, quantity=Decimal(9)),
+        StockPolicy(product_id=p3.id, branch_id=br.id, default_location_id=a.id),  # padrão com saldo menor: vem 1º
+        StockItem(product_id=p3.id, location_id=a.id, quantity=Decimal(1)),
+        StockItem(product_id=p3.id, location_id=b.id, quantity=Decimal(8))])
+    db.commit()
+    for page in ("/products/measures/walk", "/packagings/walk"):
+        def items(extra, branch=br.id):
+            r = client.get(f"{page}?branch_id={branch}&q=WBAL-{extra}")
+            assert r.status_code == 200
+            return [(x["sku"], x["address"], x["others"])
+                    for x in json.loads(re.search(r"const ITEMS = (\[.*?\]);\n", r.text).group(1))]
+
+        with_ = [("WBAL-3", "WBA-01", ["WBB-01"]), ("WBAL-1", "WBB-01", [])]
+        assert items("") == items("&balance=with") == items("&balance=x") == with_, page
+        assert items("&balance=without") == [("WBAL-2", "WBC-01", [])], page
+        assert items("&balance=all") == [("WBAL-1", "WBA-01", ["WBB-01"]), ("WBAL-3", "WBA-01", ["WBB-01"]),
+                                         ("WBAL-2", "WBC-01", [])], page
+        assert items("", branch="") == [("WBAL-3", "WBA-01", ["WBB-01"]), ("WBAL-1", "WBB-01", []),
+                                        ("WBAL-2", "WBO-01", [])], page

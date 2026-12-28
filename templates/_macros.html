@@ -149,6 +149,15 @@
 {%- endmacro %}
 
 
+{# Filtro de saldo das coletas (medidas, embalagens e arranjo) #}
+{% macro balance_select(value, cls='form-select') -%}
+<select class="{{ cls }}" name="balance" title="{{ _("Saldo") }}">
+  <option value="with" {% if value == 'with' %}selected{% endif %}>{{ _("Com saldo") }}</option>
+  <option value="without" {% if value == 'without' %}selected{% endif %}>{{ _("Sem saldo") }}</option>
+  <option value="all" {% if value == 'all' %}selected{% endif %}>{{ _("Saldo: todos") }}</option>
+</select>
+{%- endmacro %}
+
 {% macro pack_select(value, name='pack', cls='form-select', all_label=_('Tipo de embalagem: todos')) -%}
 <select class="{{ cls }}" name="{{ name }}" title="{{ _("Modelo de embalagem que o produto usa") }}">
   <option value="">{{ all_label }}</option>

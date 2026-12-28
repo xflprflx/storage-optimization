@@ -736,15 +736,22 @@ def recalc_occupancy(db: Session = Depends(get_db)):
 
 @router.get("/arrange-walk")
 def arrange_walk(request: Request, branch_id: str = "", warehouse_id: str = "", q: str = "", sku: str = "",
-                 status: str = "pending", db: Session = Depends(get_db)):
+                 status: str = "pending", balance: str = "with", db: Session = Depends(get_db)):
     """Ajuste do arranjo nas bins: percorrer os endereços e arrumar as bins como o sistema definiu."""
+    from routers.products import BALANCES
     from services.arrange_walk import STATUSES, WALK_LIMIT, walk_items
 
     status = status if status in STATUSES else "pending"
     filters = {"branch_id": branch_id, "warehouse_id": warehouse_id, "q": q, "sku": sku}
     ids = list(db.scalars(_apply_filters(select(StorageLocation.id), filters)))
-    items, total = walk_items(db, ids, status)
-    return render(request, "locations/arrange_walk.html", items=items, total=total, limit=WALK_LIMIT, status=status,
+    balance = balance if balance in BALANCES else "with"
+    stocked = None
+    if sku.strip():  # com busca de SKU, o saldo que conta é o dele (o endereço pode ter só outros SKUs)
+        stocked = set(db.scalars(text_search(
+            select(StockItem.location_id).join(Product, Product.id == StockItem.product_id).where(StockItem.quantity > 0),
+            sku.strip(), Product.sku, Product.name, fields=sku_name_fields(Product), comma=True)))
+    items, total = walk_items(db, ids, status, balance, stocked)
+    return render(request, "locations/arrange_walk.html", items=items, total=total, limit=WALK_LIMIT, status=status, balance=balance,
                   branch_id=to_int(branch_id), warehouse_id=warehouse_id, q=q, sku=sku, **_lookups(db))
 
 

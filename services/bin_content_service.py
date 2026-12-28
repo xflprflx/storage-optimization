@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Iterable, Optional
 
-from sqlalchemy import delete, insert, select
+from sqlalchemy import delete, insert, select, update
 from sqlalchemy.orm import Session
 
 from models import BinContent, BinType, Branch, LocationBin, Product, ShelfLevel, StockItem, StorageLocation
@@ -280,6 +280,11 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
             stock.setdefault(lid, {})[pid] = q
         for bc in db.scalars(select(BinContent).where(BinContent.location_id.in_(ch))):
             contents.setdefault(bc.location_id, []).append(bc)
+    from services.arrange_walk import EMPTY_SIG
+
+    for ch in _chunks(stock):  # entrou saldo: o "conferido vazio" do Ajuste do arranjo deixa de valer
+        db.execute(update(StorageLocation).where(StorageLocation.id.in_(ch), StorageLocation.arranged_sig == EMPTY_SIG)
+                   .values(arranged_sig=None))
     pids = {p for s in stock.values() for p in s}
     products = {}
     for ch in _chunks(pids):

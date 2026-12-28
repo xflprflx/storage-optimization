@@ -486,7 +486,7 @@ def test_model_contents_list_calc_and_example_orders(client, db, tmp_path):
 
 def test_branch_insights_page(client, db):
     """Raio-X da filial: indicadores e insights do estado atual (bins ociosas, ocupação baixa/acima de 100%, SKUs sem
-    medida, fragmentados, acima do max, histórico com curva ABC)."""
+    medida, fragmentados, acima do max, histórico com curva PQR)."""
     from models import (BinType, Branch, LocationBin, PickHistory, Product, StockItem, StockPolicy,
                         StorageLocation)
     from services.branch_insights import build
@@ -518,7 +518,7 @@ def test_branch_insights_page(client, db):
     assert d["locations"]["total"] == 4 and d["locations"]["idle"] == 1  # A-01-1-3: bin sem saldo
     assert d["fill"]["low_n"] == 2 and d["fill"]["over_n"] == 1
     assert d["skus"]["no_dims"] == 1 and d["skus"]["frag"] == 1 and d["skus"]["above"] == 1
-    assert d["history"]["abc"]["A"] >= 1 and d["history"]["dead"] == 1  # PKX-3 não saiu
+    assert d["history"]["curve"] == "PQR" and d["history"]["classes"]["P"] >= 1 and d["history"]["dead"] == 1  # PKX-3 não saiu
     texts = " ".join(i["text"] for i in d["insights"])
     assert "sem altura" in texts and "acima de 100%" in texts and "sem saldo ainda têm" in texts
     page = client.get(f"/insights?branch_id={br.id}")

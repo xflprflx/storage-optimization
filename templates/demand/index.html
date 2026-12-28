@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import th, keep_params, pagination %}
+{% from "_macros.html" import th, keep_params, pagination, curve_badge %}
 {% block title %}{{ _("Demanda") }}{% endblock %}
 {% block head %}<style>
   .dm-cell { display: block; padding: .5rem .6rem; border-radius: .35rem; color: #24323a; text-decoration: none; border: 2px solid transparent; }
@@ -11,9 +11,6 @@
     box-shadow: 0 4px 14px rgba(15,35,45,.15); padding: .3rem .5rem; font-size: .78rem; white-space: nowrap; }
 </style>{% endblock %}
 {% block content %}
-{% macro badge(c) -%}
-<span class="badge {{ {'A': 'text-bg-danger', 'B': 'text-bg-warning', 'P': 'text-bg-primary', 'Q': 'text-bg-info'}.get(c, 'text-bg-light border') }}">{{ c }}</span>
-{%- endmacro %}
 {% macro kpi(label, value, sub='') -%}
 <div class="col-6 col-lg-3"><div class="card h-100"><div class="card-body py-2">
   <div class="small text-muted">{{ label }}</div><div class="fs-4 fw-semibold">{{ value }}</div>
@@ -67,20 +64,19 @@
         {%- endmacro %}
         {% if d.by_lines %}
         <div class="table-responsive"><table class="table table-borderless mb-1 dm-matrix" data-no-resize style="min-width:520px">
-          <thead><tr><th></th>{% for p, t in d.pqr.items() %}<th>{{ badge(p) }}</th>{% endfor %}<th>{{ _("Total ABC") }}</th></tr></thead>
+          <thead><tr><th></th>{% for p, t in d.pqr.items() %}<th>{{ curve_badge(p) }}</th>{% endfor %}<th>{{ _("Total ABC") }}</th></tr></thead>
           <tbody>
-          {% for a, cols in d.matrix.items() %}<tr><th class="align-middle">{{ badge(a) }}</th>
+          {% for a, cols in d.matrix.items() %}<tr><th class="align-middle">{{ curve_badge(a) }}</th>
             {% for p, c in cols.items() %}{% set on = abc == a and pqr == p %}<td>{{ cell(c, url_with(request, abc=none if on else a, pqr=none if on else p, page=none), on) }}</td>{% endfor %}
             {% set on = abc == a and not pqr %}<td>{{ cell(d.abc[a], url_with(request, abc=none if on else a, pqr=none, page=none), on) }}</td></tr>
           {% endfor %}
           <tr><th class="align-middle">{{ _("Total PQR") }}</th>{% for p, c in d.pqr.items() %}{% set on = pqr == p and not abc %}<td>{{ cell(c, url_with(request, pqr=none if on else p, abc=none, page=none), on) }}</td>{% endfor %}<td></td></tr>
           </tbody></table></div>
         {% else %}
-        <div class="table-responsive"><table class="table table-borderless mb-1 dm-matrix" data-no-resize><thead><tr>{% for a in d.abc %}<th>{{ badge(a) }}</th>{% endfor %}</tr></thead>
+        <div class="table-responsive"><table class="table table-borderless mb-1 dm-matrix" data-no-resize><thead><tr>{% for a in d.abc %}<th>{{ curve_badge(a) }}</th>{% endfor %}</tr></thead>
           <tbody><tr>{% for a, c in d.abc.items() %}{% set on = abc == a %}<td>{{ cell(c, url_with(request, abc=none if on else a, page=none), on) }}</td>{% endfor %}</tr></tbody></table></div>
         {% endif %}
         <div class="small text-muted">{{ _("Clique num quadro para filtrar a lista de SKUs. Quanto mais escuro, mais unidades.") }}</div>
-        {% if d.by_lines %}<div class="small text-muted mt-2"><i class="bi bi-info-circle"></i> {{ _("Nas outras telas (Relatório de SKUs, Raio-X e 3D), a curva ABC é por frequência: A, B e C de lá são P, Q e R daqui.") }}</div>{% endif %}
       </div>
     </div>
   </div>
@@ -129,7 +125,7 @@
     <tbody>
     {% for r in page.items %}<tr>
       <td class="mono text-nowrap">{% if r.product_id %}<a href="/products/{{ r.product_id }}">{{ r.sku }}</a>{% else %}{{ r.sku }}{% endif %} <a class="ms-1" href="/demand/item?{{ {'branch_id': br.id, 'sku': r.sku, 'days': d.days if not d.dates and d.days else ''}|urlencode }}" title="{{ _("Análise do item: gráficos, tendência e sazonalidade") }}" aria-label="{{ _("Análise do item: gráficos, tendência e sazonalidade") }}"><i class="bi bi-bar-chart-line"></i></a></td><td>{% if r.product_id %}{{ r.name }}{% else %}<span class="text-muted">{{ _("fora do cadastro") }}</span>{% endif %}</td>
-      <td>{{ badge(r.abc) }}</td>{% if d.by_lines %}<td>{{ badge(r.pqr) }}</td>{% endif %}
+      <td>{{ curve_badge(r.abc) }}</td>{% if d.by_lines %}<td>{{ curve_badge(r.pqr) }}</td>{% endif %}
       <td class="text-end">{{ r.units|dec }}</td><td class="text-end">{{ r.units_pct|dec(2) }}%</td><td class="text-end text-muted">{{ r.units_cum|dec(1) }}%</td>
       {% if d.by_lines %}<td class="text-end">{{ r.lines|dec }}</td><td class="text-end">{{ r.lines_pct|dec(2) }}%</td><td class="text-end text-muted">{{ r.lines_cum|dec(1) }}%</td><td class="text-end">{{ r.per_line|dec(1) }}</td>{% endif %}
       {% if d.days %}<td class="text-end">{{ r.daily|dec(2) }}</td>{% endif %}

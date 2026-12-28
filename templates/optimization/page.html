@@ -232,7 +232,7 @@
     <div class="card mb-3 nk-step" data-tour="opt-slot" data-step-title="{{ _("Posição pela saída") }}">
       <div class="card-header bg-white"><strong>{{ _("Posição dos SKUs pela saída") }}</strong></div>
       <div class="card-body small">
-        {{ switch('slot', _('Considerar a saída dos SKUs'), _('(curva ABC, zona de ouro e itens que saem juntos)')) }}
+        {{ switch('slot', _('Considerar a saída dos SKUs'), _('(curva PQR, zona de ouro e itens que saem juntos)')) }}
         <div class="text-muted mb-2">{% if POOL %}{{ _("Os SKUs mais procurados (por bin) escolhem primeiro e ficam nos endereços mais fáceis; os que saem juntos ficam perto. Usa o motor heurístico.") }}{% else %}{{ _h("Os produtos continuam nos endereços: o resultado mostra a caminhada e a zona de ouro de hoje e sugere <b>trocas de endereço</b> entre SKUs que usam exatamente as mesmas bins (sempre viáveis).") }}{% endif %}</div>
         <div class="border rounded p-2 mb-2">
           <div class="fw-semibold mb-1">{{ _("Histórico de saídas da filial") }}</div>
@@ -637,8 +637,8 @@
         {% if not POOL and slot.swaps %}
         <details class="mt-2" open><summary>{{ _("Trocas de endereço sugeridas (mais procurados primeiro)") }}</summary>
           <div class="table-responsive" style="max-height:340px"><table class="table table-sm mb-0 mt-1" data-no-resize>
-            <thead class="sticky-top bg-white"><tr><th>SKU</th><th>ABC</th><th class="text-end">{{ _("Saída") }}</th><th>{{ _("Hoje") }}</th><th class="text-end">{{ _("Caminhada") }}</th><th>{{ _("Sugerido") }}</th><th class="text-end">{{ _("Caminhada") }}</th></tr></thead>
-            <tbody>{% for x in slot.swaps[:300] %}<tr><td class="mono">{{ x.sku }}</td><td>{{ x.abc }}</td><td class="text-end">{{ x.out|dec }}</td>
+            <thead class="sticky-top bg-white"><tr><th>SKU</th><th>{{ slot.curve }}</th><th class="text-end">{{ _("Saída") }}</th><th>{{ _("Hoje") }}</th><th class="text-end">{{ _("Caminhada") }}</th><th>{{ _("Sugerido") }}</th><th class="text-end">{{ _("Caminhada") }}</th></tr></thead>
+            <tbody>{% for x in slot.swaps[:300] %}<tr><td class="mono">{{ x.sku }}</td><td>{{ x.cls }}</td><td class="text-end">{{ x.out|dec }}</td>
               <td class="mono">{{ x.from }}{% if x.from_gold %} <i class="bi bi-star-fill text-warning"></i>{% endif %}</td><td class="text-end">{{ x.from_m|dec(1) }} m</td>
               <td class="mono">{{ x.to }}{% if x.to_gold %} <i class="bi bi-star-fill text-warning"></i>{% endif %}</td><td class="text-end">{{ x.to_m|dec(1) }} m</td></tr>{% endfor %}</tbody>
           </table></div>

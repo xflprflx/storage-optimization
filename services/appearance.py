@@ -17,7 +17,7 @@ Formato das peças (o mesmo do código colado):
                 "x", "y", "z": canto da peça (esquerda, baixo, frente), "w", "h", "d": tamanho — em fração (0–1) da
                 largura (x, da esquerda para a direita, vista de frente), da altura (y) e da profundidade (z, da frente
                 para o fundo) do item,
-                "color": "#rrggbb", "opacity": 0.1–1, "tint": true (pintada com a cor da vista: tipo, ABC…),
+                "color": "#rrggbb", "opacity": 0.1–1, "tint": true (pintada com a cor da vista: tipo, PQR…),
                 "each_level": true (estruturas: repetida em cada nível; y a partir da base do nível),
                 "repeat": {"count": n, "dx", "dy", "dz"} (n cópias, deslocadas em fração a cada uma)}]}
 Normalizado para o 3D: {"parts": [{"s": "b"|"c", "a": eixo, x, y, z, w, h, d, "c", "o", "t", "l"}], "tint": bool}.
@@ -1112,7 +1112,7 @@ def prompt(kind: str) -> str:
         "(use para ripas, grades, barras, gavetas).\n")
     if kind != "struct":
         base += _("- \"tint\": true nas peças do corpo principal ou da carga: o software pinta essas peças com a cor da "
-                  "informação exibida (tipo, curva ABC, ocupação). Marque pelo menos uma.\n")
+                  "informação exibida (tipo, curva PQR, ocupação). Marque pelo menos uma.\n")
     if kind == "struct":
         base += _("- Cada parte do desenho pertence a uma peça da estrutura: informe \"piece\" com o código dela, entre "
                   "estas: {pieces}. Partes da mesma peça têm a mesma cor: use a cor real dessa peça na foto. Não use "

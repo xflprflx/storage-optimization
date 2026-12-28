@@ -124,6 +124,7 @@ def plan_3d(plan: SitePlan) -> dict:
     skus = {}
     abc = {d.sku: d.abc for d in plan.demands}
     out["ref"] = (plan.slotting or {}).get("ref")
+    out["curve"] = (plan.slotting or {}).get("curve")
 
     for mi, m in enumerate(plan.modules):
         s = m.struct

@@ -2,8 +2,8 @@
 Demanda da filial: o que o histórico de pedidos (PickHistory) diz de cada SKU, numa tela só.
 
 - **ABC por unidades**: A = os SKUs que somam 80% das unidades que saíram, B = até 95%, C = o resto (volume);
-- **PQR por frequência**: o mesmo corte pelas linhas de pedido (em quantos pedidos o SKU aparece): P, Q e R. É a mesma
-  conta da "Curva ABC" do Relatório de SKUs, do Raio-X e do 3D, que é por frequência: lá A, B e C são aqui P, Q e R;
+- **PQR por frequência**: o mesmo corte pelas linhas de pedido (em quantos pedidos o SKU aparece): P, Q e R. É a
+  mesma curva PQR do Relatório de SKUs, do Raio-X e do 3D;
 - **matriz ABC × PQR**: SKUs, % das unidades e % das linhas em cada cruzamento;
 - por SKU: unidades por linha, saída por dia, saldo, cobertura do saldo (dias) e reposições por mês (do min ao max, a
   mesma conta do Plano de ocupação).
@@ -21,10 +21,8 @@ from sqlalchemy.orm import Session
 
 from services.demand_rate import rates
 from services.i18n import _
-from services.slotting import classify_abc, popularity
+from services.slotting import ABC, PQR, classify_abc, popularity
 
-ABC, PQR = "ABC", "PQR"
-_PQR = dict(zip(ABC, PQR))
 CURVE_POINTS = 200  # pontos do desenho da curva (a tabela tem todos os SKUs)
 
 
@@ -55,7 +53,7 @@ def classes(data: dict) -> dict[str, tuple[str, str]]:
     """SKU com saída -> (ABC por unidades, PQR por frequência); PQR vazia no histórico pela coluna Saída."""
     abc = classify_abc(popularity(data, "units"))
     lines = popularity(data, "lines") if data.get("kind") != "column" else {}
-    pqr = {s: _PQR[c] for s, c in classify_abc(lines).items()}
+    pqr = classify_abc(lines, PQR)
     return {s: (c, pqr.get(s, "")) for s, c in abc.items()}
 
 

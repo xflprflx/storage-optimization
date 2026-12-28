@@ -197,7 +197,7 @@ def _save_site_run(db: Session, pr: SiteProject, cfg: dict, plan) -> Optional[in
             "types": [{N_("Tipo de bin"): t.spec.code, N_("Necessárias"): t.needed, N_("Alocadas"): t.placed,
                        N_("Ocupação das bins (%)"): t.bin_fill, N_("Custo"): t.cost} for t in plan.types if t.needed],
             "rows": [{"SKU": d.sku, N_("Produto"): d.name, N_("Quantidade"): d.units, N_("Bins"): d.total_bins, N_("Situação"): d.status_label,
-                      "ABC": d.abc, N_("Saída"): d.pop} for d in plan.demands]}
+                      (plan.slotting or {}).get("curve") or "PQR": d.abc, N_("Saída"): d.pop} for d in plan.demands]}
         params = {"projeto": pr.name, N_("imóvel"): f"{b.length_m:g} × {b.width_m:g} × {b.clear_height_m:g} m",
                   "building": cfg.get("building"), "structures": cfg.get("structures"), "demand": cfg.get("demand"),
                   "params": cfg.get("params"), "slotting": cfg.get("slotting")}

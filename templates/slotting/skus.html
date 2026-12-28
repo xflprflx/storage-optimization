@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import curve_badge %}
 {% block title %}{{ _h("SKUs: popularidade e afinidade — {title}", title=(title)) }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -18,7 +19,8 @@
   {% for label, val, sub in [
     (_('SKUs com saída'), rep.skus, ''),
     (_('Pedidos'), rep.orders or '—', _('{n} linhas por pedido', n=rep.lines_per_order|dec(1)) if rep.lines_per_order else ''),
-    (_('Curva ABC'), rep.abc.A ~ ' / ' ~ rep.abc.B ~ ' / ' ~ rep.abc.C, _('A = 80% das saídas, B = até 95%')),
+    (_('Curva PQR') if rep.curve == 'PQR' else _('Curva ABC'), rep.classes.values()|join(' / '),
+     _('P = 80% das saídas, Q = até 95%') if rep.curve == 'PQR' else _('A = 80% das saídas, B = até 95%')),
     (_('Pares que saem juntos'), rep.pairs|length, _('em 2 ou mais pedidos')),
   ] %}
   <div class="col-md-3 col-6"><div class="card h-100"><div class="card-body py-2">
@@ -32,15 +34,15 @@
   <div class="col-xl-8">
     <div class="card">
       <div class="card-header bg-white d-flex justify-content-between gap-2 flex-wrap"><strong>{{ _("Popularidade por SKU") }}</strong>
-        <input class="form-control form-control-sm" style="max-width:240px" type="search" placeholder="{{ _("Filtrar SKU, produto ou ABC") }}" id="skuFilter"></div>
+        <input class="form-control form-control-sm" style="max-width:240px" type="search" placeholder="{{ _("Filtrar SKU, produto ou curva") }}" id="skuFilter"></div>
       <div class="table-responsive" style="max-height:640px"><table class="table table-sm table-hover mb-0 small" id="skuTable" data-no-resize>
         <thead class="sticky-top bg-white"><tr><th>SKU</th><th>{{ _("Produto") }}</th><th class="text-end">{{ _("Linhas") }}</th><th class="text-end">{{ _("Unid.") }}</th>
-          <th class="text-end">{{ _("% saídas") }}</th><th class="text-end">{{ _("% acum.") }}</th><th>ABC</th><th>{{ _("Onde está") }}</th><th>{{ _("Sai junto com") }}</th></tr></thead>
+          <th class="text-end">{{ _("% saídas") }}</th><th class="text-end">{{ _("% acum.") }}</th><th>{{ rep.curve }}</th><th>{{ _("Onde está") }}</th><th>{{ _("Sai junto com") }}</th></tr></thead>
         <tbody>
         {% for r in rep.rows[:3000] %}
           <tr><td class="mono">{{ r.sku }}</td><td>{{ r.name }}</td><td class="text-end">{{ r.lines|dec }}</td><td class="text-end">{{ r.units|dec }}</td>
             <td class="text-end">{{ r.share|dec(2) }}%</td><td class="text-end text-muted">{{ r.cum|dec(1) }}%</td>
-            <td><span class="badge {{ {'A': 'text-bg-danger', 'B': 'text-bg-warning', 'C': 'text-bg-light border'}.get(r.abc, '') }}">{{ r.abc }}</span></td>
+            <td>{{ curve_badge(r.cls) }}</td>
             <td class="text-nowrap">{% for w in r.where[:2] %}<div><span class="mono">{{ w.address }}</span>{% if w.dist is not none %} <span class="text-muted">{{ w.dist|dec(1) }} m</span>{% endif %}{% if w.walk %} <i class="bi bi-person-walking text-warning"></i>{% endif %}{% if w.golden %} <i class="bi bi-star-fill text-warning"></i>{% endif %}</div>{% else %}<span class="text-muted">—</span>{% endfor %}{% if r.where|length > 2 %}<div class="text-muted">+{{ r.where|length - 2 }}</div>{% endif %}</td>
             <td>{% for p in r.partners[:3] %}<div class="text-nowrap"><span class="mono">{{ p.sku }}</span> <span class="text-muted">{{ p.count }} · {{ (p.strength * 100)|dec(0) }}%{% if p.lift %} · {{ p.lift|dec(1) }}x{% endif %}</span></div>{% else %}<span class="text-muted">—</span>{% endfor %}</td></tr>
         {% endfor %}

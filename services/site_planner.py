@@ -265,7 +265,7 @@ class Demand:
     bin_fill: Optional[float] = None  # ocupação das bins do SKU (%, volume), depois de alocado
     pop: Optional[float] = None  # popularidade (linhas de pedido ou unidades de saída no período)
     condition: str = ""  # condição de armazenagem exigida ("" = ambiente)
-    abc: str = ""  # curva ABC pela popularidade (A = até 80% das saídas, B = até 95%, C = o resto)
+    abc: str = ""  # classe na curva do plano, slotting["curve"]: P, Q, R (linhas de pedido) ou A, B, C (unidades)
 
     @property
     def status_label(self) -> str:
@@ -2113,17 +2113,17 @@ def _slot_order(order: list[Demand], affinity: dict) -> list[Demand]:
 AFFINITY_GROUP = 0.3  # força mínima (fração dos pedidos do menos vendido em que saem juntos) para agrupar
 
 
-def classify_abc(demands: list[Demand]) -> None:
-    """Curva ABC pela popularidade: A = SKUs que somam até 80% das saídas, B = até 95%, C = o resto."""
+def classify_abc(demands: list[Demand], curve: str = "ABC") -> None:
+    """Curva pela popularidade: A = SKUs que somam até 80% das saídas, B = até 95%, C = o resto (ou P, Q e R)."""
     ranked = sorted([d for d in demands if d.pop], key=lambda d: -d.pop)
     total = sum(d.pop for d in ranked) or 1.0
     acc = 0.0
     for d in ranked:
-        d.abc = "A" if acc < 0.80 * total else "B" if acc < 0.95 * total else "C"
+        d.abc = curve[0 if acc < 0.80 * total else 1 if acc < 0.95 * total else 2]
         acc += d.pop
     for d in demands:
         if not d.pop:
-            d.abc = "C" if ranked else ""
+            d.abc = curve[2] if ranked else ""
 
 
 def slotting_kpis(plan: SitePlan, demands: list[Demand], prm: SiteParams, used: bool) -> None:
@@ -2133,8 +2133,8 @@ def slotting_kpis(plan: SitePlan, demands: list[Demand], prm: SiteParams, used: 
     sl = prm.slotting or {}
     k = plan.slotting
     k.update({"used": used, "source": sl.get("source", ""), "metric": sl.get("metric", ""),
-              "golden_m": sl.get("golden_m")})
-    classify_abc(demands)
+              "golden_m": sl.get("golden_m"), "curve": sl.get("curve") or "PQR"})
+    classify_abc(demands, k["curve"])
     pos = plan.positions
     if not pos:
         return
@@ -2176,8 +2176,8 @@ def slotting_kpis(plan: SitePlan, demands: list[Demand], prm: SiteParams, used: 
                                                if k["golden_picks"] is not None else 0.0)
     k["walk_picks"] = sum(d.pop * walk[d.sku] for d in popd) / tot * 100
     k["both_picks"] = sum(d.pop * both[d.sku] for d in popd) / tot * 100 if has_gold else None
-    k["abc"] = {c: sum(1 for d in demands if d.abc == c) for c in "ABC"}
-    a = [d for d in popd if d.abc == "A"]
+    k["abc"] = {c: sum(1 for d in demands if d.abc == c) for c in k["curve"]}
+    a = [d for d in popd if d.abc == k["curve"][0]]
     k["a_dist"] = sum(dist[d.sku] for d in a) / len(a) if a else None
     # pares que mais saem juntos: distância entre as posições mais próximas dos dois SKUs
     owner_pt = {}

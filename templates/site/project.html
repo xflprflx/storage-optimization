@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import material_select, pack_select %}
+{% from "_macros.html" import curve_badge, material_select, pack_select %}
 {% block title %}{{ _h("{name} — Projeto de filial", name=(project.name)) }}{% endblock %}
 
 {% macro pct(v) -%}{% if v is none %}<span class="text-muted">—</span>{% else %}{{ v|dec(1) }}%{% endif %}{%- endmacro %}
@@ -433,7 +433,7 @@
               <div class="col-6 slot-xy"><label class="form-label small mb-0">X (m)</label><input class="form-control form-control-sm text-end" name="slot_ref_x" data-u="m" value="{{ sl.ref_x }}" inputmode="decimal"></div>
               <div class="col-6 slot-xy"><label class="form-label small mb-0">Y (m)</label><input class="form-control form-control-sm text-end" name="slot_ref_y" data-u="m" value="{{ sl.ref_y }}" inputmode="decimal"></div>
               <div class="col-12"><div class="small fw-semibold">{{ _("Duas zonas de ouro") }}</div>
-                <div class="form-text mt-0">{{ _h("Da <b>pega</b>: a faixa de altura mais fácil de pegar (cadastrada em cada estrutura). Da <b>caminhada</b>: as posições mais perto do ponto de referência. O ideal para os itens A é estar nas duas.") }}</div></div>
+                <div class="form-text mt-0">{{ _h("Da <b>pega</b>: a faixa de altura mais fácil de pegar (cadastrada em cada estrutura). Da <b>caminhada</b>: as posições mais perto do ponto de referência. O ideal para os itens que mais saem é estar nas duas.") }}</div></div>
               <div class="col-12"><label class="form-label small mb-0">{{ _("Zona de ouro da caminhada: até quantos metros da referência?") }}</label>
                 <input class="form-control form-control-sm text-end" name="slot_walk_m" value="{{ sl.walk_m }}" inputmode="decimal" style="max-width:120px" placeholder="{{ _("automático") }}">
                 <div class="form-text">{{ _("Vazio = as posições mais perto da referência que somam 20% das bins.") }}</div></div>
@@ -608,9 +608,9 @@
         <div class="fs-5 fw-semibold">{{ k.avg_dist|dec(1) }} m</div>
         <div class="small text-muted">{{ _h("ao acaso seria {random_dist} m", random_dist=(k.random_dist|dec(1))) }}
           {% if k.random_dist %}<b class="{{ 'text-success' if k.avg_dist < k.random_dist else 'text-danger' }}">({{ ((k.avg_dist / k.random_dist - 1) * 100)|dec(0) }}%)</b>{% endif %}</div></div></div>
-      <div class="col-md-3 col-6"><div class="border rounded p-2 h-100"><div class="small text-muted">{{ _("Curva ABC (SKUs)") }}</div>
-        <div class="fs-5 fw-semibold">{{ k.abc.A }} / {{ k.abc.B }} / {{ k.abc.C }}</div>
-        <div class="small text-muted">{{ _("A = 80% das saídas") }}{% if k.a_dist is not none %} {{ _h("· itens A a {a_dist} m em média", a_dist=(k.a_dist|dec(1))) }}{% endif %}</div></div></div>
+      <div class="col-md-3 col-6"><div class="border rounded p-2 h-100"><div class="small text-muted">{{ _("Curva PQR (SKUs)") if k.curve == 'PQR' else _("Curva ABC (SKUs)") }}</div>
+        <div class="fs-5 fw-semibold">{{ k.abc.values()|join(' / ') }}</div>
+        <div class="small text-muted">{{ _("P = 80% das saídas") if k.curve == 'PQR' else _("A = 80% das saídas") }}{% if k.a_dist is not none %} {{ _h("· itens {c} a {a_dist} m em média", c=k.curve[0], a_dist=(k.a_dist|dec(1))) }}{% endif %}</div></div></div>
       {% if k.golden_picks is not none %}
       <div class="col-md-3 col-6"><div class="border rounded p-2 h-100"><div class="small text-muted"><i class="bi bi-star-fill text-warning"></i> {{ _("Saídas na zona de ouro da pega") }}</div>
         <div class="fs-5 fw-semibold">{{ k.golden_picks|dec(0) }}%</div>
@@ -708,13 +708,13 @@
     <span class="small">{% for k, n in st.items() %}<span class="badge {{ 'text-bg-success' if k == 'ok' else 'text-bg-warning' }} me-1">{{ n }} {{ {'ok': 'alocados', 'sem_dados': _('sem dimensões'), 'nao_cabe': _('não cabem'), 'falta': _('sem espaço'), 'sem_qtd': _('sem quantidade')}.get(k, k) }}</span>{% endfor %}</span></div>
   <div class="table-responsive" style="max-height:420px">
     <table class="table table-sm table-hover mb-0" data-no-resize>
-      <thead class="small sticky-top bg-white"><tr><th>SKU</th><th>{{ _("Produto") }}</th><th>{{ _("Material") }}</th><th class="text-end">{{ _("Qtd.") }}</th><th>{{ _("Bins") }}</th><th class="text-end" title="{{ _("Volume dos produtos ÷ volume útil das bins do SKU") }}">{{ _("Ocupação das bins") }}</th><th class="text-end" title="{{ _("Popularidade (saída no período) e curva ABC") }}">{{ _("Saída") }}</th><th>{{ _("Situação") }}</th><th>{{ _("Observação") }}</th></tr></thead>
+      <thead class="small sticky-top bg-white"><tr><th>SKU</th><th>{{ _("Produto") }}</th><th>{{ _("Material") }}</th><th class="text-end">{{ _("Qtd.") }}</th><th>{{ _("Bins") }}</th><th class="text-end" title="{{ _("Volume dos produtos ÷ volume útil das bins do SKU") }}">{{ _("Ocupação das bins") }}</th><th class="text-end" title="{{ _("Popularidade (saída no período) e curva PQR") if plan.slotting.curve != 'ABC' else _("Popularidade (saída no período) e curva ABC") }}">{{ _("Saída") }}</th><th>{{ _("Situação") }}</th><th>{{ _("Observação") }}</th></tr></thead>
       <tbody class="small">
       {% for dm in plan.demands|sort(attribute='status', reverse=true) %}
         <tr><td class="mono">{{ dm.sku }}</td><td>{{ dm.name }}</td><td>{{ dm.material }}</td><td class="text-end">{{ dm.units }}</td>
           <td>{% for t, n in (dm.bins or {}).items() %}<span class="badge text-bg-light border mono">{{ n }}× {{ types[t].code if t in types else '?' }}</span>{% endfor %}</td>
           <td class="text-end">{{ pct(dm.bin_fill) }}</td>
-          <td class="text-end text-nowrap">{% if dm.pop %}{{ dm.pop|dec }} {% endif %}{% if dm.abc %}<span class="badge {{ {'A': 'text-bg-danger', 'B': 'text-bg-warning', 'C': 'text-bg-light border'}[dm.abc] }}">{{ dm.abc }}</span>{% endif %}</td>
+          <td class="text-end text-nowrap">{% if dm.pop %}{{ dm.pop|dec }} {% endif %}{% if dm.abc %}{{ curve_badge(dm.abc) }}{% endif %}</td>
           <td><span class="badge {{ 'text-bg-success' if dm.status == 'ok' else 'text-bg-warning' }}">{{ dm.status_label }}</span></td><td>{{ dm.note }}</td></tr>
       {% endfor %}
       </tbody>

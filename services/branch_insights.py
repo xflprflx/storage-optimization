@@ -1,6 +1,6 @@
 """Raio-X da filial: os dados, as estatísticas e os insights da filial (ou de um armazém dela) no estado atual —
 endereços, bins, ocupação das bins e dos níveis, SKUs (saldo, medidas, política de estoque, fragmentação), saídas
-(curva ABC, caminhada e zona de ouro, quando há histórico de pedidos), unitização e o que vale a pena fazer.
+(curva PQR, caminhada e zona de ouro, quando há histórico de pedidos), unitização e o que vale a pena fazer.
 
 Tudo é calculado na hora, a partir do cadastro e do saldo: nada é gravado.
 """
@@ -244,7 +244,7 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
     out["unit"] = {"mode": br.unitization or "off", "enabled_packs": enabled, "skus_with_pack": with_pack,
                    "store_as": Counter(types[t].store_as or "units" for t in by_type if t in types)}
 
-    # ---- saídas (histórico de pedidos): curva ABC, caminhada e zona de ouro de hoje ----
+    # ---- saídas (histórico de pedidos): curva PQR, caminhada e zona de ouro de hoje ----
     h = db.scalar(select(PickHistory).where(PickHistory.branch_id == branch_id))
     has_layout = bool(db.scalar(select(BranchLayout.id).where(BranchLayout.branch_id == branch_id)))
     out["layout"] = has_layout
@@ -280,14 +280,16 @@ def func_count(col=None):
 
 
 def _history(db: Session, h, prods: dict, where: dict, stock: dict, locs: dict, ids: list) -> dict:
-    from services.slotting import address_geo, classify_abc, kpis, popularity
+    from services.slotting import address_geo, classify_abc, curve_of, kpis, popularity
 
     pop = popularity(h.data, "lines")
-    abc = classify_abc(pop)
+    curve = curve_of(h.data)
+    cls = classify_abc(pop, curve)
+    n_cls = Counter(cls.values())
     by_sku = {p.sku: pid for pid, p in prods.items()}
     total = sum(pop.values()) or 1.0
     res = {"filename": h.filename, "skus": len(pop), "lines": int(sum(pop.values())),
-           "abc": Counter(abc.values()), "updated": h.updated_at,
+           "curve": curve, "classes": {c: n_cls[c] for c in curve}, "updated": h.updated_at,
            "not_stocked": sum(1 for s in pop if s not in by_sku),
            "dead_pids": [pid for pid in where if prods[pid].sku not in pop]}
     res["dead"] = len(res["dead_pids"])
@@ -309,16 +311,16 @@ def _history(db: Session, h, prods: dict, where: dict, stock: dict, locs: dict, 
         ls = where.get(pid, []) if pid else []
         g = [geo[l] for l in ls if l in geo]
         top.append({"sku": sku, "name": prods[pid].name if pid else "", "share": round(v * 100.0 / total, 1),
-                    "abc": abc.get(sku, ""), "where": ", ".join(sorted(locs[l].address for l in ls))[:80] or "—",
+                    "cls": cls.get(sku, ""), "where": ", ".join(sorted(locs[l].address for l in ls))[:80] or "—",
                     "walk": round(min(x.walk_m for x in g), 1) if g else None,
                     "golden": any(x.golden for x in g) if g and any(x.golden is not None for x in g) else None})
     res["top"] = top
-    a_out = [t for t in top if t["abc"] == "A" and t["golden"] is False]
+    a_out = [t for t in top if t["cls"] == curve[0] and t["golden"] is False]
     res["a_out_gold"] = len(a_out)
-    # A fora da zona de ouro (todos, não só os do topo)
+    # a 1ª classe (P ou A) fora da zona de ouro (todos, não só os do topo)
     n_a, a_out_pids = 0, []
-    for sku, cls in sorted(abc.items(), key=lambda kv: -pop[kv[0]]):
-        if cls != "A" or by_sku.get(sku) not in where:
+    for sku, c in sorted(cls.items(), key=lambda kv: -pop[kv[0]]):
+        if c != curve[0] or by_sku.get(sku) not in where:
             continue
         g = [geo[l] for l in where[by_sku[sku]] if l in geo]
         if g and any(x.golden is not None for x in g):
@@ -399,12 +401,12 @@ def _insights(d: dict, br, warehouse_id) -> list[dict]:
         add("info", "diagram-3", _("{n} SKU(s) espalhados em 2 ou mais endereços: juntar reduz caminhada e contagem.",
                                    n=S["frag"]), f"/optimization/pool?{scope}", _("Pool de bins"), "frag")
     if H is None:
-        add("info", "clock-history", _("Sem histórico de pedidos: importe para ver a curva ABC, a caminhada e a zona de "
+        add("info", "clock-history", _("Sem histórico de pedidos: importe para ver a curva PQR, a caminhada e a zona de "
                                        "ouro dos mais procurados."), "/imports/history", _("Importar histórico"))
     else:
         if H.get("a_total") and H.get("a_out"):
-            add("warning", "star", _("{n} de {t} SKU(s) curva A estão fora da zona de ouro da pega: a posição pela "
-                                     "saída sugere trocas.", n=H["a_out"], t=H["a_total"]), f"/optimization?{scope}",
+            add("warning", "star", _("{n} de {t} SKU(s) curva {c} estão fora da zona de ouro da pega: a posição pela "
+                                     "saída sugere trocas.", n=H["a_out"], t=H["a_total"], c=H["curve"][0]), f"/optimization?{scope}",
                 _("Posição pela saída"), "a_out")
         if H.get("dead"):
             add("info", "moon", _("{n} SKU(s) com saldo não saíram no período do histórico (sem giro): candidatos a "

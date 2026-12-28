@@ -1561,6 +1561,18 @@ várias embalagens. Um modelo em uso não pode ser excluído.
 - Sem as internas, o cálculo usa as externas, sem descontar a parede: pode prometer mais peças do que cabem de verdade.
 - A arrumação da caixa nas bins e nos paletes usa sempre as medidas externas.
 - Quantidade informada vale sempre; as medidas só calculam a vazia e avisam o que não cabe.
+- **Recalcular Capacidade** (botão no modelo e na lista de modelos, `/packaging-models/{id}/recalc`,
+  `services/packaging_recalc.py`): a quantidade, o peso cheia e a paletização ficam gravados no SKU e não mudam sozinhos
+  com as medidas. O botão salva o modelo e mostra o gravado × o que cabe hoje, em cada SKU que o usa, nas embalagens que
+  o contêm (caixa → master) e no *Contém* dos modelos. Só os marcados são gravados: desmarque os de quantidade definida
+  pelo fornecedor. SKU em que só o peso difere vem desmarcado (pode ser peso de balança). Com mais de uma paletização no
+  mesmo palete (baixo e alto), as camadas escolhidas ficam, até o que cabe. O que não dá para calcular (produto sem
+  medidas, peça que não cabe) fica como está, com o motivo.
+- **Ao mudar as medidas de um modelo** (cadastro, importação de modelos ou planilha do projeto): a divisão calculada do
+  saldo nas bins é refeita, e o sistema avisa quantos SKUs ficaram com quantidade ou paletização diferente da calculada
+  (no cadastro, abre a conferência; nas importações, uma nota no resultado). O arranjo conferido e o max level não mudam.
+- **Otimização guardada:** mudar embalagem, paletização, filiais habilitadas ou o cadastro da filial invalida o
+  resultado em cache e o plano da tela: o *Aplicar* pede para otimizar de novo.
 
 **Importações:**
 - **1. Filiais**: coluna opcional *Unitização* (desligada, só caixas, caixas e paletes);

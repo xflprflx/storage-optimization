@@ -656,9 +656,11 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
     ou já cadastrado; quantidade vazia = quantas cabem pelas medidas)."""
     from models import PackagingModel
     from services.packaging import fit_in_case, inside_of
+    from services.packaging_recalc import after_import, measures
 
     res = MasterResult(counters={N_("Modelos criados"): 0, N_("Modelos atualizados"): 0})
     models = {m.code: m for m in db.scalars(select(PackagingModel))}
+    changed: set[str] = set()  # modelos que já existiam e mudaram de medida
 
     def num(row, key):
         raw = get_cell(row, mapping.get(key)).strip()
@@ -707,9 +709,12 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
         notes = get_cell(row, mapping.get("notes")).strip()
         if notes:
             m.notes = notes[:200]
+        before = measures(m)
         for k, v in vals.items():
             if v is not None:
                 setattr(m, k, v)
+        if any(b is not None for b in before) and measures(m) != before:
+            changed.add(code)
         if contents:
             from models import PackagingModelContent
 
@@ -729,6 +734,7 @@ def import_packaging_models(db: Session, path: Path, mapping: dict, opts: Master
         db.flush()
 
     _run(db, path, opts, res, handle)
+    res.notes += after_import(db, changed)
     db.commit()
     return res
 
@@ -859,6 +865,10 @@ def import_packagings(db: Session, path: Path, mapping: dict, opts: MasterOption
             if k.id in kids:
                 res.notes.extend(f"{prod.sku} · {n_}" for n_ in fill_chain(k, prod) + check(k, prod))
     res.notes = res.notes[:200]
+    from services.bin_content_service import refresh_products
+
+    db.flush()
+    refresh_products(db, touched)
     db.commit()
     return res
 

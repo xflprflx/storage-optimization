@@ -117,6 +117,7 @@ def apply_form(request: Request, form: FormData = Depends(form_data), db: Sessio
 @router.post("/apply/confirm")
 def apply_confirm(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     """2ª etapa: aplica o modelo de embalagem em todos os alvos."""
+    from services.bin_content_service import refresh_products
     from services.packaging import apply_bulk
 
     back = f_str(form, "back") or "/packagings"
@@ -154,6 +155,7 @@ def apply_confirm(request: Request, form: FormData = Depends(form_data), db: Ses
     if errors or not targets:
         return _form(request, db, mode, targets, ids, data, errors, back, 422)
     res = apply_bulk(db, targets, model, qty, weight, branches, rows, on_existing)
+    refresh_products(db, {p.id for p, _k in targets})
     db.commit()
     msg = _("Embalagem {code}: {c} criada(s), {u} atualizada(s), {s} pulada(s); {n} valor(es) calculado(s) pelas medidas.",
             code=model.code, c=res["created"], u=res["updated"], s=res["skipped"], n=res["calculated"])
@@ -166,8 +168,11 @@ def apply_confirm(request: Request, form: FormData = Depends(form_data), db: Ses
 @router.post("/delete")
 def delete_selected(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
     """Remove as embalagens marcadas (as que são usadas dentro de outra ficam)."""
+    from services.bin_content_service import refresh_products
+
     ids = _ids(form, "ids")
     kept = removed = 0
+    pids: set[int] = set()
     for k in list(db.scalars(select(ProductPackaging).where(ProductPackaging.id.in_(ids)))):
         if any(x.inner_id == k.id for x in k.product.packagings if x.id not in ids):
             kept += 1
@@ -175,8 +180,11 @@ def delete_selected(form: FormData = Depends(form_data), db: Session = Depends(g
         for x in k.product.packagings:  # quem a usa dentro também está saindo: solta a referência
             if x.inner_id == k.id:
                 x.inner = None
+        pids.add(k.product_id)
         k.product.packagings.remove(k)
         removed += 1
+    db.flush()
+    refresh_products(db, pids)
     db.commit()
     back = f_str(form, "back") or "/packagings"
     return redirect(back if back.startswith("/packagings") else "/packagings",

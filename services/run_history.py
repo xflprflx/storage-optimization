@@ -55,7 +55,10 @@ def data_fingerprint(db: Session) -> tuple:
                      ("bin_types", f"{T('height')} + {T('width')} + {T('length')}"), ("products", "COUNT(*)"),
                      ("level_capacities", T("max_bins")), ("shelf_levels", T("height_cm")),
                      ("storage_locations", "COUNT(*)"), ("stock_policies", f"{T('min_level')} + {T('max_level')}"),
-                     ("pick_histories", T("LENGTH(data)"))):
+                     ("pick_histories", T("LENGTH(data)")),
+                     ("packaging_models", ", ".join(T(k) for k in ("height", "width", "length", "tare"))),
+                     ("product_packagings", f"{T('inner_qty')}, {T('weight')}"),
+                     ("packaging_pallets", f"{T('layer')}, {T('layers')}")):
         res = try_sql(db, text(f"SELECT COUNT(*), {extra} FROM {t} WHERE company_id = :c"), {"c": tenancy.current()})
         out.append(tuple(res.one()) if res is not None else ())
     return tuple(out)

@@ -486,11 +486,11 @@ flowchart TD
   - **Ordem de preenchimento:** popularidade **por bin** (muito procurado e pequeno primeiro). Os itens que saem juntos — com suporte mínimo de pedidos e força ≥ 30% — formam grupos que entram em sequência. Um SKU com parceiro já posicionado escolhe o nível com menor *caminhada + força × distância até o parceiro*. A quantidade de estruturas e níveis não muda.
   - **Resultado:**
     - caminhada média por saída, ponderada pela popularidade, comparada à de uma posição ao acaso;
-    - curva ABC;
+    - curva PQR (linhas de pedido) ou ABC (unidades);
     - parcela das saídas na zona de ouro em relação à parcela de bins nela;
     - distância entre os pares que mais saem juntos, comparada a duas posições quaisquer.
 
-    No 3D, a cor *Curva ABC* e o marcador do ponto de referência. No Excel, colunas de caminhada/zona de ouro (endereços) e saída/ABC (SKUs).
+    No 3D, a cor *Curva PQR* e o marcador do ponto de referência. No Excel, colunas de caminhada/zona de ouro (endereços) e saída/PQR (SKUs).
   - **Limite:** pares de SKUs com tipos de bin diferentes dependem de onde o solver pôs os níveis de cada tipo, então podem ficar longe.
   - Todos os projetos de exemplo trazem um mês de pedidos na aba **Pedidos**, com saídas negativas.
   - **Ponto de referência por X/Y com o mouse:** na etapa *Posição dos SKUs* há uma planta. Clicar nela marca o ponto (vira "Ponto X/Y informado"), e o marcador vermelho aparece em todas as plantas do projeto.
@@ -609,7 +609,7 @@ A barra de etapas é clicável, há botões Anterior/Próximo e a etapa atual é
 Fica em `/optimization/site/{id}/skus` no projeto (link no cartão *Posição dos SKUs* e na etapa) e em `/optimization/slotting/skus?branch_id=…` nas filiais existentes (link no histórico de saídas). Também sai em **Excel**, com as abas SKUs, Pares e Resumo.
 
 - **Por SKU:**
-  - linhas de pedido (visitas ao endereço), unidades, % das saídas e % acumulado, curva ABC e % dos pedidos;
+  - linhas de pedido (visitas ao endereço), unidades, % das saídas e % acumulado, curva PQR e % dos pedidos;
   - **onde está:** endereço, caminhada até a referência, zona de ouro da pega e da caminhada;
   - **sai junto com:** os parceiros mais frequentes, com pedidos juntos, força e lift.
 - **Pares que mais saem juntos:**
@@ -898,7 +898,7 @@ O painel *Situação* lista as estantes que ficaram **fora da planta** e as que 
   - o resultado mostra "referência da planta".
 - **Simulador de trajeto da filial:** mede pelo menor caminho na planta (corredores, contornando fileiras e obstáculos, com a mão única) e desenha as rotas do pedido escolhido, com as paradas numeradas. SKUs sem saldo usam os endereços atribuídos (saldo zero), como na filial recém-criada pelo projeto.
 - **Rótulos das ruas:** o nome da fileira vai para um lado livre (esquerda/direita ou acima/abaixo) — não fica escondido sob outra fileira ou obstáculo, nem fora do imóvel (editor, planta do simulador e 3D).
-- **3D da filial** (`/layout/plan/3d`): as bins de cada endereço ficam no **nível onde estão de fato** — o próprio, um **nível extra** escolhido no endereço ou o nível do **excedente** —, e as de um **endereço genérico da estante** (sem nível) preenchem a estante de baixo para cima. Cada estante na sua posição, com a frente e a **profundidade da estrutura cadastrada** (alinhada ao corredor; sem estrutura, a da fileira), os níveis com o **vão cadastrado de cada nível** (Capacidade dos níveis; a sobra da altura da estrutura vira a espessura das longarinas; sem vão, altura ÷ níveis) e as bins cadastradas em cada endereço, com as medidas do tipo de bin, lado a lado, na ordem das posições (bins que não cabem na profundidade aparecem sobrepostas). Tem as mesmas cores (tipo de bin, ocupação, estrutura, SKU, zonas de ouro, curva ABC pelo histórico), a **simulação de caminhada** e a **gravação em vídeo**.
+- **3D da filial** (`/layout/plan/3d`): as bins de cada endereço ficam no **nível onde estão de fato** — o próprio, um **nível extra** escolhido no endereço ou o nível do **excedente** —, e as de um **endereço genérico da estante** (sem nível) preenchem a estante de baixo para cima. Cada estante na sua posição, com a frente e a **profundidade da estrutura cadastrada** (alinhada ao corredor; sem estrutura, a da fileira), os níveis com o **vão cadastrado de cada nível** (Capacidade dos níveis; a sobra da altura da estrutura vira a espessura das longarinas; sem vão, altura ÷ níveis) e as bins cadastradas em cada endereço, com as medidas do tipo de bin, lado a lado, na ordem das posições (bins que não cabem na profundidade aparecem sobrepostas). Tem as mesmas cores (tipo de bin, ocupação, estrutura, SKU, zonas de ouro, curva PQR pelo histórico), a **simulação de caminhada** e a **gravação em vídeo**.
   - **Saldos nas bins** (chave, ligada por padrão, lembrada no navegador): dentro de cada bin, um bloco por SKU, na cor do SKU, empilhado do fundo, com a altura proporcional ao **volume do saldo ÷ a capacidade das bins do endereço** (o saldo espalhado igual pelas bins do endereço). As bins ficam transparentes (a aparência detalhada das bins é desligada enquanto a chave está ligada). SKU sem medidas e endereço com bins sem volume não são desenhados; a busca também acha o SKU de qualquer saldo do endereço.
   - **Saldo acima da capacidade:** a bin do endereço fica **vermelha, com contorno vermelho** (os blocos dos SKUs não usam tons de vermelho) e a chave **Excesso acima da bin** (ligada por padrão; só com os saldos ligados) desenha o que passa de 100% num bloco vermelho acima da bin, com a altura proporcional ao excesso, limitada ao espaço livre até o nível de cima (mínimo de 4 cm, para ser visto). Na cor **Ocupação**, acima de 100% é **roxo**, fora da escala, e a legenda conta essas bins.
   - Ao **clicar numa bin**, o painel lista os saldos do endereço (quantidade e % da capacidade, com aviso quando passa de 100%) e o botão **Arranjo das unidades** abre o packing 3D daquela bin, com o saldo do endereço dividido igualmente entre as bins dele (cálculo só sob demanda, numa aba nova).
@@ -1051,7 +1051,7 @@ O serviço fica em `services/appearance.py` e o desenho em `static/look3d.js`.
   ChatGPT, cole o prompt, anexe a foto e cole a resposta no campo. A resposta é um JSON de peças simples (caixas e
   cilindros) em fração das medidas, com:
   - cor e opacidade;
-  - `tint`: a peça leva a cor da vista (tipo, ABC, ocupação…);
+  - `tint`: a peça leva a cor da vista (tipo, PQR, ocupação…);
   - `repeat`: ripas, grades, gavetas;
   - `each_level`: nas estruturas, longarinas e prateleiras em cada nível.
 
@@ -1133,7 +1133,7 @@ tem:
   parte do desenho, a peça (`"piece"`) e a cor real dela na foto. Ao colar o código, as cores identificadas entram na
   composição, e você pode ajustar. Nos modelos da biblioteca, a armação leva a cor da peça por módulo e o que se repete
   por nível leva a da peça por nível. No 3D, a estrutura aparece com essas cores reais; quem leva a cor da vista
-  (tipo, ABC, ocupação) são as bins.
+  (tipo, PQR, ocupação) são as bins.
 
 No cadastro de **estrutura**, o tipo vem dos tipos cadastrados; as medidas e os níveis continuam ali. Bancos antigos
 ganham os tipos e as peças padrão (sem custo) ao iniciar. As estruturas são ligadas ao tipo pelo nome, e a aparência
@@ -1349,7 +1349,7 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
 - **Insights** (do mais importante para o menos, cada um com o botão para resolver): SKUs sem medidas, endereços com o
   volume dos SKUs maior que o das bins, níveis acima da capacidade, bins paradas em endereços sem saldo (→ Pool),
   endereços com menos de 30% do volume das bins (→ Por endereço), SKUs acima do max / abaixo do min level, SKUs
-  espalhados em vários endereços, curva A fora da zona de ouro (→ posição pela saída), SKUs sem giro, falta de histórico
+  espalhados em vários endereços, curva P fora da zona de ouro (→ posição pela saída), SKUs sem giro, falta de histórico
   de pedidos ou de planta desenhada, unitização desligada com embalagens habilitadas (e o contrário), SKUs sem min/max;
 - **Casos de cada insight**: *Ver os casos* abre, no próprio insight, os primeiros endereços, SKUs, níveis ou embalagens
   que ele contou, do mais grave para o menos, com o link do cadastro de cada um. Ex.: acima de 100%, cada endereço com a
@@ -1362,7 +1362,7 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
 - **Por corredor**: endereços, % com saldo, bins, SKUs e a ocupação das bins;
 - **Listas**: endereços de menor ocupação e acima de 100%, níveis acima da capacidade, SKUs mais espalhados, acima do
   max e abaixo do min;
-- **Saídas** (com histórico de pedidos): linhas, curva A/B/C, % das saídas na zona de ouro, SKUs sem giro e os mais
+- **Saídas** (com histórico de pedidos): linhas, curva P/Q/R, % das saídas na zona de ouro, SKUs sem giro e os mais
   procurados com onde estão, a caminhada e se estão na zona de ouro;
 - **Unitização**: o modo da filial, as embalagens habilitadas nela e o que as bins guardam.
 
@@ -1371,8 +1371,8 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
 **Estoque → Demanda** (`/demand?branch_id=…`): as estatísticas do histórico de pedidos da filial numa tela só (nada é gravado):
 
 - **ABC por unidades**: A = os SKUs que somam 80% das unidades que saíram, B = até 95%, C = o resto;
-- **PQR por frequência**: o mesmo corte pelas linhas de pedido. É a mesma conta da "Curva ABC" do Relatório de SKUs, do
-  Raio-X e do 3D, que é por frequência: A, B e C de lá são P, Q e R daqui;
+- **PQR por frequência**: o mesmo corte pelas linhas de pedido. É a mesma curva PQR do Relatório de SKUs, do Raio-X e
+  do 3D. Nessas telas, quando a medida escolhida é unidades ou o histórico veio pela coluna Saída, a curva é a ABC;
 - **Matriz ABC × PQR**: SKUs, % das unidades e % das linhas de cada cruzamento; clicar num quadro filtra a lista;
 - **Concentração da demanda**: a curva acumulada das unidades e das linhas pelos SKUs;
 - **Por SKU** (busca, ordenação e exportação para Excel/CSV): unidades, linhas, unidades por linha e por dia, saldo,
@@ -1737,7 +1737,7 @@ repartida na mesma proporção das quantidades, e o que não cabe é apontado, s
 Um endereço de nível direto com bins cadastradas continua mostrando as bins.
 
 **Limitações:**
-- O slotting (curva ABC) não reposiciona as faixas diretas.
+- O slotting (curva PQR) não reposiciona as faixas diretas.
 - No mapa, a faixa é estimada por volume ÷ (profundidade × vão). A do Pool e a do 3D usam o encaixe geométrico, por
   isso os números podem diferir um pouco. No 3D, o produto que não cabe no nível continua com a faixa por volume.
 - O Pool não muda a quantidade de bins dos endereços comuns: só redistribui o saldo e junta ou separa compartimentos.
@@ -1778,7 +1778,7 @@ Para desenvolvedores:
 O menu **Guia** (barra do topo) tem:
 - **Tour desta tela:** destaca, passo a passo, os campos e botões da tela aberta, com o que fazer e o conceito por trás. Um ponto no botão *Guia* avisa quando a tela tem um tour ainda não visto;
 - **Guia passo a passo** (`/onboarding`): trilhas (explorar com um exemplo, cadastrar a operação, otimizar, posição pela saída e trajeto, planta e 3D). As etapas ficam marcadas conforme o cadastro avança, e o Painel convida para a próxima;
-- **Conceitos em linguagem simples:** glossário (endereço, bin, enchimento, objetivo, desempate, curva ABC, zonas de ouro…), com o link para o ponto da tela onde cada um aparece;
+- **Conceitos em linguagem simples:** glossário (endereço, bin, enchimento, objetivo, desempate, curvas ABC e PQR, zonas de ouro…), com o link para o ponto da tela onde cada um aparece;
 - **Reiniciar o onboarding:** marca todos os tours como não vistos.
 
 O progresso é por usuário (ver *Acesso*). Para desenvolvedores: os tours, o glossário e as trilhas ficam em `services/onboarding.py`, e o tour no navegador em `static/onboarding.js`. Campo novo destacado num tour precisa existir na tela de exemplo do tour (`tests/test_onboarding.py`).

@@ -5,8 +5,10 @@ from io import BytesIO
 from openpyxl import load_workbook
 
 from models import Branch, PickHistory, Product, StockItem, StockPolicy, StorageLocation
+from routers.layout import _branch_curve
+from services.branch_insights import build as insights
 from services.demand import build, curve, select_rows
-from services.slotting import classify_abc, popularity
+from services.slotting import sku_report
 
 # SKU: [linhas de pedido, unidades]
 SKUS = {"VOL": [3, 800.0], "MIX": [80, 150.0], "FREQ": [15, 30.0], "RARO": [2, 20.0]}
@@ -47,10 +49,46 @@ def test_classes_matrix_and_sku_numbers(db):
     assert by["MIX"].per_month is None and by["MIX"].coverage == 0.0  # sem max level; sem saldo
     assert by["RARO"].coverage is None  # fora do cadastro
     assert (d["days"], d["orders_day"], d["units_day"], d["dead"], d["no_product"]) == (10, 8.0, 100.0, 1, 1)
-    # a PQR é a "Curva ABC" das outras telas, que é por frequência
+
+
+def test_same_curve_on_the_other_screens(client, db):
+    """Relatório de SKUs, Raio-X e 3D mostram a mesma PQR da Demanda; por unidades, a mesma ABC."""
+    br = _seed(db, "DM7")
+    rows = build(db, br.id)["rows"]
+    abc, pqr = {r.sku: r.abc for r in rows}, {r.sku: r.pqr for r in rows}
     h = db.query(PickHistory).filter_by(branch_id=br.id).one()
-    old = classify_abc(popularity(h.data, "lines"))
-    assert {s: "PQR"["ABC".index(c)] for s, c in old.items()} == {r.sku: r.pqr for r in d["rows"]}
+    rep = sku_report(h.data)
+    assert rep["curve"] == "PQR" and {r["sku"]: r["cls"] for r in rep["rows"]} == pqr
+    assert rep["classes"] == {"P": 1, "Q": 1, "R": 2}
+    units = sku_report(h.data, metric="units")
+    assert units["curve"] == "ABC" and {r["sku"]: r["cls"] for r in units["rows"]} == abc
+    assert _branch_curve(db, br.id) == ("PQR", pqr)
+    x = insights(db, br.id)["history"]
+    assert x["curve"] == "PQR" and x["classes"] == rep["classes"] and {t["sku"]: t["cls"] for t in x["top"]} == pqr
+
+    url = f"/optimization/slotting/skus?branch_id={br.id}"
+    page = client.get(url).text
+    assert "<th>PQR</th>" in page and "Curva PQR" in page and "Curva ABC" not in page
+    assert "<th>ABC</th>" in client.get(url + "&slot_metric=units").text
+    ws = load_workbook(BytesIO(client.get(url.replace("skus?", "skus.xlsx?")).content)).worksheets[0]
+    col = [c.value for c in ws[1]].index("Curva PQR")
+    assert {r[0].value: r[col].value for r in ws.iter_rows(min_row=2)} == pqr
+    assert "Curva P / Q / R" in client.get(f"/insights?branch_id={br.id}").text
+
+
+def test_project_plan_uses_the_curve_of_its_source():
+    from services.site_planner import Demand, classify_abc as classify_demands
+    from services.site_service import slotting_spec
+
+    orders = {"skus": {"X": [90, 1], "Y": [10, 99]}, "orders": 90}
+    curve_for = lambda sl, **cfg: slotting_spec({"slotting": sl, **cfg}, [])[0]["curve"]  # noqa: E731
+    assert curve_for({"metric": "lines"}, orders=orders) == "PQR" == curve_for({})
+    assert curve_for({"metric": "units"}, orders=orders) == "ABC"
+    assert curve_for({"metric": "lines"}, items=[{"sku": "X", "out": 5}]) == "ABC"  # coluna Saída
+    ds = [Demand(sku=s, name="", material="", units=1, unit=None) for s in ("X", "Y", "Z")]
+    ds[0].pop, ds[1].pop, ds[2].pop = 90.0, 10.0, 0.0
+    classify_demands(ds, "PQR")
+    assert [d.abc for d in ds] == ["P", "Q", "R"]
 
 
 def test_filters_sort_and_curve(db):
@@ -70,7 +108,7 @@ def test_page_filter_and_export(client, db):
     br = _seed(db, "DM3")
     url = f"/demand?branch_id={br.id}"
     page = client.get(url).text
-    assert "Matriz ABC × PQR" in page and "A, B e C de lá são P, Q e R daqui" in page
+    assert "Matriz ABC × PQR" in page and "Nas outras telas" not in page
     assert "DM3-VOL" in page and "fora do cadastro" in page and 'name="days"' not in page
     only = client.get(url + "&abc=A&pqr=R").text
     assert "DM3-VOL" in only and "DM3-MIX" not in only
@@ -99,6 +137,10 @@ def test_column_history_has_only_abc(client, db):
     assert d["matrix"] is None and d["pqr"] is None and [r.abc + r.pqr for r in d["rows"]] == ["A", "B"]
     page = client.get(f"/demand?branch_id={br.id}&pqr=R").text
     assert "Matriz ABC × PQR" not in page and "um número só por SKU" in page and "DM5-VOL" in page
+    # nas outras telas também é a ABC, como aqui
+    assert _branch_curve(db, br.id) == ("ABC", {"DM5-VOL": "A", "DM5-MIX": "B"})
+    assert "<th>ABC</th>" in client.get(f"/optimization/slotting/skus?branch_id={br.id}").text
+    assert "Curva A / B / C" in client.get(f"/insights?branch_id={br.id}").text
 
 
 def test_branch_without_history(client, db):

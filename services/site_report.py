@@ -346,7 +346,9 @@ def to_xlsx(rep: SiteReport) -> bytes:
             round(r["weight"], 2), r.get("dist"), "sim" if r.get("golden") else "")
            for r in rep.addresses], {6: 40})
     ws = wb.create_sheet("SKUs")
-    table(ws, ["SKU", N_("Produto"), _("Material"), N_("Quantidade"), N_("Bins"), N_("Ocupação das bins (%)"), _("Saída (período)"), _("Curva ABC"),
+    pqr = rep.plan is None or (rep.plan.slotting or {}).get("curve") != "ABC"
+    table(ws, ["SKU", N_("Produto"), _("Material"), N_("Quantidade"), N_("Bins"), N_("Ocupação das bins (%)"), _("Saída (período)"),
+               _("Curva PQR") if pqr else _("Curva ABC"),
                N_("Situação"), _("Observação")],
           [(r["sku"], r["name"], r["material"], r["units"], r["bins"], pc(r["fill"]), r.get("pop"), r.get("abc") or None,
             r["status"], r["note"]) for r in rep.skus],

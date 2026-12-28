@@ -424,9 +424,9 @@ def build(db: Session, branch_id: int, sku: str, days: Optional[int] = None, adj
           half_life: Optional[float] = HALF_LIFE, peak_times: Optional[float] = PEAK_TIMES) -> Optional[dict]:
     """A análise do SKU na filial (None = a filial não tem histórico ou o SKU não está nele)."""
     from models import PickHistory, Product, StockItem, StockPolicy, StorageLocation
-    from services.demand import _PQR, period_days
+    from services.demand import period_days
     from services.occupancy_plan import PlanRow
-    from services.slotting import classify_abc, popularity
+    from services.slotting import PQR, classify_abc, popularity
 
     h = db.scalar(select(PickHistory).where(PickHistory.branch_id == branch_id))
     data = (h.data or {}) if h is not None else {}
@@ -450,7 +450,7 @@ def build(db: Session, branch_id: int, sku: str, days: Optional[int] = None, adj
             mn, mx = (float(v) if v is not None else None for v in (pol.min_level, pol.max_level))
     calc = PlanRow(0, sku, "", daily=r.daily if r else None, min_level=mn)
     out = {"sku": sku, "product": prod, "units": units[sku], "lines": int(lines[sku]) if sku in lines else None,
-           "abc": classify_abc(units)[sku], "pqr": _PQR[classify_abc(lines)[sku]] if sku in lines else "",
+           "abc": classify_abc(units)[sku], "pqr": classify_abc(lines, PQR)[sku] if sku in lines else "",
            "share": units[sku] / sum(units.values()), "rate": r, "days": ndays, "dates": data.get("dates"), "by_lines": by_lines,
            "stock": stock, "min": mn, "max": mx, "stock_days": calc.coverage(stock), "max_days": calc.coverage(mx),
            "per_month": calc.per_month(mx), "a": None}

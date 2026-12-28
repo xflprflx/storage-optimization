@@ -593,6 +593,7 @@ def slotting_spec(cfg: dict, demands: list[Demand]) -> tuple[Optional[dict], str
     except ValueError:
         golden_m = 0.0
     from services.slotting import affinity as pair_affinity
+    from services.slotting import curve_of
 
     orders = cfg.get("orders") or {}
     affinity, counts = pair_affinity(orders) if sl.get("affinity") and used == "orders" else ({}, {})
@@ -602,7 +603,9 @@ def slotting_spec(cfg: dict, demands: list[Demand]) -> tuple[Optional[dict], str
         walk_m = None
     spec = {"on": bool(sl.get("on")), "ref": ref, "ref_xy": ref_xy, "golden_m": golden_m, "affinity": affinity,
             "walk_golden_m": walk_m,
-            "source": label, "metric": sl.get("metric") or "lines", "pair_counts": counts}
+            "source": label, "metric": sl.get("metric") or "lines", "pair_counts": counts,
+            # sem dados: PQR; pela coluna Saída ou pelo max level, um número só por SKU, tratado como unidades: ABC
+            "curve": curve_of({"kind": "column"} if used in ("column", "max") else None, sl.get("metric") or "lines")}
     note = ""
     if sl.get("on") and not pop and (sl.get("source") or "auto") != "auto":  # no automático, o cartão já explica
         note = (_("Posição dos SKUs: a fonte de popularidade escolhida não tem dados (aba Pedidos ou coluna Saída) — os SKUs "

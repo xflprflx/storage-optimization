@@ -319,12 +319,16 @@ async def plan_delete(request: Request, db: Session = Depends(get_db)):
                     "secondary")
 
 
-def _branch_abc(db: Session, branch_id: int) -> dict:
+def _branch_curve(db: Session, branch_id: int) -> tuple[str, dict]:
+    """(curva da filial: PQR ou, no histórico pela coluna Saída, ABC; {SKU: classe})."""
     from models import PickHistory
-    from services.slotting import classify_abc, popularity
+    from services.slotting import PQR, classify_abc, curve_of, popularity
 
     h = db.scalar(select(PickHistory).where(PickHistory.branch_id == branch_id))
-    return classify_abc(popularity(h.data, "lines")) if h is not None else {}
+    if h is None:
+        return PQR, {}
+    curve = curve_of(h.data)
+    return curve, classify_abc(popularity(h.data, "lines"), curve)
 
 
 @router.get("/layout/plan/3d")
@@ -367,7 +371,9 @@ def plan_3d_json(branch_id: str = "", warehouse_id: str = "", basis: str = "", d
     from services.appearance import enrich
 
     level = level_stock(db, br.id, wid, basis) if basis in BASES else None
-    data = enrich(db, layout_3d(db, g, br.id, wid, _branch_abc(db, br.id), level))
+    curve, cls = _branch_curve(db, br.id)
+    data = enrich(db, layout_3d(db, g, br.id, wid, cls, level))
+    data["curve"] = curve
     if level is not None:
         data["level"] = {"applied": level.applied, "missing": level.missing}
     data["building"]["name"] = f"{br.code} - {br.name}"

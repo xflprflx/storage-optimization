@@ -353,7 +353,7 @@ def _address_slotting(db: Session, slot: dict, location_ids: list[int], results)
     """Modo Por endereço: os produtos ficam onde estão, então a posição pela saída vira SUGESTÃO DE TROCAS — entre
     endereços com um único SKU e exatamente as mesmas bins (troca sempre viável: as bins já estão lá), os mais
     procurados vão para os endereços mais fáceis. Indicadores hoje × com as trocas."""
-    from services.slotting import kpis
+    from services.slotting import classify_abc, curve_of, kpis
 
     geo, pop = slot["geo"], slot["pop"]
     assign = _sku_assign(db, location_ids)
@@ -397,16 +397,18 @@ def _address_slotting(db: Session, slot: dict, location_ids: list[int], results)
             where[sku] = l
     after = {sku: [(where.get(sku, l) if l in now else l, q) for l, q in lst] for sku, lst in assign.items()}
     addr = {r.id: r.address for r in results}
+    curve = curve_of(slot["history"].data, slot["spec"]["metric"])
+    cls = classify_abc(pop, curve)
     swaps = []
     for sku, l_new in where.items():
         l_old = next(l for l, s_ in now.items() if s_ == sku)
-        swaps.append({"sku": sku, "abc": slot["abc"].get(sku, ""), "out": pop.get(sku, 0.0),
+        swaps.append({"sku": sku, "cls": cls.get(sku, ""), "out": pop.get(sku, 0.0),
                       "from": addr.get(l_old, l_old), "from_m": geo[l_old].walk_m, "from_gold": geo[l_old].golden,
                       "to": addr.get(l_new, l_new), "to_m": geo[l_new].walk_m, "to_gold": geo[l_new].golden})
     swaps.sort(key=lambda x: -x["out"])
     return {"before": kpis(assign, pop, geo, slot["counts"], slot["aff"]),
             "after": kpis(after, pop, geo, slot["counts"], slot["aff"]), "assign_before": assign, "assign_after": after,
-            "swaps": swaps, "n_pairs": len(pairs_done), "groups": sum(1 for g in groups.values() if len(g) > 1),
+            "swaps": swaps, "curve": curve, "n_pairs": len(pairs_done), "groups": sum(1 for g in groups.values() if len(g) > 1),
             "mono": sum(len(g) for g in groups.values())}
 
 

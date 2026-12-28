@@ -271,12 +271,22 @@ def affinity(data: Optional[dict]) -> tuple[dict, dict]:
     return aff, counts
 
 
-def classify_abc(pop: dict[str, float]) -> dict[str, str]:
-    """Curva ABC: A = SKUs que somam até 80% das saídas, B = até 95%, C = o resto."""
+ABC, PQR = "ABC", "PQR"  # as classes da curva por unidades e as da curva por frequência (linhas de pedido)
+
+
+def curve_of(data: Optional[dict], metric: str = "lines") -> str:
+    """A curva que a popularidade dá: PQR pelas linhas de pedido; ABC pelas unidades ou pela coluna Saída, que tem um
+    número só por SKU e é tratada como unidades (como na tela Demanda)."""
+    return ABC if metric == "units" or (data or {}).get("kind") == "column" else PQR
+
+
+def classify_abc(pop: dict[str, float], curve: str = ABC) -> dict[str, str]:
+    """Classes pela popularidade: A = SKUs que somam até 80% das saídas, B = até 95%, C = o resto. Com `curve` = PQR, o
+    mesmo corte sai com as letras P, Q e R."""
     total = sum(pop.values()) or 1.0
     out, acc = {}, 0.0
     for s, v in sorted(pop.items(), key=lambda kv: -kv[1]):
-        out[s] = "A" if acc < 0.80 * total else "B" if acc < 0.95 * total else "C"
+        out[s] = curve[0 if acc < 0.80 * total else 1 if acc < 0.95 * total else 2]
         acc += v
     return out
 
@@ -599,7 +609,7 @@ def summary_text(data: Optional[dict]) -> str:
 # --------------------------------------------------------------------------- #
 def sku_report(data: Optional[dict], names: Optional[dict] = None, where: Optional[dict] = None,
                metric: str = "lines", top_partners: int = 5) -> dict:
-    """Popularidade (linhas de pedido, unidades, % e % acumulado das saídas, curva ABC) e afinidade (com quem cada
+    """Popularidade (linhas de pedido, unidades, % e % acumulado das saídas, curva PQR ou ABC) e afinidade (com quem cada
     SKU sai junto) a partir do resumo do histórico. `where` = SKU -> [{"address", "dist", "golden", "walk"}].
     Afinidade de um par: pedidos juntos, força (fração dos pedidos do menos vendido em que saem juntos) e lift
     (quantas vezes saem juntos mais do que sairiam por acaso: juntos × pedidos ÷ (pedidos de A × pedidos de B))."""
@@ -607,7 +617,8 @@ def sku_report(data: Optional[dict], names: Optional[dict] = None, where: Option
     skus = (data or {}).get("skus") or {}
     n_orders = int((data or {}).get("orders") or 0)
     pop = popularity(data, metric)
-    abc = classify_abc(pop)
+    curve = curve_of(data, metric)
+    cls = classify_abc(pop, curve)
     total = sum(pop.values()) or 1.0
     partners: dict[str, list] = {}
     pairs = []
@@ -626,13 +637,13 @@ def sku_report(data: Optional[dict], names: Optional[dict] = None, where: Option
         lines, units = skus.get(s, [0, 0])[:2]
         ps = sorted(partners.get(s, []), key=lambda x: (-x["count"], x["sku"]))
         rows.append({"sku": s, "name": names.get(s, ""), "lines": lines, "units": units, "share": v / total * 100,
-                     "cum": acc / total * 100, "abc": abc.get(s, ""), "partners": ps[:top_partners],
+                     "cum": acc / total * 100, "cls": cls.get(s, ""), "partners": ps[:top_partners],
                      "n_partners": len(ps), "per_order": (lines / n_orders * 100) if n_orders else None,
                      "where": where.get(s, [])})
     pairs.sort(key=lambda x: (-x["count"], x["a"], x["b"]))
     lines_total = sum(v[0] for v in skus.values())
     return {"rows": rows, "pairs": pairs, "orders": n_orders, "lines": lines_total, "skus": len(skus),
-            "abc": {c: sum(1 for r in rows if r["abc"] == c) for c in "ABC"},
+            "curve": curve, "classes": {c: sum(1 for r in rows if r["cls"] == c) for c in curve},
             "lines_per_order": (lines_total / n_orders) if n_orders else None, "metric": metric,
             "kind": (data or {}).get("kind") or "orders", "dates": (data or {}).get("dates")}
 
@@ -656,13 +667,14 @@ def sku_report_xlsx(rep: dict, title: str) -> bytes:
             ws.column_dimensions[chr(64 + i)].width = w
         ws.freeze_panes = "A2"
 
+    pqr = rep["curve"] == PQR
     ws = wb.active
     ws.title = "SKUs"
     rnd = lambda v, n=1: round(v, n) if v is not None else None  # noqa: E731
-    sheet(ws, ["SKU", N_("Produto"), _("Linhas de pedido"), _("Unidades"), _("% das saídas"), "% acumulado", _("Curva ABC"),
+    sheet(ws, ["SKU", N_("Produto"), _("Linhas de pedido"), _("Unidades"), _("% das saídas"), "% acumulado", _("Curva PQR") if pqr else _("Curva ABC"),
                _("% dos pedidos"), _("Endereço(s)"), "Caminhada (m)", _("Zona de ouro da pega"), _("Zona de ouro da caminhada"),
                _("Sai junto com (pedidos juntos · força · lift)")],
-          [(r["sku"], r["name"], r["lines"], r["units"], rnd(r["share"], 2), rnd(r["cum"], 2), r["abc"],
+          [(r["sku"], r["name"], r["lines"], r["units"], rnd(r["share"], 2), rnd(r["cum"], 2), r["cls"],
             rnd(r["per_order"], 2), ", ".join(w["address"] for w in r["where"][:5]) or None,
             rnd(min((w["dist"] for w in r["where"] if w.get("dist") is not None), default=None)),
             "sim" if any(w.get("golden") for w in r["where"]) else "",
@@ -676,7 +688,7 @@ def sku_report_xlsx(rep: dict, title: str) -> bytes:
     info = wb.create_sheet(_("Resumo"))
     for k, v in ((_("Relatório"), title), (_("Pedidos"), rep["orders"]), (_("Linhas de pedido"), rep["lines"]),
                  (_("SKUs com saída"), rep["skus"]), (_("Linhas por pedido"), rnd(rep["lines_per_order"], 2)),
-                 (_("Curva ABC (A/B/C)"), f"{rep['abc']['A']} / {rep['abc']['B']} / {rep['abc']['C']}"),
+                 (_("Curva PQR (P/Q/R)") if pqr else _("Curva ABC (A/B/C)"), " / ".join(str(n) for n in rep["classes"].values())),
                  (_("Período"), " a ".join(rep["dates"]) if rep.get("dates") else None),
                  (_("Força"), _("em que fração dos pedidos do menos vendido do par os dois saem juntos")),
                  (_("Lift"), "quantas vezes saem juntos mais do que sairiam por acaso (1 = acaso)")):

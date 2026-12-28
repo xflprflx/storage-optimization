@@ -55,7 +55,7 @@ R(r"/companies", "is_admin", "Administrador", "Administra esta empresa: gerencia
 
 # =========================================================================== 3D e caminhada
 P3D = r"/layout/plan/3d|/optimization/site/\d+/3d"
-R(P3D, "#nkColor", "Cor das bins", "Escolhe o que a cor de cada bin mostra: tipo de bin, ocupação, estrutura, SKU, zonas de ouro ou curva ABC.", "view3d:color")
+R(P3D, "#nkColor", "Cor das bins", "Escolhe o que a cor de cada bin mostra: tipo de bin, ocupação, estrutura, SKU, zonas de ouro ou curva PQR.", "view3d:color")
 R(P3D, "#nkCut", "Altura até", "Esconde tudo o que fica acima desta altura, para ver os níveis de baixo por dentro.", "view3d:cut")
 R(P3D, "#nkFind", "Buscar SKU ou endereço", "Digite um SKU ou endereço: as bins encontradas ficam em destaque e a câmera vai até elas.", "view3d:find")
 R(P3D, "#nkBatch", "Pedidos por trajeto (lote)", "O 4º separador, de lote, leva até este número de pedidos do mesmo dia no mesmo trajeto. Mude para ver outro agrupamento.", "route:batch")
@@ -337,7 +337,7 @@ R(PSITE, "p_time_limit", "Tempo limite do cálculo (s)", "Tempo máximo do solve
 R(PSITE, "p_tl_unlimited", "Sem limite de tempo", "O solver roda até comprovar a melhor solução. Pode demorar.", "solver:unlimited")
 R(PSITE, "slot_on", "Posicionar pela saída", "Coloca os SKUs mais procurados perto da expedição e na altura boa de pegar.", "slot:on")
 R(PSITE, "slot_source", "Fonte da popularidade", "Histórico de pedidos da planilha, a coluna Saída ou automático (pedidos, se houver).", "sheet:tab")
-R(PSITE, "slot_metric", "Medida da popularidade", "Linhas de pedido (quantas vezes o item é pego) ou unidades que saem.", "slot:metric")
+R(PSITE, "slot_metric", "Medida da popularidade", "Linhas de pedido (quantas vezes o item é pego: curva PQR) ou unidades que saem (curva ABC).", "slot:metric")
 R(PSITE, "slot_ref", "Ponto de referência", "De onde a separação sai e volta: um setor, as docas ou um X/Y informado.", "site:ref")
 R(PSITE, "slot_ref_x", "X da referência (m)", "Posição do ponto de referência a partir da parede das docas.", "slot:xy")
 R(PSITE, "slot_ref_y", "Y da referência (m)", "Posição do ponto de referência a partir da parede de cima.", "slot:xy")
@@ -447,8 +447,8 @@ R(POPT, "time_limit", "Tempo limite (s)", "Tempo máximo do motor exato. Ao esgo
 R(POPT, "tl_unlimited", "Sem limite de tempo", "Roda até comprovar a melhor solução. Pode demorar.", "solver:unlimited")
 R(POPT, "file", "Arquivo do histórico de pedidos", "Planilha com pedido, SKU e quantidade (ou SKU e Saída). Na próxima etapa você confere as colunas.", "sheet:file")
 R(POPT, "abs", "Converter quantidades negativas", "Relatórios que lançam a saída com sinal negativo: a quantidade vira positiva.", "sheet:neg")
-R(POPT, "slot", "Considerar a saída dos SKUs", "Liga a posição pela saída: curva ABC, zonas de ouro e itens que saem juntos.", "slot:on")
-R(POPT, "slot_metric", "Medida da popularidade", "Linhas de pedido (quantas vezes o item é pego) ou unidades que saem.", "slot:metric")
+R(POPT, "slot", "Considerar a saída dos SKUs", "Liga a posição pela saída: curva PQR, zonas de ouro e itens que saem juntos.", "slot:on")
+R(POPT, "slot_metric", "Medida da popularidade", "Linhas de pedido (quantas vezes o item é pego: curva PQR) ou unidades que saem (curva ABC).", "slot:metric")
 R(POPT, "slot_ref", "Corredor mais perto da expedição", "Sem planta desenhada: o corredor de onde a caminhada é contada.", "slot:ref")
 R(POPT, "slot_aisle_m", "Entre corredores (m)", "Sem planta: distância de um corredor para o seguinte.", "slot:aisle_m")
 R(POPT, "slot_bay_m", "Frente da estante (m)", "Sem planta: frente das estantes sem estrutura cadastrada (com estrutura, vale a frente dela), ao longo do corredor.", "slot:bay_m")

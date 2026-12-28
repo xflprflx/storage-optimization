@@ -170,6 +170,11 @@
 {%- endmacro %}
 
 
+{# Classe de um SKU na curva ABC (unidades) ou PQR (linhas de pedido). #}
+{% macro curve_badge(c) -%}
+<span class="badge {{ {'A': 'text-bg-danger', 'B': 'text-bg-warning', 'P': 'text-bg-primary', 'Q': 'text-bg-info'}.get(c, 'text-bg-light border') }}">{{ c }}</span>
+{%- endmacro %}
+
 {# Filtro do escopo pelas curvas da tela Demanda: ABC (unidades), PQR (linhas de pedido) e os sem saída. As classes
    marcadas vão juntas num campo só (abc=AB), como os outros filtros. #}
 {% macro curve_filter(filters, label_cls='form-label small mb-0') -%}

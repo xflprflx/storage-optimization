@@ -537,7 +537,7 @@ def write_workbook(ex: dict, path: Optional[Path] = None) -> Path:
         "atualizado). Os SKUs ficam só no projeto.",
         "Pedidos: um mês de histórico (pedido, data, SKU, quantidade e horário de liberação para separação), no formato "
         "de relatório de movimentação — a saída vem com sinal negativo: marque \"Converter quantidades para valor "
-        "absoluto\" no mapeamento. Serve para a posição dos SKUs pela saída (curva ABC e itens que saem juntos), no "
+        "absoluto\" no mapeamento. Serve para a posição dos SKUs pela saída (curva PQR e itens que saem juntos), no "
         "projeto e nos modos Por endereço e Pool. A Liberação (opcional) permite simular o dia com o horário em que cada "
         "pedido foi liberado; os pedidos sem horário ficam disponíveis desde o início do dia.",
     ]:

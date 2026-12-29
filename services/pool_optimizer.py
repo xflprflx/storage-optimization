@@ -302,6 +302,7 @@ class PoolResult:
     solver: Optional[dict] = None  # pesquisa operacional: status, tempo, valores por critério, comparação c/ heurística
     reshape: list = field(default_factory=list)  # bins pai fracionadas / compartimentos juntados (services/pool_family)
     direct: list = field(default_factory=list)  # SKUs direto na estrutura (services/direct_store.DirectPlan)
+    rehomed: list = field(default_factory=list)  # itens sem saldo que trocam de endereço padrão (services/pool_rehome)
     notes: list = field(default_factory=list)
 
     @property

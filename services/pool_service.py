@@ -201,7 +201,12 @@ def run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str =
 
     prm.splits = load_splits(db) if not prm.unlimited else None  # bin pai <-> compartimentos (pool_family)
     key = (basis, tuple(sorted(focus)) if focus is not None else None)
-    return cached(db, "pool", location_ids, prm, key, lambda: _run_pool(db, location_ids, prm, basis, focus))
+    out = cached(db, "pool", location_ids, prm, key, lambda: _run_pool(db, location_ids, prm, basis, focus))
+    from services.pool_rehome import plan_rehome
+
+    results, locs, types, _notes = out
+    plan_rehome(db, results, locs, types, prm)  # fora do cache: depende dos endereços padrão, que não estão na chave
+    return out
 
 
 def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str = "stock", focus: Optional[set] = None):
@@ -631,6 +636,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     os com falta de bin e os que dependem deles). Retorna (SKUs alterados, endereços tocados, SKUs aplicados,
     {SKU deixado de fora: (motivo, SKU de que depende)})."""
     from services.bin_content_service import refresh_contents, set_contents
+    from services.pool_rehome import apply_rehome, move_zero_rows
 
     if results is None:
         results, _locs, _x, _x = run_pool(db, location_ids, prm, basis, focus)
@@ -713,6 +719,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                 pol = get_policy(db, db.get(StorageLocation, best).branch_id, plan.product_id, create=True)
                 if pol.default_location_id != best:
                     touched_locs |= {pol.default_location_id, best}
+                    move_zero_rows(db, plan.product_id, pol.branch_id, pol.default_location_id, best)
                     pol.default_location_id = best
                     changed += 1
                 continue
@@ -770,6 +777,8 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
         touched_locs |= {dp.dst} | {l for l, _q in dp.moves}
         touched_prods.add(dp.product_id)
         changed += 1
+    # itens sem saldo que perderam o endereço padrão para um SKU aplicado
+    touched_locs |= apply_rehome(db, results, applied | {dp.sku for dp in d_apply})
     db.flush()
     refresh_occupancy(db, touched_locs)
     sync_default_locations(db, touched_prods)

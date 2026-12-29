@@ -359,6 +359,18 @@ bin e os que dependem deles — os que iriam para uma bin de onde um SKU sem bin
 a mensagem diz quem ficou de fora. Se a mudança de forma das bins (fracionar/juntar compartimentos) envolver um SKU
 sem bin, nada é gravado.
 
+**Itens sem saldo com endereço padrão** (`services/pool_rehome.py`): o Pool usa como livre a bin vazia de um endereço que é
+o padrão de um item sem saldo. Quando o plano leva outro SKU para lá, ele inclui a **realocação do item**:
+- A tela mostra o aviso com o endereço de hoje, os SKUs que vão para lá e o novo endereço. O plano de ação (tela, Excel e
+  PDF) traz o passo *Realocar* antes das movimentações. Nenhuma unidade se move: só o endereço padrão muda, ao aplicar.
+- Se ainda sobra no endereço uma bin livre em que o item cabe, ele continua lá.
+- O novo endereço fica livre depois do plano e o item cabe nele. Preferência: sem outro item, já vazio hoje, perto do
+  endereço antigo e com o mesmo tipo de bin.
+- Sem endereço livre no escopo, o aviso pede para definir à mão, e o endereço padrão não muda.
+- Com o nível mín./máx., o item sem saldo entra no plano com espaço reservado; a troca de endereço dele também aparece.
+- **Aplicar selecionados** e **Aplicar só os completos** gravam só as trocas causadas pelos SKUs aplicados. **Desfazer**
+  volta o endereço padrão.
+
 **Quando faltar bin, o sistema pode** (Pool, bins existentes; tudo desligado por padrão, `services/pool_rescue.py`):
 o usuário escolhe o que o sistema pode fazer, só pelos SKUs que ficariam sem bin — os outros SKUs ficam como o plano
 decidiu. As alternativas são tentadas nesta ordem:

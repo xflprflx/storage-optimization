@@ -276,6 +276,38 @@ def sequence_moves(moves: list, addr, staging: str = N_("ÁREA DE ESPERA")) -> l
 # --------------------------------------------------------------------------- #
 # Modo "Cega aos endereços" (pool de bins)
 # --------------------------------------------------------------------------- #
+def _rehome_steps(plan: ActionPlan, items: list, n: int) -> int:
+    """Itens sem saldo que trocam de endereço padrão (services/pool_rehome): os passos e o aviso. Retorna o nº do
+    último passo."""
+    group = _("Realocar itens sem saldo")
+    for x in items:
+        n += 1
+        who = ", ".join(x.takers[:5]) + ("…" if len(x.takers) > 5 else "")
+        if x.dst_loc is None:
+            plan.steps.append(Step(n, group, _("Definir endereço"), x.src_address,
+                                   _("{sku} está sem saldo e perde o endereço padrão {src} para {who}. Não sobra endereço "
+                                     "livre no escopo: escolha outro no cadastro do produto", sku=x.sku, src=x.src_address,
+                                     who=who), "", "0", "remove", _("sem endereço livre: definir à mão")))
+            continue
+        dst = x.dst_address + (f" · {x.dst_bin.tag}" if x.dst_bin is not None else "")
+        text = (_("{sku} está sem saldo: trocar o endereço padrão de {src} para {dst}, onde o plano reserva espaço para "
+                  "ele (nenhuma unidade a mover)", sku=x.sku, src=x.src_address, dst=dst) if x.planned else
+                _("{sku} está sem saldo e o plano usa o endereço padrão dele para {who}: trocar o endereço padrão de {src} "
+                  "para {dst} (nenhuma unidade a mover)", sku=x.sku, who=who, src=x.src_address, dst=dst))
+        status = _("livre quando sair: ") + ", ".join(x.waits) if x.waits else _("livre agora")
+        plan.steps.append(Step(n, group, _("Realocar"), x.src_address, text, dst, "0", "change", status))
+    moved, lost = [x for x in items if x.dst_loc], [x for x in items if not x.dst_loc]
+    if moved:
+        plan.warnings.append(_("{n} item(ns) sem saldo mudam de endereço padrão neste plano: {v}", n=len(moved),
+                               v=", ".join(f"{x.sku} ({x.src_address} → {x.dst_address})" for x in moved[:10])
+                               + ("…" if len(moved) > 10 else "")) + ".")
+    if lost:
+        plan.warnings.append(_("{n} item(ns) sem saldo perdem o endereço padrão e não há outro livre no escopo (defina à "
+                               "mão): {v}", n=len(lost), v=", ".join(f"{x.sku} ({x.src_address})" for x in lost[:10])
+                               + ("…" if len(lost) > 10 else "")) + ".")
+    return n
+
+
 def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: bool,
                     staging: str = N_("ÁREA DE ESPERA")) -> ActionPlan:
     title = _("Plano de ação — Pool de bins") + (" (dimensionamento com bins ilimitadas)" if unlimited else "")
@@ -368,6 +400,8 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
             plan.steps.append(Step(n, _("Preparar"), _("Fracionar"), lvl(op),
                                    _("Colocar a divisória: 1× {parent} vira {k}× {child}", parent=code(op["parent"]),
                                      k=op["k"], child=code(op["child"])), "", f"1× {code(op['parent'])}", "change"))
+        n = _rehome_steps(plan, [x for r in results for x in (r.rehomed or [])], n)
+        n0 = n  # os passos das ondas são numerados depois dos anteriores
         for item in seq:
             mv, leg = item["move"], item["leg"]
             src = f"{addr(mv.src_loc)} · {tag(mv.src_bin)}"
@@ -381,7 +415,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                                        _fmt(mv.qty), "remove", status))
                 continue
             if item["after"]:
-                status = _("livre após o(s) passo(s) ") + ", ".join(str(a) for a in item["after"])
+                status = _("livre após o(s) passo(s) ") + ", ".join(str(n0 + a) for a in item["after"])
             elif others:
                 status = _("divide a bin com ") + ", ".join(others) + " (que fica)"
             elif mv.dst_bin is not None and mv.sku in mv.dst_bin.orig:
@@ -399,6 +433,9 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                                 "sim" if leg == "from_staging" else "", status])
         plan.depara_cols = ["SKU", _("Endereço origem"), _("Bin origem"), _("Endereço destino"), _("Bin destino"), N_("Quantidade"),
                             _("Passa pela área de espera"), _("Destino no momento do passo")]
+        plan.depara += [[x.sku, x.src_address, "", x.dst_address or "—", x.dst_bin.tag if x.dst_bin is not None else "", 0, "",
+                         _("sem saldo: muda só o endereço padrão") if x.dst_loc else _("sem endereço livre: definir à mão")]
+                        for r in results for x in (r.rehomed or [])]
         if n_staged:
             plan.warnings.append(_("{n_staged} movimentação(ões) formam trocas circulares e passam pela {staging}.", n_staged=n_staged, staging=staging))
         for op in [o for o in ops if o["kind"] == "join"]:  # depois das movimentações: os compartimentos já vazios

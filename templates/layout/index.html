@@ -277,7 +277,8 @@
       const n = lf.extra.reduce((a, e) => a + e.qty, 0);
       out.push(`<g pointer-events="none"><rect x="${x + 1}" y="${y + 1}" width="${Math.min(w - 2, 22)}" height="9" rx="2" fill="#0d6efd"/><text x="${x + 2.5}" y="${y + 6}" font-size="7" fill="#fff" dominant-baseline="central" font-family="ui-monospace,monospace">↗${n}</text></g>`);
     }
-    const seg = nkAddrSplit(lf.address).pop() || lf.address;
+    // endereço que tem sub-endereços ao lado: o código inteiro, porque o fim dele se confunde com o de um deles
+    const seg = lf.whole ? lf.address : nkAddrSplit(lf.address).pop() || lf.address;
     const fs = Math.min(11, Math.max(7, Math.min(w / (seg.length * .65), h * .45)));
     if (w >= 14 && h >= 9) out.push(`<text x="${x + w / 2}" y="${y + h / 2}" font-size="${fs}" text-anchor="middle" dominant-baseline="central" fill="#1f2d33" pointer-events="none" font-family="ui-monospace,monospace">${esc(seg)}</text>`);
     out.push('</g>');

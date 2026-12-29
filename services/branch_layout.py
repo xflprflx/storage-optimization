@@ -1299,23 +1299,60 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
             state[n] = [cur + bw, across]
             return n, cur, across
 
+        def squeeze(items) -> float:
+            """Escala da largura das bins para as do nível caberem sem uma cobrir a outra (1 = cabem no tamanho real)."""
+            boxes, cells = [], {}  # (frente, profundidade) de cada vaga, na ordem do desenho
+            for r, tid, q, _sl in items:
+                t = types.get(tid)
+                if t is None or t.width is None or t.height is None or t.length is None:
+                    continue
+                pt = t.parent if t.is_fraction and t.parent.out_width is not None else None
+                if pt is None:
+                    boxes += [(float(t.out_width), float(t.out_length))] * q
+                    continue
+                cols, rows = t.grid
+                pk = (tid, (canon(r.level or ""), canon(r.position or "")) if (r.level or r.position) else r.address)
+                used = cells.get(pk, 0)
+                cells[pk] = used + q
+                pd = float(pt.out_length) if pt.out_length is not None else float(t.out_length) * rows
+                boxes += [(float(pt.out_width), pd)] * (-(-(used + q) // (cols * rows)) - -(-used // (cols * rows)))
+
+            def fits(k):
+                cur = across = 0.0
+                for bw, bd in boxes:  # a mesma regra de place()
+                    if cur + bw * k > front + 1e-6 and cur > 0:
+                        cur, across = 0.0, across + bd
+                    if across > 0 and across + bd > depth + 1e-6:
+                        return False
+                    cur += bw * k
+                return True
+
+            if fits(1.0):
+                return 1.0
+            lo, hi = 0.0, 1.0
+            for _i in range(24):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if fits(mid) else (lo, mid)
+            return lo
+
         def rect(cur, across, bw, bd):  # (x, y, largura em x, profundidade em y) na planta; across = a partir da frente
             acr = (depth - across - bd) if row["face"] == "+" else across  # frente da bin no lado do corredor
             al = (front - cur - bw) if desc else cur  # ordem das posições (ver positions_desc)
             return (p.x + al, p.y + acr, bw, bd) if front_x else (p.x + acr, p.y + al, bd, bw)
 
-        def put(n, r, tid, q, spill, sl_id=None):
+        def put(n, r, tid, q, spill, sl_id=None, scale=1.0):
             t = types.get(tid)
             if t is None or t.width is None or t.height is None or t.length is None:
                 return
             # a bin desenhada por fora (medidas externas; vazias = as internas)
             bw, bh, bd = float(t.out_width), float(t.out_height), float(t.out_length)
+            bw *= scale
             pt = t.parent if t.is_fraction else None
             if pt is not None and pt.out_width is None:
                 pt = None
             if pt is not None:  # compartimento: célula da bin pai (colunas na frente × fileiras da frente ao fundo)
                 cols, rows = t.grid
-                pw, pd = float(pt.out_width), float(pt.out_length) if pt.out_length is not None else bd * rows
+                pw, pd = float(pt.out_width) * scale, float(pt.out_length) if pt.out_length is not None else bd * rows
                 bh = float(pt.out_height) if pt.out_height is not None else bh
                 bw, bd = pw / cols, pd / rows
             bl_ = bins_of.get(r.id, [])
@@ -1359,8 +1396,9 @@ def layout_3d(db: Session, g: Geometry, branch_id: int, warehouse_id: Optional[i
                 fills_by_type.setdefault(tid, []).append(fill)
 
         for n, items in per_level.items():
+            scale = squeeze(items)  # mais bins do que cabem no nível: estreitadas, para todas aparecerem
             for r, tid, q, sl in items:
-                put(n, r, tid, q, False, sl)
+                put(n, r, tid, q, False, sl, scale)
         first = min(state) if state else None
         for r, tid, q, sl in loose:
             if first is not None:

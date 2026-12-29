@@ -372,6 +372,9 @@ def optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int
             from services.pool_rescue import keep_stock
 
             res = keep_stock(res, demands, types, prm, reserved_locations, no_dims)
+        from services.pool_rescue import leave_leftover
+
+        res = leave_leftover(res, demands, types, prm, reserved_locations, no_dims)
         keep_in_place(res)
     return res
 

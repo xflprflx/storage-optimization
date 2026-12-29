@@ -23,7 +23,7 @@ EPS = 1e-6
 # o que acontece com o item, na ordem em que os avisos aparecem
 KINDS = {"move": N_("O plano leva para lá"), "default": N_("Novo endereço padrão (sem saldo)"),
          "lost": N_("Perde o endereço padrão (sem saldo)"), "short": N_("Sem bin no plano"),
-         "staging": N_("Vai para a área de espera"), "transit": N_("Passa pela área de espera"),
+         "staging": N_("Fica fora de bin no endereço"), "transit": N_("Passa pela área de espera"),
          "stay": N_("Já está lá e o plano não tira"), "default_stay": N_("Endereço padrão de hoje (sem saldo)")}
 
 
@@ -185,7 +185,6 @@ def _alerts(chk: StorageCheck, pairs: list[tuple]) -> list[Alert]:
         else:
             why = [{"lost": _("nenhum endereço livre do escopo atende: definir à mão"),
                     "short": _("não há bin suficiente em endereço que atenda: definir o destino à mão"),
-                    "staging": _("a área de espera não tem condição cadastrada: manter a condição exigida enquanto o item ficar lá"),
                     "transit": _("a área de espera não tem condição cadastrada: manter a condição exigida durante a troca")}[kind]]
         if why:
             out.append(Alert(sku, kind, place or chk.addr.get(lid, ""), round(qty, 4), chk.needs[pid], "; ".join(why), lid))
@@ -194,7 +193,7 @@ def _alerts(chk: StorageCheck, pairs: list[tuple]) -> list[Alert]:
 
 
 def pool_alerts(db: Session, location_ids, results: list, staging: str) -> list[Alert]:
-    """Avisos do plano do Pool: tudo o que fica no escopo depois dele, o que vai para a área de espera ou fica sem bin."""
+    """Avisos do plano do Pool: tudo o que fica no escopo depois dele, o que fica fora de bin ou sem bin."""
     from services.action_plan import plan_sequence
     from services.pool_rehome import _zero_items
 
@@ -223,8 +222,13 @@ def pool_alerts(db: Session, location_ids, results: list, staging: str) -> list[
         kind = "move" if had else "default"
         pairs += [("stay" if l in had else kind, p.product_id, p.sku, l, "", q) for l, q in at.items()]
         if p.unplaced > EPS:
-            pairs.append(("short", p.product_id, p.sku, None, "—", p.unplaced) if p.shortage > p.staged
-                         else ("staging", p.product_id, p.sku, None, staging, p.unplaced))
+            if p.shortage > p.staged:
+                pairs.append(("short", p.product_id, p.sku, None, "—", p.unplaced))
+            else:  # fica fora de bin no próprio endereço
+                out_of: dict[int, float] = {}
+                for l, _b, q in p.left:
+                    out_of[l] = out_of.get(l, 0) + q
+                pairs += [("staging", p.product_id, p.sku, l, "", q) for l, q in out_of.items()]
     for dp in direct:
         had = {l for l, q in dp.current.items() if q > 0}
         planned |= {(dp.product_id, chk.depot.get(l)) for l in had}

@@ -188,7 +188,7 @@ STATUS_CLS = {"melhoria": "primary", "corrigir": "danger", "liberar": "info", "o
               "inviavel": "warning", "sem_dados": "secondary", "sem_saldo": "light", "realocar": "warning",
               "orfao": "dark", "direto": "warning"}
 POOL_STATUS = {"mover": (N_("Mover"), "primary"), "sem_bin": (N_("Sem bin"), "danger"),
-               "espera": (N_("Parte na área de espera"), "warning"), "dimensionado": (N_("Dimensionado"), "info"),
+               "espera": (N_("Parte fora de bin"), "warning"), "dimensionado": (N_("Dimensionado"), "info"),
                "realocado": (N_("Desalojado e realocado"), "warning"), "manter": (N_("Fica onde está"), "success")}
 
 
@@ -659,9 +659,11 @@ def _pool_rescue_view(results, staging: str) -> list:
                     txt.append(_("{n}× {type} nova(s) em {dst}{lvl}, junto às bins dele (a providenciar)",
                                  n=x["n"], type=x["type"], dst=x["to"], lvl=lvl)
                                + (_(" — espaço do nível não cadastrado: confira") if x.get("unknown_room") else ""))
+                elif x["kind"] == "stay":
+                    txt.append(_("{n} un. continuam na bin de hoje, em {dst}", n=fmt_num(x["units"]), dst=x["to"]))
                 elif x["kind"] == "staging":
                     if p.unplaced > 1e-6:
-                        txt.append(_("{n} un. ficam fora de bin, na {staging}", n=fmt_num(round(p.unplaced, 2)), staging=staging))
+                        txt.append(_("{n} un. ficam fora de bin, no próprio endereço", n=fmt_num(round(p.unplaced, 2))))
                     else:
                         txt.append(_("o saldo fica todo em bin; falta bin só para a reserva ({n} un.)", n=fmt_num(x["units"])))
             out.append((p.sku, txt, p.shortage > p.staged))
@@ -774,7 +776,7 @@ SHORT_OPTIONS = {"short_fill": N_("Encher as bins até 100% (passa do enchimento
                  "short_split": N_("Dividir o SKU entre endereços"),
                  "short_reuse": N_("Trazer bins vazias de outros endereços do escopo"),
                  "short_add": N_("Acrescentar bins novas no endereço (no espaço livre do nível)"),
-                 "short_staging": N_("Deixar o que ainda sobrar fora de bin, na área de espera")}
+                 "short_staging": N_("Deixar o que ainda sobrar fora de bin, no próprio endereço")}
 POOL_PER_PAGE = 200
 
 

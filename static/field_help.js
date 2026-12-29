@@ -441,7 +441,7 @@
   }
   function lookup(el) {
     if (!RULES) return null;
-    const k = keyOf(el), path = location.pathname;
+    const k = keyOf(el), path = location.pathname.replace(/^\/optimization\/fictitious\/[0-9a-f]+\/v(?=\/)/, '');  // na filial fictícia: a ajuda da tela
     if (!k) return null;
     return RULES.find(r => r.P.test(path) && r.K.test(k)) || null;
   }

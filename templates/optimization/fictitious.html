@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Filial fictícia") }}{% endblock %}
+{% block head %}
+<style>
+  #fictView { display: block; width: 100%; border: 1px solid #dee2e6; border-top: 0; background: #f4f6f8; height: 75vh; }
+</style>
+{% endblock %}
+{% block content %}
+{% if not fic %}
+<div class="page-header"><h1><i class="bi bi-eye"></i> {{ _("Filial fictícia") }}</h1></div>
+<div class="alert alert-warning" id="fictMsg"><i class="bi bi-exclamation-triangle"></i> {{ message }}</div>
+<a class="btn btn-outline-secondary" href="/optimization">{{ _("Otimização de bins") }}</a>
+{% else %}
+<div class="page-header mb-2">
+  <h1><i class="bi bi-eye"></i> {{ _("Filial fictícia") }} <small class="text-muted fs-6">{{ branch_name }}</small></h1>
+</div>
+<div class="alert alert-warning py-2 small mb-2" id="fictBanner">
+  <b>{{ fic.info.text }}</b>
+  {{ _("Esta filial só existe na memória, para visualização: a filial de verdade não mudou, e a cópia some ao sair ou recarregar esta tela.") }}
+</div>
+<ul class="nav nav-tabs" id="fictTabs">
+  {% for icon, label, url in tabs %}
+  <li class="nav-item"><a class="nav-link{% if loop.first %} active{% endif %}" href="{{ url }}" target="fictView"><i class="bi {{ icon }}"></i> {{ label }}</a></li>
+  {% endfor %}
+</ul>
+<iframe id="fictView" name="fictView" title="{{ _("Filial fictícia") }}" src="{{ tabs[0][2] }}"></iframe>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if fic %}
+<script>
+(function () {
+  const BASE = {{ base|tojson }}, frame = document.getElementById('fictView');
+  const fit = () => { frame.style.height = Math.max(420, window.innerHeight - frame.getBoundingClientRect().top - window.scrollY - 12) + 'px'; };
+  window.addEventListener('resize', fit); fit();
+  document.querySelectorAll('#fictTabs a').forEach(a => a.addEventListener('click', () => {
+    document.querySelectorAll('#fictTabs a').forEach(x => x.classList.toggle('active', x === a));
+  }));
+  // aberta: não expira. Se já não existe (recarregada, ou o servidor reiniciou), a tela mostra o aviso
+  const ping = () => fetch(BASE + '/ping', { method: 'POST' }).then(r => { if (r.status === 410) location.reload(); }).catch(() => {});
+  setInterval(ping, 5 * 60 * 1000); setTimeout(ping, 1000);
+  window.addEventListener('pagehide', () => navigator.sendBeacon(BASE + '/close'));  // saiu da tela: deixa de existir
+  window.addEventListener('pageshow', e => { if (e.persisted) location.reload(); });  // voltou pelo histórico: já não existe
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -9,8 +9,9 @@ formam grupos de k (cada grupo é uma bin pai; o último pode estar incompleto).
 2. consolida: tenta esvaziar os grupos com menos compartimentos usados, levando o conteúdo para compartimentos vazios
    de grupos já usados — só se a caminhada e a zona de ouro da pega não pioram (posição pela saída) e o SKU continua
    num endereço só (quando não pode dividir entre endereços); as irmãs ficam no mesmo pai;
-3. junta: cada grupo completo de compartimentos que fica vazio no plano volta a ser uma bin pai inteira (tira-se a
-   divisória).
+3. junta: cada grupo completo de compartimentos que o plano esvazia volta a ser uma bin pai inteira (tira-se a
+   divisória). O que já está vazio hoje fica como está: juntar seria trabalho sem uso. A bin pai fracionada no passo 1
+   que não foi usada continua inteira.
 
 As operações ficam em `PoolResult.reshape`: [{"kind": "split"|"join", "location_id", "address", "level", "parent",
 "child", "k", "removed": [PoolBin], "created": [PoolBin]}]. Ao aplicar, as bins do endereço mudam (LocationBin) e a
@@ -81,6 +82,11 @@ def renumber(bins: list) -> None:
             b.seq = i
 
 
+def _ops_bins(ops: list) -> list:
+    """Bins que saíram ou foram criadas pelas operações: contam na numeração, para cada bin do plano ter o seu nº."""
+    return [b for op in ops for b in op["removed"] + op["created"]]
+
+
 def _split_op(bins, b, t, k, nid, types) -> dict:
     """Fraciona a bin pai `b` em k compartimentos `t` (o conteúdo dela, se houver, vai para o 1º)."""
     s0 = _seq_after(bins, b.location_id, t)
@@ -105,9 +111,9 @@ def apply_ops(bins: list, ops: list) -> list:
     return [b for b in bins if b.id not in gone] + [c for op in ops for c in op["created"]]
 
 
-def _shortage_ops(res, bins, demands, types, prm, reserved, splits) -> list:
+def _shortage_ops(res, bins, demands, types, prm, reserved, splits, prev: list) -> list:
     """Operações para quem ficou sem bin: fracionar bins pai que guardam pouco (cabe num compartimento) ou juntar
-    grupos de compartimentos vazios, quando o SKU só cabe na bin pai."""
+    grupos de compartimentos vazios, quando o SKU só cabe na bin pai. `prev` = as operações das voltas anteriores."""
     from services.bin_optimizer import capacity
 
     base = prm.as_params()
@@ -150,7 +156,7 @@ def _shortage_ops(res, bins, demands, types, prm, reserved, splits) -> list:
             for b in cands:
                 if slots <= 0:
                     break
-                ops.append(_split_op(bins, b, t, k, nid, types))
+                ops.append(_split_op(bins + _ops_bins(prev + ops), b, t, k, nid, types))
                 used_ids.add(b.id)
                 slots -= k - (1 if b.contents else 0)
                 need -= (k - (1 if b.contents else 0)) * cap[t]
@@ -168,7 +174,7 @@ def _shortage_ops(res, bins, demands, types, prm, reserved, splits) -> list:
                     continue
                 if any(s not in by_sku for x in grp for s in x.orig):
                     continue
-                ops.append(_join_op(bins, grp, p, nid, types))
+                ops.append(_join_op(bins + _ops_bins(prev + ops), grp, p, nid, types))
                 used_ids |= {x.id for x in grp}
                 need -= cap[p]
     return ops
@@ -245,15 +251,18 @@ def consolidate(res, splits: dict, prm, reserved: set) -> int:
             b2.contents, b2.used = dict(b1.contents), b1.used
             b1.contents, b1.used = {}, 0.0
             plan.allocations = [(b2 if bb is b1 else bb, m) for bb, m in plan.allocations]
+            plan.reset()  # o motor exato já calculou as movimentações com o destino antigo
         freed += 1
     return freed
 
 
-def join_empty(res, splits: dict, reserved: set, types: dict) -> list:
-    """Grupos completos de compartimentos vazios no plano (e sem produto que fica) viram bins pai inteiras."""
+def join_empty(res, splits: dict, reserved: set, types: dict, prev: list) -> list:
+    """Grupos completos de compartimentos que o plano esvazia (e sem produto que fica) viram bins pai inteiras."""
     _gid, groups = groups_of(res.bins, splits)
     in_plan = {p.sku for p in res.plans}
-    nid = _new_id(res.bins)
+    gone = _ops_bins(prev)
+    nid = _new_id(res.bins + gone)
+    made = {c.id for op in prev for c in op["created"]}
     ops = []
     for g, grp in sorted(groups.items(), key=lambda kv: kv[0]):
         t = g[2]
@@ -262,8 +271,46 @@ def join_empty(res, splits: dict, reserved: set, types: dict) -> list:
             continue
         if any(s not in in_plan for x in grp for s in x.orig):
             continue
-        ops.append(_join_op(res.bins, grp, p, nid, types))
+        if not any(x.orig for x in grp) or any(x.id in made for x in grp):
+            continue  # já estava vazio, ou acabou de ser fracionado
+        ops.append(_join_op(res.bins + gone + _ops_bins(ops), grp, p, nid, types))
     return ops
+
+
+def _drop_unused(res, ops: list) -> list:
+    """Desfaz as operações para quem faltou bin que nenhum SKU usou: a bin fica com a forma de hoje."""
+    keep = []
+    for op in ops:
+        if any(c.contents for c in op["created"]):
+            keep.append(op)
+            continue
+        ids = {c.id for c in op["created"]}
+        back = [dataclasses.replace(b, contents={}, used=0.0) for b in op["removed"]]
+        res.bins = [b for b in res.bins if b.id not in ids] + back
+        for p in res.plans:
+            if any(b.id in ids for b, _q in p.orig_bins):  # fracionada: o conteúdo de hoje estava na bin pai
+                p.orig_bins = [(back[0] if b.id in ids else b, q) for b, q in p.orig_bins]
+                p.reset()
+            if op["kind"] == "join" and any(b.orig.get(p.sku) for b in back):  # os compartimentos voltam com o que guardam
+                p.orig_bins = list(p.orig_bins) + [(b, b.orig[p.sku]) for b in back if b.orig.get(p.sku)]
+                p.reset()
+    return keep
+
+
+def _joined_origins(res, ops: list) -> None:
+    """O que está hoje nos compartimentos juntados para quem faltou bin (eles não entraram no cálculo): o SKU que fica
+    na bin pai não sai do lugar; os outros saem do compartimento deles antes de juntar."""
+    for op in [o for o in ops if o["kind"] == "join"]:
+        parent = op["created"][0]
+        for p in res.plans:
+            held = [(b, b.orig[p.sku]) for b in op["removed"] if b.orig.get(p.sku)]
+            if not held:
+                continue
+            if any(b is parent for b, _m in p.allocations):
+                held = [(parent, sum(q for _b, q in held))]
+                parent.orig[p.sku] = held[0][1]
+            p.orig_bins = list(p.orig_bins) + held
+            p.reset()
 
 
 def reshape(res, bins: list, demands: list, types: dict, prm, reserved, no_dims, secondary, solve: Callable):
@@ -279,7 +326,7 @@ def reshape(res, bins: list, demands: list, types: dict, prm, reserved, no_dims,
     for _it in range(3):
         if not short(best):
             break
-        new = _shortage_ops(best, best.bins, demands, types, prm, reserved, splits)
+        new = _shortage_ops(best, best.bins, demands, types, prm, reserved, splits, ops_best)
         if not new:
             break
         ops = ops_best + new
@@ -290,14 +337,16 @@ def reshape(res, bins: list, demands: list, types: dict, prm, reserved, no_dims,
             best, ops_best = r2, ops
         else:
             break
+    ops_best = _drop_unused(best, _used_ops(ops_best, best))
+    _joined_origins(best, ops_best)
     moved = consolidate(best, splits, prm, reserved)
-    joins = join_empty(best, splits, reserved, types)
+    joins = join_empty(best, splits, reserved, types, ops_best)
     if moved or joins or ops_best:
         final_bins = apply_ops(best.bins, joins)
         out = rebuild_pool_result(final_bins, demands, best.plans, types, prm, reserved, no_dims)
         for k_ in ("solver", "orphans", "displaced", "fixed_pids", "focus"):
             setattr(out, k_, getattr(best, k_))
-        out.reshape = _used_ops(ops_best, best) + joins
+        out.reshape = ops_best + joins
         if moved:
             out.notes = list(getattr(best, "notes", []) or []) + [
                 _("{n} bin(s) pai dividida(s) esvaziada(s) para as irmãs ficarem juntas.", n=moved)]

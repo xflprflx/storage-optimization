@@ -446,10 +446,40 @@ def planned_bins(location_id: int, cfg_by_level: dict, own_level) -> list[PhysBi
     return out
 
 
+def _bin_changes(before: list, before_c: dict, after: list, after_c: dict) -> tuple[list, list, list]:
+    """Do conteúdo de hoje ao do plano num endereço, com o mínimo de manuseio: ([(bin, produto, qtd a tirar)],
+    [(bin, [(produto, qtd a guardar)])], [(bin que fica com o conteúdo, a mesma bin depois)])."""
+    get = lambda c, b: {p: Decimal(str(q)) for p, q in c.get((b.type_id, b.seq), [])}  # noqa: E731
+    was, will = [(b, get(before_c, b)) for b in before], [(b, get(after_c, b)) for b in after]
+    pairs = []
+    for i, (a, x) in enumerate(was):
+        for j, (b, y) in enumerate(will):
+            stay = sum(min(q, y[p]) for p, q in x.items() if p in y)
+            if stay > 0 and (a.type_id, a.level) == (b.type_id, b.level):
+                pairs.append((x != y, -stay, a.seq != b.seq, i, j))
+    of: dict[int, int] = {}
+    for _d, _s, _n, i, j in sorted(pairs):
+        if i not in of and j not in of.values():
+            of[i] = j
+    back = {j: i for i, j in of.items()}
+    empty, store = [], []
+    for i, (a, x) in enumerate(was):
+        y = will[of[i]][1] if i in of else {}
+        empty += [(a, p, q - y.get(p, 0)) for p, q in x.items() if q - y.get(p, 0) > EPS]
+    for j, (b, y) in enumerate(will):
+        x = was[back[j]][1] if j in back else {}
+        items = [(p, q - x.get(p, 0)) for p, q in y.items() if q - x.get(p, 0) > EPS]
+        if items:
+            store.append((b, items))
+    return empty, store, [(was[i][0], will[j][0]) for i, j in sorted(of.items())]
+
+
 def content_changes(db: Session, changes: dict[int, tuple], prm=None) -> dict[int, dict]:
     """Para o plano por endereço: o que tirar das bins e como guardar nas novas.
     `changes` = {endereço: (config sugerida {nível: {tipo: qtd}}, nível do endereço)}.
-    Retorna {endereço: {"empty": [(bin, sku, qtd)], "store": [(bin, [(sku, qtd)])], "after": {(tipo, nº): [...]}}}."""
+    Retorna {endereço: {"empty": [(bin, sku, qtd)], "store": [(bin, [(sku, qtd)])], "keep": [(bin hoje, bin depois)]}}.
+    Bins iguais (tipo e nível) são intercambiáveis: a que já guarda o que o plano pede fica no lugar, mesmo que o nº
+    dela mude, e do SKU que só muda de quantidade sai ou entra apenas a diferença. Os nºs de "store" são os de depois."""
     if not changes:
         return {}
     types = {t.id: t for t in db.scalars(select(BinType))}
@@ -476,19 +506,11 @@ def content_changes(db: Session, changes: dict[int, tuple], prm=None) -> dict[in
         for b, pid, q in presume_distribution(after, stock.get(lid, {}), products, types, prm, _loc_mode(db, lid, prm)):
             after_c.setdefault((b.type_id, b.seq), []).append((pid, q))
         before_c = cur.get(lid, {})
-        norm = lambda items: sorted((p, round(float(q), 4)) for p, q in items)  # noqa: E731
-        empty, store = [], []
-        lv_before = {(b.type_id, b.seq): b.level for b in before_bins.get(lid, [])}
-        for (t, seq), items in sorted(before_c.items()):
-            if norm(items) != norm(after_c.get((t, seq), [])):
-                for pid, q in items:
-                    empty.append((tag(t, seq, lv_before.get((t, seq), "")), products[pid].sku if pid in products else pid, q))
-        lv_after = {(b.type_id, b.seq): b.level for b in after}
-        for (t, seq), items in sorted(after_c.items()):
-            if norm(items) != norm(before_c.get((t, seq), [])):
-                store.append((tag(t, seq, lv_after.get((t, seq), "")),
-                              [(products[p].sku if p in products else p, q) for p, q in items]))
-        out[lid] = {"empty": empty, "store": store}
+        empty, store, keep = _bin_changes(before_bins.get(lid, []), before_c, after, after_c)
+        sku = lambda pid: products[pid].sku if pid in products else pid  # noqa: B023,E731
+        out[lid] = {"empty": [(tag(b.type_id, b.seq, b.level), sku(pid), q) for b, pid, q in empty],
+                    "store": [(tag(b.type_id, b.seq, b.level), [(sku(pid), q) for pid, q in items]) for b, items in store],
+                    "keep": [(tag(a.type_id, a.seq, a.level), tag(b.type_id, b.seq, b.level)) for a, b in keep]}
     return out
 
 

@@ -563,7 +563,7 @@ def _rebind(res, bins):
         if o is not None:
             o.contents, o.used = b.contents, b.used
     for p in res.plans:
-        p._moves, p._phys = None, None  # recalcula as movimentações com as bins originais
+        p.reset()  # recalcula as movimentações com as bins originais
         p.allocations = [(by_id.get(b.id, b), n) for b, n in p.allocations]
         p.orig_bins = [(by_id.get(b.id, b), n) for b, n in p.orig_bins]
     res.bins = bins

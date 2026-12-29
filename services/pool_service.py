@@ -272,7 +272,7 @@ def _top_up(r: PoolResult, units: dict, types: dict, prm: PoolParams) -> None:
                 p.top_up[b.id] = add
                 rest -= add
         if p.top_up:
-            p._moves = p._phys = p._left = None  # recalcula com as unidades a mais
+            p.reset()  # recalcula com as unidades a mais
             r.units_volume_after += p.unit_vol * sum(p.top_up.values()) / 1000.0
 
 

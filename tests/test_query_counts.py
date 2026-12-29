@@ -7,6 +7,7 @@ from sqlalchemy import event
 def _queries(client, url: str) -> int:
     from database import engine
 
+    client.get(url)  # a sessão é renovada a cada 10 minutos: essa consulta a mais não entra na conta
     n = [0]
 
     def count(*_a, **_k):

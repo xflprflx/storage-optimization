@@ -14,6 +14,8 @@ from __future__ import annotations
 import os
 import re
 import unicodedata
+from contextlib import contextmanager
+from contextvars import ContextVar
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Iterator
@@ -106,7 +108,29 @@ _PG_FUNCTIONS = (
 )
 
 
-SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+# banco da filial fictícia aberta nesta requisição (services/fictitious): com ele, toda sessão vai para a cópia em memória
+_ENGINE: ContextVar = ContextVar("nk_engine", default=None)
+
+
+class _SessionMaker(sessionmaker):
+    def __call__(self, **kw):
+        override = _ENGINE.get()
+        if override is not None:
+            kw.setdefault("bind", override)
+        return super().__call__(**kw)
+
+
+@contextmanager
+def use_engine(other) -> Iterator[None]:
+    """Dentro do bloco, SessionLocal() abre sessões em `other` no lugar do banco do app."""
+    t = _ENGINE.set(other)
+    try:
+        yield
+    finally:
+        _ENGINE.reset(t)
+
+
+SessionLocal = _SessionMaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
 class Base(DeclarativeBase):

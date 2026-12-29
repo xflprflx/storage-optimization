@@ -660,7 +660,7 @@
  },
  "({ns} un.)": {
   "src": [
-   "templates/optimization/page.html:762",
+   "templates/optimization/page.html:771",
    "templates/optimization/pool.html:220"
   ],
   "html": true
@@ -1741,7 +1741,7 @@
  },
  "<b>{freed_addr} endereço(s) ficam vazios</b> (todas as bins livres): <span class=\"mono\">{v}</span>": {
   "src": [
-   "templates/optimization/page.html:833",
+   "templates/optimization/page.html:842",
    "templates/optimization/pool.html:243"
   ],
   "html": true
@@ -2304,6 +2304,11 @@
   ],
   "help": true
  },
+ "A filial fictícia é só para visualização: nada pode ser alterado nela.": {
+  "src": [
+   "routers/fictitious.py:211"
+  ]
+ },
  "A filial não tem planta desenhada.": {
   "src": [
    "services/proposals.py:110",
@@ -2792,6 +2797,11 @@
  "Abre a tela e destaca o que preencher": {
   "src": [
    "templates/onboarding.html:81"
+  ]
+ },
+ "Abre em outra aba uma cópia da filial, só na memória, com o plano aplicado. Nada é gravado, e a cópia some ao sair da tela.": {
+  "src": [
+   "templates/optimization/page.html:727"
   ]
  },
  "Abre o seletor de cor do navegador e preenche a cor da peça ao lado.": {
@@ -3717,6 +3727,7 @@
  },
  "Antes e depois": {
   "src": [
+   "routers/fictitious.py:156",
    "templates/optimization/page.html:72"
   ]
  },
@@ -3968,7 +3979,7 @@
  },
  "Aplicar TODO o plano mostrado na tela?": {
   "src": [
-   "templates/optimization/page.html:895"
+   "templates/optimization/page.html:907"
   ],
   "js": true
  },
@@ -4004,6 +4015,11 @@
    "templates/products/measures.html:78"
   ],
   "html": true
+ },
+ "Aplicar em Filial Fictícia": {
+  "src": [
+   "templates/optimization/page.html:727"
+  ]
  },
  "Aplicar em {n}": {
   "src": [
@@ -4142,7 +4158,7 @@
  },
  "Aplicar só os SKUs completos? Os SKUs sem bin e os que dependem deles ficam como estão.": {
   "src": [
-   "templates/optimization/page.html:898"
+   "templates/optimization/page.html:910"
   ],
   "js": true
  },
@@ -10801,7 +10817,7 @@
   "src": [
    "services/bin_optimizer.py:53",
    "templates/locations/form.html:124",
-   "templates/optimization/page.html:817"
+   "templates/optimization/page.html:826"
   ],
   "lazy": true
  },
@@ -11747,7 +11763,7 @@
  },
  "Ench. hoje": {
   "src": [
-   "templates/optimization/page.html:745"
+   "templates/optimization/page.html:754"
   ]
  },
  "Ench. novo": {
@@ -11757,7 +11773,7 @@
  },
  "Ench. plano": {
   "src": [
-   "templates/optimization/page.html:745"
+   "templates/optimization/page.html:754"
   ]
  },
  "Encher as bins até 100% (passa do enchimento máximo)": {
@@ -12153,12 +12169,12 @@
  },
  "Endereços": {
   "src": [
+   "routers/fictitious.py:157",
    "routers/locations.py:75",
    "services/insight_cases.py:109",
    "services/insight_cases.py:116",
    "services/insight_cases.py:129",
-   "services/occupancy_plan.py:329",
-   "services/onboarding.py:110"
+   "services/occupancy_plan.py:329"
   ],
   "lazy": true
  },
@@ -13007,9 +13023,19 @@
    "routers/layout.py:370"
   ]
  },
+ "Esta filial fictícia não existe mais: ela some ao sair da tela. Volte à otimização e clique de novo em \"Aplicar em Filial Fictícia\".": {
+  "src": [
+   "routers/fictitious.py:173"
+  ]
+ },
  "Esta filial já tem um histórico": {
   "src": [
    "templates/imports/mapping_history.html:37"
+  ]
+ },
+ "Esta filial só existe na memória, para visualização: a filial de verdade não mudou, e a cópia some ao sair ou recarregar esta tela.": {
+  "src": [
+   "templates/optimization/fictitious.html:19"
   ]
  },
  "Esta filial/armazém ainda não tem planta desenhada: nenhum endereço tem faixa. <a href=\"/layout/plan?{qs}\">Desenhar a planta e as cercas</a>": {
@@ -13046,6 +13072,11 @@
    "templates/levels/recompose.html:14"
   ],
   "html": true
+ },
+ "Esta tela não faz parte da filial fictícia.": {
+  "src": [
+   "routers/fictitious.py:210"
+  ]
  },
  "Estado atual de {name}{wh}: endereços, bins, ocupação, SKUs, níveis e saídas, calculados agora a partir do cadastro e do saldo. Os insights apontam o que vale a pena olhar e o caminho para resolver.": {
   "src": [
@@ -14399,7 +14430,7 @@
  },
  "Faixa da frente": {
   "src": [
-   "templates/optimization/page.html:820"
+   "templates/optimization/page.html:829"
   ]
  },
  "Faixa de altura da zona de ouro de cada estrutura": {
@@ -14695,7 +14726,7 @@
  "Fica onde está": {
   "src": [
    "routers/optimization.py:191",
-   "templates/optimization/page.html:827"
+   "templates/optimization/page.html:836"
   ],
   "lazy": true
  },
@@ -15081,6 +15112,16 @@
    "services/field_help.py:765"
   ],
   "help": true
+ },
+ "Filial fictícia": {
+  "src": [
+   "routers/fictitious.py:24",
+   "templates/optimization/fictitious.html:2",
+   "templates/optimization/fictitious.html:10",
+   "templates/optimization/fictitious.html:15",
+   "templates/optimization/fictitious.html:26"
+  ],
+  "lazy": true
  },
  "Filial inválida.": {
   "src": [
@@ -16385,7 +16426,7 @@
   "src": [
    "templates/optimization/page.html:640",
    "templates/optimization/page.html:694",
-   "templates/optimization/page.html:820"
+   "templates/optimization/page.html:829"
   ]
  },
  "Hoje (endereço · saldo)": {
@@ -16410,7 +16451,7 @@
  },
  "Hoje <span class=\"fw-normal text-muted text-lowercase\">(clique para o 3D)</span>": {
   "src": [
-   "templates/optimization/page.html:741"
+   "templates/optimization/page.html:750"
   ],
   "html": true
  },
@@ -18517,12 +18558,12 @@
  },
  "Mapa do estoque": {
   "src": [
+   "routers/fictitious.py:152",
    "routers/layout.py:17",
    "routers/layout.py:344",
    "routers/map_edit.py:13",
    "services/onboarding.py:148",
-   "services/onboarding.py:36",
-   "services/onboarding.py:371"
+   "services/onboarding.py:36"
   ],
   "lazy": true
  },
@@ -20419,7 +20460,7 @@
    "routers/optimization.py:189",
    "services/action_plan.py:393",
    "services/apply_log.py:517",
-   "templates/optimization/page.html:827"
+   "templates/optimization/page.html:836"
   ],
   "lazy": true
  },
@@ -20459,7 +20500,7 @@
  },
  "Movimentação": {
   "src": [
-   "templates/optimization/page.html:743",
+   "templates/optimization/page.html:752",
    "templates/optimization/pool.html:207"
   ]
  },
@@ -21085,11 +21126,12 @@
  },
  "Nenhum SKU nesta situação.": {
   "src": [
-   "templates/optimization/page.html:777"
+   "templates/optimization/page.html:786"
   ]
  },
  "Nenhum SKU selecionado.": {
   "src": [
+   "routers/fictitious.py:93",
    "routers/optimization.py:1254",
    "services/pool_service.py:668"
   ]
@@ -21145,7 +21187,7 @@
  },
  "Nenhum endereço nesta situação.": {
   "src": [
-   "templates/optimization/page.html:801"
+   "templates/optimization/page.html:810"
   ]
  },
  "Nenhum endereço neste depósito. <a href=\"/locations/batch\">Gerar endereços em lote</a>": {
@@ -21161,6 +21203,7 @@
  },
  "Nenhum endereço no escopo.": {
   "src": [
+   "routers/fictitious.py:113",
    "routers/optimization.py:695",
    "routers/optimization.py:1248"
   ]
@@ -21173,6 +21216,7 @@
  },
  "Nenhum endereço selecionado.": {
   "src": [
+   "routers/fictitious.py:67",
    "routers/locations.py:464",
    "routers/locations.py:505",
    "routers/locations.py:823",
@@ -23509,7 +23553,7 @@
  },
  "O plano reserva espaço para o planejado; as bins recebem só o saldo físico, o resto fica como reserva.": {
   "src": [
-   "templates/optimization/page.html:757",
+   "templates/optimization/page.html:766",
    "templates/optimization/pool.html:212"
   ]
  },
@@ -24720,8 +24764,8 @@
    "services/onboarding.py:174",
    "services/onboarding.py:38",
    "templates/base.html:229",
-   "templates/optimization/index.html:3",
-   "templates/optimization/index.html:39"
+   "templates/optimization/fictitious.html:12",
+   "templates/optimization/index.html:3"
   ],
   "lazy": true
  },
@@ -26120,13 +26164,23 @@
  },
  "Plano": {
   "src": [
-   "templates/optimization/page.html:742",
-   "templates/optimization/page.html:820"
+   "templates/optimization/page.html:751",
+   "templates/optimization/page.html:829"
   ]
  },
  "Plano (bins)": {
   "src": [
    "templates/optimization/pool.html:207"
+  ]
+ },
+ "Plano aplicado na cópia: {n} SKU(s) movimentado(s) em {nl} endereço(s).": {
+  "src": [
+   "routers/fictitious.py:98"
+  ]
+ },
+ "Plano aplicado na cópia: {n} endereço(s) com as bins trocadas.": {
+  "src": [
+   "routers/fictitious.py:71"
   ]
  },
  "Plano aplicado: {n} SKU(s) movimentado(s) em {nl} endereço(s).{extra} Clique em Otimizar para ver a análise com os novos saldos.": {
@@ -28389,6 +28443,7 @@
  },
  "Raio-X da filial": {
   "src": [
+   "routers/fictitious.py:158",
    "routers/insights.py:13",
    "templates/base.html:223",
    "templates/insights/branch.html:4",
@@ -29671,12 +29726,12 @@
  },
  "Saldos": {
   "src": [
+   "routers/fictitious.py:157",
    "services/onboarding.py:265",
    "services/onboarding.py:42",
    "services/onboarding.py:343",
    "templates/base.html:225",
-   "templates/stock/list.html:3",
-   "templates/stock/pending.html:9"
+   "templates/stock/list.html:3"
   ],
   "lazy": true
  },
@@ -30117,7 +30172,8 @@
  },
  "Selecione ao menos um item com sugestão.": {
   "src": [
-   "templates/optimization/page.html:890"
+   "templates/optimization/page.html:899",
+   "templates/optimization/page.html:904"
   ],
   "js": true
  },
@@ -30262,7 +30318,7 @@
  },
  "Sem espaço": {
   "src": [
-   "templates/optimization/page.html:826"
+   "templates/optimization/page.html:835"
   ]
  },
  "Sem esta opção, esses endereços ficam como estão.": {
@@ -31609,6 +31665,12 @@
   ],
   "help": true
  },
+ "Só os completos ({n})": {
+  "src": [
+   "templates/optimization/page.html:731"
+  ],
+  "html": true
+ },
  "Só os que ainda não têm embalagem.": {
   "src": [
    "templates/packagings/walk.html:50"
@@ -31631,6 +31693,11 @@
    "templates/locations/arrange_walk.html:55",
    "templates/packagings/walk.html:51",
    "templates/products/measures_walk.html:52"
+  ]
+ },
+ "Só os selecionados": {
+  "src": [
+   "templates/optimization/page.html:732"
   ]
  },
  "Só os tipos marcados podem ser sugeridos pelo plano.": {
@@ -32854,6 +32921,12 @@
   "lazy": true,
   "js": true
  },
+ "Todos ({n})": {
+  "src": [
+   "templates/optimization/page.html:730"
+  ],
+  "html": true
+ },
  "Todos do filtro": {
   "src": [
    "services/field_help.py:749"
@@ -32914,7 +32987,7 @@
  },
  "Todos {n_total}": {
   "src": [
-   "templates/optimization/page.html:729"
+   "templates/optimization/page.html:738"
   ],
   "html": true
  },
@@ -34437,7 +34510,7 @@
  },
  "Você não tem permissão para essa filial.": {
   "src": [
-   "main.py:352"
+   "main.py:354"
   ]
  },
  "Você pode voltar aqui a qualquer momento pelo menu Guia, no canto da barra de navegação. Lá também fica o tour da tela em que você estiver.": {
@@ -35692,7 +35765,7 @@
  },
  "base {qty}": {
   "src": [
-   "templates/optimization/page.html:757",
+   "templates/optimization/page.html:766",
    "templates/optimization/pool.html:212"
   ],
   "html": true
@@ -36740,7 +36813,7 @@
  },
  "fica onde está": {
   "src": [
-   "templates/optimization/page.html:769",
+   "templates/optimization/page.html:778",
    "templates/optimization/pool.html:230"
   ]
  },
@@ -36811,7 +36884,7 @@
   "src": [
    "services/action_plan.py:330",
    "services/action_plan.py:338",
-   "templates/optimization/page.html:769",
+   "templates/optimization/page.html:778",
    "templates/optimization/pool.html:230"
   ]
  },
@@ -37385,7 +37458,7 @@
  "manter": {
   "src": [
    "templates/optimization/index.html:229",
-   "templates/optimization/page.html:793"
+   "templates/optimization/page.html:802"
   ]
  },
  "marca as linhas para a ação em massa": {
@@ -38913,7 +38986,7 @@
  },
  "saldo acima do considerado, fora de bin: {n} un.": {
   "src": [
-   "templates/optimization/page.html:756"
+   "templates/optimization/page.html:765"
   ],
   "html": true
  },
@@ -38925,7 +38998,7 @@
  },
  "saldo hoje {cur}": {
   "src": [
-   "templates/optimization/page.html:757",
+   "templates/optimization/page.html:766",
    "templates/optimization/pool.html:212"
   ],
   "html": true
@@ -39004,7 +39077,7 @@
  },
  "sem bin: {shortage} un.": {
   "src": [
-   "templates/optimization/page.html:755"
+   "templates/optimization/page.html:764"
   ],
   "html": true
  },
@@ -39168,7 +39241,7 @@
   "src": [
    "templates/layout/index.html:737",
    "templates/locations/delete.html:19",
-   "templates/optimization/page.html:758",
+   "templates/optimization/page.html:767",
    "templates/optimization/pool.html:214",
    "templates/stock/move.html:33"
   ],
@@ -40777,6 +40850,11 @@
   ],
   "js": true
  },
+ "{name} (fictícia)": {
+  "src": [
+   "services/fictitious.py:129"
+  ]
+ },
  "{name} de {k} un.": {
   "src": [
    "routers/packing.py:72",
@@ -41008,6 +41086,11 @@
  "{n} SKU(s) exigem a condição {c}, mas nenhuma estrutura ativa tem essa condição (tipo de estrutura): ficam sem lugar.": {
   "src": [
    "services/site_planner.py:1342"
+  ]
+ },
+ "{n} SKU(s) ficaram de fora por falta de bin.": {
+  "src": [
+   "routers/fictitious.py:100"
   ]
  },
  "{n} SKU(s) levado(s) para {address}.": {
@@ -42270,7 +42353,7 @@
  },
  "{w} de {t} cm": {
   "src": [
-   "templates/optimization/page.html:825"
+   "templates/optimization/page.html:834"
   ],
   "html": true
  },
@@ -42749,13 +42832,13 @@
  "Δ bins": {
   "src": [
    "templates/optimization/index.html:217",
-   "templates/optimization/page.html:744"
+   "templates/optimization/page.html:753"
   ]
  },
  "Δ largura": {
   "src": [
    "templates/optimization/index.html:217",
-   "templates/optimization/page.html:744"
+   "templates/optimization/page.html:753"
   ]
  },
  "Δ largura (cm)": {
@@ -42766,12 +42849,12 @@
  "Δ volume": {
   "src": [
    "templates/optimization/index.html:217",
-   "templates/optimization/page.html:744"
+   "templates/optimization/page.html:753"
   ]
  },
  "— (dimensionamento)": {
   "src": [
-   "templates/optimization/page.html:769",
+   "templates/optimization/page.html:778",
    "templates/optimization/pool.html:230"
   ]
  },
@@ -42902,7 +42985,7 @@
  },
  "— o espaço do nível (frente útil × profundidade × vão) é o contêiner; cada SKU ocupa a faixa da frente de que precisa, num endereço do nível": {
   "src": [
-   "templates/optimization/page.html:818"
+   "templates/optimization/page.html:827"
   ]
  },
  "— padrão do objetivo —": {

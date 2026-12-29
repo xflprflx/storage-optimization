@@ -123,17 +123,12 @@ def test_pool_screens_show_the_end_of_the_plan(client, db, branch, name):
         start = _state(db, ids)
         bins = {(a, f"{codes[t]} #{s}") for a, t, n in _bins(db, ids) for s in range(1, n + 1)}
         final, _b = _replay(plan, start, bins)
-        staged = final.pop(STAGING, {})
+        assert not _clean({0: final.pop(STAGING, {})}), (name, seed)
         want = _clean(final)
         url = _open(client, "pool", form)
         got = _screens(client, url, bid, ids, codes)
         d3 = _clean(got["3D"])
-        for (a, tag), items in d3.items():
-            if tag == LOOSE:
-                for sku in list(items):
-                    if staged.get(sku, 0) > 1e-6:
-                        staged[sku] -= items.pop(sku)
-        assert _clean(d3) == want, (name, seed)
+        assert d3 == want, (name, seed)
         by_addr = {}
         for (a, _t), items in _clean(got["3D"]).items():
             for s, x in items.items():

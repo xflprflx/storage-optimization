@@ -13,7 +13,7 @@ ficam como o plano decidiu. Em ordem, do que muda menos no depósito para o que 
    Depois disso (com ou sem as opções), `keep_stock` garante que o saldo que cabe nas bins de hoje não sai delas para dar
    lugar a espaço reservado.
 4. área de espera (`short_staging`): o que ainda sobrar fica fora de bin (`SkuPlan.staged`) e o plano pode ser
-   aplicado; o plano de ação manda levar essas unidades para a área de espera.
+   aplicado; essas unidades ficam no próprio endereço, fora de bin (`leave_leftover` deixa na bin de hoje o que puder).
 
 Cada SKU ajudado guarda o que foi usado em `SkuPlan.rescue`: [{"kind": "fill"|"split"|"move"|"add"|"staging", ...}].
 """
@@ -309,6 +309,58 @@ def keep_stock(res, demands: list, types: dict, prm, reserved: Optional[set], no
     out.notes = list(res.notes or []) + [
         _("{n} SKU(s) continuam nas bins de hoje para o saldo não ir para fora de bin; falta bin só para a reserva: {v}.",
           n=len(back), v=", ".join(back[:8]) + ("…" if len(back) > 8 else ""))]
+    return out
+
+
+def leave_leftover(res, demands: list, types: dict, prm, reserved: Optional[set], no_dims):
+    """O que não coube no destino do SKU e hoje está numa bin que ninguém ocupa no plano continua nela, até o enchimento
+    da rodada: tirá-lo só o deixaria fora de bin ao lado de uma bin vazia. Com isso o SKU fica em dois endereços; por isso
+    vale quando a rodada aceita dividir ou deixar saldo fora de bin, ou quando o destino é o próprio endereço."""
+    from services.pool_optimizer import rebuild_pool_result
+
+    by_sku = {d.sku: d for d in demands}
+    reserved = set(reserved or set())
+    known = {p.sku for p in res.plans}
+    here = {b.id: b for b in res.bins if b.location_id not in reserved and not b.locked}
+    full = 1.0 if prm.short_fill else prm.fill_limit
+    base = dataclasses.replace(prm.as_params(), fill_limit=full)
+    done = False
+    for p in sorted(res.plans, key=lambda p: p.sku):
+        if p.sku not in by_sku or not p.shortage or p.excess or p.unplaced <= EPS:
+            continue
+        for lid, src, q in list(p.left):
+            b = here.get(src.id) if src is not None else None
+            if b is None or any(s != p.sku for s in b.contents) or not set(b.orig) <= known:
+                continue
+            if prm.allowed_types is not None and b.type_id not in prm.allowed_types:
+                continue
+            used = {x.id: x for x, _m in p.allocations}
+            if not (prm.allow_split or prm.short_split or prm.short_staging) and any(x.location_id != lid for x in used.values()):
+                continue
+            if b.id not in used and ((prm.max_bins and len(used) >= prm.max_bins)
+                                     or (prm.single_type and any(x.type_id != b.type_id for x in used.values()))):
+                continue
+            c = capacity(by_sku[p.sku].unit, types[b.type_id], base) if b.type_id in types else 0
+            m = min(int(q + EPS), c - b.contents.get(p.sku, 0), p.shortage)
+            if m <= 0:
+                continue
+            old = dict((x.id, n) for x, n in p.allocations).get(b.id, 0)
+            p.allocations = [(x, n) for x, n in p.allocations if x.id != b.id] + [(b, old + m)]
+            b.contents[p.sku] = b.contents.get(p.sku, 0) + m
+            b.used = b.contents[p.sku] / c
+            p.shortage -= m
+            p.rescue = [x for x in p.rescue if x["kind"] != "staging"] + [{"kind": "stay", "units": m, "to": b.address}]
+            if p.staged:
+                p.staged = p.shortage
+                p.rescue += [{"kind": "staging", "units": p.staged}] if p.staged else []
+            p.reset()
+            done = True
+    if not done:
+        return res
+    dem = list(demands) + [SimpleNamespace(current=p.current, default_location_id=None) for p in res.plans if p.sku not in by_sku]
+    out = rebuild_pool_result(res.bins, dem, res.plans, types, prm, reserved, no_dims)
+    for k_ in ("solver", "orphans", "displaced", "fixed_pids", "focus", "direct", "reshape", "notes"):
+        setattr(out, k_, getattr(res, k_))
     return out
 
 

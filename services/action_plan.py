@@ -316,6 +316,13 @@ def plan_sequence(results, addr, staging: str) -> tuple[list, list]:
     return sequence_moves([mv for p in plans for mv in p.moves + p.stores], addr, staging, early), early
 
 
+def _loose_step(n: int, group: str, src: str, b, dst: str, sku: str, qty: str, text: str) -> Step:
+    """O saldo que o plano deixa fora de bin no próprio endereço; o que já está assim não dá trabalho."""
+    if b is None:
+        text = _("{fmt} un. de {sku} já estão fora de bin e continuam no endereço (nada a fazer)", fmt=qty, sku=sku)
+    return Step(n, group, _("Deixar fora de bin"), src, text, dst, f"{qty} un.", "info" if b is None else "remove")
+
+
 def _flag(step: Step, alerts: list, sku: str, kinds: tuple, loc: Optional[int] = None) -> Step:
     """Escreve no próprio passo o aviso de condição de armazenagem do SKU, para quem executa ler ali."""
     a = next((a for a in alerts if a.sku == sku and a.kind in kinds and a.loc == loc), None)
@@ -460,23 +467,27 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                                    _("{sku}: retirar {fmt} un. da bin — fica fora de bin no endereço (órfão, sem destino no plano: tratar à mão)", sku=sku, fmt=_fmt(q)), _("fora de bin"), _fmt(q), "remove"))
         if orphans:
             plan.warnings.append(_("{len} item(ns) ficam órfãos (fora de bin) para liberar bins aos itens filtrados.", len=len(orphans)))
-        # condição que considera menos que o saldo: o excesso sai antes, para liberar as bins de outros SKUs
+        # o que fica fora de bin continua no próprio endereço, como o Aplicar grava: o passo só tira da bin (para o que
+        # já está fora de bin, só informa). Condição que considera menos que o saldo: o excesso sai antes, para liberar as
+        # bins de outros SKUs
+        loose_at = lambda l: f"{addr(l)} · {_('fora de bin')}"  # noqa: E731
         for p in sorted((p for p in plans if p.excess), key=lambda p: p.sku):
             for l, b, q in sorted(p.left, key=lambda x: (_addr_key(addr(x[0])), tag(x[1]))):
                 n += 1
-                plan.steps.append(Step(n, _("Acima da quantidade considerada"), _("Para a espera"), f"{addr(l)} · {tag(b)}",
-                                       _("Levar {fmt} un. de {sku} para {staging} (saldo acima da quantidade considerada "
-                                         "pela condição)", fmt=_fmt(q), sku=p.sku, staging=staging), staging,
-                                       f"{_fmt(q)} un.", "remove"))
-                _flag(plan.steps[-1], plan.alerts, p.sku, ("staging", "short"))
+                plan.steps.append(_loose_step(n, _("Acima da quantidade considerada"), f"{addr(l)} · {tag(b)}", b, loose_at(l), p.sku, _fmt(q),
+                                       _("Tirar {fmt} un. de {sku} da bin e deixar fora de bin no próprio endereço {src} (saldo "
+                                         "acima da quantidade considerada pela condição)", fmt=_fmt(q), sku=p.sku, src=addr(l))))
+                _flag(plan.steps[-1], plan.alerts, p.sku, ("staging",), l)
+                _flag(plan.steps[-1], plan.alerts, p.sku, ("short",))
         # o que não coube em bin sai antes, para a bin onde ele está hoje ficar livre para quem o plano leva para lá
         for p in sorted((p for p in plans if p.shortage and not p.excess), key=lambda p: p.sku):
             for l, b, q in sorted(p.left, key=lambda x: (_addr_key(addr(x[0])), tag(x[1]))):
                 n += 1
-                plan.steps.append(Step(n, _("Sem bin"), _("Para a espera"), f"{addr(l)} · {tag(b)}",
-                                       _("Levar {fmt} un. de {sku} que não couberam em bin para {staging}", fmt=_fmt(q),
-                                         sku=p.sku, staging=staging), staging, f"{_fmt(q)} un.", "remove"))
-                _flag(plan.steps[-1], plan.alerts, p.sku, ("staging", "short"))
+                plan.steps.append(_loose_step(n, _("Sem bin"), f"{addr(l)} · {tag(b)}", b, loose_at(l), p.sku, _fmt(q),
+                                       _("Tirar {fmt} un. de {sku} da bin e deixar fora de bin no próprio endereço {src} (sem bin "
+                                         "no plano)", fmt=_fmt(q), sku=p.sku, src=addr(l))))
+                _flag(plan.steps[-1], plan.alerts, p.sku, ("staging",), l)
+                _flag(plan.steps[-1], plan.alerts, p.sku, ("short",))
         # bins a mais por falta de bin (services/pool_rescue): antes de guardar nelas, junto às bins do SKU
         extra: dict[tuple, list] = {}
         for op in [o for o in ops if o["kind"] in ("move", "add")]:
@@ -581,7 +592,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                              + ("…" if len(no_dims) > 15 else ""))
     staged = [p for p in plans if p.staged and p.unplaced > 1e-6]
     if staged:
-        plan.warnings.append(_("{len} SKU(s) deixam o que não coube em bin na {staging}: ", len=len(staged), staging=staging)
+        plan.warnings.append(_("{len} SKU(s) ficam com parte do saldo fora de bin, no próprio endereço: ", len=len(staged))
                              + ", ".join(f"{p.sku} ({_fmt(p.unplaced)} un.)" for p in staged[:10]) + ("…" if len(staged) > 10 else ""))
     spare = [p for p in plans if p.staged and p.unplaced <= 1e-6]
     if spare:
@@ -589,8 +600,8 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                              + ", ".join(f"{p.sku} ({p.staged} un.)" for p in spare[:10]) + ("…" if len(spare) > 10 else ""))
     excess = [p for p in plans if p.excess] if not unlimited else []
     if excess:
-        plan.warnings.append(_("{len} SKU(s) têm saldo acima da quantidade considerada e deixam o excesso na {staging}: ",
-                               len=len(excess), staging=staging)
+        plan.warnings.append(_("{len} SKU(s) têm saldo acima da quantidade considerada e deixam o excesso fora de bin, no próprio "
+                               "endereço: ", len=len(excess))
                              + ", ".join(f"{p.sku} ({_fmt(p.excess)} un.)" for p in excess[:10]) + ("…" if len(excess) > 10 else ""))
     short = [p for p in plans if p.shortage > p.staged]
     if short:

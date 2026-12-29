@@ -187,10 +187,10 @@ def test_page_and_apply_with_reused_bin_and_staging(client, db, rs):
     page = client.get("/optimization/pool", params=q).text
     assert "Alternativas para falta de bin" in page and "Quando faltar bin, o sistema pode:" in page
     assert "trazida(s) de R-02-1-3 para R-01-1-1" in page
-    assert "14 un. ficam fora de bin, na ÁREA DE ESPERA" in page
+    assert "14 un. ficam fora de bin, no próprio endereço" in page
     assert 'value="complete"' not in page  # nada bloqueado: tudo pode ser aplicado
     plan = client.get("/optimization/pool/plan", params=q)
-    assert plan.status_code == 200 and "Trazer bin" in plan.text and "Para a espera" in plan.text
+    assert plan.status_code == 200 and "Trazer bin" in plan.text and "Deixar fora de bin" in plan.text
     r = client.post("/optimization/pool/apply", data={**_form(page), "scope": ["all"]}, follow_redirects=False)
     msg = unquote_plus(r.headers["location"])
     assert "level=danger" not in msg, msg

@@ -347,7 +347,7 @@ Min level / Max level* é a quantidade padrão. Com a chave **Condição por SKU
 - Vale no endereço padrão do produto (como os níveis), e o saldo comparado é o desse endereço. Nos demais, vale o saldo.
 - O padrão nunca fica abaixo do saldo físico; o *considere* usa o **valor exato** e pode ficar. O resultado lista os SKUs com
   saldo acima do considerado. No Pool, o excesso completa as bins que o SKU já usa sozinho no plano (até o enchimento
-  máximo); o que não couber fica fora de bin, e o plano de ação manda levá-lo para a área de espera antes das movimentações.
+  máximo); o que não couber fica fora de bin no próprio endereço, e o plano de ação manda tirá-lo da bin antes das movimentações.
   No Por endereço, ele fica nas bins do endereço, acima da capacidade. SKUs direto na estrutura reservam sempre ao menos o
   espaço do saldo, porque ele vai inteiro para o nível.
 - A tela do antes e depois de um item ganha o cenário da condição, além dos três de sempre.
@@ -393,11 +393,12 @@ decidiu. As alternativas são tentadas nesta ordem:
    se couberem no espaço livre do nível (capacidade cadastrada ou calculada, a mesma da otimização por endereço); se o
    nível não tem capacidade, a tela avisa para conferir. Se o endereço do SKU não tem espaço, vale outro endereço do
    escopo com espaço, e o SKU vai inteiro para lá. Bin a mais que o SKU acabou não usando é desfeita.
-4. **Área de espera**: o que ainda sobrar fica fora de bin e o plano pode ser aplicado (situação "Parte na área de
-   espera"). O saldo continua no endereço, fora de bin, e o plano de ação manda levar essas unidades para a área de espera.
+4. **Deixar fora de bin**: o que ainda sobrar fica fora de bin e o plano pode ser aplicado (situação "Parte fora de
+   bin"). Se a bin de hoje fica livre no plano, essas unidades continuam nela (`pool_rescue.leave_leftover`); senão, o plano de
+   ação manda tirá-las da bin, e elas continuam no próprio endereço, fora de bin, como o Aplicar grava.
 
 O resultado lista o que foi feito por SKU e quantas bins novas providenciar; o plano de ação tem os passos "Trazer bin",
-"Acrescentar bin" (antes das movimentações) e "Para a espera". O Aplicar grava as bins nos endereços (LocationBin) e o
+"Acrescentar bin" (antes das movimentações) e "Deixar fora de bin". O Aplicar grava as bins nos endereços (LocationBin) e o
 Desfazer da aplicação volta tudo.
 
 **Desempenho do motor exato (Por endereço):** para montar as opções de cada endereço, o motor

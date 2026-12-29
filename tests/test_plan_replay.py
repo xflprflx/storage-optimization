@@ -133,13 +133,13 @@ def _replay(plan, st: dict, bins: set) -> tuple[dict, dict]:
             bins = (bins - set(old)) | set(new)
         elif s.action == "Numeração":
             names.update({(s.where, a): (s.where, b) for a, b in re.findall(r"(\S+ #\d+) passa a ser (\S+ #\d+)", s.detail)})
-        elif s.action in ("Mover", "Trocar de bin", "Guardar", "Para a espera", "Da espera"):
+        elif s.action in ("Mover", "Trocar de bin", "Guardar", "Para a espera", "Da espera", "Deixar fora de bin"):
             sku, n = re.search(r"un\. de (\S+)", s.detail).group(1), float(re.match(r"\d+", s.qty).group(0))
             src, dst = at(s.where), at(s.to)
             for b in (src, dst):
                 assert b == STAGING or b[1] == LOOSE or b in bins, f"{s}: a bin não existe neste passo"
             assert st.get(src, {}).get(sku, 0) >= n - 1e-6, f"{s}: a origem não tem as unidades"
-            assert dst == STAGING or not [k for k, v in st.get(dst, {}).items() if k != sku and v > 1e-6], f"{s}: destino ocupado"
+            assert dst == STAGING or dst[1] == LOOSE or not [k for k, v in st.get(dst, {}).items() if k != sku and v > 1e-6], f"{s}: destino ocupado"
             st[src][sku] -= n
             st.setdefault(dst, {})[sku] = st.get(dst, {}).get(sku, 0) + n
             back[sku] = back.get(sku, 0) + (s.action == "Da espera")
@@ -182,15 +182,8 @@ def test_pool_steps_lead_to_the_fictitious_branch(db, world, name):
             return {}
 
         fictitious.close(fictitious.create(db, bid, go, results).token)
-        staged = final.pop(STAGING, {})  # na cópia, o que vai para a espera continua no saldo do endereço, fora de bin
-        want, copy_ = _clean(final), _clean(got)
-        for (a, tag), items in list(copy_.items()):
-            if tag == LOOSE:
-                for sku in list(items):
-                    if staged.get(sku, 0) > 1e-6:
-                        staged[sku] -= items.pop(sku)
-        assert want == _clean(copy_), (name, seed)
-        assert all(abs(q) < 1e-6 for q in staged.values()), (name, seed, staged)
+        assert not _clean({0: final.pop(STAGING, {})}), (name, seed)  # tudo o que vai para a espera volta
+        assert _clean(final) == _clean(got), (name, seed)
         for r in results:  # uma bin não muda de forma duas vezes
             assert not new & {b.id for op in r.reshape or [] for b in op["removed"]}, (name, seed)
 

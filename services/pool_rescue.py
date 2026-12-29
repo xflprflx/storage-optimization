@@ -86,24 +86,42 @@ def rescue(res, demands: list, types: dict, prm, reserved: Optional[set], no_dim
         r = greedy_pool(bins, [by_sku[s] for s in skus], types, prm2, reserved, [])
         for b in temp:
             b.locked = False
+        # quem não melhorou volta para as bins de antes; se outro SKU ficou com uma delas, esse também volta (e é refeito
+        # sozinho no fim): senão dois SKUs ficariam na mesma bin
+        new = {np_.sku: np_ for np_ in r.plans}
+        worse = {s for s, np_ in new.items() if not (np_.shortage < old[s].shortage or np_.shortage == old[s].shortage == 0)}
+        again: list = []
+        while True:
+            back = {b.id for s in worse for b, _m in old[s].allocations}
+            hit = [s for s in skus if s not in worse and any(b.id in back for b, _m in new[s].allocations)]
+            if not hit:
+                break
+            worse |= set(hit)
+            again += hit
         better = []
+        for s in worse:
+            prev = fill_of.get(s)
+            fill_of[s] = fill
+            release(new[s])
+            if prev is None:
+                fill_of.pop(s, None)
+            else:
+                fill_of[s] = prev
         for np_ in r.plans:
             o = old[np_.sku]
-            if np_.shortage < o.shortage or (np_.shortage == o.shortage == 0):
-                np_.rescue = list(o.rescue)
-                np_.note = np_.note if np_.shortage else ""
-                plans[np_.sku] = np_
-                fill_of[np_.sku] = fill
-                better.append(np_.sku)
-            else:  # não melhorou: volta o plano de antes
-                prev = fill_of.get(o.sku)
-                fill_of[o.sku] = fill
-                release(np_)
-                if prev is None:
-                    fill_of.pop(o.sku, None)
-                else:
-                    fill_of[o.sku] = prev
+            if np_.sku in worse:
                 occupy(o)
+                continue
+            np_.rescue = list(o.rescue)
+            here = {b.id for b in bins}  # o que está hoje em compartimentos que o plano junta (fora de `bins`)
+            np_.orig_bins += [(b, q) for b, q in o.orig_bins if b.id not in here]
+            np_.reset()
+            np_.note = np_.note if np_.shortage else ""
+            plans[np_.sku] = np_
+            fill_of[np_.sku] = fill
+            better.append(np_.sku)
+        for s in again:
+            better += resolve([s], fill, split)
         return better
 
     def short_now() -> list:
@@ -119,7 +137,8 @@ def rescue(res, demands: list, types: dict, prm, reserved: Optional[set], no_dim
     # 3) mais bins no endereço do SKU
     ops: list = []
     if (prm.short_reuse or prm.short_add) and short_now():
-        ops = _more_bins(bins, plans, by_sku, short_now(), types, prm, reserved, cap, full, split_ok, resolve)
+        ops = _more_bins(bins, plans, by_sku, short_now(), types, prm, reserved, cap, full, split_ok, resolve,
+                         list(res.reshape or []))
     # 4) área de espera
     for s in start:
         p = plans[s]
@@ -137,7 +156,8 @@ def rescue(res, demands: list, types: dict, prm, reserved: Optional[set], no_dim
         locs = {b.location_id for b, _m in p.allocations}
         if prm.short_split and not prm.allow_split and len(locs) > 1 and "split" not in tags:
             p.rescue.insert(1 if p.rescue and p.rescue[0]["kind"] == "fill" else 0, {"kind": "split", "n": len(locs)})
-    if not any(plans[s].rescue for s in start) and not ops:
+    # refazer o plano pode resolver o SKU sem usar nenhuma alternativa: o plano novo também vale (as bins já são as dele)
+    if not any(plans[s].rescue for s in start) and not ops and all(plans[p.sku] is p for p in res.plans):
         return res
     dem = list(demands) + [SimpleNamespace(current=p.current, default_location_id=None)
                            for p in plans.values() if p.sku not in by_sku]
@@ -149,7 +169,7 @@ def rescue(res, demands: list, types: dict, prm, reserved: Optional[set], no_dim
     return out
 
 
-def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split_ok, resolve) -> list:
+def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split_ok, resolve, prev) -> list:
     """Bins a mais no endereço de cada SKU sem bin: vazias trazidas de outros endereços e/ou novas, no espaço livre do
     nível. Retorna as operações que ficaram (as bins que o SKU de fato usa)."""
     room = prm.room or {}
@@ -251,7 +271,8 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
             continue
         L, level, sid, t, n, donors, unknown = best
         ops = []
-        seq0 = max([b.seq for b in bins if b.location_id == L and b.type_id == t] + [0])
+        gone = [b for op in list(prev) + kept for b in op["removed"]]  # não repete o nº de uma bin que saiu no plano
+        seq0 = max([b.seq for b in bins + gone if b.location_id == L and b.type_id == t] + [0])
         for i in range(n):
             nb = PoolBin(nxt[0], L, addr_of.get(L, ""), t, seq0 + i + 1, level,
                          type_code=types[t].code if t in types else str(t))

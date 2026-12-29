@@ -164,6 +164,11 @@ class SkuPlan:
     _left: Optional[list] = None
     _moves: Optional[list] = None
     _phys: Optional[dict] = None
+    _stores: Optional[list] = None
+
+    def reset(self) -> None:
+        """Esquece as movimentações calculadas: chamar sempre que as bins planejadas ou as de hoje mudarem."""
+        self._moves = self._phys = self._left = self._stores = None
 
     @property
     def moves(self) -> list:
@@ -183,15 +188,16 @@ class SkuPlan:
             want[bid] = want.get(bid, 0) + q
         total = sum(self.current.values())
         if self.spread and want and total < sum(want.values()) - EPS:
-            # plano maior que o saldo (min/max level ou margem): o saldo físico é dividido entre as bins planejadas
-            # na proporção do planejado — nenhuma bin fica só com reserva enquanto houver unidades para dividir
+            # plano maior que o saldo (min/max level ou margem): o que já está numa bin planejada fica nela; só o que
+            # precisa sair de onde está é dividido entre as bins planejadas, na proporção do espaço que falta encher
             from decimal import Decimal
 
             from services.bin_content_service import split_units
 
-            ids = list(want)
-            parts = split_units(Decimal(str(round(total, 4))), [want[i] for i in ids])
-            want = {i: float(p) for i, p in zip(ids, parts)}
+            kept = {i: min(have.get(i, 0), q) for i, q in want.items()}
+            ids = [i for i in want if want[i] - kept[i] > EPS]
+            parts = split_units(Decimal(str(round(max(total - sum(kept.values()), 0), 4))), [want[i] - kept[i] for i in ids])
+            want = kept | {i: kept[i] + float(p) for i, p in zip(ids, parts)}
         sources = []  # (loc, bin|None, qtd)
         in_bins: dict[int, float] = {}
         for bid, q in have.items():
@@ -208,6 +214,7 @@ class SkuPlan:
         key = lambda b: (b.address, b.type_id, b.seq)  # noqa: E731
         out = []
         left = []
+        stores = []
         for loc, sb, s in sorted(sources, key=lambda x: (x[1].address if x[1] else "", x[0] or 0)):
             order = sorted(deficits, key=lambda bid: (0 if bins[bid].location_id == loc else 1, key(bins[bid])))
             for bid in order:
@@ -217,8 +224,8 @@ class SkuPlan:
                 if m > EPS:
                     db_ = bins[bid]
                     # saldo sem bin conhecida indo para uma bin do MESMO endereço: só guarda, não é movimentação
-                    if not (sb is None and loc == db_.location_id):
-                        out.append(Move(self.sku, self.product_id, m, loc, sb, db_.location_id, db_))
+                    mv = Move(self.sku, self.product_id, m, loc, sb, db_.location_id, db_)
+                    (stores if sb is None and loc == db_.location_id else out).append(mv)
                     s -= m
                     phys[bid] = phys.get(bid, 0) + m
                     deficits[bid] -= m
@@ -227,6 +234,7 @@ class SkuPlan:
             if s > EPS:
                 left.append((loc, sb, s))
         self._left = left
+        self._stores = stores
         self._moves = out
         self._phys = phys
         return out
@@ -237,6 +245,12 @@ class SkuPlan:
         (allocations) quando o plano usa nível mín./máx. ou margem de crescimento: a diferença é espaço reservado."""
         self.moves  # noqa: B018 (calcula)
         return self._phys or {}
+
+    @property
+    def stores(self) -> list:
+        """O saldo que está fora de bin e é guardado numa bin do mesmo endereço (não conta como movimentação)."""
+        self.moves  # noqa: B018 (calcula)
+        return self._stores or []
 
     @property
     def excess(self) -> float:
@@ -338,7 +352,51 @@ def optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int
         from services.pool_rescue import rescue
 
         res = rescue(res, demands, types, prm, reserved_locations, no_dims)
+    if not prm.unlimited:
+        keep_in_place(res)
     return res
+
+
+def keep_in_place(res: PoolResult) -> None:
+    """Bins iguais do mesmo endereço e nível são intercambiáveis: o conteúdo planejado fica nas que já o guardam hoje,
+    em vez de trocar de lugar entre elas."""
+    plans = {p.sku: p for p in res.plans}
+    made = {c.id for op in res.reshape or [] for c in op["created"]}
+    groups: dict[tuple, list] = {}
+    for b in res.bins:
+        if (b.location_id is not None and b.location_id not in res.reserved_locations and not b.locked
+                and b.id not in made and set(b.orig) <= set(plans)):
+            groups.setdefault((b.location_id, b.level, b.type_id), []).append(b)
+    swap: dict[int, PoolBin] = {}
+    for bs in groups.values():
+        full = [b for b in bs if b.contents]
+        if len(bs) < 2 or not any(b.orig for b in bs) or not full:
+            continue
+        phys = {b.id: {s: plans[s].physical_after.get(b.id, 0) for s in b.contents if s in plans} for b in full}
+        stay = lambda a, b: sum(min(q, b.orig.get(s, 0)) for s, q in phys[a.id].items())  # noqa: B023,E731
+        pairs = sorted(((a, b) for a in full for b in bs), key=lambda ab: (-stay(*ab), ab[0] is not ab[1], ab[0].seq, ab[1].seq))
+        to: dict[int, PoolBin] = {}
+        taken: set = set()
+        for a, b in pairs:
+            if stay(a, b) > EPS and a.id not in to and b.id not in taken:
+                to[a.id] = b
+                taken.add(b.id)
+        for a in full:  # o que vem de fora: na própria bin, se sobrou; senão numa que já está vazia hoje
+            if a.id not in to:
+                b = min((b for b in bs if b.id not in taken), key=lambda b: (b is not a, bool(b.orig), b.seq))
+                to[a.id] = b
+                taken.add(b.id)
+        if sum(stay(a, to[a.id]) for a in full) > sum(stay(a, a) for a in full) + EPS:
+            new = {to[a.id].id: (a.contents, a.used) for a in full}
+            for b in bs:
+                b.contents, b.used = new.get(b.id, ({}, 0.0))
+            swap.update(to)
+    if not swap:
+        return
+    for p in res.plans:
+        if any(b.id in swap for b, _m in p.allocations):
+            p.allocations = [(swap.get(b.id, b), m) for b, m in p.allocations]
+            p.reset()
 
 
 def _solve_pool(bins, demands, types, prm: PoolParams, reserved_locations=None, no_dims=None, secondary=None):

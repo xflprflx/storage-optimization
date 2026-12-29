@@ -13,7 +13,7 @@
   "src": [
    "routers/optimization.py:617",
    "routers/optimization.py:645",
-   "services/action_plan.py:382",
+   "services/action_plan.py:413",
    "services/pool_optimizer.py:63"
   ]
  },
@@ -2911,7 +2911,7 @@
  },
  "Acima da quantidade considerada": {
   "src": [
-   "services/action_plan.py:377"
+   "services/action_plan.py:431"
   ]
  },
  "Acima de 100% (volume dos SKUs maior que o das bins)": {
@@ -2966,7 +2966,7 @@
  },
  "Acrescentar bin": {
   "src": [
-   "services/action_plan.py:395"
+   "services/action_plan.py:454"
   ]
  },
  "Acrescentar bins novas no endereço (no espaço livre do nível)": {
@@ -3807,7 +3807,7 @@
  },
  "Ao final": {
   "src": [
-   "services/action_plan.py:471"
+   "services/action_plan.py:517"
   ]
  },
  "Ao gerar, cada estante nova fica com essa estrutura: vão dos níveis e quantas bins de cada tipo cabem por nível.": {
@@ -4307,12 +4307,12 @@
  },
  "Armazenamento por SKU": {
   "src": [
-   "services/action_plan.py:347"
+   "services/action_plan.py:392"
   ]
  },
  "Armazenar": {
   "src": [
-   "services/action_plan.py:347"
+   "services/action_plan.py:392"
   ]
  },
  "Armazém": {
@@ -4775,6 +4775,11 @@
   ],
   "help": true
  },
+ "As bins que mudaram de forma alteram a numeração do endereço: {v}": {
+  "src": [
+   "services/action_plan.py:506"
+  ]
+ },
  "As caixas, gavetas ou paletes com as medidas INTERNAS. Inclua os tipos que você poderia comprar: o sistema só propõe tipos cadastrados.": {
   "src": [
    "services/onboarding.py:329"
@@ -4985,7 +4990,7 @@
  },
  "Atingiu o máximo de {max_bins} bin(s) por SKU.": {
   "src": [
-   "services/pool_optimizer.py:1019"
+   "services/pool_optimizer.py:1077"
   ]
  },
  "Ativa": {
@@ -5347,7 +5352,7 @@
  },
  "Bin destino": {
   "src": [
-   "services/action_plan.py:434"
+   "services/action_plan.py:493"
   ]
  },
  "Bin e capacidade": {
@@ -5364,7 +5369,7 @@
  },
  "Bin origem": {
   "src": [
-   "services/action_plan.py:434"
+   "services/action_plan.py:493"
   ]
  },
  "Bin pai": {
@@ -5462,7 +5467,7 @@
  },
  "Bins antes": {
   "src": [
-   "services/action_plan.py:196",
+   "services/action_plan.py:199",
    "templates/applies/detail.html:61"
   ]
  },
@@ -5527,7 +5532,7 @@
  },
  "Bins depois": {
   "src": [
-   "services/action_plan.py:196",
+   "services/action_plan.py:199",
    "templates/applies/detail.html:61"
   ]
  },
@@ -5565,7 +5570,7 @@
  "Bins existentes no escopo": {
   "src": [
    "routers/optimization.py:761",
-   "services/action_plan.py:330",
+   "services/action_plan.py:375",
    "templates/optimization/pool.html:141"
   ],
   "lazy": true
@@ -5611,13 +5616,13 @@
  },
  "Bins necessárias": {
   "src": [
-   "services/action_plan.py:352",
+   "services/action_plan.py:397",
    "templates/optimization/pool.html:141"
   ]
  },
  "Bins necessárias (ideal)": {
   "src": [
-   "services/action_plan.py:332"
+   "services/action_plan.py:377"
   ]
  },
  "Bins neste endereço": {
@@ -5684,7 +5689,7 @@
  },
  "Bins que sobram": {
   "src": [
-   "services/action_plan.py:340"
+   "services/action_plan.py:385"
   ]
  },
  "Bins removidas de {locations} endereço(s).": {
@@ -5706,7 +5711,7 @@
  },
  "Bins usadas": {
   "src": [
-   "services/action_plan.py:356"
+   "services/action_plan.py:401"
   ]
  },
  "Bins usadas hoje": {
@@ -5716,7 +5721,7 @@
  },
  "Bins usadas hoje (estimado)": {
   "src": [
-   "services/action_plan.py:331"
+   "services/action_plan.py:376"
   ]
  },
  "Bins usadas no plano": {
@@ -7421,12 +7426,12 @@
  },
  "Colocar a divisória: 1× {parent} vira {k}× {child}": {
   "src": [
-   "services/action_plan.py:401"
+   "services/action_plan.py:417"
   ]
  },
  "Colocar {k}× {type} nova(s) ao lado das bins de {sku}": {
   "src": [
-   "services/action_plan.py:396"
+   "services/action_plan.py:455"
   ]
  },
  "Colorir por": {
@@ -8903,7 +8908,7 @@
  },
  "Corredor {aisle}": {
   "src": [
-   "services/action_plan.py:181",
+   "services/action_plan.py:184",
    "services/site_report.py:239",
    "services/site_report.py:243",
    "services/site_report.py:232",
@@ -9774,7 +9779,7 @@
  },
  "Da espera": {
   "src": [
-   "services/action_plan.py:427",
+   "services/action_plan.py:486",
    "services/apply_log.py:549"
   ]
  },
@@ -9967,7 +9972,7 @@
  },
  "Definir endereço": {
   "src": [
-   "services/action_plan.py:287"
+   "services/action_plan.py:300"
   ]
  },
  "Definir o endereço padrão de cada produto na filial nova (o 1º endereço dele no plano)": {
@@ -10584,7 +10589,7 @@
  },
  "Destino no momento do passo": {
   "src": [
-   "services/action_plan.py:435"
+   "services/action_plan.py:494"
   ]
  },
  "Destravar": {
@@ -11811,12 +11816,12 @@
  },
  "Enchimento antes (%)": {
   "src": [
-   "services/action_plan.py:197"
+   "services/action_plan.py:200"
   ]
  },
  "Enchimento depois (%)": {
   "src": [
-   "services/action_plan.py:197"
+   "services/action_plan.py:200"
   ]
  },
  "Enchimento e margem": {
@@ -11928,7 +11933,7 @@
   "src": [
    "routers/optimization.py:598",
    "routers/products.py:212",
-   "services/action_plan.py:196",
+   "services/action_plan.py:199",
    "services/field_help.py:556",
    "services/field_help.py:786",
    "services/field_help.py:791"
@@ -12011,7 +12016,7 @@
  },
  "Endereço destino": {
   "src": [
-   "services/action_plan.py:434",
+   "services/action_plan.py:493",
    "services/apply_log.py:561"
   ]
  },
@@ -12084,7 +12089,7 @@
  },
  "Endereço origem": {
   "src": [
-   "services/action_plan.py:434",
+   "services/action_plan.py:493",
    "services/apply_log.py:561"
   ]
  },
@@ -12166,7 +12171,7 @@
  },
  "Endereço {a} fica vazio (todas as bins livres)": {
   "src": [
-   "services/action_plan.py:471"
+   "services/action_plan.py:517"
   ]
  },
  "Endereço {a} não encontrado na filial/armazém do saldo.": {
@@ -12350,7 +12355,7 @@
  },
  "Endereços ocupados": {
   "src": [
-   "services/action_plan.py:357"
+   "services/action_plan.py:402"
   ]
  },
  "Endereços padrão atualizados": {
@@ -14628,7 +14633,7 @@
  "Faltam bins no escopo para este SKU.": {
   "src": [
    "services/or_engine.py:528",
-   "services/pool_optimizer.py:1028"
+   "services/pool_optimizer.py:1086"
   ]
  },
  "Faltam bins para alguns SKUs (situação \"Sem bin\"): eles não podem ser aplicados. Use \"Aplicar só os completos\" para aplicar o resto (ficam de fora os sem bin e os que dependem deles), ligue as alternativas em \"Quando faltar bin\", ou amplie o escopo, mude o objetivo, cadastre mais bins ou simule com \"Recurso infinito\".": {
@@ -14643,7 +14648,7 @@
  },
  "Faltam bins para alguns SKUs: o plano está incompleto e não pode ser aplicado.": {
   "src": [
-   "services/action_plan.py:489"
+   "services/action_plan.py:535"
   ]
  },
  "Faltam dimensões": {
@@ -14761,6 +14766,11 @@
    "templates/optimization/page.html:844"
   ],
   "lazy": true
+ },
+ "Ficam no lugar, com o que já guardam: {v}": {
+  "src": [
+   "services/action_plan.py:178"
+  ]
  },
  "Ficam sem saldo": {
   "src": [
@@ -15462,7 +15472,8 @@
  },
  "Finalizar": {
   "src": [
-   "services/action_plan.py:443"
+   "services/action_plan.py:502",
+   "services/action_plan.py:505"
   ]
  },
  "Fixa": {
@@ -15710,7 +15721,7 @@
  "Fracionar": {
   "src": [
    "services/action_plan.py:136",
-   "services/action_plan.py:400"
+   "services/action_plan.py:416"
   ]
  },
  "Fracionar <b>{n}× {parent}</b> em <b>{made}× {child}</b> (colocar a divisória)": {
@@ -16233,6 +16244,7 @@
  },
  "Guardar": {
   "src": [
+   "services/action_plan.py:486",
    "services/action_plan.py:176"
   ]
  },
@@ -17313,8 +17325,8 @@
  },
  "Juntar": {
   "src": [
-   "services/action_plan.py:141",
-   "services/action_plan.py:443"
+   "services/action_plan.py:330",
+   "services/action_plan.py:141"
   ]
  },
  "Juntar <b>{made}× {child}</b> em <b>{n}× {parent}</b> (tirar a divisória)": {
@@ -17869,27 +17881,27 @@
  },
  "Levar {fmt} un. de {sku} da {staging} para {dst}": {
   "src": [
-   "services/action_plan.py:428"
+   "services/action_plan.py:487"
   ]
  },
  "Levar {fmt} un. de {sku} para {staging} (o destino {dst} ainda está ocupado — troca circular)": {
   "src": [
-   "services/action_plan.py:414"
+   "services/action_plan.py:472"
   ]
  },
  "Levar {fmt} un. de {sku} para {staging} (saldo acima da quantidade considerada pela condição)": {
   "src": [
-   "services/action_plan.py:378"
+   "services/action_plan.py:432"
   ]
  },
  "Levar {fmt} un. de {sku} que não couberam em bin para {staging}": {
   "src": [
-   "services/action_plan.py:460"
+   "services/action_plan.py:440"
   ]
  },
  "Levar {k}× {type} vazia(s) para {dst}, ao lado das bins de {sku}": {
   "src": [
-   "services/action_plan.py:392"
+   "services/action_plan.py:451"
   ]
  },
  "Levar {q} un. de {sku} da {staging} para {dst}": {
@@ -17914,7 +17926,7 @@
  },
  "Liberado": {
   "src": [
-   "services/action_plan.py:471"
+   "services/action_plan.py:517"
   ]
  },
  "Liberar": {
@@ -17931,7 +17943,7 @@
  },
  "Liberar bins (itens órfãos)": {
   "src": [
-   "services/action_plan.py:369"
+   "services/action_plan.py:423"
   ]
  },
  "Liberar bins de vazios": {
@@ -18585,6 +18597,11 @@
  "Mantenha pelo menos um administrador ativo.": {
   "src": [
    "routers/users.py:121"
+  ]
+ },
+ "Manter": {
+  "src": [
+   "services/action_plan.py:178"
   ]
  },
  "Manter em": {
@@ -20500,7 +20517,7 @@
  "Mover": {
   "src": [
    "routers/optimization.py:189",
-   "services/action_plan.py:427",
+   "services/action_plan.py:486",
    "services/apply_log.py:517",
    "templates/optimization/page.html:844"
   ],
@@ -20521,7 +20538,7 @@
  },
  "Mover {fmt} un. de {sku} de {src} para {dst}": {
   "src": [
-   "services/action_plan.py:429"
+   "services/action_plan.py:488"
   ]
  },
  "Mover {q} un. de {sku} de {src} para {dst}": {
@@ -20550,7 +20567,7 @@
   "src": [
    "routers/optimization.py:1184",
    "routers/optimization.py:1227",
-   "services/action_plan.py:358",
+   "services/action_plan.py:403",
    "templates/optimization/pool.html:155"
   ],
   "lazy": true
@@ -21213,7 +21230,7 @@
  },
  "Nenhum endereço do escopo comporta todo o SKU (o mesmo SKU em mais de um endereço não está permitido).": {
   "src": [
-   "services/pool_optimizer.py:808"
+   "services/pool_optimizer.py:866"
   ]
  },
  "Nenhum endereço encontrado. Use <a href=\"/locations/batch\">Gerar em lote</a> para criar vários de uma vez.": {
@@ -21536,7 +21553,7 @@
  },
  "Nenhuma ação: os endereços do escopo já estão no melhor arranjo para os parâmetros escolhidos.": {
   "src": [
-   "services/action_plan.py:217"
+   "services/action_plan.py:220"
   ]
  },
  "Nenhuma bin neste endereço.": {
@@ -21703,7 +21720,7 @@
  },
  "Nenhuma movimentação necessária para os parâmetros escolhidos.": {
   "src": [
-   "services/action_plan.py:491"
+   "services/action_plan.py:537"
   ]
  },
  "Nenhuma peça cadastrada.": {
@@ -22281,6 +22298,11 @@
    "templates/users/list.html:7"
   ]
  },
+ "Numeração": {
+  "src": [
+   "services/action_plan.py:505"
+  ]
+ },
  "Numérica: 2, 3, 10. Alfabética: 10, 2, 3. A ordem física dos níveis é sempre numérica.": {
   "src": [
    "services/field_help.py:810"
@@ -22336,7 +22358,7 @@
  "Não cabe em nenhum tipo de bin do escopo.": {
   "src": [
    "services/or_engine.py:444",
-   "services/pool_optimizer.py:663"
+   "services/pool_optimizer.py:721"
   ]
  },
  "Não cabe em nenhuma bin/estrutura": {
@@ -24016,7 +24038,7 @@
  },
  "Observação": {
   "src": [
-   "services/action_plan.py:352",
+   "services/action_plan.py:397",
    "services/occupancy_plan.py:334",
    "services/site_report.py:352",
    "services/site_report.py:606",
@@ -24034,7 +24056,7 @@
  },
  "Observações": {
   "src": [
-   "services/action_plan.py:197",
+   "services/action_plan.py:200",
    "services/field_help.py:185",
    "services/field_help.py:597",
    "services/field_help.py:661",
@@ -24346,8 +24368,9 @@
  },
  "Onda {wave}": {
   "src": [
-   "services/action_plan.py:431",
-   "services/action_plan.py:414"
+   "services/action_plan.py:490",
+   "services/action_plan.py:463",
+   "services/action_plan.py:472"
   ]
  },
  "Onde": {
@@ -24425,7 +24448,7 @@
  },
  "Onde está hoje (saldo)": {
   "src": [
-   "services/action_plan.py:352"
+   "services/action_plan.py:397"
   ]
  },
  "Onde fica o que sai mais": {
@@ -25089,9 +25112,9 @@
  },
  "Para a espera": {
   "src": [
-   "services/action_plan.py:377",
-   "services/action_plan.py:414",
-   "services/action_plan.py:459",
+   "services/action_plan.py:431",
+   "services/action_plan.py:439",
+   "services/action_plan.py:472",
    "services/apply_log.py:523"
   ]
  },
@@ -25389,7 +25412,7 @@
  },
  "Passa pela área de espera": {
   "src": [
-   "services/action_plan.py:435",
+   "services/action_plan.py:494",
    "services/apply_log.py:562"
   ]
  },
@@ -26255,7 +26278,7 @@
  },
  "Plano de ação — Pool de bins": {
   "src": [
-   "services/action_plan.py:313"
+   "services/action_plan.py:358"
   ]
  },
  "Plano de implantação — {name}": {
@@ -27024,9 +27047,9 @@
   "src": [
    "services/action_plan.py:136",
    "services/action_plan.py:141",
-   "services/action_plan.py:400",
-   "services/action_plan.py:391",
-   "services/action_plan.py:395"
+   "services/action_plan.py:416",
+   "services/action_plan.py:450",
+   "services/action_plan.py:454"
   ]
  },
  "Previsto": {
@@ -27629,18 +27652,18 @@
  },
  "Providenciar": {
   "src": [
-   "services/action_plan.py:337",
+   "services/action_plan.py:382",
    "services/site_report.py:223"
   ]
  },
  "Providenciar bins": {
   "src": [
-   "services/action_plan.py:337"
+   "services/action_plan.py:382"
   ]
  },
  "Providenciar {v}× {c} (necessárias {need}, existentes {have})": {
   "src": [
-   "services/action_plan.py:337"
+   "services/action_plan.py:382"
   ]
  },
  "Pré-visualizar": {
@@ -28272,7 +28295,7 @@
  },
  "Quantidade planejada": {
   "src": [
-   "services/action_plan.py:352"
+   "services/action_plan.py:397"
   ]
  },
  "Quantidade planejada (max level) — aproximação": {
@@ -28516,7 +28539,7 @@
  },
  "Realocar": {
   "src": [
-   "services/action_plan.py:298"
+   "services/action_plan.py:311"
   ]
  },
  "Realocar esses itens em outras bins ou deixá-los fora de bin para tratar à mão.": {
@@ -28527,7 +28550,7 @@
  },
  "Realocar itens sem saldo": {
   "src": [
-   "services/action_plan.py:282"
+   "services/action_plan.py:295"
   ]
  },
  "Realocar os itens desalojados": {
@@ -29191,7 +29214,7 @@
  },
  "Retirar": {
   "src": [
-   "services/action_plan.py:369",
+   "services/action_plan.py:423",
    "services/action_plan.py:169",
    "services/action_plan.py:160"
   ],
@@ -30297,7 +30320,7 @@
   "src": [
    "routers/optimization.py:189",
    "routers/optimization.py:1334",
-   "services/action_plan.py:459",
+   "services/action_plan.py:439",
    "templates/locations/list.html:50",
    "templates/optimization/index.html:81",
    "templates/optimization/page.html:111"
@@ -30306,7 +30329,7 @@
  },
  "Sem bin (un.)": {
   "src": [
-   "services/action_plan.py:352"
+   "services/action_plan.py:397"
   ]
  },
  "Sem bin: {shortage} un.": {
@@ -31224,7 +31247,7 @@
    "routers/optimization.py:598",
    "routers/optimization.py:1225",
    "routers/site.py:199",
-   "services/action_plan.py:196",
+   "services/action_plan.py:199",
    "services/field_help.py:559",
    "services/field_help.py:604"
   ],
@@ -31251,7 +31274,7 @@
  },
  "Sobra": {
   "src": [
-   "services/action_plan.py:340"
+   "services/action_plan.py:385"
   ]
  },
  "Sobra espaço para cerca de {n} estante(s) a mais nas fileiras novas.": {
@@ -31261,7 +31284,7 @@
  },
  "Sobram {v}× {c} (necessárias {need}, existentes {have})": {
   "src": [
-   "services/action_plan.py:340"
+   "services/action_plan.py:385"
   ]
  },
  "Sobrou ao montar as bins: revise as restrições ou use a heurística.": {
@@ -32760,7 +32783,7 @@
  },
  "Tipos de bin no plano": {
   "src": [
-   "services/action_plan.py:333"
+   "services/action_plan.py:378"
   ]
  },
  "Tipos de bin permitidos": {
@@ -32837,7 +32860,7 @@
  },
  "Tirar a divisória: {k}× {child} (vazios) voltam a ser 1× {parent}": {
   "src": [
-   "services/action_plan.py:444"
+   "services/action_plan.py:331"
   ]
  },
  "Tirar acesso": {
@@ -33214,7 +33237,7 @@
  },
  "Trazer bin": {
   "src": [
-   "services/action_plan.py:391"
+   "services/action_plan.py:450"
   ]
  },
  "Trazer bins vazias de outros endereços do escopo": {
@@ -33273,7 +33296,7 @@
  },
  "Trocar de bin": {
   "src": [
-   "services/action_plan.py:427"
+   "services/action_plan.py:486"
   ]
  },
  "Trocar no primeiro acesso": {
@@ -33673,7 +33696,7 @@
  },
  "Unidades movimentadas": {
   "src": [
-   "services/action_plan.py:359"
+   "services/action_plan.py:404"
   ]
  },
  "Unidades na bin": {
@@ -36142,7 +36165,7 @@
  },
  "completa a bin (já tem este SKU)": {
   "src": [
-   "services/action_plan.py:422"
+   "services/action_plan.py:480"
   ]
  },
  "composição de peças e aparência no 3D.": {
@@ -36367,7 +36390,7 @@
  },
  "divide a bin com ": {
   "src": [
-   "services/action_plan.py:420"
+   "services/action_plan.py:478"
   ]
  },
  "dividido em {n} endereços": {
@@ -36944,8 +36967,8 @@
  },
  "fora de bin": {
   "src": [
-   "services/action_plan.py:362",
-   "services/action_plan.py:370",
+   "services/action_plan.py:407",
+   "services/action_plan.py:424",
    "templates/optimization/page.html:786",
    "templates/optimization/pool.html:230"
   ]
@@ -37437,20 +37460,20 @@
  },
  "livre agora": {
   "src": [
-   "services/action_plan.py:297",
-   "services/action_plan.py:424",
+   "services/action_plan.py:310",
+   "services/action_plan.py:482",
    "services/apply_log.py:519",
    "templates/optimization/plan.html:100"
   ]
  },
  "livre após o(s) passo(s) ": {
   "src": [
-   "services/action_plan.py:418"
+   "services/action_plan.py:476"
   ]
  },
  "livre quando sair: ": {
   "src": [
-   "services/action_plan.py:297"
+   "services/action_plan.py:310"
   ]
  },
  "lote": {
@@ -39206,8 +39229,8 @@
  },
  "sem endereço livre: definir à mão": {
   "src": [
-   "services/action_plan.py:290",
-   "services/action_plan.py:437"
+   "services/action_plan.py:303",
+   "services/action_plan.py:496"
   ]
  },
  "sem espaço": {
@@ -39328,7 +39351,7 @@
  },
  "sem saldo: muda só o endereço padrão": {
   "src": [
-   "services/action_plan.py:437"
+   "services/action_plan.py:496"
   ]
  },
  "sem separadores": {
@@ -40212,6 +40235,12 @@
   ],
   "js": true
  },
+ "{a} passa a ser {b}": {
+  "src": [
+   "services/action_plan.py:507",
+   "services/action_plan.py:179"
+  ]
+ },
  "{a} por camada × {b} camadas": {
   "src": [
    "templates/product_packagings/list.html:28"
@@ -40579,7 +40608,7 @@
  },
  "{inviavel} endereço(s) inviáveis com as restrições escolhidas — ficam como estão.": {
   "src": [
-   "services/action_plan.py:213"
+   "services/action_plan.py:216"
   ]
  },
  "{items} SKU(s) do arquivo no projeto": {
@@ -40781,17 +40810,17 @@
  },
  "{len} SKU(s) deixam o que não coube em bin na {staging}: ": {
   "src": [
-   "services/action_plan.py:498"
+   "services/action_plan.py:544"
   ]
  },
  "{len} SKU(s) sem bin: ": {
   "src": [
-   "services/action_plan.py:507"
+   "services/action_plan.py:553"
   ]
  },
  "{len} SKU(s) sem dimensões ficaram fora do plano: {v}": {
   "src": [
-   "services/action_plan.py:494"
+   "services/action_plan.py:540"
   ]
  },
  "{len} SKU(s) sem {label} cadastrado usaram o saldo atual: ": {
@@ -40801,7 +40830,7 @@
  },
  "{len} SKU(s) têm saldo acima da quantidade considerada e deixam o excesso na {staging}: ": {
   "src": [
-   "services/action_plan.py:502"
+   "services/action_plan.py:548"
   ]
  },
  "{len} SKU(s) · {sum} alocado(s)": {
@@ -40831,8 +40860,8 @@
  },
  "{len} item(ns) ficam órfãos (fora de bin) para liberar bins aos itens filtrados.": {
   "src": [
-   "services/action_plan.py:211",
-   "services/action_plan.py:372"
+   "services/action_plan.py:214",
+   "services/action_plan.py:426"
   ]
  },
  "{len} produto(s) fora do arquivo mantido(s) — têm saldo: {few}.": {
@@ -40920,7 +40949,7 @@
  },
  "{n_staged} movimentação(ões) formam trocas circulares e passam pela {staging}.": {
   "src": [
-   "services/action_plan.py:440"
+   "services/action_plan.py:499"
   ]
  },
  "{name} (cópia)": {
@@ -41229,7 +41258,7 @@
  },
  "{n} bin(s) pai dividida(s) esvaziada(s) para as irmãs ficarem juntas.": {
   "src": [
-   "services/pool_family.py:303"
+   "services/pool_family.py:352"
   ]
  },
  "{n} bin(s) que estavam em outros níveis da estante antiga voltaram para o nível do endereço.": {
@@ -41566,12 +41595,12 @@
  },
  "{n} item(ns) sem saldo mudam de endereço padrão neste plano: {v}": {
   "src": [
-   "services/action_plan.py:301"
+   "services/action_plan.py:314"
   ]
  },
  "{n} item(ns) sem saldo perdem o endereço padrão e não há outro livre no escopo (defina à mão): {v}": {
   "src": [
-   "services/action_plan.py:305"
+   "services/action_plan.py:318"
   ]
  },
  "{n} já estava(m) habilitada(s).": {
@@ -42094,7 +42123,7 @@
  },
  "{sem_dados} endereço(s) com SKU sem dimensões — ficam como estão.": {
   "src": [
-   "services/action_plan.py:215"
+   "services/action_plan.py:218"
   ]
  },
  "{sheet} · {n} primeira(s) linha(s)": {
@@ -42142,17 +42171,17 @@
  },
  "{sku} está sem saldo e o plano usa o endereço padrão dele para {who}: trocar o endereço padrão de {src} para {dst} (nenhuma unidade a mover)": {
   "src": [
-   "services/action_plan.py:295"
+   "services/action_plan.py:308"
   ]
  },
  "{sku} está sem saldo e perde o endereço padrão {src} para {who}. Não sobra endereço livre no escopo: escolha outro no cadastro do produto": {
   "src": [
-   "services/action_plan.py:288"
+   "services/action_plan.py:301"
   ]
  },
  "{sku} está sem saldo: trocar o endereço padrão de {src} para {dst}, onde o plano reserva espaço para ele (nenhuma unidade a mover)": {
   "src": [
-   "services/action_plan.py:293"
+   "services/action_plan.py:306"
   ]
  },
  "{sku}: a soma nas bins ({get}) precisa ser igual ao saldo do endereço ({q}).": {
@@ -42167,7 +42196,7 @@
  },
  "{sku}: retirar {fmt} un. da bin — fica fora de bin no endereço (órfão, sem destino no plano: tratar à mão)": {
   "src": [
-   "services/action_plan.py:370"
+   "services/action_plan.py:424"
   ]
  },
  "{sku}: {u} un. ({dims})": {
@@ -42682,7 +42711,7 @@
    "routers/optimization.py:762",
    "routers/optimization.py:1349",
    "services/action_plan.py:118",
-   "services/action_plan.py:224"
+   "services/action_plan.py:227"
   ],
   "lazy": true
  },
@@ -42880,7 +42909,7 @@
  },
  "área de espera (troca circular)": {
   "src": [
-   "services/action_plan.py:412"
+   "services/action_plan.py:470"
   ]
  },
  "é a referência": {
@@ -42953,7 +42982,7 @@
  },
  "Δ largura (cm)": {
   "src": [
-   "services/action_plan.py:196"
+   "services/action_plan.py:199"
   ]
  },
  "Δ volume": {

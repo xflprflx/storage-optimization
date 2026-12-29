@@ -397,6 +397,12 @@ decidiu. As alternativas são tentadas nesta ordem:
    bin"). Se a bin de hoje fica livre no plano, essas unidades continuam nela (`pool_rescue.leave_leftover`); senão, o plano de
    ação manda tirá-las da bin, e elas continuam no próprio endereço, fora de bin, como o Aplicar grava.
 
+Com **Permitir o mesmo SKU em mais de um endereço** e **Dividir o SKU entre endereços** desligados, o plano nunca põe um SKU
+num endereço a mais (`pool_rescue.one_address`). Quem não cabe inteiro num endereço livre fica todo num endereço em que já
+está, se as bins dele ali comportam tudo; senão, não sai de onde está hoje, e o que passa das bins fica fora de bin nesse
+endereço. Quem o plano levava para essas bins é refeito nas que sobram. O SKU que já estava em vários endereços só continua
+em mais de um quando nenhum comporta tudo. O resultado lista os SKUs que ficaram por isso.
+
 O resultado lista o que foi feito por SKU e quantas bins novas providenciar; o plano de ação tem os passos "Trazer bin",
 "Acrescentar bin" (antes das movimentações) e "Deixar fora de bin". O Aplicar grava as bins nos endereços (LocationBin) e o
 Desfazer da aplicação volta tudo.

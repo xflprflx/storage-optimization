@@ -7569,5 +7569,6 @@
 "‹ anterior": "‹ zurück",
 "−{n} estante(s) (−{p} endereço(s))": "−{n} Regal(e) (−{p} Adresse(n))",
 "✓ terminou em {t}": "✓ fertig in {t}",
-"✓ terminou às {h}": "✓ fertig um {h}"
+"✓ terminou às {h}": "✓ fertig um {h}",
+"{n} SKU(s) não cabem inteiros em nenhum endereço livre e ficam no endereço de hoje, porque o mesmo SKU em mais de um endereço não está permitido: {v}.": "{n} SKU(s) passen in keinen freien Lagerplatz vollständig und bleiben an ihrem heutigen Lagerplatz, weil derselbe SKU auf mehreren Lagerplätzen nicht erlaubt ist: {v}."
 }

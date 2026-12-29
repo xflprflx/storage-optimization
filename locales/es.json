@@ -7569,5 +7569,6 @@
 "‹ anterior": "‹ anterior",
 "−{n} estante(s) (−{p} endereço(s))": "−{n} estantería(s) (−{p} dirección(es))",
 "✓ terminou em {t}": "✓ terminó en {t}",
-"✓ terminou às {h}": "✓ terminó a las {h}"
+"✓ terminou às {h}": "✓ terminó a las {h}",
+"{n} SKU(s) não cabem inteiros em nenhum endereço livre e ficam no endereço de hoje, porque o mesmo SKU em mais de um endereço não está permitido: {v}.": "{n} SKU no caben enteros en ninguna dirección libre y se quedan en la dirección actual, porque no se permite el mismo SKU en más de una dirección: {v}."
 }

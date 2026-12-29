@@ -7569,5 +7569,6 @@
 "‹ anterior": "‹ 上一页",
 "−{n} estante(s) (−{p} endereço(s))": "−{n} 个货架（−{p} 个地址）",
 "✓ terminou em {t}": "✓ 用时 {t} 完成",
-"✓ terminou às {h}": "✓ {h} 完成"
+"✓ terminou às {h}": "✓ {h} 完成",
+"{n} SKU(s) não cabem inteiros em nenhum endereço livre e ficam no endereço de hoje, porque o mesmo SKU em mais de um endereço não está permitido: {v}.": "{n} 个 SKU 无法整体放入任何空闲货位，因此留在当前货位，因为不允许同一 SKU 存放在多个货位：{v}。"
 }

@@ -58,7 +58,8 @@ def _stock(db, pid):
 def _open(client, fb, mode, **data):
     """Roda a otimização, clica em "Aplicar em Filial Fictícia" e devolve (formulário, endereço da tela)."""
     pool = mode == "pool"
-    q = {**Q, "branch_id": fb["b"], "bins_mode": "existing" if pool else "unlimited", "objective": "min_volume"}
+    q = {**Q, "branch_id": fb["b"], "bins_mode": "existing" if pool else "unlimited", "objective": "min_volume",
+         "types": [fb["big"], fb["small"]]}  # só as bins deste teste: outros testes deixam tipos no cadastro
     page = client.get("/optimization/pool" if pool else "/optimization", params=q).text
     assert f'formaction="{BASE}/{mode}" formtarget="_blank"' in page
     form = {**_form(page, "/optimization/pool/apply" if pool else "/optimization/apply"), "scope": ["all"], **data}

@@ -1,6 +1,8 @@
 """Ponte entre o banco e a otimização cega (pool de bins): carrega o escopo, executa e aplica o plano."""
 from __future__ import annotations
 
+import time
+from dataclasses import replace
 from decimal import Decimal
 from typing import Optional
 
@@ -226,11 +228,19 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
     groups, direct = _split_direct(db, groups, prm, set(location_ids), notes)
     groups = _split_by_condition(db, groups, notes)
     groups = _split_by_climate(db, groups, notes)
+    # o tempo limite do motor exato é da rodada toda: cada pool (armazém, condição, faixa) usa uma parte do que resta,
+    # na proporção dos SKUs dele
+    end = time.monotonic() + prm.time_limit if prm.engine == "or" and prm.time_limit else None
+    n_left = sum(len(g["demands"]) for g in groups.values())
     for gk, grp in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0, kv[0][2:] if len(kv[0]) > 2 else ())):
+        run_prm = prm
+        if end is not None and grp["demands"]:
+            run_prm = replace(prm, time_limit=max(1.0, (end - time.monotonic()) * len(grp["demands"]) / n_left))
+            n_left -= len(grp["demands"])
         gtypes, open_note = _open_types(db, types, grp["bins"], prm.unlimited)
         if open_note and open_note not in notes:
             notes.append(open_note)
-        r = optimize_pool(grp["bins"], list(grp["demands"].values()), gtypes, prm, grp["reserved"], grp["no_dims"],
+        r = optimize_pool(grp["bins"], list(grp["demands"].values()), gtypes, run_prm, grp["reserved"], grp["no_dims"],
                           grp.get("secondary") if (focus is not None and prm.bin_source == "any") else None)
         r.fixed_pids = dict(grp.get("fixed", {}))
         if prm.rule is not None and not prm.unlimited:

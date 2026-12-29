@@ -20,6 +20,7 @@ Cada SKU ajudado guarda o que foi usado em `SkuPlan.rescue`: [{"kind": "fill"|"s
 from __future__ import annotations
 
 import dataclasses
+import itertools
 import math
 from types import SimpleNamespace
 from typing import Optional
@@ -85,7 +86,10 @@ def rescue(res, demands: list, types: dict, prm, reserved: Optional[set], no_dim
             if not b.locked and b.contents and not prm.mix_skus:
                 b.locked = True  # bin com outro SKU no plano: não entra
                 temp.append(b)
-        r = greedy_pool(bins, [by_sku[s] for s in skus], types, prm2, reserved, [])
+        # as travadas não entram na escolha: só vão as que guardam hoje um destes SKUs (origem do saldo)
+        mine = set(skus)
+        r = greedy_pool([b for b in bins if not b.locked or not mine.isdisjoint(b.orig)], [by_sku[s] for s in skus],
+                        types, prm2, reserved, [])
         for b in temp:
             b.locked = False
         # quem não melhorou volta para as bins de antes; se outro SKU ficou com uma delas, esse também volta (e é refeito
@@ -356,7 +360,7 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
                 return False
             if t not in sl.derived:
                 return True
-        here = {b.type_id for b in bins if b.location_id == L and (sid is None or slot(L, b.level) == sid)}
+        here = {b.type_id for b in at.get(L, ()) if sid is None or slot(L, b.level) == sid}
         if sl is not None:
             here |= {x for x, n in (ledger.usage.get(sid) or {}).items() if n > 0} | (set(sl.caps or ()) - sl.derived)
         if t in here:
@@ -367,6 +371,72 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
         return ((sl is not None and sl.height is not None or b.oh <= max(x.oh for x in known) + EPS)
                 and b.ow <= max(x.ow for x in known) + EPS and b.ol <= max(x.ol for x in known) + EPS)
 
+    # Índices das bins para procurar o endereço sem varrer todas elas a cada SKU × endereço × tipo. Valem enquanto nada
+    # muda; são refeitos (`index`) depois de cada SKU que ganha bins.
+    at: dict = {}  # endereço -> bins
+    can_use: dict = {}  # endereço -> {tipo: nº de bins sem nada no plano}
+    alone: dict[str, dict] = {}  # SKU -> endereço -> bins só com ele
+    donors_t: dict[int, list] = {}  # tipo -> bins vazias que podem mudar de endereço, em ordem
+    donors_s: dict[tuple, list] = {}  # (tipo, nível) -> idem, só as desse nível
+    donors_at: dict[tuple, int] = {}  # (endereço, tipo) -> quantas delas estão no endereço
+    donors_ls: dict[tuple, int] = {}  # (endereço, tipo, nível) -> idem, no nível
+    space_memo: dict[tuple, tuple] = {}
+    open_locs: list = []  # endereços do pool em que cabe ao menos uma bin a mais
+
+    def index() -> None:
+        for x in (at, can_use, alone, donors_t, donors_s, donors_at, donors_ls, space_memo):
+            x.clear()
+        for b in bins:
+            at.setdefault(b.location_id, []).append(b)
+            if b.locked:
+                continue
+            if b.contents:
+                if len(b.contents) == 1:
+                    alone.setdefault(next(iter(b.contents)), {}).setdefault(b.location_id, []).append(b)
+                continue
+            n_t = can_use.setdefault(b.location_id, {})
+            n_t[b.type_id] = n_t.get(b.type_id, 0) + 1
+            if prm.short_reuse and not b.orig and b.location_id is not None and b.location_id not in reserved:
+                donors_t.setdefault(b.type_id, []).append(b)
+        for t, lst in donors_t.items():
+            lst.sort(key=lambda b: (b.address, b.seq, b.id))
+            for b in lst:
+                s_ = slot(b.location_id, b.level)
+                donors_s.setdefault((t, s_), []).append(b)
+                donors_at[(b.location_id, t)] = donors_at.get((b.location_id, t), 0) + 1
+                donors_ls[(b.location_id, t, s_)] = donors_ls.get((b.location_id, t, s_), 0) + 1
+        open_locs[:] = [l for l in pool_locs if space(l, slot(l, ""))[1]]
+
+    def near(L, sid, t) -> int:
+        """Bins vazias do tipo no mesmo nível, em outro endereço (trazê-las não ocupa espaço a mais)."""
+        return len(donors_s.get((t, sid), ())) - donors_ls.get((L, t, sid), 0)
+
+    def space(L, sid) -> tuple:
+        """(nível sem capacidade conhecida?, {tipo: (quantas bins cabem a mais sem contar as do mesmo nível, vazias do
+        mesmo nível, vazias de outros endereços)}) — só os tipos que cabem no nível e de que dá para levar ao menos uma."""
+        if (L, sid) not in space_memo:
+            fr = free_of(sid)
+            out = {}
+            for t in sorted(types):
+                n = math.inf if fr is None else int(math.floor((fr + EPS) * (ledger.slots[sid].caps.get(t) or 0)))
+                n_near = near(L, sid, t)
+                if (n > 0 or n_near > 0) and fits_level(L, sid, t):
+                    out[t] = (n, n_near, len(donors_t.get(t, ())) - donors_at.get((L, t), 0))
+            space_memo[(L, sid)] = (fr is None, out)
+        return space_memo[(L, sid)]
+
+    def pick_donors(L, sid, t, n) -> list:
+        """As `n` primeiras bins vazias do tipo em outros endereços: as do mesmo nível antes."""
+        out = [b for b in donors_s.get((t, sid), ()) if b.location_id != L][:n]
+        for b in donors_t.get(t, ()):
+            if len(out) >= n:
+                break
+            if b.location_id != L and slot(b.location_id, b.level) != sid:
+                out.append(b)
+        return out
+
+    in_pool = set(pool_locs)
+    index()
     # 1ª volta: só o que resolve o SKU inteiro; 2ª (com a área de espera): ajuda em parte quem ainda falta
     for sku, partial_ok in [(s_, False) for s_ in skus] + ([(s_, True) for s_ in skus] if prm.short_staging else []):
         p = plans[sku]
@@ -381,59 +451,53 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
         cands += sorted((l for l in d.current if l not in cands), key=lambda l: (-d.current[l], addr_of.get(l, "")))
         if d.default_location_id and d.default_location_id not in cands:
             cands.append(d.default_location_id)
-        cands += [l for l in pool_locs if l not in cands]
-        cands = [l for l in cands if l in set(pool_locs)]
+        cands = [l for l in cands if l in in_pool]
+        first = set(cands)
+        cap_t = {t: c for t in types if (c := cap(sku, t, fill)) > 0}
         best, first_part = None, None
-        for L in cands:
+        for L in itertools.chain(cands, (l for l in open_locs if l not in first)):
             part = None
-            lv = [b.level for b, _m in p.allocations if b.location_id == L]
-            level = max(set(lv), key=lv.count) if lv else ""
+            lv = [b.level for b, _m in p.allocations if b.location_id == L] if L in alloc else []
+            level = max(sorted(set(lv)), key=lv.count) if lv else ""
+            sid = slot(L, level)
+            unknown, room_t = space(L, sid)
+            if not room_t:
+                continue
             if split_ok:
                 rest = p.shortage
             else:
-                avail = sum(cap(sku, b.type_id, fill) for b in bins if b.location_id == L and not b.locked
-                            and (not b.contents or set(b.contents) == {sku}))
+                avail = (sum(cap_t.get(t, 0) * n for t, n in can_use.get(L, {}).items())
+                         + sum(cap_t.get(b.type_id, 0) for b in alone.get(sku, {}).get(L, ())))
                 rest = need - avail
             if rest <= 0:
                 continue
-            sid = slot(L, level)
-            fr = free_of(sid)
-            here_t = {b.type_id for b in bins if b.location_id == L}
-            caps_l = ledger.slots[sid].caps if (fr is not None) else None
+            here_t = None
             opts = []
-            for t in sorted(types):
-                c = cap(sku, t, fill)
-                if c <= 0:
-                    continue
-                if not fits_level(L, sid, t):
+            for t, (n_room, n_near, n_far) in room_t.items():
+                c = cap_t.get(t)
+                if not c:
                     continue
                 n = math.ceil(rest / c)
-                donors = []
-                if prm.short_reuse:
-                    pool = [b for b in bins if b.type_id == t and b.location_id not in (None, L) and not b.locked
-                            and not b.contents and not b.orig and b.location_id not in reserved]
-                    pool.sort(key=lambda b: (slot(b.location_id, b.level) != sid, b.address, b.seq, b.id))
-                    donors = pool[:n]
-                n_new = n - len(donors)
+                n_don = min(n, n_far)
+                n_new = n - n_don
                 fit = n  # quantas bins a mais cabem (no nível e nas fontes permitidas)
                 if n_new and not prm.short_add:
-                    fit = len(donors)
-                if caps_l is not None:
-                    same = sum(1 for b in donors if slot(b.location_id, b.level) == sid)
-                    fit = min(fit, int(math.floor((fr + EPS) * caps_l[t])) + same)
+                    fit = n_don
+                fit = min(fit, n_room + min(n, n_near))
                 if fit <= 0:
                     continue
-                vol = (types[t].unit_volume_cm3 or 0.0) * n
                 if fit >= n:
+                    if here_t is None:
+                        here_t = {b.type_id for b in at.get(L, ())}
+                    vol = (types[t].unit_volume_cm3 or 0.0) * n
                     # empate: o tipo das bins que já estão no endereço (as bins a mais ficam iguais às do lado)
-                    opts.append(((n_new, n, 0 if t in here_t else 1, vol, t), t, n, donors))
+                    opts.append(((n_new, n, 0 if t in here_t else 1, vol, t), t, n))
                 elif part is None or fit * c > part[0]:
                     # não resolve tudo: com a área de espera ligada, ajuda em parte (o resto vai para a espera)
-                    d_ = donors[:fit]
-                    part = (fit * c, (L, level, sid, t, fit, d_, fr is None))
+                    part = (fit * c, (L, level, sid, t, fit, unknown))
             if opts:
-                key, t, n, donors = min(opts, key=lambda o: o[0])
-                best = (L, level, sid, t, n, donors, fr is None)
+                _key, t, n = min(opts, key=lambda o: o[0])
+                best = (L, level, sid, t, n, unknown)
                 break
             if part is not None and first_part is None:
                 first_part = part[1]  # o primeiro endereço da ordem (onde o SKU já está) com espaço
@@ -441,7 +505,8 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
             best = first_part
         if best is None:
             continue
-        L, level, sid, t, n, donors, unknown = best
+        L, level, sid, t, n, unknown = best
+        donors = pick_donors(L, sid, t, n)
         ops = []
         gone = [b for op in list(prev) + kept for b in op["removed"]]  # não repete o nº de uma bin que saiu no plano
         seq0 = max([b.seq for b in bins + gone if b.location_id == L and b.type_id == t] + [0])
@@ -481,6 +546,8 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
                         ledger.commit({}, {s_: {t: 1}})
                 if sid is not None:
                     ledger.commit({sid: {t: 1}}, {})
+        if plans[sku] is not p:  # sem melhora, tudo voltou a ser como era: os índices continuam valendo
+            index()
         mine = [op for op in ops if any(op is k for k in kept)]
         moved = [op for op in mine if op["kind"] == "move"]
         added = [op for op in mine if op["kind"] == "add"]

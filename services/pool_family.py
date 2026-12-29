@@ -125,7 +125,15 @@ def _fits(grp: list, p: int, prm) -> bool:
 def _shortage_ops(res, bins, demands, types, prm, reserved, splits, prev: list) -> list:
     """Operações para quem ficou sem bin: fracionar bins pai que guardam pouco (cabe num compartimento) ou juntar
     grupos de compartimentos vazios, quando o SKU só cabe na bin pai. `prev` = as operações das voltas anteriores."""
-    from services.bin_optimizer import capacity
+    from services.bin_optimizer import capacity as _capacity
+
+    memo: dict[tuple, int] = {}
+
+    def capacity(unit, spec, params) -> int:  # as mesmas contas se repetem para cada SKU sem bin
+        k_ = (unit.sku, spec.id, params is full)
+        if k_ not in memo:
+            memo[k_] = _capacity(unit, spec, params)
+        return memo[k_]
 
     base = prm.as_params()
     full = dataclasses.replace(base, fill_limit=1.0)

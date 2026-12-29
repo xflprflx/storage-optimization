@@ -724,9 +724,9 @@
               <small class="text-muted">{{ _h("{n_shown} de {n_total}", n_shown=(n_shown|dec), n_total=(n_total|dec)) }}{% if pages > 1 %} {{ _h("· página {page_no}/{pages}", page_no=(page_no), pages=(pages)) }}{% endif %}</small></div>
             <div class="d-flex flex-wrap gap-2">
               <div class="btn-group btn-group-sm" role="group">
-                <a class="btn btn-outline-primary" href="{{ base_url }}/plan?{{ request.url.query }}"><i class="bi bi-list-check"></i> {{ _("Plano de ação") }}</a>
-                <a class="btn btn-outline-success" href="{{ base_url }}/plan.xlsx?{{ request.url.query }}" title="{{ _("Exportar para Excel") }}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
-                <a class="btn btn-outline-danger" href="{{ base_url }}/plan.pdf?{{ request.url.query }}" title="{{ _("Exportar para PDF") }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+                <a class="btn btn-outline-primary" href="{{ base_url }}/plan?{{ request.url.query }}&rt={{ run_token or '' }}"><i class="bi bi-list-check"></i> {{ _("Plano de ação") }}</a>
+                <a class="btn btn-outline-success" href="{{ base_url }}/plan.xlsx?{{ request.url.query }}&rt={{ run_token or '' }}" title="{{ _("Exportar para Excel") }}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+                <a class="btn btn-outline-danger" href="{{ base_url }}/plan.pdf?{{ request.url.query }}&rt={{ run_token or '' }}" title="{{ _("Exportar para PDF") }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
               </div>
               <button class="btn btn-sm btn-outline-primary" name="scope" value="selected" id="applySel" {% if not can_apply %}disabled{% endif %}><i class="bi bi-check2-square"></i> {{ _("Aplicar selecionados") }}</button>
               {% if POOL and shortage and can_apply %}<button class="btn btn-sm btn-success" name="scope" value="complete" id="applyComplete" {% if not n_complete %}disabled{% endif %} title="{{ _("Aplica os SKUs que têm bin e não dependem de um SKU sem bin; deixa de fora os {n} restantes", n=n_blocked) }}"><i class="bi bi-check2-circle"></i> {{ _h("Aplicar só os completos ({n})", n=n_complete) }}</button>{% endif %}
@@ -769,7 +769,7 @@
                 <td class="mono fw-semibold text-nowrap">{{ p.sku }}</td>
                 <td><span class="badge text-bg-{{ chip_cls.get(m.status, 'secondary') }}">{{ chip_lbl.get(m.status, m.status) }}</span>
                   {% if p.note %}<div class="text-danger" style="font-size:.72rem">{{ p.note }}</div>{% endif %}
-                  {% if p.shortage %}<div class="text-danger" style="font-size:.72rem">{{ _h("sem bin: {shortage} un.", shortage=(p.shortage)) }}</div>{% endif %}
+                  {% if p.shortage %}<div class="text-danger" style="font-size:.72rem">{{ _h("sem bin: {shortage} un.", shortage=(p.shortage)) }}{% if not unlimited and p.unplaced < 0.0001 %} {{ _("(só reserva: o saldo fica todo em bin)") }}{% endif %}</div>{% endif %}
                   {% if p.excess and not unlimited %}<div class="text-danger" style="font-size:.72rem">{{ _h("saldo acima do considerado, fora de bin: {n} un.", n=(p.excess|dec)) }}</div>{% endif %}</td>
                 <td class="text-end">{{ p.needed|dec }}{% if p.needed != p.qty %}<div class="text-muted">{{ _h("base {qty}", qty=(p.qty|dec)) }}</div>{% endif %}{% set cur = p.current.values()|sum %}{% if (cur - p.needed)|abs > 0.0001 %}<div class="text-muted" title="{{ _("O plano reserva espaço para o planejado; as bins recebem só o saldo físico, o resto fica como reserva.") }}">{{ _h("saldo hoje {cur}", cur=(cur|dec)) }}</div>{% endif %}</td>
                 <td>{% for l, q in p.current|dictsort %}<div class="nk-line"><span class="mono">{{ locs[l][0] }}</span> · {{ q|dec }}</div>{% for b, n in p.orig_bins if b.location_id == l %}{{ pack(packs.get((p.sku, 'o', b.id)), b.tag ~ ' · ' ~ (n|dec), p.sku, 'text-bg-light') }}{% endfor %}{% else %}<span class="text-muted">{{ _("sem saldo") }}</span>{% endfor %}</td>

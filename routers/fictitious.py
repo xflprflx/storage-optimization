@@ -96,7 +96,8 @@ def create_pool(request: Request, form: FormData = Depends(form_data), db: Sessi
 
     def go(mem: Session, results) -> dict:
         complete = form.get("scope") == "complete"
-        lacking = {p.sku: p.shortage for r in results for p in r.plans if p.shortage > p.staged}  # antes de o plano ser aceito
+        # antes de o plano ser aceito; o saldo que fica fora de bin (só reserva sem bin não aparece em nenhuma tela)
+        lacking = {p.sku: p.unplaced for r in results for p in r.plans if p.shortage > p.staged and p.unplaced > 1e-6}
         n, nl, applied, left = apply_pool(mem, ids, prm, basis, only, focus, results=results, complete_only=complete,
                                           partial=not complete)
         text = _("Plano aplicado na cópia: {n} SKU(s) movimentado(s) em {nl} endereço(s).", n=n, nl=nl)

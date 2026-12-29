@@ -10,6 +10,8 @@ ficam como o plano decidiu. Em ordem, do que muda menos no depósito para o que 
    - acrescentar bins novas (`short_add`) — bins a providenciar.
    As bins ficam no endereço onde o SKU já tem bins no plano (ou onde ele está hoje), no mesmo nível: juntas às bins
    dele. Viram operações em `PoolResult.reshape` ({"kind": "add"|"move", ...}), gravadas no Aplicar;
+   Depois disso (com ou sem as opções), `keep_stock` garante que o saldo que cabe nas bins de hoje não sai delas para dar
+   lugar a espaço reservado.
 4. área de espera (`short_staging`): o que ainda sobrar fica fora de bin (`SkuPlan.staged`) e o plano pode ser
    aplicado; o plano de ação manda levar essas unidades para a área de espera.
 
@@ -166,6 +168,143 @@ def rescue(res, demands: list, types: dict, prm, reserved: Optional[set], no_dim
         setattr(out, k_, getattr(res, k_))
     out.reshape = list(res.reshape or []) + ops
     out.notes = list(res.notes or [])  # o que foi feito por SKU aparece na tela (routers/optimization)
+    return out
+
+
+def keep_stock(res, demands: list, types: dict, prm, reserved: Optional[set], no_dims):
+    """O saldo que hoje está em bin, dentro do enchimento da rodada, não sai dela para abrir espaço vazio a outro SKU. Com nível mín./máx., condição ou
+    margem, o plano reserva bins para o que ainda não existe; se com isso falta bin para um saldo que existe, o SKU volta
+    para as bins em que está hoje e quem o plano levava para elas é refeito nas que sobram (ou também fica onde está).
+    O que passa a faltar é só reserva. Vale se mais saldo fica em bin; senão, o plano segue como estava."""
+    from services.pool_optimizer import greedy_pool, rebuild_pool_result
+
+    if not any(p.shortage and p.unplaced > EPS for p in res.plans):
+        return res
+    reserved = set(reserved or set())
+    by_sku = {d.sku: d for d in demands}
+    plans = {p.sku: dataclasses.replace(p, allocations=list(p.allocations), orig_bins=list(p.orig_bins), rescue=list(p.rescue))
+             for p in res.plans}
+    for p in plans.values():
+        p.reset()
+    bins = res.bins
+    undo = [(b, dict(b.contents), b.used) for b in bins]
+    before = sum(p.unplaced for p in plans.values())
+    full = 1.0 if prm.short_fill else prm.fill_limit
+    memo: dict = {}
+
+    def cap(sku: str, t: int, fill: float) -> int:
+        if (sku, t, fill) not in memo:
+            memo[(sku, t, fill)] = (capacity(by_sku[sku].unit, types[t], dataclasses.replace(prm.as_params(), fill_limit=fill))
+                                    if t in types else 0)
+        return memo[(sku, t, fill)]
+
+    def use(b) -> None:
+        b.used = sum(m / (cap(s, b.type_id, full) or cap(s, b.type_id, 1.0) or max(m, 1)) for s, m in b.contents.items() if s in by_sku)
+
+    def release(p) -> None:
+        for b, _m in p.allocations:
+            b.contents.pop(p.sku, None)
+            use(b)
+
+    def occupy(p) -> None:
+        for b, m in p.allocations:
+            b.contents[p.sku] = b.contents.get(p.sku, 0) + m
+            use(b)
+
+    here = {b.id: b for b in bins if b.location_id not in reserved and not b.locked}
+    pinned: set = set()
+
+    def room(sku: str, t: int) -> int:
+        """Quanto cabe no enchimento da rodada (0 = tipo que ela não usa): a bin que hoje passa disso não fica como está."""
+        return cap(sku, t, full) if prm.allowed_types is None or t in prm.allowed_types else 0
+
+    def home(p) -> list:
+        """[(bin, unidades hoje)] em que o SKU pode continuar: ainda existe, sem outro produto junto (a menos que a
+        rodada misture) e sem outro SKU que já voltou para ela."""
+        out: dict = {}
+        for b, q in p.orig_bins:
+            if b.id not in here or not all(s in plans for s in b.orig) or (len(b.orig) > 1 and not prm.mix_skus):
+                continue
+            if any(s in pinned and s not in b.orig for s in here[b.id].contents):
+                continue
+            out[b.id] = out.get(b.id, 0) + q
+        fits = [(here[i], min(q, room(p.sku, here[i].type_id))) for i, q in out.items()]
+        return [(b, q) for b, q in fits if q > EPS]
+
+    def place(skus: list) -> None:
+        """Refaz estes SKUs nas bins que sobram, sem mexer nas que já têm outro no plano."""
+        prm2 = dataclasses.replace(prm, engine="heuristic", fill_limit=full, allow_split=prm.allow_split or prm.short_split,
+                                   splits=None, short_fill=False, short_split=False, short_reuse=False, short_add=False,
+                                   short_staging=False)
+        held = [b for b in here.values() if b.contents]
+        for b in held:
+            b.locked = True
+        r = greedy_pool(bins, [by_sku[s] for s in skus], types, prm2, reserved, [])
+        for b in held:
+            b.locked = False
+        for np_ in r.plans:
+            o = plans[np_.sku]
+            np_.orig_bins, np_.rescue, np_.secondary = o.orig_bins, o.rescue, o.secondary
+            np_.reset()
+            plans[np_.sku] = np_
+
+    todo = [p.sku for p in sorted(plans.values(), key=lambda p: (-p.unplaced, p.sku)) if p.shortage and p.unplaced > EPS]
+    back: list = []
+    while todo:
+        p = plans[todo.pop(0)]
+        if p.sku in pinned or p.sku not in by_sku or p.unplaced <= EPS:
+            continue
+        at = home(p)
+        if sum(q for _b, q in at) <= sum(p.physical_after.values()) + EPS:
+            continue  # nas bins de hoje caberia o mesmo ou menos
+        pinned.add(p.sku)
+        back.append(p.sku)
+        release(p)
+        out = sorted({s for b, _q in at for s in b.contents if s not in b.orig or s not in pinned})
+        for s in out:
+            release(plans[s])
+        rest = p.needed - sum(q for _b, q in at)
+        alloc = []
+        for b, q in at:
+            add = 0
+            if rest > 0 and len(b.orig) == 1:
+                add = max(0, min(rest, room(p.sku, b.type_id) - q))
+            rest -= add
+            alloc.append((b, q + add))
+        p.allocations = [(b, int(m) if float(m).is_integer() else m) for b, m in alloc]
+        p.shortage = max(0, math.ceil(p.needed - sum(m for _b, m in alloc) - EPS))
+        p.reset()
+        occupy(p)
+        if out:
+            place(out)
+            todo += [s for s in out if plans[s].unplaced > EPS]
+    if sum(p.unplaced for p in plans.values()) >= before - EPS:
+        for b, c, u in undo:
+            b.contents, b.used = c, u
+        return res
+    ops = []
+    for op in res.reshape or []:  # bin trazida ou acrescentada para um SKU que não precisa mais dela
+        if op["kind"] in ("move", "add") and not any(b.contents for b in op["created"]):
+            gone = {b.id for b in op["created"]}
+            bins = [b for b in bins if b.id not in gone] + list(op["removed"])
+            for p in plans.values():
+                p.rescue = [x for x in p.rescue if not (x["kind"] == op["kind"] and p.sku == op.get("sku"))]
+        else:
+            ops.append(op)
+    for p in plans.values():
+        staged = p.shortage if p.shortage and prm.short_staging else 0
+        if staged != p.staged:
+            p.staged = staged
+            p.rescue = [x for x in p.rescue if x["kind"] != "staging"] + ([{"kind": "staging", "units": staged}] if staged else [])
+    dem = list(demands) + [SimpleNamespace(current=p.current, default_location_id=None)
+                           for p in plans.values() if p.sku not in by_sku]
+    out = rebuild_pool_result(bins, dem, list(plans.values()), types, prm, reserved, no_dims)
+    for k_ in ("solver", "orphans", "displaced", "fixed_pids", "focus", "direct"):
+        setattr(out, k_, getattr(res, k_))
+    out.reshape = ops
+    out.notes = list(res.notes or []) + [
+        _("{n} SKU(s) continuam nas bins de hoje para o saldo não ir para fora de bin; falta bin só para a reserva: {v}.",
+          n=len(back), v=", ".join(back[:8]) + ("…" if len(back) > 8 else ""))]
     return out
 
 

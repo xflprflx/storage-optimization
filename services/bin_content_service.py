@@ -477,7 +477,8 @@ def _bin_changes(before: list, before_c: dict, after: list, after_c: dict) -> tu
 def content_changes(db: Session, changes: dict[int, tuple], prm=None) -> dict[int, dict]:
     """Para o plano por endereço: o que tirar das bins e como guardar nas novas.
     `changes` = {endereço: (config sugerida {nível: {tipo: qtd}}, nível do endereço)}.
-    Retorna {endereço: {"empty": [(bin, sku, qtd)], "store": [(bin, [(sku, qtd)])], "keep": [(bin hoje, bin depois)]}}.
+    Retorna {endereço: {"empty": [(bin, sku, qtd)], "store": [(bin, [(sku, qtd)])], "keep": [(bin hoje, bin depois)],
+    "loose": {sku: unidades que hoje estão fora de bin e o plano guarda (negativo: as que saem das bins e não cabem)}}}.
     Bins iguais (tipo e nível) são intercambiáveis: a que já guarda o que o plano pede fica no lugar, mesmo que o nº
     dela mude, e do SKU que só muda de quantidade sai ou entra apenas a diferença. Os nºs de "store" são os de depois."""
     if not changes:
@@ -508,9 +509,13 @@ def content_changes(db: Session, changes: dict[int, tuple], prm=None) -> dict[in
         before_c = cur.get(lid, {})
         empty, store, keep = _bin_changes(before_bins.get(lid, []), before_c, after, after_c)
         sku = lambda pid: products[pid].sku if pid in products else pid  # noqa: B023,E731
+        loose: dict = {}
+        for pid, q in [(pid, q) for _b, items in store for pid, q in items] + [(pid, -q) for _b, pid, q in empty]:
+            loose[sku(pid)] = loose.get(sku(pid), 0) + q
         out[lid] = {"empty": [(tag(b.type_id, b.seq, b.level), sku(pid), q) for b, pid, q in empty],
                     "store": [(tag(b.type_id, b.seq, b.level), [(sku(pid), q) for pid, q in items]) for b, items in store],
-                    "keep": [(tag(a.type_id, a.seq, a.level), tag(b.type_id, b.seq, b.level)) for a, b in keep]}
+                    "keep": [(tag(a.type_id, a.seq, a.level), tag(b.type_id, b.seq, b.level)) for a, b in keep],
+                    "loose": {k: q for k, q in loose.items() if abs(q) > EPS}}
     return out
 
 

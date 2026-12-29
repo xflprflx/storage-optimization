@@ -501,7 +501,8 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
             else:
                 from services import run_store
 
-                ctx["run_token"] = run_store.save(db, "address", ids, results)  # o Aplicar grava esta rodada
+                # o plano de ação mostra, e o Aplicar grava, esta rodada
+                ctx["run_token"] = run_store.save(db, "address", ids, results, view=(summary, types))
                 status_f = qp.get("status", "")
                 shown = [r for r in results if not status_f or r.status == status_f]
                 sort = qp.get("sort", "status")
@@ -656,7 +657,10 @@ def _pool_rescue_view(results, staging: str) -> list:
                                  n=x["n"], type=x["type"], dst=x["to"], lvl=lvl)
                                + (_(" — espaço do nível não cadastrado: confira") if x.get("unknown_room") else ""))
                 elif x["kind"] == "staging":
-                    txt.append(_("{n} un. ficam fora de bin, na {staging}", n=fmt_num(x["units"]), staging=staging))
+                    if p.unplaced > 1e-6:
+                        txt.append(_("{n} un. ficam fora de bin, na {staging}", n=fmt_num(round(p.unplaced, 2)), staging=staging))
+                    else:
+                        txt.append(_("o saldo fica todo em bin; falta bin só para a reserva ({n} un.)", n=fmt_num(x["units"])))
             out.append((p.sku, txt, p.shortage > p.staged))
     return sorted(out)
 
@@ -771,7 +775,7 @@ SHORT_OPTIONS = {"short_fill": N_("Encher as bins até 100% (passa do enchimento
 POOL_PER_PAGE = 200
 
 
-CASE_DROP = {"run", "page", "sort", "dir", "status", "show", "mode", "key", "sc", "scf"}
+CASE_DROP = {"run", "rt", "page", "sort", "dir", "status", "show", "mode", "key", "sc", "scf"}
 SCENARIO_LABELS = [("stock", N_("Saldo atual")), ("min", N_("Min level")), ("max", N_("Max level"))]
 
 
@@ -1048,7 +1052,8 @@ def pool_row(p, types: dict, unlimited: bool) -> dict:
     wid = lambda bs: sum((types[b.type_id].fw or 0) for b in bs if b.type_id in types)  # noqa: E731
     units = p.unit_vol * sum(p.current.values()) / 1000.0
     vb, va = vol(before.values()), vol(after.values())
-    status = ("espera" if p.shortage and p.staged >= p.shortage else "sem_bin" if p.shortage else
+    # falta aceita (área de espera): sem saldo fora de bin, falta só a reserva e o SKU segue como mover ou manter
+    status = ("espera" if p.staged and p.staged >= p.shortage and p.unplaced > 1e-6 else "sem_bin" if p.shortage > p.staged else
               "espera" if p.excess and not unlimited else
               "dimensionado" if unlimited else
               ("realocado" if p.secondary and p.moves else "mover" if p.moves else "manter"))
@@ -1057,6 +1062,44 @@ def pool_row(p, types: dict, unlimited: bool) -> dict:
             "volume_delta": va - vb, "width_delta": wid(after.values()) - wid(before.values()),
             "fill_now": units / vb * 100 if vb else None, "fill_after": (units - p.unit_vol * p.excess / 1000.0) / va * 100 if va else None,
             "moves": 0 if unlimited else len(p.moves)}
+
+
+def _pool_run(db: Session, filters: dict, prm, basis: str, raw: dict):
+    """A rodada do Pool como a tela a mostra, com a posição pela saída (`raw` já com os slot_*, ver _slot_raw). A tela e o
+    plano de ação passam por aqui: o mesmo pedido dá o mesmo plano. Retorna (ids, (resultados, endereços, tipos, avisos),
+    posição pela saída)."""
+    ids, focus = pool_scope(db, filters, raw)
+    from services.pool_optimizer import SLOT_CRITERIA, SLOT_OBJECTIVES
+
+    slot_tb = [c for c in (prm.priority or []) if c in SLOT_CRITERIA]  # caminhada/pega/tempo no desempate
+    if prm.objective in SLOT_OBJECTIVES or slot_tb:
+        raw["slot"] = "1"  # trajeto/pega no objetivo ou no desempate: a posição pela saída é obrigatória
+        if prm.objective == "max_pick":
+            raw["slot_golden_m"] = "1000"  # pega antes da caminhada
+        elif prm.objective == "min_time":
+            # tempo: um item fora da zona de ouro "custa" slot_gold_s segundos = segundos × velocidade metros
+            from services.slotting import _num as _slot_num
+
+            raw["slot_golden_m"] = f"{max(0.0, _slot_num(raw.get('slot_gold_s'), 5.0)) * max(0.05, _slot_num(raw.get('slot_v'), 1.0)):g}"
+    sl = _slot_setup(db, filters, raw, ids)
+    slot_notes = []
+    if (prm.objective in SLOT_OBJECTIVES or slot_tb) and not sl.get("on"):
+        raise ValueError(_("O objetivo de caminhada/zona de ouro usa o histórico de saídas da filial: envie a aba "
+                         "Pedidos (ou a coluna Saída) na etapa Posição pela saída."))
+    if sl.get("on") and not prm.unlimited:
+        from services.slotting import _num as _slot_num2
+
+        prm.slotting = {"geo": sl["geo"], "pop": sl["pop"], "abc": sl["abc"], "aff": sl["aff"],
+                        # desempate por tempo: caminhada ÷ velocidade + segundos fora da zona de ouro
+                        "v": max(0.05, _slot_num2(raw.get("slot_v"), 1.0)),
+                        "gold_s": max(0.0, _slot_num2(raw.get("slot_gold_s"), 5.0))}
+        prm.slot_key = sl["key"]
+        if prm.engine == "or":
+            prm.engine = "heuristic"
+            slot_notes.append(_("Posição pela saída ligada: o pool usou o motor heurístico (é nele que os "
+                              "SKUs mais procurados escolhem os endereços mais fáceis)."))
+    results, locs, types, notes = run_pool(db, ids, prm, basis, focus)
+    return ids, (results, locs, types, list(notes) + slot_notes), sl
 
 
 @router.get("/pool")
@@ -1071,40 +1114,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
             ctx["errors"] = [_("Selecione ao menos a filial do escopo.")]
         else:
             try:
-                ids, focus = pool_scope(db, filters, raw)
-                from services.pool_optimizer import SLOT_OBJECTIVES
-
-                from services.pool_optimizer import SLOT_CRITERIA
-
-                slot_tb = [c for c in (prm.priority or []) if c in SLOT_CRITERIA]  # caminhada/pega/tempo no desempate
-                if prm.objective in SLOT_OBJECTIVES or slot_tb:
-                    raw["slot"] = "1"  # trajeto/pega no objetivo ou no desempate: a posição pela saída é obrigatória
-                    if prm.objective == "max_pick":
-                        raw["slot_golden_m"] = "1000"  # pega antes da caminhada
-                    elif prm.objective == "min_time":
-                        # tempo: um item fora da zona de ouro "custa" slot_gold_s segundos = segundos × velocidade metros
-                        from services.slotting import _num as _slot_num
-
-                        raw["slot_golden_m"] = f"{max(0.0, _slot_num(raw.get('slot_gold_s'), 5.0)) * max(0.05, _slot_num(raw.get('slot_v'), 1.0)):g}"
-                sl = _slot_setup(db, filters, raw, ids)
-                slot_notes = []
-                if (prm.objective in SLOT_OBJECTIVES or slot_tb) and not sl.get("on"):
-                    raise ValueError(_("O objetivo de caminhada/zona de ouro usa o histórico de saídas da filial: envie a aba "
-                                     "Pedidos (ou a coluna Saída) na etapa Posição pela saída."))
-                if sl.get("on") and not prm.unlimited:
-                    from services.slotting import _num as _slot_num2
-
-                    prm.slotting = {"geo": sl["geo"], "pop": sl["pop"], "abc": sl["abc"], "aff": sl["aff"],
-                                    # desempate por tempo: caminhada ÷ velocidade + segundos fora da zona de ouro
-                                    "v": max(0.05, _slot_num2(raw.get("slot_v"), 1.0)),
-                                    "gold_s": max(0.0, _slot_num2(raw.get("slot_gold_s"), 5.0))}
-                    prm.slot_key = sl["key"]
-                    if prm.engine == "or":
-                        prm.engine = "heuristic"
-                        slot_notes.append(_("Posição pela saída ligada: o pool usou o motor heurístico (é nele que os "
-                                          "SKUs mais procurados escolhem os endereços mais fáceis)."))
-                results, locs, types, notes = run_pool(db, ids, prm, basis, focus)
-                notes = list(notes) + slot_notes
+                ids, (results, locs, types, notes), sl = _pool_run(db, filters, prm, basis, raw)
                 if sl.get("on"):
                     from services.slotting import kpis as slot_kpis
 
@@ -1120,8 +1130,8 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
             else:
                 from services import run_store
 
-                if not prm.unlimited:  # o Aplicar grava esta rodada (com a posição pela saída, se ligada)
-                    ctx["run_token"] = run_store.save(db, "pool", ids, results)
+                # o plano de ação mostra, e o Aplicar grava, esta rodada (com a posição pela saída, se ligada)
+                ctx["run_token"] = run_store.save(db, "pool", ids, results, view=(locs, types, notes))
                 rows_all = [pool_row(p, types, prm.unlimited) for r in results for p in r.plans]
                 status_f = qp.get("status", "")
                 shown = [m for m in rows_all if not status_f or m["status"] == status_f]
@@ -1388,6 +1398,19 @@ def _pool_params_desc(db, raw) -> list[tuple[str, str]]:
             (_("Quando faltar bin"), "; ".join(_(v) for k, v in SHORT_OPTIONS.items() if raw.get(k)) or "—")]
 
 
+def _shown_run(db: Session, qp, kind: str, ids: list[int]) -> tuple[Optional[dict], list[str]]:
+    """A rodada que está na tela da otimização (`rt`, no link do plano): a mesma que o Aplicar e a filial fictícia gravam.
+    Se ela não vale mais, (None, [aviso]): o plano é calculado agora e pode ser outro. Sem `rt`, (None, [])."""
+    from services import run_store
+
+    token = qp.get("rt") or ""
+    e, why = run_store.load(db, token, kind, ids)
+    if e is not None and "view" in e:
+        return e, []
+    return None, ([_("Este plano foi calculado agora e pode ser diferente do que está na tela da otimização e na filial "
+                     "fictícia: {why}", why=why)] if token and why else [])
+
+
 def _build_plan(db: Session, qp, mode: str):
     filters = {k: qp.get(k, "") for k in SCOPE_KEYS}
     if not filters.get("branch_id"):
@@ -1397,17 +1420,25 @@ def _build_plan(db: Session, qp, mode: str):
         prm, basis, raw, errors = parse_pool_params(qp)
         if errors:
             raise ValueError(" ".join(errors))
-        ids, focus = pool_scope(db, filters, raw)
-        results, locs, types, notes = run_pool(db, ids, prm, basis, focus)
+        shown, note = _shown_run(db, qp, "pool", pool_scope(db, filters, raw)[0])
+        if shown is not None:
+            results, (locs, types, notes) = shown["results"], shown["view"]
+        else:
+            _slot_raw(qp, raw)
+            _ids, (results, locs, types, notes), _sl = _pool_run(db, filters, prm, basis, raw)
         plan = build_pool_plan(results, locs, types, _scope_desc(db, filters), _pool_params_desc(db, raw), prm.unlimited,
                                _staging(raw))
-        plan.warnings = notes + plan.warnings
+        plan.warnings = note + list(notes) + plan.warnings
     else:
         prm, raw, errors = parse_params(qp)
         if errors:
             raise ValueError(" ".join(errors))
         ids, donors = address_scope(db, filters, raw)
-        results, summary, types = run(db, ids, prm, donors)
+        shown, note = _shown_run(db, qp, "address", ids)
+        if shown is not None:
+            results, (summary, types) = shown["results"], shown["view"]
+        else:
+            results, summary, types = run(db, ids, prm, donors)
         from services.bin_content_service import content_changes
 
         changes = {}
@@ -1423,12 +1454,13 @@ def _build_plan(db: Session, qp, mode: str):
         if raw.get("bins_mode") == "unlimited":
             plan.warnings.insert(0, _("Recurso infinito: o plano pode usar bins que não existem hoje no escopo "
                                     "(providencie as bins a mais antes de executar; veja Bins por tipo)."))
+        plan.warnings = note + plan.warnings
     return plan, filters, raw
 
 
 def _plan_response(request: Request, db: Session, mode: str, fmt: str):
     qp = request.query_params
-    back = ("/optimization/pool?" if mode == "pool" else "/optimization?") + str(qp)
+    back = ("/optimization/pool?" if mode == "pool" else "/optimization?") + urlencode([(k, v) for k, v in qp.multi_items() if k != "rt"])
     try:
         plan, filters, raw = _build_plan(db, qp, mode)
     except ValueError as exc:

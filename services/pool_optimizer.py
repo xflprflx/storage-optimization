@@ -260,6 +260,12 @@ class SkuPlan:
         return e if e > EPS else 0.0
 
     @property
+    def unplaced(self) -> float:
+        """Unidades do saldo que o plano não guarda em bin. Pode ser menos que `shortage`, que conta também a reserva
+        (nível mín./máx. ou margem) que ficou sem bin."""
+        return sum(q for _l, _b, q in self.left)
+
+    @property
     def loose(self) -> float:
         """Unidades que o plano deixa fora de bin: a falta de bin aceita (área de espera) e o excesso da condição."""
         return self.staged + self.excess
@@ -353,6 +359,10 @@ def optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int
 
         res = rescue(res, demands, types, prm, reserved_locations, no_dims)
     if not prm.unlimited:
+        if secondary is None:
+            from services.pool_rescue import keep_stock
+
+            res = keep_stock(res, demands, types, prm, reserved_locations, no_dims)
         keep_in_place(res)
     return res
 

@@ -1709,6 +1709,10 @@ Com a estrutura aplicada à estante, ninguém precisa digitar a capacidade dos n
   descartado. O filtro *Com limite manual* lista os níveis que têm um.
 - **Sem estrutura:** o número digitado é a capacidade, como antes. Um tipo sem capacidade cadastrada no nível é
   estimado pela largura dos outros tipos, mas só se a altura dele cabe no vão do nível.
+- **O que não cabe não vai para o nível** (`optimization_service.level_slots`, `LevelSlot.blocked`): na estante com
+  estrutura, o tipo que ficou sem capacidade; em qualquer nível com vão, o tipo mais alto que ele. Vale na otimização por
+  endereço e, no Pool, para as bins trazidas, as novas e os compartimentos juntados. No Pool, num nível em que o tipo não
+  tem capacidade cadastrada, só entra a bin que não é maior (por fora) que as que já estão ali.
 - **Folgas:** a folga acima da bin informada ao aplicar a estrutura fica gravada na estante. Na filial gerada por um
   projeto, valem as folgas e o aproveitamento da frente do projeto, e todos os tipos que cabem (não só o do plano).
 - **Remover a estrutura** da estante mantém a capacidade que valia, agora como limite manual.

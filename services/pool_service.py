@@ -159,15 +159,17 @@ def load_pool(db: Session, location_ids: list[int], basis: str = "stock", focus:
 
 def load_room(db: Session, location_ids: list[int], types: dict, bins: list) -> dict:
     """Espaço dos níveis, para acrescentar bins a um endereço (alternativas para falta de bin, services/pool_rescue):
-    {"slot": {endereço: chave do nível}, "ledger": LevelLedger, "addr": {endereço: código}}. A chave do nível é a da
-    otimização por endereço: (filial, armazém, corredor, estante, nível)."""
-    from services.bin_optimizer import LevelLedger, LevelSlot
-    from services.level_service import usage_for
-    from services.optimization_service import derive_caps
+    {"slot": {endereço: chave do nível}, "ledger": LevelLedger, "addr": {endereço: código}, "blocked": {endereço sem
+    nível: tipos que não cabem em nenhum nível da estante}}. A chave do nível é a da otimização por endereço: (filial,
+    armazém, corredor, estante, nível)."""
+    from services.bin_optimizer import LevelLedger
+    from services.level_service import bay_levels, usage_for
+    from services.optimization_service import level_slots
     from services.structure_service import recalc_capacities
 
     slot: dict[int, tuple] = {}
     addr: dict[int, str] = {}
+    in_bay: dict[int, tuple] = {}  # endereço só com a estante (sem nível)
     for ch in _chunks(location_ids):
         for lid, a, b, w, aisle, bay, level in db.execute(
                 select(StorageLocation.id, StorageLocation.address, StorageLocation.branch_id,
@@ -176,22 +178,22 @@ def load_room(db: Session, location_ids: list[int], types: dict, bins: list) -> 
             addr[lid] = a
             if bay and level:
                 slot[lid] = (b, w, aisle, bay, level)
+            elif bay:
+                in_bay[lid] = (b, w, aisle, bay)
     keys = set(slot.values())
     for b in bins:  # bins guardadas em outro nível da mesma estante
         if b.level and b.location_id in slot:
             keys.add(slot[b.location_id][:4] + (b.level,))
+    of_bay = {y: [lv["key"] for lv in bay_levels(db, *y)] for y in set(in_bay.values())}
+    keys |= {k for ks in of_bay.values() for k in ks}
     if not keys:
-        return {"slot": slot, "ledger": None, "addr": addr}
+        return {"slot": slot, "ledger": None, "addr": addr, "blocked": {}}
     recalc_capacities(db, {k[:4] for k in keys})  # capacidade calculada em dia (como na otimização por endereço)
     usage = usage_for(db, keys)
-    slots = {}
-    for k, u in usage.items():
-        if u.structured:  # estrutura: o tipo sem capacidade não cabe no nível
-            caps = dict(u.capacity)
-        else:
-            caps = derive_caps(dict(u.capacity), types or {}, u.height)[0] if u.capacity else {}
-        slots[k] = LevelSlot(k, "-".join(str(x) for x in k[2:]), caps or None, u.height)
-    return {"slot": slot, "ledger": LevelLedger(slots, {k: dict(u.used) for k, u in usage.items()}), "addr": addr}
+    slots = level_slots(db, usage, types)
+    blocked = {lid: set.intersection(*(slots[k].blocked for k in of_bay[y])) for lid, y in in_bay.items() if of_bay[y]}
+    return {"slot": slot, "ledger": LevelLedger(slots, {k: dict(u.used) for k, u in usage.items()}), "addr": addr,
+            "blocked": blocked}
 
 
 def run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str = "stock", focus: Optional[set] = None):
@@ -219,7 +221,7 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
     notes.extend(pallet_notes([d.unit for grp in groups.values() for d in grp["demands"].values()], types.values()))
     results: list[PoolResult] = []
     _no_fence_notes(db, groups, notes)
-    if (prm.short_add or prm.short_reuse) and not prm.unlimited:
+    if (prm.short_add or prm.short_reuse or prm.splits) and not prm.unlimited:
         prm.room = load_room(db, location_ids, types, [b for grp in groups.values() for b in grp["bins"]])
     groups, direct = _split_direct(db, groups, prm, set(location_ids), notes)
     groups = _split_by_condition(db, groups, notes)

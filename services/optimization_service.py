@@ -70,6 +70,38 @@ def derive_caps(caps: dict[int, int], types: dict[int, BinSpec],
     return out, derived
 
 
+def level_slots(db: Session, usage: dict, types: Optional[dict[int, BinSpec]]) -> dict:
+    """{chave do nível: LevelSlot} a partir de level_service.usage_for (capacidades já recalculadas): a capacidade de cada
+    tipo e os que se sabe que NÃO cabem no nível (`blocked`): com estrutura na estante, o tipo com medidas que ficou sem
+    capacidade; em qualquer nível com vão cadastrado, o tipo mais alto que ele. Compartimento vale a bin pai. Um nível em
+    que nada cabe não é o mesmo que um nível sem cadastro (que não limita)."""
+    from models import BayStructure
+    from services.app_settings import canon
+
+    types = types or {}
+    c = lambda v: canon((v or "").upper())  # noqa: E731
+    bays = {(b, w, c(a), c(y)) for b, w, a, y in db.execute(
+        select(BayStructure.branch_id, BayStructure.warehouse_id, BayStructure.aisle, BayStructure.bay)
+        .where(BayStructure.branch_id.in_({k[0] for k in usage})))} if usage else set()
+    root = {bt.id: bt.parent_id for bt in db.scalars(select(BinType).where(BinType.parent_id.is_not(None))) if bt.is_fraction}
+    slots = {}
+    for k, u in usage.items():
+        built = (k[0], k[1], c(k[2]), c(k[3])) in bays
+        if u.structured or built:  # estrutura: o tipo sem capacidade não cabe no nível
+            caps, derived = dict(u.capacity), set()
+        else:
+            caps, derived = derive_caps(dict(u.capacity), types, u.height) if u.capacity else ({}, set())
+        blocked = set()
+        for t in types:
+            spec = types.get(root.get(t, t)) or types[t]
+            if built and spec.has_dims and t not in caps:
+                blocked.add(t)
+            elif u.height is not None and spec.oh and spec.oh > u.height + 1e-9:
+                blocked.add(t)
+        slots[k] = LevelSlot(k, join_parts(k[2:]), caps or None, u.height, derived, blocked)
+    return slots
+
+
 def load_addresses(db: Session, location_ids: list[int], basis: str = "stock",
                    types: Optional[dict[int, BinSpec]] = None, unit_run: str = "branch", rule=None):
     """Retorna (endereços, ledger de níveis). Chave de nível = (filial, armazém, corredor, estante, nível).
@@ -180,13 +212,7 @@ def load_addresses(db: Session, location_ids: list[int], basis: str = "stock",
 
     recalc_capacities(db, bays)  # capacidade calculada em dia (níveis novos, medidas alteradas)
     usage = usage_for(db, all_keys) if all_keys else {}
-    slots = {}
-    for k, u in usage.items():
-        if u.structured:  # estrutura: o tipo sem capacidade não cabe no nível
-            caps, derived = dict(u.capacity), set()
-        else:
-            caps, derived = derive_caps(dict(u.capacity), types or {}, u.height) if u.capacity else ({}, set())
-        slots[k] = LevelSlot(k, join_parts(k[2:]), caps or None, u.height, derived)
+    slots = level_slots(db, usage, types)
     ledger = LevelLedger(slots, {k: dict(u.used) for k, u in usage.items()})
     addresses = [out[i] for i in location_ids if i in out]
     for a in addresses:

@@ -174,14 +174,16 @@ def _range_check(db: Session, prod: Optional[Product], data: dict, rows: list[di
     req = req_of(data.get("temp_min"), data.get("temp_max"), data.get("rh_max"), data.get("light_protect"),
                  data.get("hazard_class"))
     old_req = req_of(prod.temp_min, prod.temp_max, prod.rh_max, prod.light_protect, prod.hazard_class) if prod else None
+    cond = data.get("storage_condition") or ""
+    same = prod is not None and old_req == req and (prod.storage_condition or "") == cond
     cur = {p.branch_id: p.default_location_id
            for p in db.scalars(select(StockPolicy).where(StockPolicy.product_id == prod.id))} if prod else {}
     out = []
     for r in rows:
         lid = r["location_id"]
-        if not lid or r["delete"] or r["empty"] or (prod is not None and cur.get(r["branch_id"]) == lid and old_req == req):
+        if not lid or r["delete"] or r["empty"] or (same and cur.get(r["branch_id"]) == lid):
             continue
-        why = range_problems(db, prod.id if prod else None, lid, req, use_req=True)
+        why = range_problems(db, prod.id if prod else None, lid, req, use_req=True, cond=cond)
         if why:
             out.append({"address": db.get(StorageLocation, lid).address, "why": why})
     return out, ",".join(str(r["location_id"]) for r in rows if r["location_id"])

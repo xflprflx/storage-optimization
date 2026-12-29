@@ -366,10 +366,21 @@ o padrão de um item sem saldo. Quando o plano leva outro SKU para lá, ele incl
 - Se ainda sobra no endereço uma bin livre em que o item cabe, ele continua lá.
 - O novo endereço fica livre depois do plano e o item cabe nele. Preferência: sem outro item, já vazio hoje, perto do
   endereço antigo e com o mesmo tipo de bin.
+- O novo endereço atende a condição e a faixa de armazenagem que o item exige, mesmo que o antigo não atendesse.
 - Sem endereço livre no escopo, o aviso pede para definir à mão, e o endereço padrão não muda.
 - Com o nível mín./máx., o item sem saldo entra no plano com espaço reservado; a troca de endereço dele também aparece.
 - **Aplicar selecionados** e **Aplicar só os completos** gravam só as trocas causadas pelos SKUs aplicados. **Desfazer**
   volta o endereço padrão.
+
+**Condição de armazenagem conferida no plano pronto** (`services/storage_check.py`): depois da otimização (Pool e Por
+endereço), cada item com exigência (condição refrigerado, congelado ou controlado; faixa de temperatura, umidade, luz ou
+classe de risco) é conferido em todo lugar onde fica. O que não atende, ou não dá para confirmar, aparece num quadro
+vermelho no topo da tela, do plano de ação (tela, Excel, com aba própria, e PDF) e da filial fictícia, no próprio passo do
+plano, na confirmação e na mensagem do Aplicar.
+- Entram: destino do plano, novo endereço padrão, área de espera (inclusive nas trocas circulares), saldo sem bin e itens
+  que já estavam em endereço que não atende.
+- Filial sem cerca na planta: a faixa exigida não tem como ser confirmada, e o item é avisado.
+- Ao lançar ou mover saldo e ao trocar o endereço padrão à mão, a condição da estrutura também pede confirmação.
 
 **Quando faltar bin, o sistema pode** (Pool, bins existentes; tudo desligado por padrão, `services/pool_rescue.py`):
 o usuário escolhe o que o sistema pode fazer, só pelos SKUs que ficariam sem bin — os outros SKUs ficam como o plano

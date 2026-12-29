@@ -22,6 +22,7 @@
     <div class="mono mt-1" style="max-height: 7.5rem; overflow: auto">{% for sku, q in fic.info.short %}{{ sku }} ({{ _("{n} un.", n=q|dec) }}){{ ", " if not loop.last }}{% endfor %}</div></details>
   {% endif %}
 </div>
+{% if fic.info.alerts %}{% from "optimization/_storage_alerts.html" import storage_alerts %}{{ storage_alerts(fic.info.alerts, "9rem") }}{% endif %}
 <ul class="nav nav-tabs" id="fictTabs">
   {% for icon, label, url in tabs %}
   <li class="nav-item"><a class="nav-link{% if loop.first %} active{% endif %}" href="{{ url }}" target="fictView"><i class="bi {{ icon }}"></i> {{ label }}</a></li>

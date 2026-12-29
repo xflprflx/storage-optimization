@@ -532,12 +532,17 @@ def load_layout(db: Session, branch_id: int, warehouse_id: Optional[int], aisle:
         if node["depth"] == 1 and path[:2] in bay_st:
             out["struct"] = bay_st[path[:2]]
         if "leaf" in node:
-            out["leaf"] = leaf_json(node["leaf"])
+            leaf = leaf_json(node["leaf"])
         # os níveis (filhos da estante) ficam na ordem física; o resto segue a ordenação configurada
         order = level_order_key if node.get("depth") == 1 else natural_key
         kids = sorted(node["children"].values(), key=lambda n: order(n["code"]))
         if kids:
             out["children"] = [to_json(k, path) for k in kids]
+        if "leaf" in node:
+            if kids:  # endereço com sub-endereços (D.03.03 e D.03.03.01): entra ao lado deles, por último, como no 3D
+                out["children"].append({"code": "", "depth": node["depth"] + 1, "leaf": dict(leaf, whole=True)})
+            else:
+                out["leaf"] = leaf
         return out
 
     aisles = [to_json(n) for n in sorted(root["children"].values(), key=lambda n: natural_key(n["code"]))]

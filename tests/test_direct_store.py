@@ -311,3 +311,23 @@ def test_layout_3d_free_space_puts_blocks_side_by_side(client, db):
     (box,) = [b for b in raw["bins"] if b[9] == "DSY-A-01-1-3"]
     mod = raw["modules"][box[8]]
     assert mod["fx"] and box[0] - mod["x"] == pytest.approx(0) and box[3] == 50.0
+
+
+def test_pool_rehomes_the_zeroed_item_of_a_direct_address(client, db):
+    """O endereço direto que é o padrão de um item sem saldo é usado, e o item vai para outro endereço direto livre."""
+    from models import StockItem, StockPolicy
+    from services.pool_optimizer import PoolParams
+    from services.pool_service import apply_pool, run_pool
+
+    br, locs, prods = _site(db, "DSZ")
+    db.add_all([StockItem(location_id=locs[("3", "1")], product_id=prods["d2"].id, quantity=Decimal(60)),
+                StockPolicy(branch_id=br.id, product_id=prods["d1"].id, default_location_id=locs[("2", "1")])])
+    db.commit()
+    prm = PoolParams(fill_limit=1.0)
+    results = run_pool(db, list(locs.values()), prm)[0]
+    assert [dp.dst for r in results for dp in r.direct] == [locs[("2", "1")]]
+    assert [(x.sku, x.takers, x.dst_loc) for x in results[0].rehomed] == [("DSZ-d1", ["DSZ-d2"], locs[("2", "2")])]
+    apply_pool(db, list(locs.values()), prm, results=results)
+    db.expire_all()
+    pol = db.query(StockPolicy).filter_by(product_id=prods["d1"].id).one()
+    assert pol.default_location_id == locs[("2", "2")] and results[0].rehomed[0].done

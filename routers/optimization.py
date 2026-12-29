@@ -1209,6 +1209,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                            rescue=_pool_rescue_view(results, _staging(raw)),
                            extra_bins=_extra_bins(results, types),
                            displaced=sum(len(r.displaced or {}) for r in results),
+                           rehomed=[x for r in results for x in (r.rehomed or [])],
                            focus_info=({k: sum((r.focus or {}).get(k, 0) for r in results)
                                         for k in ("skus", "locked_bins", "free_bins", "fixed_skus")}
                                        if any(r.focus for r in results) else None), types=types, notes=notes, freed_addr=freed_addr, shortage=shortage, tot=tot,
@@ -1225,6 +1226,20 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                     ctx.get("slot"), {"status": {lbl: n for _k, lbl, _c, n in chips},
                                       "solver": _solver_txt([r.solver for r in results], prm)})
     return render(request, "optimization/page.html", **ctx)
+
+
+def _rehome_msg(results) -> str:
+    """Itens sem saldo que trocaram de endereço padrão no Aplicar, e os que ficaram sem um livre."""
+    out = ""
+    done = [x for r in results for x in (r.rehomed or []) if x.done]
+    if done:
+        out += _(" {n} item(ns) sem saldo mudaram de endereço padrão: {v}.", n=len(done),
+                 v=", ".join(f"{x.sku} → {x.dst_address}" for x in done[:8]) + ("…" if len(done) > 8 else ""))
+    miss = [x for r in results for x in (r.rehomed or []) if x.missed]
+    if miss:
+        out += _(" {n} item(ns) sem saldo continuam com um endereço padrão que agora guarda outro SKU (defina à mão): {v}.",
+                 n=len(miss), v=", ".join(f"{x.sku} ({x.src_address})" for x in miss[:8]) + ("…" if len(miss) > 8 else ""))
+    return out
 
 
 @router.post("/pool/apply")
@@ -1257,6 +1272,8 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
         return redirect(back, why, "warning")
     rec = _recorder(db, "pool", filters, ids)
     try:
+        if stored is None:  # chamada sem a rodada da tela: roda agora (os resultados também vão para a mensagem)
+            stored = run_pool(db, ids, prm, basis, focus)[0]
         n, nl, applied, left_out = apply_pool(db, ids, prm, basis, only, focus, results=stored, complete_only=complete)
     except ValueError as exc:
         return redirect(back, str(exc), "danger")
@@ -1275,6 +1292,7 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
             extra += _(" e {n} que dependem deles — iriam para bins de onde eles teriam de sair ({skus})", n=len(dp),
                        skus=", ".join(dp[:8]) + ("…" if len(dp) > 8 else ""))
         extra += "."
+    extra += _rehome_msg(stored)
     return redirect(_no_run(back), _("Plano aplicado: {n} SKU(s) movimentado(s) em {nl} endereço(s).{extra} Clique em Otimizar para ver a análise com os novos saldos.", n=n, nl=nl, extra=extra) + _applied_note(log))
 
 

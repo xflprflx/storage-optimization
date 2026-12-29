@@ -127,6 +127,24 @@ def test_page_apply_and_undo(client, db, shop):
     assert (_default(db, shop, shop["z"]), _rows(db, shop["z"])) == (l3, [(l3, 0.0)])
 
 
+def test_fictitious_branch_shows_the_relocation(client, db, shop):
+    """"Aplicar em Filial Fictícia" grava a troca só na cópia em memória; a filial de verdade não muda."""
+    from database import SessionLocal, use_engine
+    from models import StockPolicy
+    from services import fictitious
+    from tests.test_apply_stored import _form
+
+    page = client.get("/optimization/pool", params={**Q, "branch_id": shop["b"]}).text
+    r = client.post("/optimization/fictitious/pool", data={**_form(page, "/optimization/pool/apply"), "scope": ["all"]},
+                    follow_redirects=False)
+    assert r.status_code == 303
+    token = r.headers["location"].rsplit("/", 1)[1]
+    with use_engine(fictitious._STORE[token].engine), SessionLocal() as mem:
+        assert mem.query(StockPolicy).filter_by(product_id=shop["z"]).one().default_location_id == shop["locs"][3]
+    assert _default(db, shop, shop["z"]) == shop["locs"][2]
+    client.post(f"/optimization/fictitious/{token}/close")
+
+
 def test_item_stays_when_a_bin_is_left(db, shop):
     """Duas bins no endereço 3: RH-A usa uma e RH-Z continua com a outra."""
     from models import LocationBin

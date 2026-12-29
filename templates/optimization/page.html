@@ -731,6 +731,15 @@
               <button class="btn btn-sm btn-outline-primary" name="scope" value="selected" id="applySel" {% if not can_apply %}disabled{% endif %}><i class="bi bi-check2-square"></i> {{ _("Aplicar selecionados") }}</button>
               {% if POOL and shortage and can_apply %}<button class="btn btn-sm btn-success" name="scope" value="complete" id="applyComplete" {% if not n_complete %}disabled{% endif %} title="{{ _("Aplica os SKUs que têm bin e não dependem de um SKU sem bin; deixa de fora os {n} restantes", n=n_blocked) }}"><i class="bi bi-check2-circle"></i> {{ _h("Aplicar só os completos ({n})", n=n_complete) }}</button>{% endif %}
               <button class="btn btn-sm btn-accent" name="scope" value="all" id="applyAll" {% if not can_apply or not n_applicable %}disabled{% endif %}><i class="bi bi-check2-all"></i> {{ _h("Aplicar todos ({n_applicable})", n_applicable=(n_applicable)) }}</button>
+              <div class="btn-group btn-group-sm" id="fictGroup">
+                <button type="button" class="btn btn-outline-dark dropdown-toggle" id="fictBtn" data-bs-toggle="dropdown" aria-expanded="false" {% if not can_apply or not n_applicable %}disabled{% endif %} title="{{ _("Abre em outra aba uma cópia da filial, só na memória, com o plano aplicado. Nada é gravado, e a cópia some ao sair da tela.") }}"><i class="bi bi-eye"></i> {{ _("Aplicar em Filial Fictícia") }}</button>
+                <ul class="dropdown-menu dropdown-menu-end" style="z-index: 1030">{# acima do cabeçalho fixo da tabela #}
+                  {% set fict_url = '/optimization/fictitious/' ~ ('pool' if POOL else 'address') %}
+                  <li><button class="dropdown-item" name="scope" value="all" id="fictAll" formaction="{{ fict_url }}" formtarget="_blank" {% if POOL and shortage %}disabled{% endif %}>{{ _h("Todos ({n})", n=n_applicable) }}</button></li>
+                  {% if POOL and shortage %}<li><button class="dropdown-item" name="scope" value="complete" id="fictComplete" formaction="{{ fict_url }}" formtarget="_blank" {% if not n_complete %}disabled{% endif %}>{{ _h("Só os completos ({n})", n=n_complete) }}</button></li>{% endif %}
+                  <li><button class="dropdown-item" name="scope" value="selected" id="fictSel" formaction="{{ fict_url }}" formtarget="_blank">{{ _("Só os selecionados") }}</button></li>
+                </ul>
+              </div>
             </div>
           </div>
           <div class="d-flex flex-wrap gap-1">
@@ -898,6 +907,9 @@
     if (!n) { e.preventDefault(); alert(_t('Selecione ao menos um item com sugestão.')); return; }
     const msg = {{ ("'Aplicar o plano para ' + n + ' SKU(s)? SKUs que precisam sair das bins de destino vão junto.'" if POOL else "'Substituir as bins de ' + n + ' endereço(s) pela sugestão?'")|safe }};
     if (!confirm(msg)) e.preventDefault();
+  });
+  document.getElementById('fictSel').addEventListener('click', e => {
+    if (!f.querySelectorAll('.opt-check:checked').length) { e.preventDefault(); alert(_t('Selecione ao menos um item com sugestão.')); }
   });
   document.getElementById('applyAll').addEventListener('click', e => {
     if (!confirm(_t('Aplicar TODO o plano mostrado na tela?'))) e.preventDefault();

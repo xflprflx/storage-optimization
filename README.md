@@ -769,6 +769,22 @@ Cada **Aplicar** da Otimização por endereço e do Pool fica registrado (tabela
   fica) e arrumar o conteúdo dos endereços que só mudaram o conteúdo; etapa 3: da área de espera para o destino;
   etapa 4: o vão dos níveis. Vale também depois de desfeita no sistema, para conferir o depósito.
 
+## 6.0.2.0.1 Aplicar em Filial Fictícia
+
+Na tabela do resultado da Otimização por endereço e do Pool, **Aplicar em Filial Fictícia** (todos, só os completos ou
+só os selecionados) abre em outra aba uma cópia da filial com o plano aplicado, para ver como ficaria
+(`services/fictitious.py`, `routers/fictitious.py`, rotas `/optimization/fictitious/*`).
+
+- **Só na memória:** a cópia é um banco SQLite em memória no servidor, com os dados da filial. O próprio Aplicar grava
+  nela, então o que aparece é o que o Aplicar de verdade faria. A filial de verdade não muda, não entra registro em
+  Aplicações e a rodada da tela continua valendo para o Aplicar.
+- **O que mostra:** Mapa do estoque, 3D (com planta desenhada), Antes e depois, Endereços, Saldos e Raio-X, as mesmas
+  telas do sistema, só para consulta. Editar, importar e as outras telas ficam bloqueados.
+- **Deixa de existir** ao sair, fechar ou recarregar a tela. Se o navegador não avisar, some após 30 minutos sem uso; o
+  servidor guarda até 6 (abrir mais uma descarta a parada há mais tempo). Só quem criou a vê.
+- **Mesmas regras do Aplicar:** não vale para recurso infinito no Pool, e pede para otimizar de novo se os dados
+  mudaram depois da rodada.
+
 ## 6.0.2.1 Editar no mapa do estoque
 
 No **Mapa do estoque**, a chave **Editar no mapa** (rodapé da barra) liga a edição visual — as mesmas operações do

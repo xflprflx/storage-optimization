@@ -442,6 +442,7 @@
     </div>
     {% endif %}{% endfor %}
 
+    {% if storage_alerts %}{% from "optimization/_storage_alerts.html" import storage_alerts as storage_box %}{{ storage_box(storage_alerts, "320px") }}{% endif %}
     {% if run_id %}<div class="small text-muted mb-2"><i class="bi bi-clock-history"></i> {{ _("Resultado salvo como") }} <a href="/optimization/runs/{{ run_id }}">nº {{ run_id }}</a> ·
       <a href="/optimization/runs?kind={{ mode }}">{{ _("comparar com outros") }}</a></div>{% endif %}
     {# ---- indicadores (mesmos cartões nos dois modos) ---- #}
@@ -902,20 +903,22 @@
   if (geo && rot) { const sync = () => { rot.disabled = !geo.checked; }; geo.addEventListener('change', sync); sync(); }
   const f = document.getElementById('applyForm');
   if (!f) return;
+  // itens com exigência de armazenagem em lugar que não atende: a confirmação de aplicar repete o aviso
+  const stWarn = {{ ((storage_title(storage_alerts) ~ '\n\n') if storage_alerts else '')|tojson }};
   document.getElementById('applySel').addEventListener('click', e => {
     const n = f.querySelectorAll('.opt-check:checked').length;
     if (!n) { e.preventDefault(); alert(_t('Selecione ao menos um item com sugestão.')); return; }
     const msg = {{ ("'Aplicar o plano para ' + n + ' SKU(s)? SKUs que precisam sair das bins de destino vão junto.'" if POOL else "'Substituir as bins de ' + n + ' endereço(s) pela sugestão?'")|safe }};
-    if (!confirm(msg)) e.preventDefault();
+    if (!confirm(stWarn + msg)) e.preventDefault();
   });
   document.getElementById('fictSel').addEventListener('click', e => {
     if (!f.querySelectorAll('.opt-check:checked').length) { e.preventDefault(); alert(_t('Selecione ao menos um item com sugestão.')); }
   });
   document.getElementById('applyAll').addEventListener('click', e => {
-    if (!confirm(_t('Aplicar TODO o plano mostrado na tela?'))) e.preventDefault();
+    if (!confirm(stWarn + _t('Aplicar TODO o plano mostrado na tela?'))) e.preventDefault();
   });
   document.getElementById('applyComplete')?.addEventListener('click', e => {
-    if (!confirm(_t('Aplicar só os SKUs completos? Os SKUs sem bin e os que dependem deles ficam como estão.'))) e.preventDefault();
+    if (!confirm(stWarn + _t('Aplicar só os SKUs completos? Os SKUs sem bin e os que dependem deles ficam como estão.'))) e.preventDefault();
   });
 })();
 </script>

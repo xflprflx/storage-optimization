@@ -4,10 +4,15 @@ from __future__ import annotations
 import io
 
 from services.action_plan import ActionPlan, _fmt
+from services.storage_check import headline
 from services.i18n import N_, _, fmt_datetime, tr, localize_rows, pdf_fonts, translate_workbook, units_in_text
 
 ACCENT = "0F766E"
 GOOD, BAD = "1A7A4C", "B42318"
+
+
+def _alert_cols() -> list:
+    return ["SKU", _("O produto exige"), _("Situação"), _("Endereço"), _("Quantidade"), _("Por que não atende")]
 
 
 def _kpi_rows(plan: ActionPlan):
@@ -50,6 +55,10 @@ def to_xlsx(plan: ActionPlan) -> bytes:
     ws.append([plan.title])
     ws["A1"].font = Font(bold=True, size=14, color=ACCENT)
     ws.append([_("Gerado em {created}", created=fmt_datetime(plan.created))])
+    if plan.alerts:  # logo no começo: ninguém executa o plano sem ver
+        ws.append([headline(plan.alerts) + " — " + _("veja a aba {aba}", aba=_("Condição de armazenagem"))])
+        for c in ws[ws.max_row][:1]:
+            c.font, c.fill = Font(bold=True, size=12, color="FFFFFF"), PatternFill("solid", fgColor=BAD)
     ws.append([])
     ws.append([_("Escopo"), ""])
     ws.cell(ws.max_row, 1).font = Font(bold=True)
@@ -97,13 +106,29 @@ def to_xlsx(plan: ActionPlan) -> bytes:
         ch.set_categories(cats)
         ws.add_chart(ch, "H4")
 
+    # ---- Condição de armazenagem ----
+    if plan.alerts:
+        ws = wb.create_sheet(_("Condição de armazenagem"))
+        ws.sheet_properties.tabColor = BAD
+        ws.append(_alert_cols())
+        header(ws, 0, None)
+        for c in ws[1]:
+            c.fill = PatternFill("solid", fgColor=BAD)
+        for a in plan.alerts:
+            ws.append([a.sku, a.need, a.label, a.address, a.qty, a.why])
+        ws.freeze_panes = "A2"
+        ws.auto_filter.ref = ws.dimensions
+        widths(ws, mx=90)
+
     # ---- Passo a passo ----
     ws = wb.create_sheet(_("Passo a passo"))
     ws.append(["Nº", _("Grupo"), _("Ação"), _("Onde / origem"), _("Destino"), _("Qtd"), _("Descrição"), _("Destino no momento"), "Feito?"])
     header(ws, 0, None)
     fills = {"remove": "FDECEA", "add": "E7F5EC", "move": "E8F0FE", "info": "F4F6F8"}
     for s in plan.steps:
-        ws.append([s.n, s.group, s.action, s.where, s.to, s.qty, s.detail, s.status, "☐"])
+        ws.append([s.n, s.group, s.action, s.where, s.to, s.qty, s.detail + (f" — {s.alert}" if s.alert else ""), s.status, "☐"])
+        if s.alert:
+            ws.cell(ws.max_row, 7).font = Font(bold=True, color=BAD)
         ws.cell(ws.max_row, 3).fill = PatternFill("solid", fgColor=fills.get(s.kind, "FFFFFF"))
     ws.freeze_panes = "A2"
     if plan.steps:
@@ -219,6 +244,14 @@ def to_pdf(plan: ActionPlan) -> bytes:
              Paragraph(_t(_("Gerado em {created} · {n_steps} passo(s)", created=fmt_datetime(plan.created), n_steps=plan.n_steps)
                           + ("" if plan.applicable else _(" · plano informativo (não pode ser aplicado)"))), small),
              Spacer(1, 4)]
+    if plan.alerts:  # condições de armazenagem não atendidas: antes de tudo, em vermelho
+        red = ParagraphStyle("red", parent=small, fontSize=10, leading=13, textColor=colors.white, fontName=FONT_B)
+        head = Table([[Paragraph(_t(headline(plan.alerts)), red)]], colWidths=[width])
+        head.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), bad)]))
+        at = table([_alert_cols()] + [[P(a.sku), P(a.need), P(a.label), P(a.address), _fmt(a.qty), P(a.why)] for a in plan.alerts],
+                   [30 * mm, 45 * mm, 40 * mm, 38 * mm, 20 * mm, width - 173 * mm], zebra=False)
+        at.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), bad), ("BACKGROUND", (0, 1), (-1, -1), colors.HexColor("#FDECEA"))]))
+        story += [head, at, Spacer(1, 6)]
     # escopo e parâmetros lado a lado
     sp = [[P(_("Escopo"), small), P("", small), P(_("Parâmetros"), small), P("", small)]]
     rows = max(len(plan.scope), len(plan.params))
@@ -286,7 +319,7 @@ def to_pdf(plan: ActionPlan) -> bytes:
         bg = {"remove": "#FDECEA", "add": "#E7F5EC", "move": "#E8F0FE", "info": "#F4F6F8"}
         st = []
         for i, s in enumerate(plan.steps, start=1):
-            sd.append([str(s.n), P(s.group), P(s.action), P(s.where), P(s.to), P(s.detail), P(s.status), ""])
+            sd.append([str(s.n), P(s.group), P(s.action), P(s.where), P(s.to), Paragraph(_t(s.detail) + (f'<br/><font color="#{BAD}"><b>{_t(s.alert)}</b></font>' if s.alert else ""), cell), P(s.status), ""])
             st.append(("BACKGROUND", (2, i), (2, i), colors.HexColor(bg.get(s.kind, "#FFFFFF"))))
         t = table(sd, [10 * mm, 22 * mm, 22 * mm, 38 * mm, 38 * mm, width - 172 * mm, 30 * mm, 12 * mm], zebra=False)
         t.setStyle(TableStyle(st))

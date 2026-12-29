@@ -458,14 +458,28 @@ def req_of(t_min=None, t_max=None, rh_max=None, dark=False, haz="") -> Optional[
 
 
 def range_problems(db: Session, product_id: Optional[int], location_id: int, req: Optional[Req] = None,
-                   use_req: bool = False) -> list[str]:
-    """Motivos para o produto NÃO ficar no endereço pela faixa de armazenagem (cercas da planta). Lista vazia = atende,
-    a planta não tem cerca ou o produto não exige nada. Cerca ajustável: também confere se a faixa do produto tem algo
-    em comum com a dos produtos que já estão guardados nela. Usado para pedir confirmação ao mover saldo ou trocar o
-    endereço padrão. `use_req`: confere a exigência `req` (a do formulário, ainda não gravada) em vez da do cadastro."""
-    from models import StockItem, StorageLocation
+                   use_req: bool = False, cond: Optional[str] = None) -> list[str]:
+    """Motivos para o produto NÃO ficar no endereço: a condição de armazenagem (tipo de estrutura) e a faixa (cercas da
+    planta). Lista vazia = atende, ou o produto não exige nada; sem cerca na planta a faixa não é conferida.
+    Cerca ajustável: também confere se a faixa do produto tem algo em comum com a dos produtos que já estão guardados
+    nela. Usado para pedir confirmação ao mover saldo ou trocar o endereço padrão. `use_req`: confere a exigência `req` (a do formulário, ainda não gravada) em vez da do cadastro
+    (e `cond`, a condição do formulário)."""
+    from models import StorageLocation
+    from services.storage_check import condition_problem
+    from services.structure_kinds import location_conditions, product_conditions
 
     loc = db.get(StorageLocation, location_id) if location_id else None
+    if loc is None:
+        return []
+    if not use_req:
+        cond = product_conditions(db, [product_id]).get(product_id) if product_id else ""
+    bad = condition_problem(cond or "", location_conditions(db, [loc.id]).get(loc.id, "")) if cond else ""
+    return ([bad] if bad else []) + _fence_problems(db, product_id, loc, req, use_req)
+
+
+def _fence_problems(db: Session, product_id: Optional[int], loc, req: Optional[Req], use_req: bool) -> list[str]:
+    from models import StockItem
+
     if not use_req:
         req = product_reqs(db, [product_id]).get(product_id) if loc is not None and product_id else None
     if loc is None or req is None:

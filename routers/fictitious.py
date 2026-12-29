@@ -51,8 +51,9 @@ def _message(request: Request, text: str, status: int = 200):
 
 @router.post("/address")
 def create_address(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
-    from routers.optimization import SCOPE_KEYS, address_scope, parse_params
+    from routers.optimization import SCOPE_KEYS, _address_changes, _staging, address_scope, parse_params
     from services.optimization_service import apply
+    from services.storage_check import address_alerts
 
     prm, raw, errors = parse_params(form)
     filters = {k: form.get(f"f_{k}", "") for k in SCOPE_KEYS}
@@ -69,16 +70,18 @@ def create_address(request: Request, form: FormData = Depends(form_data), db: Se
             return _message(request, _("Nenhum endereço selecionado."))
 
     def go(mem: Session, results) -> dict:
+        alerts = address_alerts(mem, results, lambda ch: _address_changes(mem, results, prm, ch), _staging(raw))
         n = apply(mem, ids, prm, only, donors, results=results)
-        return {"text": _("Plano aplicado na cópia: {n} endereço(s) com as bins trocadas.", n=n)}
+        return {"alerts": alerts, "text": _("Plano aplicado na cópia: {n} endereço(s) com as bins trocadas.", n=n)}
 
     return _create(request, db, form, "address", filters, ids, sorted(set(ids) | set(donors or [])), go)
 
 
 @router.post("/pool")
 def create_pool(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
-    from routers.optimization import SCOPE_KEYS, parse_pool_params, pool_scope
+    from routers.optimization import SCOPE_KEYS, _staging, parse_pool_params, pool_scope
     from services.pool_service import apply_pool
+    from services.storage_check import applied_alerts, pool_alerts
 
     prm, basis, raw, errors = parse_pool_params(form)
     filters = {k: form.get(f"f_{k}", "") for k in SCOPE_KEYS}
@@ -98,17 +101,19 @@ def create_pool(request: Request, form: FormData = Depends(form_data), db: Sessi
         complete = form.get("scope") == "complete"
         # antes de o plano ser aceito; o saldo que fica fora de bin (só reserva sem bin não aparece em nenhuma tela)
         lacking = {p.sku: p.unplaced for r in results for p in r.plans if p.shortage > p.staged and p.unplaced > 1e-6}
+        alerts = pool_alerts(mem, ids, results, _staging(raw))
         n, nl, applied, left = apply_pool(mem, ids, prm, basis, only, focus, results=results, complete_only=complete,
                                           partial=not complete)
+        alerts = applied_alerts(alerts, results, applied)
         text = _("Plano aplicado na cópia: {n} SKU(s) movimentado(s) em {nl} endereço(s).", n=n, nl=nl)
         if complete:
             if left:
                 text += " " + _("{n} SKU(s) ficaram de fora por falta de bin.", n=len(left))
-            return {"text": text}
+            return {"text": text, "alerts": alerts}
         # plano incompleto: aplicado mesmo assim, só aqui. `left`: sem espaço nos níveis direto na estrutura (não saem do lugar)
         short = [(sku, q) for sku, q in lacking.items() if sku in applied]
         short += [(dp.sku, dp.qty) for r in results for dp in (r.direct or []) if dp.sku in left]
-        return {"text": text, "short": sorted(short)}
+        return {"text": text, "short": sorted(short), "alerts": alerts}
 
     return _create(request, db, form, "pool", filters, ids, ids, go)
 

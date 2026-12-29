@@ -29,6 +29,7 @@ from services.pool_service import apply_pool, run_pool
 from services.i18n import N_, _, fmt_num
 from services.qty_rule import DEFAULTS as RULE_DEFAULTS, FIELDS as RULE_FIELDS, KEYS as RULE_KEYS, OPS as RULE_OPS
 from services.qty_rule import over_note, parse_rule
+from services.storage_check import address_alerts, applied_alerts, pool_alerts, summary as alerts_text
 
 router = APIRouter(prefix="/optimization", tags=[N_("Otimização de bins")])
 
@@ -583,6 +584,8 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
                                      + _(". O plano foi refeito com o que dá para liberar."))
                 if summary.over:
                     notes.append(over_note(summary.over) + " " + _("O que passa não tem espaço reservado no plano."))
+                ctx["storage_alerts"] = address_alerts(db, results, lambda only: _address_changes(db, results, prm, only),
+                                                       _staging(raw))
                 ctx.update(orphans=list(summary.orphans or []), addr_focus=dinfo,
                            splits=[{**s_, "parent_code": code_of(s_["parent"]), "child_code": code_of(s_["child"])}
                                    for s_ in (summary.splits or [])])
@@ -1207,6 +1210,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                     n_complete = sum(1 for m in rows_all if m["status"] in ("mover", "espera") and m["sku"] in good)
                     n_blocked = len(blocked_)
                 ctx.update(n_complete=n_complete, n_blocked=n_blocked)
+                ctx["storage_alerts"] = [] if prm.unlimited else pool_alerts(db, locs, results, _staging(raw))
                 # filial fictícia: aplica também o plano incompleto, então conta também os SKUs sem bin suficiente
                 ctx["n_fict"] = 0 if prm.unlimited else (sum(1 for m in rows_all if m["moves"] or m["plan"].shortage)
                                                          + sum(1 for r in results for dp in (r.direct or []) if dp.status == "move" or dp.short))
@@ -1287,6 +1291,7 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
     try:
         if stored is None:  # chamada sem a rodada da tela: roda agora (os resultados também vão para a mensagem)
             stored = run_pool(db, ids, prm, basis, focus)[0]
+        alerts = pool_alerts(db, ids, stored, _staging(raw))  # antes de gravar: o plano parte do saldo de hoje
         n, nl, applied, left_out = apply_pool(db, ids, prm, basis, only, focus, results=stored, complete_only=complete)
     except ValueError as exc:
         return redirect(back, str(exc), "danger")
@@ -1306,7 +1311,9 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
                        skus=", ".join(dp[:8]) + ("…" if len(dp) > 8 else ""))
         extra += "."
     extra += _rehome_msg(stored)
-    return redirect(_no_run(back), _("Plano aplicado: {n} SKU(s) movimentado(s) em {nl} endereço(s).{extra} Clique em Otimizar para ver a análise com os novos saldos.", n=n, nl=nl, extra=extra) + _applied_note(log))
+    warn = alerts_text(applied_alerts(alerts, stored, applied))
+    return redirect(_no_run(back), (warn + " " if warn else "") + _("Plano aplicado: {n} SKU(s) movimentado(s) em {nl} endereço(s).{extra} Clique em Otimizar para ver a análise com os novos saldos.", n=n, nl=nl, extra=extra) + _applied_note(log),
+                    "danger" if warn else "success")
 
 
 # --------------------------------------------------------------------------- #
@@ -1411,6 +1418,18 @@ def _shown_run(db: Session, qp, kind: str, ids: list[int]) -> tuple[Optional[dic
                      "fictícia: {why}", why=why)] if token and why else [])
 
 
+def _address_changes(db: Session, results, prm, only: Optional[set] = None) -> dict:
+    """O que sai e entra em cada bin dos endereços que o plano por endereço altera (`only` = só estes endereços)."""
+    from services.bin_content_service import content_changes
+
+    changes = {}
+    for r in results:
+        if r.applicable and r.status not in ("liberar", "orfao") and (only is None or r.id in only):
+            own = r.own_level if r.own_level is not None else "own"
+            changes[r.id] = (r.placement if r.placement else {own: dict(r.suggested or {})}, own)
+    return content_changes(db, changes, prm)
+
+
 def _build_plan(db: Session, qp, mode: str):
     filters = {k: qp.get(k, "") for k in SCOPE_KEYS}
     if not filters.get("branch_id"):
@@ -1427,7 +1446,7 @@ def _build_plan(db: Session, qp, mode: str):
             _slot_raw(qp, raw)
             _ids, (results, locs, types, notes), _sl = _pool_run(db, filters, prm, basis, raw)
         plan = build_pool_plan(results, locs, types, _scope_desc(db, filters), _pool_params_desc(db, raw), prm.unlimited,
-                               _staging(raw))
+                               _staging(raw), [] if prm.unlimited else pool_alerts(db, locs, results, _staging(raw)))
         plan.warnings = note + list(notes) + plan.warnings
     else:
         prm, raw, errors = parse_params(qp)
@@ -1439,16 +1458,11 @@ def _build_plan(db: Session, qp, mode: str):
             results, (summary, types) = shown["results"], shown["view"]
         else:
             results, summary, types = run(db, ids, prm, donors)
-        from services.bin_content_service import content_changes
-
-        changes = {}
-        for r in results:
-            if r.applicable and r.status not in ("liberar", "orfao"):
-                own = r.own_level if r.own_level is not None else "own"
-                cfg = r.placement if r.placement else {own: dict(r.suggested or {})}
-                changes[r.id] = (cfg, own)
+        changes = _address_changes(db, results, prm)
         plan = build_address_plan(results, summary, types, _scope_desc(db, filters), _address_params_desc(db, raw),
-                                  content_changes(db, changes, prm), _staging(raw))
+                                  changes, _staging(raw),
+                                  address_alerts(db, results, lambda only: {l: changes[l] for l in only & set(changes)},
+                                                 _staging(raw)))
         if summary.over:
             plan.warnings.insert(0, over_note(summary.over))
         if raw.get("bins_mode") == "unlimited":

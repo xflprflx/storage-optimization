@@ -34,6 +34,7 @@
   </div>
 </div>
 
+{% if plan.alerts %}{% from "optimization/_storage_alerts.html" import storage_alerts %}{{ storage_alerts(plan.alerts, "") }}{% endif %}
 <div class="row g-3 mb-3">
   <div class="col-lg-6"><div class="card h-100"><div class="card-body small">
     <div class="fw-semibold mb-1">{{ _("Escopo") }}</div>
@@ -96,7 +97,7 @@
       {% for s in plan.steps %}
         {% if s.group != ns.g %}{% set ns.g = s.group %}<tr class="grp-row"><td colspan="7">{{ s.group }}{% if s.group.startswith('Onda') %} <span class="fw-normal text-muted">{{ _("— passos desta onda podem ser feitos em qualquer ordem") }}</span>{% endif %}</td></tr>{% endif %}
         <tr><td class="mono">{{ s.n }}</td><td class="step-{{ s.kind }} fw-semibold">{{ s.action }}</td><td class="mono">{{ s.where }}</td>
-          <td class="mono">{{ s.to or '' }}</td><td>{{ s.detail }}</td>
+          <td class="mono">{{ s.to or '' }}</td><td>{{ s.detail }}{% if s.alert %}<div class="text-danger fw-bold"><i class="bi bi-exclamation-octagon-fill"></i> {{ s.alert }}</div>{% endif %}</td>
           <td class="{{ 'text-success' if s.status.startswith(_('livre agora')) else ('text-warning-emphasis' if s.status else '') }}">{{ s.status }}</td>
           <td class="text-center"><input type="checkbox" class="form-check-input" onchange="this.closest('tr').classList.toggle('step-done', this.checked)"></td></tr>
       {% else %}

@@ -215,6 +215,15 @@ templates.env.globals["current_user"] = _current_user
 templates.env.globals["tours_seen"] = _tours_seen
 
 
+def _storage_title(alerts) -> str:
+    from services.storage_check import headline
+
+    return headline(alerts)
+
+
+templates.env.globals["storage_title"] = _storage_title  # condições de armazenagem não atendidas pelo plano
+
+
 def _help_version() -> str:
     """Versão do catálogo de ajuda dos campos: muda quando o catálogo ou os desenhos mudam (invalida o cache do navegador)."""
     import hashlib

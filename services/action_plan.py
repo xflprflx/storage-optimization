@@ -70,6 +70,7 @@ class Step:
     qty: str = ""
     kind: str = "info"  # css: change, add, remove, move, info
     status: str = ""  # situação do destino no momento do passo (livre agora / livre após o passo N …)
+    alert: str = ""  # condição de armazenagem do item que este passo não atende (services/storage_check)
 
 
 @dataclass
@@ -86,6 +87,7 @@ class ActionPlan:
     visuals: list = field(default_factory=list)  # [{"label", "before": [(tipo, n, larg_cm)], "after": [...]}]
     by_type: list = field(default_factory=list)  # [(código, antes, depois)]
     warnings: list = field(default_factory=list)
+    alerts: list = field(default_factory=list)  # condições de armazenagem não atendidas (services/storage_check)
     applicable: bool = True
 
     @property
@@ -115,8 +117,9 @@ def _placement_by_level(pl: Optional[dict], own) -> dict:
 
 
 def build_address_plan(results, summary, types, scope: list, params: list, contents: Optional[dict] = None,
-                       staging: str = N_("ÁREA DE ESPERA")) -> ActionPlan:
-    plan = ActionPlan(_("Plano de ação — Otimização por endereço"), "address", datetime.now(), scope, params)
+                       staging: str = N_("ÁREA DE ESPERA"), alerts: Optional[list] = None) -> ActionPlan:
+    plan = ActionPlan(_("Plano de ação — Otimização por endereço"), "address", datetime.now(), scope, params,
+                      alerts=list(alerts or []))
     act = sorted([r for r in results if r.applicable], key=lambda r: _addr_key(r.address))
     s = summary
     changed = len(act)
@@ -172,7 +175,7 @@ def build_address_plan(results, summary, types, scope: list, params: list, conte
         if cc and r.status not in ("liberar", "orfao"):
             # 1) esvaziar as bins que mudam (para a área de espera) … 3) guardar nas bins novas
             pre = [(_("Esvaziar"), r.address, _("Tirar {fmt} un. de {sku} da {tag} e levar para a {staging}", fmt=_fmt(q), sku=sku, tag=tag, staging=staging), f"{_fmt(q)} un.",
-                    "remove") for tag, sku, q in cc["empty"]]
+                    "remove", sku) for tag, sku, q in cc["empty"]]
             loose = dict(cc.get("loose") or {})  # o que já está fora de bin no endereço entra direto; o resto vem da espera
             post = []
             for tag, items in cc["store"]:
@@ -192,9 +195,11 @@ def build_address_plan(results, summary, types, scope: list, params: list, conte
                 a if a == b else _("{a} passa a ser {b}", a=a, b=b) for a, b in cc["keep"])), "", "info")] if (
                 any(a != b for a, b in cc.get("keep", []))) else []
             sub = keep + pre + sub + post
-        for action, where, detail, qty, kind in sub:
+        for action, where, detail, qty, kind, *who in sub:  # who = o SKU que vai para a área de espera
             n += 1
             plan.steps.append(Step(n, _("Corredor {aisle}", aisle=aisle), action, where, detail, "", qty, kind))
+            if who:
+                _flag(plan.steps[-1], plan.alerts, who[0], ("transit",))
         plan.depara.append([
             r.address, r.status_label, _cfg_text(r.current, types), _cfg_text(r.suggested or {}, types),
             r.bins_delta, round(r.volume_delta, 1), round(r.width_delta, 1),
@@ -302,6 +307,23 @@ def sequence_moves(moves: list, addr, staging: str = N_("ÁREA DE ESPERA"), join
 # --------------------------------------------------------------------------- #
 # Modo "Cega aos endereços" (pool de bins)
 # --------------------------------------------------------------------------- #
+def plan_sequence(results, addr, staging: str) -> tuple[list, list]:
+    """(passos das movimentações na ordem de execução, junções de compartimentos que vêm antes de guardar)."""
+    plans = [p for r in results for p in r.plans]
+    ops = [op for r in results for op in (r.reshape or [])]
+    used_bins = {b.id for p in plans for b, _q in p.allocations + p.orig_bins}
+    early = [op for op in ops if op["kind"] == "join" and any(c.id in used_bins for c in op["created"])]
+    return sequence_moves([mv for p in plans for mv in p.moves + p.stores], addr, staging, early), early
+
+
+def _flag(step: Step, alerts: list, sku: str, kinds: tuple, loc: Optional[int] = None) -> Step:
+    """Escreve no próprio passo o aviso de condição de armazenagem do SKU, para quem executa ler ali."""
+    a = next((a for a in alerts if a.sku == sku and a.kind in kinds and a.loc == loc), None)
+    if a is not None:
+        step.alert = _("ATENÇÃO: {sku} exige {need} — {why}", sku=sku, need=a.need, why=a.why)
+    return step
+
+
 def _rehome_steps(plan: ActionPlan, items: list, n: int) -> int:
     """Itens sem saldo que trocam de endereço padrão (services/pool_rehome): os passos e o aviso. Retorna o nº do
     último passo."""
@@ -314,6 +336,7 @@ def _rehome_steps(plan: ActionPlan, items: list, n: int) -> int:
                                    _("{sku} está sem saldo e perde o endereço padrão {src} para {who}. Não sobra endereço "
                                      "livre no escopo: escolha outro no cadastro do produto", sku=x.sku, src=x.src_address,
                                      who=who), "", "0", "remove", _("sem endereço livre: definir à mão")))
+            _flag(plan.steps[-1], plan.alerts, x.sku, ("lost",))
             continue
         dst = x.dst_address + (f" · {x.dst_bin.tag}" if x.dst_bin is not None else "")
         text = (_("{sku} está sem saldo: trocar o endereço padrão de {src} para {dst}, onde o plano reserva espaço para "
@@ -321,7 +344,8 @@ def _rehome_steps(plan: ActionPlan, items: list, n: int) -> int:
                 _("{sku} está sem saldo e o plano usa o endereço padrão dele para {who}: trocar o endereço padrão de {src} "
                   "para {dst} (nenhuma unidade a mover)", sku=x.sku, who=who, src=x.src_address, dst=dst))
         status = _("livre quando sair: ") + ", ".join(x.waits) if x.waits else _("livre agora")
-        plan.steps.append(Step(n, group, _("Realocar"), x.src_address, text, dst, "0", "change", status))
+        plan.steps.append(_flag(Step(n, group, _("Realocar"), x.src_address, text, dst, "0", "change", status),
+                                plan.alerts, x.sku, ("default",), x.dst_loc))
     moved, lost = [x for x in items if x.dst_loc], [x for x in items if not x.dst_loc]
     if moved:
         plan.warnings.append(_("{n} item(ns) sem saldo mudam de endereço padrão neste plano: {v}", n=len(moved),
@@ -367,9 +391,10 @@ def _renumbered(results) -> list[tuple]:
 
 
 def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: bool,
-                    staging: str = N_("ÁREA DE ESPERA")) -> ActionPlan:
+                    staging: str = N_("ÁREA DE ESPERA"), alerts: Optional[list] = None) -> ActionPlan:
     title = _("Plano de ação — Pool de bins") + (" (dimensionamento com bins ilimitadas)" if unlimited else "")
-    plan = ActionPlan(title, "pool_unlimited" if unlimited else "pool", datetime.now(), scope, params)
+    plan = ActionPlan(title, "pool_unlimited" if unlimited else "pool", datetime.now(), scope, params,
+                      alerts=list(alerts or []))
     plan.applicable = not unlimited and not any(r.shortage for r in results)
     code = lambda t: types[t].code if t in types else str(t)  # noqa: E731
     addr = lambda l: locs[l][0] if l in locs else "?"  # noqa: E731
@@ -419,9 +444,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
         all_moves = [mv for p in plans for mv in p.moves + p.stores]
         tag = lambda b: b.tag if b is not None else _("fora de bin")  # noqa: E731
         ops = [op for r in results for op in (r.reshape or [])]
-        used_bins = {b.id for p in plans for b, _q in p.allocations + p.orig_bins}
-        early = [op for op in ops if op["kind"] == "join" and any(c.id in used_bins for c in op["created"])]
-        seq = sequence_moves(all_moves, addr, staging, early)
+        seq, early = plan_sequence(results, addr, staging)
         n_staged = 0
         lvl = lambda op: op["address"] + (_(" (nível {level})", level=op["level"]) if op["level"] else "")  # noqa: E731
         for op in [o for o in ops if o["kind"] == "split"]:  # a divisória antes de guardar nos compartimentos
@@ -445,6 +468,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                                        _("Levar {fmt} un. de {sku} para {staging} (saldo acima da quantidade considerada "
                                          "pela condição)", fmt=_fmt(q), sku=p.sku, staging=staging), staging,
                                        f"{_fmt(q)} un.", "remove"))
+                _flag(plan.steps[-1], plan.alerts, p.sku, ("staging", "short"))
         # o que não coube em bin sai antes, para a bin onde ele está hoje ficar livre para quem o plano leva para lá
         for p in sorted((p for p in plans if p.shortage and not p.excess), key=lambda p: p.sku):
             for l, b, q in sorted(p.left, key=lambda x: (_addr_key(addr(x[0])), tag(x[1]))):
@@ -452,6 +476,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                 plan.steps.append(Step(n, _("Sem bin"), _("Para a espera"), f"{addr(l)} · {tag(b)}",
                                        _("Levar {fmt} un. de {sku} que não couberam em bin para {staging}", fmt=_fmt(q),
                                          sku=p.sku, staging=staging), staging, f"{_fmt(q)} un.", "remove"))
+                _flag(plan.steps[-1], plan.alerts, p.sku, ("staging", "short"))
         # bins a mais por falta de bin (services/pool_rescue): antes de guardar nelas, junto às bins do SKU
         extra: dict[tuple, list] = {}
         for op in [o for o in ops if o["kind"] in ("move", "add")]:
@@ -484,6 +509,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                 n += 1
                 plan.steps.append(Step(n, _("Onda {wave}", wave=item['wave']), _("Para a espera"), src, _("Levar {fmt} un. de {sku} para {staging} (o destino {dst} ainda está ocupado — troca circular)", fmt=_fmt(mv.qty), sku=mv.sku, staging=staging, dst=dst), staging,
                                        _fmt(mv.qty), "remove", status))
+                _flag(plan.steps[-1], plan.alerts, mv.sku, ("transit",))
                 continue
             if item["after"]:
                 status = _("livre após o(s) passo(s) ") + ", ".join(str(n0 + a) for a in item["after"])
@@ -501,6 +527,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                     _("Mover {fmt} un. de {sku} de {src} para {dst}", fmt=_fmt(mv.qty), sku=mv.sku, src=src, dst=dst))
             n += 1
             plan.steps.append(Step(n, _("Onda {wave}", wave=item['wave']), action, origin, text, dst, _fmt(mv.qty), "move", status))
+            _flag(plan.steps[-1], plan.alerts, mv.sku, ("move", "stay"), mv.dst_loc)
             plan.depara.append([mv.sku, addr(mv.src_loc), tag(mv.src_bin), addr(mv.dst_loc), tag(mv.dst_bin), mv.qty,
                                 "sim" if leg == "from_staging" else "", status])
         plan.depara_cols = ["SKU", _("Endereço origem"), _("Bin origem"), _("Endereço destino"), _("Bin destino"), N_("Quantidade"),

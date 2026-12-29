@@ -1,0 +1,10 @@
+{# Itens com exigência de armazenagem em lugar que não atende (services/storage_check). height "" = lista inteira (impressão) #}
+{% macro storage_alerts(alerts, height) %}
+<div class="alert alert-danger border-danger border-2 py-2" id="storageAlerts" role="alert">
+  <div class="fw-bold"><i class="bi bi-exclamation-octagon-fill"></i> {{ storage_title(alerts) }}</div>
+  <div class="table-responsive nk-scroll mt-1"{% if height %} style="max-height: {{ height }}"{% endif %}><table class="table table-sm table-danger small mb-0" data-no-resize>
+    <thead><tr><th>SKU</th><th>{{ _("O produto exige") }}</th><th>{{ _("Situação") }}</th><th>{{ _("Endereço") }}</th><th class="text-end">{{ _("Quantidade") }}</th><th>{{ _("Por que não atende") }}</th></tr></thead>
+    <tbody>{% for a in alerts %}<tr><td class="mono fw-semibold">{{ a.sku }}</td><td>{{ a.need }}</td><td>{{ a.label }}</td><td class="mono">{{ a.address }}</td><td class="text-end">{{ a.qty|dec }}</td><td>{{ a.why }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</div>
+{% endmacro %}

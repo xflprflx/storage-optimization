@@ -7,9 +7,9 @@ não ficar com um endereço que passou a ser de outro SKU, o plano inclui a real
 Regras:
   - Entra o item sem saldo na filial, com o endereço padrão no escopo, quando o plano leva para lá um SKU que hoje não
     está no endereço. Se ainda sobra no endereço uma bin livre em que ele cabe, ele fica (uma bin por item).
-  - O destino é uma bin que fica livre depois do plano, em que ao menos 1 unidade cabe, do mesmo pool (depósito,
-    condição e faixa de armazenagem). Ordem: endereço sem outro item, bin que já está vazia hoje, mais perto do endereço
-    antigo (as partes iniciais do código em comum), mesmo tipo de bin.
+  - O destino é uma bin que fica livre depois do plano, em que ao menos 1 unidade cabe, no mesmo depósito e num endereço
+    que atende a condição e a faixa de armazenagem que o ITEM exige (não as do endereço antigo). Ordem: endereço sem
+    outro item, bin que já está vazia hoje, mais perto do endereço antigo (as partes iniciais do código em comum), mesmo tipo de bin.
   - No nível direto na estrutura, cada endereço guarda um SKU: o destino é outro endereço direto livre.
   - Sem destino no escopo, o plano avisa e o endereço padrão não muda.
   - O item sem saldo que entra no plano pelo nível mín./máx. também aparece aqui quando o endereço dele muda.
@@ -95,10 +95,23 @@ def plan_rehome(db: Session, results: list, locs: dict, types: dict, prm) -> Non
                 out.append(rh)
             continue
         todo.append(rh)
+    if not todo:
+        results[0].rehomed = _sorted(out)
+        return
+    from services.storage_check import StorageCheck
+
     units = _units(db, [rh.product_id for rh in todo])
-    _in_bins(db, results, types, prm, todo, units, leaves, stocked, out)
+    held = [(p.product_id, l) for p in plans.values() for l in p.planned]
+    chk = StorageCheck(db, locs, {rh.product_id for rh in todo} | {pid for pid, _l in held})
+    for pid, lid in held:
+        chk.hold(pid, lid)
+    _in_bins(db, results, types, prm, todo, units, leaves, stocked, out, chk)
     _in_direct(db, direct, locs, prm, todo, units, leaves, stocked, out)
-    results[0].rehomed = sorted(out, key=lambda x: ([natural_key(p) for p in split_address(x.src_address)], x.sku))
+    results[0].rehomed = _sorted(out)
+
+
+def _sorted(out: list) -> list:
+    return sorted(out, key=lambda x: ([natural_key(p) for p in split_address(x.src_address)], x.sku))
 
 
 def _zero_items(db: Session, locs: dict) -> list[tuple]:
@@ -129,59 +142,73 @@ def _units(db: Session, pids: list) -> dict:
     return out
 
 
-def _in_bins(db, results, types, prm, todo, units, leaves, stocked, out) -> None:
+def _in_bins(db, results, types, prm, todo, units, leaves, stocked, out, chk) -> None:
     from services.bin_optimizer import capacity
     from services.pool_service import _open_types
 
     params = prm.as_params()
-    for r in results:
-        at: dict[int, list] = {}
+    at: dict[int, list] = {}  # endereço -> bins, de todos os pools (um depósito tem um pool por condição e faixa)
+    pool_of: dict[int, int] = {}  # endereço -> resultado
+    for i, r in enumerate(results):
         for b in r.bins:
             if b.location_id is not None and b.location_id not in r.reserved_locations:
                 at.setdefault(b.location_id, []).append(b)
-        mine = [rh for rh in todo if rh.src_loc in at]
-        if not mine:
-            continue
-        rtypes, _note = _open_types(db, types, r.bins, False)
-        # livre depois do plano: nada planejado nela e tudo o que ela guarda hoje sai
-        free = {b.id: b for bs in at.values() for b in bs if not b.contents and set(b.orig) <= leaves}
-        busy = {l for l, bs in at.items() if any(b.id not in free for b in bs)}
-        cap: dict[tuple, bool] = {}
+                pool_of[b.location_id] = i
+    mine = [rh for rh in todo if rh.src_loc in at]
+    if not mine:
+        return
+    rtypes: dict[int, dict] = {}
+    # livre depois do plano: nada planejado nela e tudo o que ela guarda hoje sai
+    free = {(l, id(b)): b for l, bs in at.items() for b in bs if not b.contents and set(b.orig) <= leaves}
+    busy = {l for l, bs in at.items() if any((l, id(b)) not in free for b in bs)}
+    cap: dict[tuple, bool] = {}
 
-        def fits(rh, b) -> bool:
-            u = units[rh.product_id]
-            if not u.has_dims:  # sem medidas: só nos tipos de bin que o endereço dele já tem
-                return b.type_id in {x.type_id for x in at[rh.src_loc]}
-            k = (rh.product_id, b.type_id)
-            if k not in cap:
-                cap[k] = b.type_id in rtypes and capacity(u, rtypes[b.type_id], params) >= 1
-            return cap[k]
+    def fits(rh, b) -> bool:
+        u = units[rh.product_id]
+        if not u.has_dims:  # sem medidas: só nos tipos de bin que o endereço dele já tem
+            return b.type_id in {x.type_id for x in at[rh.src_loc]}
+        i = pool_of[b.location_id]
+        k = (rh.product_id, i, b.type_id)
+        if k not in cap:
+            if i not in rtypes:
+                rtypes[i] = _open_types(db, types, results[i].bins, False)[0]
+            cap[k] = b.type_id in rtypes[i] and capacity(u, rtypes[i][b.type_id], params) >= 1
+        return cap[k]
 
-        move = []
-        for rh in mine:
-            here = at[rh.src_loc]
-            home = sorted((b for b in here if b.id in free and fits(rh, b)), key=lambda b: (bool(b.orig), b.type_id, b.seq))
-            now = {s for b in here for s in b.orig} | stocked.get(rh.src_loc, set())
-            rh.takers = sorted({s for b in here for s in b.contents} - now)
-            if home:  # sobra uma bin para ele: fica
-                free.pop(home[0].id)
-                busy.add(rh.src_loc)
-            elif rh.takers:
-                move.append(rh)
-            else:
-                busy.add(rh.src_loc)  # nada muda no endereço dele
-        for rh in move:
-            old = {b.type_id for b in at[rh.src_loc]}
-            cands = [b for b in free.values() if b.location_id != rh.src_loc and fits(rh, b)
-                     and (prm.allowed_types is None or b.type_id in prm.allowed_types)]
-            if cands:
-                b = min(cands, key=lambda b: (b.location_id in busy, bool(b.orig), -_near(rh.src_address, b.address),
-                                              b.type_id not in old, [natural_key(p) for p in split_address(b.address)],
-                                              b.type_id, b.seq))
-                free.pop(b.id)
-                busy.add(b.location_id)
-                rh.dst_loc, rh.dst_address, rh.dst_bin, rh.waits = b.location_id, b.address, b, sorted(b.orig)
-            out.append(rh)
+    move = []
+    for rh in mine:
+        here = at[rh.src_loc]
+        home = sorted((b for b in here if (rh.src_loc, id(b)) in free and fits(rh, b)),
+                      key=lambda b: (bool(b.orig), b.type_id, b.seq))
+        now = {s for b in here for s in b.orig} | stocked.get(rh.src_loc, set())
+        rh.takers = sorted({s for b in here for s in b.contents} - now)
+        if home:  # sobra uma bin para ele: fica
+            free.pop((rh.src_loc, id(home[0])))
+            busy.add(rh.src_loc)
+        elif rh.takers:
+            move.append(rh)
+        else:
+            busy.add(rh.src_loc)  # nada muda no endereço dele
+    for rh in move:
+        old = {b.type_id for b in at[rh.src_loc]}
+        ok: dict[int, bool] = {}  # o endereço atende a condição e a faixa que o item exige
+
+        def serves(lid) -> bool:
+            if lid not in ok:
+                ok[lid] = chk.depot[lid] == chk.depot[rh.src_loc] and chk.serves(rh.product_id, lid)  # noqa: B023
+            return ok[lid]
+
+        cands = [b for b in free.values() if b.location_id != rh.src_loc and fits(rh, b)
+                 and (prm.allowed_types is None or b.type_id in prm.allowed_types) and serves(b.location_id)]
+        if cands:
+            b = min(cands, key=lambda b: (b.location_id in busy, bool(b.orig), -_near(rh.src_address, b.address),
+                                          b.type_id not in old, [natural_key(p) for p in split_address(b.address)],
+                                          b.type_id, b.seq))
+            free.pop((b.location_id, id(b)))
+            busy.add(b.location_id)
+            chk.hold(rh.product_id, b.location_id)
+            rh.dst_loc, rh.dst_address, rh.dst_bin, rh.waits = b.location_id, b.address, b, sorted(b.orig)
+        out.append(rh)
 
 
 def _in_direct(db, direct, locs, prm, todo, units, leaves, stocked, out) -> None:

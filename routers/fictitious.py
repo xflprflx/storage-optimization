@@ -95,12 +95,19 @@ def create_pool(request: Request, form: FormData = Depends(form_data), db: Sessi
             return _message(request, _("Nenhum SKU selecionado."))
 
     def go(mem: Session, results) -> dict:
-        n, nl, _applied, left = apply_pool(mem, ids, prm, basis, only, focus, results=results,
-                                           complete_only=form.get("scope") == "complete")
+        complete = form.get("scope") == "complete"
+        lacking = {p.sku: p.shortage for r in results for p in r.plans if p.shortage > p.staged}  # antes de o plano ser aceito
+        n, nl, applied, left = apply_pool(mem, ids, prm, basis, only, focus, results=results, complete_only=complete,
+                                          partial=not complete)
         text = _("Plano aplicado na cópia: {n} SKU(s) movimentado(s) em {nl} endereço(s).", n=n, nl=nl)
-        if left:
-            text += " " + _("{n} SKU(s) ficaram de fora por falta de bin.", n=len(left))
-        return {"text": text}
+        if complete:
+            if left:
+                text += " " + _("{n} SKU(s) ficaram de fora por falta de bin.", n=len(left))
+            return {"text": text}
+        # plano incompleto: aplicado mesmo assim, só aqui. `left`: sem espaço nos níveis direto na estrutura (não saem do lugar)
+        short = [(sku, q) for sku, q in lacking.items() if sku in applied]
+        short += [(dp.sku, dp.qty) for r in results for dp in (r.direct or []) if dp.sku in left]
+        return {"text": text, "short": sorted(short)}
 
     return _create(request, db, form, "pool", filters, ids, ids, go)
 

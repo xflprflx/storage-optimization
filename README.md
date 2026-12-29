@@ -782,7 +782,9 @@ só os selecionados) abre em outra aba uma cópia da filial com o plano aplicado
   telas do sistema, só para consulta. Editar, importar e as outras telas ficam bloqueados.
 - **Deixa de existir** ao sair, fechar ou recarregar a tela. Se o navegador não avisar, some após 30 minutos sem uso; o
   servidor guarda até 6 (abrir mais uma descarta a parada há mais tempo). Só quem criou a vê.
-- **Mesmas regras do Aplicar:** não vale para recurso infinito no Pool, e pede para otimizar de novo se os dados
+- **Plano incompleto no Pool:** *Todos* e *Só os selecionados* funcionam mesmo com SKUs sem bin suficiente. O que não
+  coube aparece fora de bin, no endereço de hoje, e um aviso lista esses SKUs. O Aplicar de verdade continua recusando.
+- **De resto, as regras do Aplicar:** não vale para recurso infinito no Pool, e pede para otimizar de novo se os dados
   mudaram depois da rodada.
 
 ## 6.0.2.1 Editar no mapa do estoque

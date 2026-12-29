@@ -17,6 +17,10 @@
 <div class="alert alert-warning py-2 small mb-2" id="fictBanner">
   <b>{{ fic.info.text }}</b>
   {{ _("Esta filial só existe na memória, para visualização: a filial de verdade não mudou, e a cópia some ao sair ou recarregar esta tela.") }}
+  {% if fic.info.short %}
+  <details class="mt-1" id="fictShort"><summary><i class="bi bi-exclamation-triangle"></i> {{ _h("<b>Plano incompleto: {n} SKU(s) sem bin suficiente.</b> O que não coube aparece fora de bin, no endereço de hoje. Na filial de verdade, este plano só pode ser aplicado sem essa falta.", n=fic.info.short|length) }}</summary>
+    <div class="mono mt-1" style="max-height: 7.5rem; overflow: auto">{% for sku, q in fic.info.short %}{{ sku }} ({{ _("{n} un.", n=q|dec) }}){{ ", " if not loop.last }}{% endfor %}</div></details>
+  {% endif %}
 </div>
 <ul class="nav nav-tabs" id="fictTabs">
   {% for icon, label, url in tabs %}
@@ -32,7 +36,7 @@
 (function () {
   const BASE = {{ base|tojson }}, frame = document.getElementById('fictView');
   const fit = () => { frame.style.height = Math.max(420, window.innerHeight - frame.getBoundingClientRect().top - window.scrollY - 12) + 'px'; };
-  window.addEventListener('resize', fit); fit();
+  window.addEventListener('resize', fit); fit(); document.getElementById('fictShort')?.addEventListener('toggle', fit);
   document.querySelectorAll('#fictTabs a').forEach(a => a.addEventListener('click', () => {
     document.querySelectorAll('#fictTabs a').forEach(x => x.classList.toggle('active', x === a));
   }));

@@ -629,11 +629,13 @@ def _reshape_bins(db: Session, results) -> set:
 
 def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str = "stock",
                only_skus: Optional[set] = None, focus: Optional[set] = None,
-               results: Optional[list] = None, complete_only: bool = False) -> tuple[int, int, set, dict]:
+               results: Optional[list] = None, complete_only: bool = False,
+               partial: bool = False) -> tuple[int, int, set, dict]:
     """Executa o plano: move os saldos entre endereços e grava o conteúdo de cada bin física. As bins não mudam de
     lugar. `only_skus` = aplicar só esses SKUs (mais os que dependem deles). `results` = os da rodada mostrada na
     tela (services/run_store); sem eles, recalcula o plano. `complete_only`: aplica só os SKUs completos (deixa de fora
-    os com falta de bin e os que dependem deles). Retorna (SKUs alterados, endereços tocados, SKUs aplicados,
+    os com falta de bin e os que dependem deles). `partial` (só na filial fictícia): aplica também o plano incompleto; o
+    que não tem bin fica fora de bin, como na opção da área de espera. Retorna (SKUs alterados, endereços tocados, SKUs aplicados,
     {SKU deixado de fora: (motivo, SKU de que depende)})."""
     from services.bin_content_service import refresh_contents, set_contents
     from services.pool_rehome import apply_rehome, move_zero_rows
@@ -644,6 +646,10 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
         raise ValueError(_("Com bins como recurso infinito o plano é só um dimensionamento e não pode ser aplicado."))
     all_skus = {p.sku for r in results for p in r.plans}
     dplans = [dp for r in results for dp in (r.direct or [])]  # direto na estrutura
+    if partial:
+        for r in results:
+            for p in r.plans:
+                p.staged = p.shortage
     sel = only_skus  # a seleção da tela (antes de "só os completos")
     left_out: dict = {}
     if complete_only:
@@ -663,7 +669,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                     if any(b.id in {c.id for op in (r.reshape or []) for c in op["created"]} for b, _n in p.allocations)}
     d_apply = [dp for dp in dplans if sel is None or dp.sku in sel]
     d_short = sorted(dp.sku for dp in d_apply if dp.short)
-    if d_short and not complete_only:
+    if d_short and not complete_only and not partial:
         raise ValueError(_("O plano está incompleto — nada foi alterado. {n} SKU(s) sem espaço nos níveis direto na "
                            "estrutura: {v}. Use \"Aplicar só os completos\" para aplicar o resto.", n=len(d_short),
                            v=", ".join(d_short[:8]) + ("…" if len(d_short) > 8 else "")))

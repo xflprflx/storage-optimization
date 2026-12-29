@@ -203,3 +203,86 @@ def test_every_table_has_a_copy_rule():
     for t in Base.metadata.sorted_tables:
         if t.name not in SKIP:
             _rows_of(t, 1, 1)
+
+
+@pytest.mark.parametrize("extra", [{}, {"scope": ["selected"], "ids": ["FIC-SKU", "FIC-ENORME"]}])
+def test_incomplete_pool_plan_applies_only_in_the_copy(client, db, fb, extra):
+    """Um SKU que não cabe em nenhuma bin: o Aplicar recusa o plano; a filial fictícia aplica, deixa o SKU fora de bin no
+    endereço de hoje e avisa."""
+    from database import SessionLocal, use_engine
+    from models import BinContent, Product, StockItem
+    from services import fictitious
+
+    big = Product(sku="FIC-ENORME", name="Enorme", height=Decimal(200), width=Decimal(200), length=Decimal(200))
+    db.add(big)
+    db.flush()
+    db.add(StockItem(product_id=big.id, location_id=fb["ids"][0], quantity=Decimal(2)))
+    db.commit()
+    try:
+        form, url = _open(client, fb, "pool", **extra)
+        screen = client.get("/optimization/pool", params={**Q, "branch_id": fb["b"], "bins_mode": "existing"}).text
+        assert "disabled" not in re.search(r'<button[^>]*id="fictAll"[^>]*>', screen).group(0)
+        page = client.get(url).text
+        assert "Plano incompleto: 1 SKU(s) sem bin suficiente." in page and "FIC-ENORME (2 un.)" in page
+        with use_engine(fictitious._STORE[url.rsplit("/", 1)[1]].engine), SessionLocal() as mem:
+            assert _stock(mem, fb["p"]) == {fb["ids"][1]: Decimal(3)}
+            assert _stock(mem, big.id) == {fb["ids"][0]: Decimal(2)}
+            assert mem.query(BinContent).filter_by(product_id=big.id).count() == 0
+        r = client.post("/optimization/pool/apply", data={**form, "scope": ["all"]}, follow_redirects=False)
+        assert "level=danger" in r.headers["location"]
+        assert _stock(db, fb["p"]) == {fb["ids"][0]: Decimal(3)}
+        client.post(f"{url}/close")
+    finally:
+        db.query(BinContent).filter_by(product_id=big.id).delete()
+        db.query(StockItem).filter_by(product_id=big.id).delete()
+        db.query(Product).filter_by(id=big.id).delete()
+        db.commit()
+
+
+def test_partial_apply_with_reshape_and_short_skus(client, db, fb):
+    """Bin pai fracionada para um SKU que mesmo assim fica com falta: a cópia fraciona e deixa o resto fora de bin."""
+    from database import SessionLocal, use_engine
+    from models import BinContent, BinType, Branch, LocationBin, Product, StockItem, StorageLocation
+    from services import fictitious
+
+    parent = BinType(code="FIC-PAI", name="Pai", height=Decimal(10), width=Decimal(20), length=Decimal(20))
+    db.add(parent)
+    db.flush()
+    child = BinType(code="FIC-MEIA", name="Meia", height=Decimal(10), width=Decimal(10), length=Decimal(20), parent_id=parent.id,
+                    div_w=2, div_l=1, allow_split=True)
+    br = Branch(code="FIC-FR", name="Fraciona")
+    ps = [Product(sku=f"FIC-F{i}", name="x", height=Decimal(9), width=Decimal(9), length=Decimal(9)) for i in range(3)]
+    db.add_all([child, br, *ps])
+    db.flush()
+    loc = StorageLocation(branch_id=br.id, aisle="R", bay="01", level="1", position="1", compartment="", address="R-01-1-1")
+    db.add(loc)
+    db.flush()
+    db.add(LocationBin(location_id=loc.id, bin_type_id=parent.id, quantity=1))
+    db.add_all([StockItem(product_id=p.id, location_id=loc.id, quantity=Decimal(1)) for p in ps])
+    db.add(BinContent(location_id=loc.id, bin_type_id=parent.id, seq=1, product_id=ps[0].id, quantity=Decimal(1)))
+    db.commit()
+    try:
+        types = {**fb, "b": br.id, "big": parent.id, "small": child.id}
+        form, url = _open(client, types, "pool")
+        page = client.get(url).text
+        assert "Plano incompleto: 1 SKU(s) sem bin suficiente." in page and "FIC-F2 (1 un.)" in page
+        with use_engine(fictitious._STORE[url.rsplit("/", 1)[1]].engine), SessionLocal() as mem:
+            assert _bins(mem, loc.id) == [(child.id, 2)]
+            assert all(_stock(mem, p.id) == {loc.id: Decimal(1)} for p in ps)  # nada some
+            assert {c.product_id for c in mem.query(BinContent).filter_by(location_id=loc.id)} == {ps[0].id, ps[1].id}
+        assert _bins(db, loc.id) == [(parent.id, 1)]
+        client.post(f"{url}/close")
+    finally:
+        db.rollback()
+        from models import StockPolicy
+
+        db.query(StockPolicy).filter_by(branch_id=br.id).delete()
+        for model in (BinContent, StockItem, LocationBin):
+            db.query(model).filter_by(location_id=loc.id).delete()
+        db.query(StorageLocation).filter_by(id=loc.id).delete()
+        for p in ps:
+            db.query(Product).filter_by(id=p.id).delete()
+        db.query(Branch).filter_by(id=br.id).delete()
+        db.query(BinType).filter_by(id=child.id).delete()
+        db.query(BinType).filter_by(id=parent.id).delete()
+        db.commit()

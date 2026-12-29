@@ -1197,6 +1197,9 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                     n_complete = sum(1 for m in rows_all if m["status"] in ("mover", "espera") and m["sku"] in good)
                     n_blocked = len(blocked_)
                 ctx.update(n_complete=n_complete, n_blocked=n_blocked)
+                # filial fictícia: aplica também o plano incompleto, então conta também os SKUs sem bin suficiente
+                ctx["n_fict"] = 0 if prm.unlimited else (sum(1 for m in rows_all if m["moves"] or m["plan"].shortage)
+                                                         + sum(1 for r in results for dp in (r.direct or []) if dp.status == "move" or dp.short))
                 ctx.update(results=results, rows=page_rows, by_type=by_type, packs=packs, phys=phys,
                            n_shown=len(shown), n_total=len(rows_all), page_no=page, pages=pages, sort=sort,
                            sort_dir="desc" if desc else "asc", status_filter=status_f, chips=chips, kpis=kpis,

@@ -69,3 +69,23 @@ def test_bins_keep_their_size_when_the_level_has_room(client, db, tmp_path):
     _import(db, tmp_path, "GSC", [("D.03.03", 3)] + SUBS)
     bins = _bins(db, br)["bins"]
     assert [b[3] for b in bins] == [29.0] * 6 and _overlaps(bins) == []
+
+
+def test_importing_again_keeps_the_level_chosen_for_the_bins(client, db, tmp_path):
+    """D.03.03 no nível 03 e as bins dos sub-endereços levadas para o 04: importar o arquivo de novo não as traz de volta."""
+    from models import LocationBin, StorageLocation
+    from services.level_service import ensure_level
+
+    br = _bay(db, "GSD")
+    rows = [("D.03.03", 3)] + SUBS
+    _import(db, tmp_path, "GSD", rows)
+    sl = ensure_level(db, (br.id, None, "D", "03", "04")).id
+    subs = [x.id for x in db.query(StorageLocation).filter_by(branch_id=br.id) if x.position]
+    db.query(LocationBin).filter(LocationBin.location_id.in_(subs)).update({"shelf_level_id": sl})
+    db.commit()
+    before = sorted(_bins(db, br)["bins"])
+    assert {b[9]: b[2] for b in before} == {a: 8.0 if a == "D-03-03" else 53.0 for a in ALL}
+    _import(db, tmp_path, "GSD", rows)
+    assert sorted(_bins(db, br)["bins"]) == before
+    lvls = client.get(f"/layout/data?branch_id={br.id}&warehouse_id=none&aisle=D").json()["aisles"][0]["children"][0]["children"]
+    assert {e["owner"] for n in lvls if n["code"] == "04" for e in n["lvl"]["extra"]} == ALL - {"D-03-03"}

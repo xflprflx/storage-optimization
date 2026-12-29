@@ -506,9 +506,18 @@ def import_locations(db: Session, path: Path, mapping: dict, opts: MasterOptions
     _run(db, path, opts, res, handle)
     # bins: gravadas ao final (várias linhas do mesmo endereço somam)
     with_bins = {lid: cfg for lid, cfg in bins_by_loc.items() if cfg}
+    # endereço com todas as bins em um só outro nível (escolhido no cadastro ou no mapa): o arquivo não informa o nível
+    # das bins, então elas continuam lá. Divididas entre níveis (excedente), voltam ao próprio e a regra as realoca
+    at: dict[int, set] = {}
+    lids = list(with_bins) if opts.replace_bins else []
+    for i in range(0, len(lids), 900):
+        for lid, sl in db.execute(select(LocationBin.location_id, LocationBin.shelf_level_id)
+                                  .where(LocationBin.location_id.in_(lids[i:i + 900]))):
+            at.setdefault(lid, set()).add(sl)
     for lid, cfg in with_bins.items():
         if opts.replace_bins:
-            set_location_bins(db, lid, [(t, n) for t, n in cfg.items()])
+            sl = next(iter(at[lid])) if len(at.get(lid, ())) == 1 else None
+            set_location_bins(db, lid, [(t, n, sl) for t, n in cfg.items()])
         else:
             for t, n in cfg.items():
                 lb = db.scalar(select(LocationBin).where(LocationBin.location_id == lid, LocationBin.bin_type_id == t,

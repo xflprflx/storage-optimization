@@ -393,6 +393,9 @@ decidiu. As alternativas são tentadas nesta ordem:
    se couberem no espaço livre do nível (capacidade cadastrada ou calculada, a mesma da otimização por endereço); se o
    nível não tem capacidade, a tela avisa para conferir. Se o endereço do SKU não tem espaço, vale outro endereço do
    escopo com espaço, e o SKU vai inteiro para lá. Bin a mais que o SKU acabou não usando é desfeita.
+   Se as que cabem não resolvem o SKU inteiro, o plano ainda põe as que couberem no endereço em que ele fica (com a divisão
+   permitida, também em outros), mesmo sem a opção 4 (`pool_rescue.add_what_fits`). O SKU segue com falta de bin, e
+   "Aplicar só os completos" deixa essas bins de fora junto com ele.
 4. **Deixar fora de bin**: o que ainda sobrar fica fora de bin e o plano pode ser aplicado (situação "Parte fora de
    bin"). Se a bin de hoje fica livre no plano, essas unidades continuam nela (`pool_rescue.leave_leftover`); senão, o plano de
    ação manda tirá-las da bin, e elas continuam no próprio endereço, fora de bin, como o Aplicar grava.
@@ -1395,7 +1398,7 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
 (ou de um armazém dela) no estado atual, calculados na hora a partir do cadastro e do saldo (nada é gravado):
 
 - **Insights** (do mais importante para o menos, cada um com o botão para resolver): SKUs sem medidas, endereços com o
-  volume dos SKUs maior que o das bins, níveis acima da capacidade, bins paradas em endereços sem saldo (→ Pool),
+  volume dos SKUs maior que o das bins, endereços com saldo fora de bin, níveis acima da capacidade, bins paradas em endereços sem saldo (→ Pool),
   endereços com menos de 30% do volume das bins (→ Por endereço), SKUs acima do max / abaixo do min level, SKUs
   espalhados em vários endereços, curva P fora da zona de ouro (→ posição pela saída), SKUs sem giro, falta de histórico
   de pedidos ou de planta desenhada, unitização desligada com embalagens habilitadas (e o contrário), SKUs sem min/max;
@@ -1403,6 +1406,9 @@ tipos de bin e na aba **Bins** da planilha do projeto (informar só o máximo ma
   que ele contou, do mais grave para o menos, com o link do cadastro de cada um. Ex.: acima de 100%, cada endereço com a
   ocupação, os volumes, as bins e o que está guardado (saldo e medidas da unidade, onde costuma estar o erro). *Ver
   todos* (`/insights/cases?kind=…`) lista todos, com busca e exportação para Excel/CSV;
+- **Saldo fora de bin**: o que o conteúdo registrado das bins do endereço não guarda (ex.: o que não coube num plano do
+  Pool) não entra na ocupação das bins e tem um insight próprio, com o SKU, as unidades e o volume que estão fora. Num
+  endereço sem conteúdo registrado, o saldo todo conta como estando nas bins;
 - **Indicadores**: endereços (com saldo, vazios), bins (por tipo, paradas), ocupação das bins por volume (média,
   mediana e a distribuição por faixa — palete aberto em cima conta a carga até o máximo acima da borda, limitado ao
   vão do nível), SKUs e

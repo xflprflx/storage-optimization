@@ -2316,7 +2316,7 @@
  },
  "A filial ainda não tem endereços. Gere em lote ou importe para começar.": {
   "src": [
-   "services/branch_insights.py:345"
+   "services/branch_insights.py:362"
   ]
  },
  "A filial da demanda. Cada filial tem o próprio histórico de pedidos.": {
@@ -5005,7 +5005,7 @@
  },
  "Atingiu o máximo de {max_bins} bin(s) por SKU.": {
   "src": [
-   "services/pool_optimizer.py:1103"
+   "services/pool_optimizer.py:1104"
   ]
  },
  "Ativa": {
@@ -6340,7 +6340,7 @@
  },
  "Caixas e paletes": {
   "src": [
-   "services/branch_insights.py:433",
+   "services/branch_insights.py:454",
    "templates/branches/form.html:27",
    "templates/occupancy/plan.html:44",
    "templates/optimization/page.html:181",
@@ -6827,7 +6827,7 @@
   "src": [
    "routers/levels.py:23",
    "routers/optimization.py:1386",
-   "services/branch_insights.py:358",
+   "services/branch_insights.py:379",
    "services/onboarding.py:138",
    "services/onboarding.py:338",
    "templates/base.html:252"
@@ -7141,7 +7141,7 @@
  },
  "Cercas": {
   "src": [
-   "services/insight_cases.py:151",
+   "services/insight_cases.py:164",
    "services/site_import.py:1464",
    "services/site_import.py:1030",
    "templates/conformity/index.html:84",
@@ -7594,7 +7594,7 @@
  },
  "Com bins como recurso infinito o plano é só um dimensionamento e não pode ser aplicado.": {
   "src": [
-   "services/pool_service.py:658"
+   "services/pool_service.py:669"
   ]
  },
  "Com bins como recurso infinito o resultado é um dimensionamento (quantas bins de cada tipo seriam necessárias) e não pode ser aplicado. Use \"Bins existentes no escopo\" para gerar um plano de movimentação.": {
@@ -8106,7 +8106,7 @@
  },
  "Completar medidas": {
   "src": [
-   "services/branch_insights.py:350"
+   "services/branch_insights.py:367"
   ]
  },
  "Completas": {
@@ -8518,9 +8518,9 @@
  },
  "Conformidade": {
   "src": [
-   "services/branch_insights.py:364",
-   "services/branch_insights.py:368",
-   "services/branch_insights.py:375",
+   "services/branch_insights.py:385",
+   "services/branch_insights.py:389",
+   "services/branch_insights.py:396",
    "templates/base.html:227"
   ]
  },
@@ -10464,7 +10464,7 @@
  },
  "Desligada": {
   "src": [
-   "services/branch_insights.py:433"
+   "services/branch_insights.py:454"
   ]
  },
  "Desligada (padrão): as otimizações da filial ignoram as embalagens e os paletes fechados — tudo em unidades soltas. Só caixas: usa as embalagens, sem palete fechado. Caixas e paletes: usa tudo. A rodada pode restringir, nunca ligar.": {
@@ -10729,7 +10729,7 @@
  },
  "Diferença": {
   "src": [
-   "services/insight_cases.py:116",
+   "services/insight_cases.py:129",
    "services/plan_export.py:154",
    "templates/applies/detail.html:32",
    "templates/imports/preview_stock.html:14",
@@ -11305,7 +11305,7 @@
  },
  "Editar filial": {
   "src": [
-   "services/branch_insights.py:420"
+   "services/branch_insights.py:441"
   ]
  },
  "Editar filial ": {
@@ -11518,7 +11518,7 @@
  "Embalagem": {
   "src": [
    "routers/product_packagings.py:268",
-   "services/insight_cases.py:163",
+   "services/insight_cases.py:176",
    "templates/packaging_models/recalc.html:28"
   ]
  },
@@ -11674,7 +11674,7 @@
  "Embalagens dos produtos": {
   "src": [
    "routers/packagings_bulk.py:16",
-   "services/branch_insights.py:423",
+   "services/branch_insights.py:444",
    "templates/base.html:273",
    "templates/insights/branch.html:185",
    "templates/packagings/list.html:3",
@@ -12235,9 +12235,9 @@
   "src": [
    "routers/fictitious.py:172",
    "routers/locations.py:75",
-   "services/insight_cases.py:109",
-   "services/insight_cases.py:116",
+   "services/insight_cases.py:122",
    "services/insight_cases.py:129",
+   "services/insight_cases.py:142",
    "services/occupancy_plan.py:329"
   ],
   "lazy": true
@@ -14665,7 +14665,7 @@
  "Faltam bins no escopo para este SKU.": {
   "src": [
    "services/or_engine.py:529",
-   "services/pool_optimizer.py:1112"
+   "services/pool_optimizer.py:1113"
   ]
  },
  "Faltam bins para alguns SKUs (situação \"Sem bin\"): eles não podem ser aplicados. Use \"Aplicar só os completos\" para aplicar o resto (ficam de fora os sem bin e os que dependem deles), ligue as alternativas em \"Quando faltar bin\", ou amplie o escopo, mude o objetivo, cadastre mais bins ou simule com \"Recurso infinito\".": {
@@ -15677,6 +15677,11 @@
   ],
   "js": true
  },
+ "Fora de bin (un.)": {
+  "src": [
+   "services/insight_cases.py:106"
+  ]
+ },
  "Fora do cálculo (só direto na estrutura): {v}. Use o Pool de bins para levar a um nível direto.": {
   "src": [
    "services/optimization_service.py:308"
@@ -16054,7 +16059,7 @@
  },
  "Gerar endereços": {
   "src": [
-   "services/branch_insights.py:346",
+   "services/branch_insights.py:363",
    "templates/dashboard.html:7"
   ]
  },
@@ -16735,7 +16740,7 @@
  },
  "Importar histórico": {
   "src": [
-   "services/branch_insights.py:405",
+   "services/branch_insights.py:426",
    "templates/demand/index.html:38",
    "templates/demand/item.html:75",
    "templates/imports/index.html:77",
@@ -16750,7 +16755,7 @@
  },
  "Importar produtos": {
   "src": [
-   "services/branch_insights.py:426",
+   "services/branch_insights.py:447",
    "templates/dashboard.html:8",
    "templates/imports/index.html:45"
   ]
@@ -18415,7 +18420,7 @@
  },
  "Local garante": {
   "src": [
-   "services/insight_cases.py:146",
+   "services/insight_cases.py:159",
    "templates/conformity/index.html:68"
   ]
  },
@@ -19145,7 +19150,7 @@
  "Max level": {
   "src": [
    "routers/optimization.py:784",
-   "services/branch_insights.py:185",
+   "services/branch_insights.py:202",
    "services/site_import.py:384",
    "services/site_import.py:1446",
    "templates/optimization/index.html:97",
@@ -19405,7 +19410,7 @@
  },
  "Medidas que faltam": {
   "src": [
-   "services/insight_cases.py:108"
+   "services/insight_cases.py:121"
   ]
  },
  "Medidas removidas de {sku}.": {
@@ -19682,7 +19687,7 @@
  "Min level": {
   "src": [
    "routers/optimization.py:784",
-   "services/branch_insights.py:186",
+   "services/branch_insights.py:203",
    "services/occupancy_plan.py:329",
    "services/site_import.py:383",
    "services/site_import.py:1446",
@@ -20464,7 +20469,7 @@
  "Motivo": {
   "src": [
    "services/field_help.py:596",
-   "services/insight_cases.py:146",
+   "services/insight_cases.py:159",
    "templates/conformity/index.html:68",
    "templates/locations/batch.html:207",
    "templates/lock_reasons/list.html:23"
@@ -21053,7 +21058,7 @@
  },
  "Nada chama a atenção: endereços, bins e SKUs sem pendências.": {
   "src": [
-   "services/branch_insights.py:428"
+   "services/branch_insights.py:449"
   ]
  },
  "Nada foi gravado ainda.": {
@@ -21204,7 +21209,7 @@
  },
  "Nenhum SKU completo para aplicar: todos têm falta de bin ou dependem de um que tem ({why}).": {
   "src": [
-   "services/pool_service.py:672"
+   "services/pool_service.py:683"
   ]
  },
  "Nenhum SKU encontrado com esse filtro.": {
@@ -21226,7 +21231,7 @@
   "src": [
    "routers/fictitious.py:98",
    "routers/optimization.py:1288",
-   "services/pool_service.py:692"
+   "services/pool_service.py:705"
   ]
  },
  "Nenhum SKU {v} — o arranjo atual já é o do plano.": {
@@ -21264,8 +21269,8 @@
  },
  "Nenhum endereço do escopo comporta todo o SKU (o mesmo SKU em mais de um endereço não está permitido).": {
   "src": [
-   "services/pool_optimizer.py:892",
-   "services/pool_rescue.py:459"
+   "services/pool_optimizer.py:893",
+   "services/pool_rescue.py:462"
   ]
  },
  "Nenhum endereço encontrado. Use <a href=\"/locations/batch\">Gerar em lote</a> para criar vários de uma vez.": {
@@ -22369,7 +22374,7 @@
  },
  "Nº de endereços": {
   "src": [
-   "services/insight_cases.py:128"
+   "services/insight_cases.py:141"
   ]
  },
  "Nº de níveis": {
@@ -22399,7 +22404,7 @@
  "Não cabe em nenhum tipo de bin do escopo.": {
   "src": [
    "services/or_engine.py:445",
-   "services/pool_optimizer.py:747"
+   "services/pool_optimizer.py:748"
   ]
  },
  "Não cabe em nenhuma bin/estrutura": {
@@ -22471,7 +22476,7 @@
  },
  "Não dá para aplicar só os completos: a mudança de forma das bins (fracionar/juntar) envolve SKUs sem bin ({skus}). Nada foi alterado.": {
   "src": [
-   "services/pool_service.py:695"
+   "services/pool_service.py:708"
   ]
  },
  "Não dá para desfazer: estante(s) com posição fixa mudariam de lugar ({list}).": {
@@ -22832,7 +22837,7 @@
    "services/field_help.py:256",
    "services/field_help.py:603",
    "services/field_help.py:32",
-   "services/insight_cases.py:138",
+   "services/insight_cases.py:151",
    "services/level_service.py:405"
   ],
   "lazy": true,
@@ -23643,12 +23648,12 @@
  },
  "O plano está incompleto — nada foi alterado. {n} SKU(s) sem bin: {why}. Use \"Aplicar só os completos\" para aplicar o resto, ligue as alternativas em \"Quando faltar bin\", ou amplie o escopo, mude o objetivo ou cadastre mais bins.": {
   "src": [
-   "services/pool_service.py:698"
+   "services/pool_service.py:711"
   ]
  },
  "O plano está incompleto — nada foi alterado. {n} SKU(s) sem espaço nos níveis direto na estrutura: {v}. Use \"Aplicar só os completos\" para aplicar o resto.": {
   "src": [
-   "services/pool_service.py:685"
+   "services/pool_service.py:698"
   ]
  },
  "O plano leva para lá": {
@@ -26461,8 +26466,8 @@
  },
  "Planta da filial": {
   "src": [
-   "services/branch_insights.py:416",
-   "services/branch_insights.py:375",
+   "services/branch_insights.py:437",
+   "services/branch_insights.py:396",
    "services/onboarding.py:155",
    "services/onboarding.py:373",
    "templates/base.html:222",
@@ -26597,11 +26602,11 @@
  "Pool de bins": {
   "src": [
    "services/apply_log.py:33",
-   "services/branch_insights.py:381",
-   "services/branch_insights.py:387",
-   "services/branch_insights.py:391",
+   "services/branch_insights.py:376",
    "services/branch_insights.py:402",
-   "services/onboarding.py:352"
+   "services/branch_insights.py:408",
+   "services/branch_insights.py:412",
+   "services/branch_insights.py:423"
   ],
   "lazy": true
  },
@@ -26696,8 +26701,8 @@
  "Por endereço": {
   "src": [
    "services/apply_log.py:33",
-   "services/branch_insights.py:354",
-   "services/branch_insights.py:395",
+   "services/branch_insights.py:371",
+   "services/branch_insights.py:416",
    "services/run_history.py:22",
    "templates/applies/list.html:12",
    "templates/base.html:231"
@@ -27006,7 +27011,7 @@
  },
  "Posição pela saída": {
   "src": [
-   "services/branch_insights.py:410",
+   "services/branch_insights.py:431",
    "services/onboarding.py:193",
    "templates/optimization/page.html:232",
    "templates/optimization/page.html:484"
@@ -27236,11 +27241,11 @@
  "Produto": {
   "src": [
    "routers/site.py:199",
-   "services/insight_cases.py:145",
-   "services/insight_cases.py:108",
-   "services/insight_cases.py:115",
+   "services/insight_cases.py:158",
+   "services/insight_cases.py:121",
    "services/insight_cases.py:128",
-   "services/insight_cases.py:163"
+   "services/insight_cases.py:141",
+   "services/insight_cases.py:176"
   ],
   "lazy": true
  },
@@ -27269,7 +27274,7 @@
  },
  "Produto exige": {
   "src": [
-   "services/insight_cases.py:145",
+   "services/insight_cases.py:158",
    "templates/conformity/index.html:68"
   ]
  },
@@ -28209,7 +28214,7 @@
   "src": [
    "services/field_help.py:542",
    "services/field_help.py:552",
-   "services/insight_cases.py:100"
+   "services/insight_cases.py:113"
   ],
   "help": true
  },
@@ -29750,8 +29755,8 @@
    "services/field_help.py:581",
    "services/field_help.py:735",
    "services/field_help.py:787",
-   "services/insight_cases.py:145",
-   "services/insight_cases.py:108"
+   "services/insight_cases.py:158",
+   "services/insight_cases.py:121"
   ],
   "help": true,
   "lazy": true
@@ -29827,6 +29832,11 @@
  "Saldo físico total (unidades)": {
   "src": [
    "templates/dashboard.html:62"
+  ]
+ },
+ "Saldo no endereço": {
+  "src": [
+   "services/insight_cases.py:107"
   ]
  },
  "Saldo não encontrado.": {
@@ -30518,7 +30528,7 @@
  },
  "Sem histórico de pedidos: importe para ver a curva PQR, a caminhada e a zona de ouro dos mais procurados.": {
   "src": [
-   "services/branch_insights.py:404"
+   "services/branch_insights.py:425"
   ]
  },
  "Sem histórico de pedidos: sem reposições e cobertura.": {
@@ -30650,7 +30660,7 @@
  },
  "Sem planta desenhada: a caminhada é estimada pelo endereço. Desenhe a planta para distâncias reais, simulador e 3D.": {
   "src": [
-   "services/branch_insights.py:415"
+   "services/branch_insights.py:436"
   ]
  },
  "Sem planta desenhada: o corredor de onde a caminhada é contada.": {
@@ -31674,7 +31684,7 @@
  },
  "Só caixas": {
   "src": [
-   "services/branch_insights.py:433"
+   "services/branch_insights.py:454"
   ]
  },
  "Só caixas (sem palete fechado)": {
@@ -33931,7 +33941,7 @@
  },
  "Unitização ligada, mas nenhuma embalagem habilitada nesta filial.": {
   "src": [
-   "services/branch_insights.py:422"
+   "services/branch_insights.py:443"
   ]
  },
  "Unitização na filial": {
@@ -34087,7 +34097,7 @@
  },
  "Uso da capacidade": {
   "src": [
-   "services/insight_cases.py:138"
+   "services/insight_cases.py:151"
   ]
  },
  "Uso da estrutura": {
@@ -34852,6 +34862,11 @@
  "Volume dos produtos ÷ volume útil das bins do SKU": {
   "src": [
    "templates/site/project.html:711"
+  ]
+ },
+ "Volume fora de bin (L)": {
+  "src": [
+   "services/insight_cases.py:107"
   ]
  },
  "Volume útil; vazio = calculado pelas medidas.": {
@@ -35674,7 +35689,7 @@
  },
  "altura": {
   "src": [
-   "services/insight_cases.py:105"
+   "services/insight_cases.py:118"
   ]
  },
  "altura ergonômica · tem ": {
@@ -36268,7 +36283,7 @@
  "comprimento": {
   "src": [
    "services/bin_type_service.py:72",
-   "services/insight_cases.py:106",
+   "services/insight_cases.py:119",
    "services/site_report.py:427",
    "services/site_report.py:110",
    "services/site_report.py:114"
@@ -37439,7 +37454,7 @@
  "largura": {
   "src": [
    "services/bin_type_service.py:72",
-   "services/insight_cases.py:105",
+   "services/insight_cases.py:118",
    "services/site_report.py:427",
    "services/site_report.py:110",
    "services/site_report.py:114"
@@ -41283,7 +41298,7 @@
  },
  "{n} SKU(s) \"só direto na estrutura\" estão fora dos níveis diretos: {v}. Marque níveis como diretos em Capacidade dos níveis e rode o Pool.": {
   "src": [
-   "services/branch_insights.py:384"
+   "services/branch_insights.py:405"
   ]
  },
  "{n} SKU(s) com condição de armazenagem {c}, mas nenhuma bin em estrutura dessa condição neste escopo (ficam com falta de bin; confira a condição do produto e a do tipo de estrutura): {v}": {
@@ -41293,7 +41308,7 @@
  },
  "{n} SKU(s) com saldo abaixo do min level da filial.": {
   "src": [
-   "services/branch_insights.py:399"
+   "services/branch_insights.py:420"
   ]
  },
  "{n} SKU(s) com saldo acima da quantidade considerada pela condição: ": {
@@ -41303,7 +41318,7 @@
  },
  "{n} SKU(s) com saldo acima do max level da filial.": {
   "src": [
-   "services/branch_insights.py:397"
+   "services/branch_insights.py:418"
   ]
  },
  "{n} SKU(s) com saldo ficaram em Saldos sem endereço.": {
@@ -41314,7 +41329,7 @@
  },
  "{n} SKU(s) com saldo não saíram no período do histórico (sem giro): candidatos a níveis altos ou ao fundo.": {
   "src": [
-   "services/branch_insights.py:412"
+   "services/branch_insights.py:433"
   ]
  },
  "{n} SKU(s) com saldo não saíram no período.": {
@@ -41324,22 +41339,22 @@
  },
  "{n} SKU(s) com saldo sem altura, largura ou comprimento: ficam fora das otimizações e da ocupação das bins.": {
   "src": [
-   "services/branch_insights.py:349"
+   "services/branch_insights.py:366"
   ]
  },
  "{n} SKU(s) com saldo sem min/max level na filial: as otimizações por min/max usam o saldo.": {
   "src": [
-   "services/branch_insights.py:425"
+   "services/branch_insights.py:446"
   ]
  },
  "{n} SKU(s) continuam nas bins de hoje para o saldo não ir para fora de bin; falta bin só para a reserva: {v}.": {
   "src": [
-   "services/pool_rescue.py:310"
+   "services/pool_rescue.py:312"
   ]
  },
  "{n} SKU(s) espalhados em 2 ou mais endereços: juntar reduz caminhada e contagem.": {
   "src": [
-   "services/branch_insights.py:401"
+   "services/branch_insights.py:422"
   ]
  },
  "{n} SKU(s) estão com a média pouco confiável, e o limite pela cobertura depende dela. Confira-os antes de aplicar.": {
@@ -41375,12 +41390,12 @@
  },
  "{n} SKU(s) não cabem inteiros em nenhum endereço livre e ficam no endereço de hoje, porque o mesmo SKU em mais de um endereço não está permitido: {v}.": {
   "src": [
-   "services/pool_rescue.py:542"
+   "services/pool_rescue.py:546"
   ]
  },
  "{n} SKU(s) que exigem bin estão soltos num nível direto na estrutura: {v}. O Pool leva para bins.": {
   "src": [
-   "services/branch_insights.py:379"
+   "services/branch_insights.py:400"
   ]
  },
  "{n} SKU(s) sem cálculo: fica a quantidade gravada": {
@@ -41419,7 +41434,7 @@
  },
  "{n} bin(s) pai dividida(s) esvaziada(s) para as irmãs ficarem juntas.": {
   "src": [
-   "services/pool_family.py:371"
+   "services/pool_family.py:372"
   ]
  },
  "{n} bin(s) que estavam em outros níveis da estante antiga voltaram para o nível do endereço.": {
@@ -41526,7 +41541,7 @@
  },
  "{n} de {t} SKU(s) curva {c} estão fora da zona de ouro da pega: a posição pela saída sugere trocas.": {
   "src": [
-   "services/branch_insights.py:408"
+   "services/branch_insights.py:429"
   ]
  },
  "{n} dia(s)": {
@@ -41561,7 +41576,7 @@
  },
  "{n} embalagem(ns) habilitada(s) nesta filial, mas a unitização da filial está desligada: elas não entram nas otimizações.": {
   "src": [
-   "services/branch_insights.py:418"
+   "services/branch_insights.py:439"
   ]
  },
  "{n} embalagem(ns) removida(s).": {
@@ -41582,7 +41597,12 @@
  },
  "{n} endereço(s) com o volume dos SKUs maior que o das bins (ocupação acima de 100%): saldo ou medidas provavelmente errados, ou falta bin.": {
   "src": [
-   "services/branch_insights.py:353"
+   "services/branch_insights.py:370"
+  ]
+ },
+ "{n} endereço(s) com saldo fora de bin: o que não coube nas bins do endereço. Não entra na ocupação das bins.": {
+  "src": [
+   "services/branch_insights.py:374"
   ]
  },
  "{n} endereço(s) excluído(s)": {
@@ -41598,7 +41618,7 @@
  },
  "{n} endereço(s) sem faixa de armazenagem: fora das cercas da planta ou em cercas em conflito.": {
   "src": [
-   "services/branch_insights.py:366"
+   "services/branch_insights.py:387"
   ]
  },
  "{n} endereço(s) sem medir: SKUs sem dimensões.": {
@@ -41608,7 +41628,7 @@
  },
  "{n} endereço(s) sem saldo ainda têm {b} bin(s): espaço parado que o Pool pode reaproveitar.": {
   "src": [
-   "services/branch_insights.py:389"
+   "services/branch_insights.py:410"
   ]
  },
  "{n} endereço(s) só com {q} bin(s) {code}": {
@@ -41618,7 +41638,7 @@
  },
  "{n} endereço(s) usam menos de {p}% do volume das bins: candidatos a bins menores ou a juntar com outros.": {
   "src": [
-   "services/branch_insights.py:394"
+   "services/branch_insights.py:415"
   ]
  },
  "{n} endereços": {
@@ -41736,17 +41756,17 @@
  },
  "{n} item(ns) com faixa exigida estão em endereços sem faixa definida: não dá para verificar a conformidade.": {
   "src": [
-   "services/branch_insights.py:371"
+   "services/branch_insights.py:392"
   ]
  },
  "{n} item(ns) do estoque guardados fora da faixa de armazenagem exigida pelo produto.": {
   "src": [
-   "services/branch_insights.py:362"
+   "services/branch_insights.py:383"
   ]
  },
  "{n} item(ns) exigem faixa de armazenagem, mas a planta não tem cercas de condição: desenhe as cercas para verificar.": {
   "src": [
-   "services/branch_insights.py:373"
+   "services/branch_insights.py:394"
   ]
  },
  "{n} item(ns) não podem ser excluídos e ficam de fora (o motivo aparece na lista ao lado).": {
@@ -41844,7 +41864,7 @@
  },
  "{n} nível(is) com mais bins do que a capacidade cadastrada.": {
   "src": [
-   "services/branch_insights.py:357"
+   "services/branch_insights.py:378"
   ]
  },
  "{n} nível(is) com vão próprio (ex.: recomposição) mantido(s).": {

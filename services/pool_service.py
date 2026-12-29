@@ -639,6 +639,17 @@ def _reshape_bins(db: Session, results) -> set:
     return touched
 
 
+def _without_partial(r, skus: set):
+    """O resultado sem as bins a mais que só ajudam em parte (pool_rescue.add_what_fits) um SKU que não vai ser aplicado:
+    a bin trazida fica onde está hoje e a nova não é acrescentada."""
+    drop = [op for op in r.reshape or [] if op.get("partial") and op.get("sku") not in skus]
+    if not drop:
+        return r
+    gone = {b.id for op in drop for b in op["created"]}
+    return replace(r, reshape=[op for op in r.reshape if not any(op is x for x in drop)],
+                   bins=[b for b in r.bins if b.id not in gone] + [b for op in drop for b in op["removed"]])
+
+
 def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str = "stock",
                only_skus: Optional[set] = None, focus: Optional[set] = None,
                results: Optional[list] = None, complete_only: bool = False,
@@ -673,6 +684,8 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                                why=short_reasons(results, [s_ for s_, (k, _o) in left_out.items() if k == "short"])))
         else:
             only_skus = (only_skus & good) if only_skus is not None else good
+    if only_skus is not None:
+        results = [_without_partial(r, only_skus) for r in results]
     applied = all_skus if only_skus is None else pool_closure(results, only_skus)
     if only_skus is not None:  # fracionar/juntar: os produtos que estavam nas bins que mudam de forma vão junto
         applied |= {s for r in results for op in (r.reshape or []) for b in op["removed"] for s in b.orig

@@ -142,7 +142,8 @@ def _shortage_ops(res, bins, demands, types, prm, reserved, splits, prev: list) 
     for t, (p, k) in splits.items():
         kids.setdefault(p, []).append((t, k))
     nid = _new_id(bins)
-    ops, used_ids = [], set()
+    ops = []
+    used_ids = {c.id for op in prev for c in op["created"]}  # uma bin muda de forma uma vez só
     _gid, groups = groups_of(bins, splits)
     for plan in [p for p in res.plans if p.shortage and p.sku in by_sku]:
         unit = by_sku[plan.sku].unit

@@ -12,6 +12,7 @@ ficam como o plano decidiu. Em ordem, do que muda menos no depósito para o que 
    dele. Viram operações em `PoolResult.reshape` ({"kind": "add"|"move", ...}), gravadas no Aplicar;
    Depois disso (com ou sem as opções), `keep_stock` garante que o saldo que cabe nas bins de hoje não sai delas para dar
    lugar a espaço reservado.
+   Se as bins que cabem não resolvem o SKU inteiro, `add_what_fits` ainda põe as que couberem, no fim do plano.
 4. área de espera (`short_staging`): o que ainda sobrar fica fora de bin (`SkuPlan.staged`) e o plano pode ser
    aplicado; essas unidades ficam no próprio endereço, fora de bin (`leave_leftover` deixa na bin de hoje o que puder).
 
@@ -291,6 +292,7 @@ def keep_stock(res, demands: list, types: dict, prm, reserved: Optional[set], no
         if op["kind"] in ("move", "add") and not any(b.contents for b in op["created"]):
             gone = {b.id for b in op["created"]}
             bins = [b for b in bins if b.id not in gone] + list(op["removed"])
+            _room_undo(prm.room, op)
             for p in plans.values():
                 p.rescue = [x for x in p.rescue if not (x["kind"] == op["kind"] and p.sku == op.get("sku"))]
         else:
@@ -392,6 +394,7 @@ def one_address(res, demands: list, types: dict, prm, reserved: Optional[set], n
             if op["kind"] in ("move", "add") and op.get("sku") == o.sku:
                 o.rescue = [x for x in o.rescue if x["kind"] != op["kind"]]
         ops.remove(op)
+        _room_undo(prm.room, op)
         return True
 
     def restore(p, out: set) -> None:
@@ -516,6 +519,7 @@ def one_address(res, demands: list, types: dict, prm, reserved: Optional[set], n
         if op["kind"] in ("move", "add") and not any(b.contents for b in op["created"]):
             gone = {b.id for b in op["created"]}
             bins = [b for b in bins if b.id not in gone] + list(op["removed"])
+            _room_undo(prm.room, op)
             if op.get("sku") in plans:
                 q = plans[op["sku"]]
                 q.rescue = [x for x in q.rescue if x["kind"] != op["kind"]]
@@ -598,9 +602,107 @@ def leave_leftover(res, demands: list, types: dict, prm, reserved: Optional[set]
     return out
 
 
-def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split_ok, resolve, prev) -> list:
+def _room_undo(room: Optional[dict], op: dict) -> None:
+    """Devolve ao controle de espaço dos níveis o que uma bin trazida ou acrescentada, agora desfeita, tinha ocupado."""
+    ledger, slot_of = (room or {}).get("ledger"), (room or {}).get("slot") or {}
+    if ledger is None or op["kind"] not in ("move", "add"):
+        return
+
+    def key(b):
+        base = slot_of.get(b.location_id)
+        return base[:4] + (b.level,) if base is not None and b.level else base
+
+    back = [] if op.get("partial") else op["removed"]
+    for bs, n in ((op["created"], -1), (back, 1)):
+        for b in bs:
+            if key(b) is not None:
+                ledger.commit({}, {key(b): {b.type_id: n}})
+
+
+def add_what_fits(res, demands: list, types: dict, prm, reserved: Optional[set], no_dims):
+    """Com as bins a mais ligadas, o saldo que ainda ficaria fora de bin ganha as que couberem, mesmo que não resolvam o
+    SKU inteiro: no endereço em que ele fica no plano ou, se a rodada aceita dividir, também em outros. Roda por último,
+    com as bins de hoje já aproveitadas, e só guarda o que sobrou: não refaz o plano de nenhum SKU. As operações saem
+    marcadas com `partial` (se o SKU não for aplicado, a bin dele também não é: pool_service.apply_pool)."""
+    from services.pool_optimizer import rebuild_pool_result
+
+    if not (prm.short_reuse or prm.short_add):
+        return res
+    by_sku = {d.sku: d for d in demands}
+    plans = {p.sku: p for p in res.plans}
+
+    def lacking() -> list:
+        return sorted((s for s, p in plans.items() if s in by_sku and not p.secondary and p.shortage and not p.excess
+                       and p.unplaced > EPS), key=lambda s: (-plans[s].unplaced, s))
+
+    if not lacking():
+        return res
+    split_ok = prm.allow_split or prm.short_split
+    full = 1.0 if prm.short_fill else prm.fill_limit
+    bins, ops, memo = list(res.bins), list(res.reshape or []), {}
+
+    def cap(sku: str, t: int, fill: float) -> int:
+        p = plans[sku]
+        if prm.max_bins and len({b.id for b, _m in p.allocations}) >= prm.max_bins:
+            return 0
+        if prm.single_type and any(b.type_id != t for b, _m in p.allocations):
+            return 0
+        if (sku, t) not in memo:
+            ok = t in types and (prm.allowed_types is None or t in prm.allowed_types)
+            memo[(sku, t)] = capacity(by_sku[sku].unit, types[t], dataclasses.replace(prm.as_params(), fill_limit=fill)) if ok else 0
+        return memo[(sku, t)]
+
+    def fill_new(skus: list, fill: float, _split: bool, made: list) -> None:
+        """Guarda nas bins que acabaram de chegar o que está fora de bin; as outras bins do SKU ficam como estão."""
+        for s in skus:
+            old = plans[s]
+            p = dataclasses.replace(old, allocations=list(old.allocations), orig_bins=list(old.orig_bins), rescue=list(old.rescue))
+            p.reset()
+            for b in made:
+                m = min(cap(s, b.type_id, fill), p.shortage, math.ceil(p.unplaced - EPS))
+                if m <= 0:
+                    break
+                plans[s] = p  # o limite de bins por SKU conta as que já entraram
+                p.allocations.append((b, m))
+                b.contents[s] = m
+                b.used = m / memo[(s, b.type_id)]
+                p.shortage -= m
+                p.reset()
+            if p.staged:
+                p.staged = p.shortage
+                p.rescue = [x for x in p.rescue if x["kind"] != "staging"]
+
+    done = False
+    while True:
+        todo = lacking()
+        stay = None if split_ok else {
+            s: [l for l, _q in sorted(((l, sum(q for l2, _b, q in plans[s].left if l2 == l))
+                                       for l in {l for l, _b, _q in plans[s].left}), key=lambda x: (-x[1], x[0]))]
+            for s in todo}
+        new = _more_bins(bins, plans, by_sku, todo, types, prm, set(reserved or set()), cap, full, True, fill_new, ops,
+                         partial=True, only=stay)
+        if not new:
+            break
+        ops += new
+        done = True
+    if not done:
+        return res
+    for p in plans.values():
+        if p.staged and not any(x["kind"] == "staging" for x in p.rescue):
+            p.rescue.append({"kind": "staging", "units": p.staged})
+    dem = list(demands) + [SimpleNamespace(current=p.current, default_location_id=None) for p in plans.values() if p.sku not in by_sku]
+    out = rebuild_pool_result(bins, dem, list(plans.values()), types, prm, reserved, no_dims)
+    for k_ in ("solver", "orphans", "displaced", "fixed_pids", "focus", "direct", "notes"):
+        setattr(out, k_, getattr(res, k_))
+    out.reshape = ops
+    return out
+
+
+def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split_ok, resolve, prev, partial=False,
+               only: Optional[dict] = None) -> list:
     """Bins a mais no endereço de cada SKU sem bin: vazias trazidas de outros endereços e/ou novas, no espaço livre do
-    nível. Retorna as operações que ficaram (as bins que o SKU de fato usa)."""
+    nível. Retorna as operações que ficaram (as bins que o SKU de fato usa). `partial`: para guardar o que couber, sem
+    precisar resolver o SKU inteiro (`resolve` recebe as bins novas); `only` {SKU: endereços}: só nesses endereços."""
     room = prm.room or {}
     slot_of: dict = room.get("slot") or {}
     ledger = room.get("ledger")
@@ -613,6 +715,8 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
     from services.pool_optimizer import PoolBin
 
     nxt = [max([b.id for b in bins] + [0]) + 1]
+    # bin pai que só existe depois de juntar compartimentos: não muda de endereço também (no plano, a divisória sai depois)
+    joined = {b.id for op in prev if op["kind"] == "join" for b in op["created"]}
     kept: list = []
 
     def slot(lid, level):
@@ -682,7 +786,7 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
                 continue
             n_t = can_use.setdefault(b.location_id, {})
             n_t[b.type_id] = n_t.get(b.type_id, 0) + 1
-            if prm.short_reuse and not b.orig and b.location_id is not None and b.location_id not in reserved:
+            if prm.short_reuse and not b.orig and b.id not in joined and b.location_id is not None and b.location_id not in reserved:
                 donors_t.setdefault(b.type_id, []).append(b)
         for t, lst in donors_t.items():
             lst.sort(key=lambda b: (b.address, b.seq, b.id))
@@ -724,7 +828,8 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
     in_pool = set(pool_locs)
     index()
     # 1ª volta: só o que resolve o SKU inteiro; 2ª (com a área de espera): ajuda em parte quem ainda falta
-    for sku, partial_ok in [(s_, False) for s_ in skus] + ([(s_, True) for s_ in skus] if prm.short_staging else []):
+    turns = [] if partial else [(s_, False) for s_ in skus]
+    for sku, partial_ok in turns + ([(s_, True) for s_ in skus] if partial or prm.short_staging else []):
         p = plans[sku]
         if not p.shortage:
             continue
@@ -741,7 +846,11 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
         first = set(cands)
         cap_t = {t: c for t in types if (c := cap(sku, t, fill)) > 0}
         best, first_part = None, None
-        for L in itertools.chain(cands, (l for l in open_locs if l not in first)):
+        if only is not None:
+            where = [l for l in only[sku] if l in in_pool]
+        else:
+            where = itertools.chain(cands, (l for l in open_locs if l not in first))
+        for L in where:
             part = None
             lv = [b.level for b, _m in p.allocations if b.location_id == L] if L in alloc else []
             level = max(sorted(set(lv)), key=lv.count) if lv else ""
@@ -804,19 +913,25 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
             op = {"kind": "move" if src is not None else "add", "location_id": L, "address": addr_of.get(L, ""),
                   "level": level, "parent": t, "child": t, "k": 1, "removed": [src] if src is not None else [],
                   "created": [nb], "sku": sku, "unknown_room": unknown}
+            if partial:
+                op["partial"] = True
             if src is not None:
                 bins.remove(src)
             bins.append(nb)
             ops.append(op)
         if ledger is not None:
             for op in ops:
-                for b in op["removed"]:
+                # numa ajuda em parte, a bin pode não sair de onde está (SKU que não é aplicado): o lugar dela não é dado a outra
+                for b in [] if partial else op["removed"]:
                     s_ = slot(b.location_id, b.level)
                     if s_ is not None:
                         ledger.commit({s_: {t: 1}}, {})
                 if sid is not None:
                     ledger.commit({}, {sid: {t: 1}})
-        resolve([sku], fill, split_ok)
+        if partial:
+            resolve([sku], fill, split_ok, [op["created"][0] for op in ops])
+        else:
+            resolve([sku], fill, split_ok)
         for op in ops:
             nb = op["created"][0]
             if nb.contents:
@@ -826,7 +941,7 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
             for b in op["removed"]:
                 bins.append(b)
             if ledger is not None:
-                for b in op["removed"]:
+                for b in [] if partial else op["removed"]:
                     s_ = slot(b.location_id, b.level)
                     if s_ is not None:
                         ledger.commit({}, {s_: {t: 1}})

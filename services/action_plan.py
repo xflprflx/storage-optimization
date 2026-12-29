@@ -173,8 +173,21 @@ def build_address_plan(results, summary, types, scope: list, params: list, conte
             # 1) esvaziar as bins que mudam (para a área de espera) … 3) guardar nas bins novas
             pre = [(_("Esvaziar"), r.address, _("Tirar {fmt} un. de {sku} da {tag} e levar para a {staging}", fmt=_fmt(q), sku=sku, tag=tag, staging=staging), f"{_fmt(q)} un.",
                     "remove") for tag, sku, q in cc["empty"]]
-            post = [(_("Guardar"), r.address, f"{tag}: guardar " + " + ".join(_("{fmt} un. de {sku}", fmt=_fmt(q), sku=sku) for sku, q in items)
-                     + (f" (vindos da {staging})" if cc["empty"] else ""), "", "add") for tag, items in cc["store"]]
+            loose = dict(cc.get("loose") or {})  # o que já está fora de bin no endereço entra direto; o resto vem da espera
+            post = []
+            for tag, items in cc["store"]:
+                near = {}
+                for sku, q in items:
+                    if loose.get(sku, 0) > 0:
+                        near[sku] = min(q, loose[sku])
+                        loose[sku] -= near[sku]
+                src = [_("{fmt} un. de {sku} que estavam fora de bin no endereço", fmt=_fmt(q), sku=sku) for sku, q in near.items()]
+                if any(q > near.get(sku, 0) for sku, q in items):
+                    src.insert(0, _("vindos da {staging}", staging=staging))
+                post.append((_("Guardar"), r.address, f"{tag}: guardar " + " + ".join(
+                    _("{fmt} un. de {sku}", fmt=_fmt(q), sku=sku) for sku, q in items) + f" ({'; '.join(src)})", "", "add"))
+            post += [(_("Deixar fora de bin"), r.address, _("{fmt} un. de {sku} não cabem nas bins do plano: ficam fora de bin no endereço",
+                                                            fmt=_fmt(-q), sku=sku), f"{_fmt(-q)} un.", "info") for sku, q in loose.items() if q < 0]
             keep = [(_("Manter"), r.address, _("Ficam no lugar, com o que já guardam: {v}", v="; ".join(
                 a if a == b else _("{a} passa a ser {b}", a=a, b=b) for a, b in cc["keep"])), "", "info")] if (
                 any(a != b for a, b in cc.get("keep", []))) else []
@@ -539,10 +552,14 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
     if no_dims:
         plan.warnings.append(_("{len} SKU(s) sem dimensões ficaram fora do plano: {v}", len=len(no_dims), v=', '.join(no_dims[:15]))
                              + ("…" if len(no_dims) > 15 else ""))
-    staged = [p for p in plans if p.staged]
+    staged = [p for p in plans if p.staged and p.unplaced > 1e-6]
     if staged:
         plan.warnings.append(_("{len} SKU(s) deixam o que não coube em bin na {staging}: ", len=len(staged), staging=staging)
-                             + ", ".join(f"{p.sku} ({p.staged} un.)" for p in staged[:10]) + ("…" if len(staged) > 10 else ""))
+                             + ", ".join(f"{p.sku} ({_fmt(p.unplaced)} un.)" for p in staged[:10]) + ("…" if len(staged) > 10 else ""))
+    spare = [p for p in plans if p.staged and p.unplaced <= 1e-6]
+    if spare:
+        plan.warnings.append(_("{len} SKU(s) com o saldo todo em bin, mas sem bin para a reserva inteira: ", len=len(spare))
+                             + ", ".join(f"{p.sku} ({p.staged} un.)" for p in spare[:10]) + ("…" if len(spare) > 10 else ""))
     excess = [p for p in plans if p.excess] if not unlimited else []
     if excess:
         plan.warnings.append(_("{len} SKU(s) têm saldo acima da quantidade considerada e deixam o excesso na {staging}: ",

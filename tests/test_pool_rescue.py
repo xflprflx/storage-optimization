@@ -110,10 +110,19 @@ def test_staging_with_partial_extra_bins():
     assert [r["kind"] for r in x.rescue] == ["add", "staging"] and x.rescue[0]["n"] == 2
 
 
-def test_unused_extra_bins_are_undone():
+def test_extra_bins_that_fit_stay_even_without_staging():
+    """Sem a área de espera o SKU continua com falta, mas as 2 bins que o nível ainda comporta entram."""
     bins, dem = _scene(qty_x=40)  # precisa de 7 bins: o nível só tem espaço para 2 a mais
     res = optimize_pool(bins, dem, T, PoolParams(short_add=True, room=_room()))
-    assert _plan(res, "X").shortage > 0 and not res.reshape
+    x = _plan(res, "X")
+    assert x.shortage == 22 and not x.staged and res.shortage
+    assert [op["kind"] for op in res.reshape] == ["add", "add"] and all(op["partial"] for op in res.reshape)
+
+
+def test_no_extra_bin_when_the_level_is_full():
+    bins, dem = _scene(qty_x=40)
+    res = optimize_pool(bins, dem, T, PoolParams(short_add=True, room=_room(caps_l1=2, used_l1=2), allowed_types={1}))
+    assert not [op for op in res.reshape if op["location_id"] == L1]
 
 
 # --------------------------------------------------------------------------- #

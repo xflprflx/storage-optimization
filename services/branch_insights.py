@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from services.i18n import _
@@ -47,7 +47,7 @@ def _bucket(p: float) -> str:
 
 def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> dict:
     """Indicadores e insights da filial (e do armazém, se informado)."""
-    from models import (BayLock, BinType, Branch, BranchLayout, LevelCapacity, LocationBin, PickHistory, Product,
+    from models import (BayLock, BinContent, BinType, Branch, BranchLayout, LevelCapacity, LocationBin, PickHistory, Product,
                         ProductPackaging, ShelfLevel, StockItem, StockPolicy, StorageLocation, Warehouse)
     from models.entities import packaging_branches
     from services.bin_content_service import location_vaos
@@ -82,6 +82,22 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
         for p in db.scalars(select(Product).where(Product.id.in_(plist[i:i + 900]))):
             prods[p.id] = p
 
+    # saldo fora de bin: o que o conteúdo registrado das bins do endereço não guarda (ex.: o que não coube num plano do
+    # Pool). Endereço sem conteúdo registrado: não se sabe, e o saldo todo conta como estando nas bins
+    in_bins: dict[int, dict[int, float]] = {}
+    for i in range(0, len(ids), 900):
+        for lid, pid, q in db.execute(select(BinContent.location_id, BinContent.product_id, func.sum(BinContent.quantity))
+                                      .where(BinContent.location_id.in_(ids[i:i + 900]))
+                                      .group_by(BinContent.location_id, BinContent.product_id)):
+            in_bins.setdefault(lid, {})[pid] = float(q or 0)
+    loose: dict[int, dict[int, float]] = {}
+    for l, kept in in_bins.items():
+        if sum(bins_at[l].values()) > 0:
+            out_ = {pid: round(q - kept.get(pid, 0.0), 4) for pid, q in stock.get(l, {}).items()}
+            out_ = {pid: q for pid, q in out_.items() if q > 0.001 and pid in prods}
+            if out_:
+                loose[l] = out_
+
     n_loc = len(locs)
     with_stock = [l for l in ids if stock.get(l)]
     with_bins = [l for l in ids if sum(bins_at[l].values()) > 0]
@@ -101,7 +117,7 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
                               "pct": round(q * 100.0 / total_bins, 1) if total_bins else 0}
                              for t, q in by_type.most_common() if t in types]}
 
-    # ---- ocupação das bins (volume dos SKUs ÷ volume das bins), por endereço ----
+    # ---- ocupação das bins (volume dos SKUs que estão nelas ÷ volume das bins), por endereço ----
     fills: dict[int, float] = {}
     vols_of: dict[int, tuple[float, float]] = {}  # volume dos SKUs e das bins (cm³)
     no_dims_locs = 0
@@ -117,7 +133,7 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
             if p is None or not (p.height and p.width and p.length):
                 missing = True
                 continue
-            uv += _f(p.height) * _f(p.width) * _f(p.length) * q
+            uv += _f(p.height) * _f(p.width) * _f(p.length) * max(0.0, q - loose.get(l, {}).get(pid, 0.0))
         if missing and not uv:
             no_dims_locs += 1
             continue
@@ -136,7 +152,7 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
         "over": sorted(([locs[l].address, round(v, 1), sum(bins_at[l].values())] for l, v in fills.items() if v > 100),
                        key=lambda r: -r[1])[:MAX_ROWS],
         "over_n": sum(1 for v in fills.values() if v > 100),
-        "measured": len(vals), "no_dims": no_dims_locs,
+        "measured": len(vals), "no_dims": no_dims_locs, "loose_n": len(loose),
     }
 
     # ---- por corredor ----
@@ -179,6 +195,7 @@ def build(db: Session, branch_id: int, warehouse_id: Optional[int] = None) -> di
     cases.add_no_dims(no_dims)
     by_fill = sorted(fills.items(), key=lambda kv: kv[1])
     cases.add_fill("over", [(l, v, *vols_of[l]) for l, v in reversed(by_fill) if v > 100])
+    cases.add_loose(loose)
     cases.add_fill("low", [(l, v, *vols_of[l]) for l, v in by_fill if v < LOW_FILL])
     cases.add_idle(idle)
     pid_of = {p.sku: pid for pid, p in prods.items()}
@@ -353,6 +370,10 @@ def _insights(d: dict, br, warehouse_id) -> list[dict]:
             _("{n} endereço(s) com o volume dos SKUs maior que o das bins (ocupação acima de 100%): saldo ou medidas "
               "provavelmente errados, ou falta bin.", n=F["over_n"]), f"/optimization?{scope}", _("Por endereço"),
             "over")
+    if F["loose_n"]:
+        add("warning", "box-arrow-up", _("{n} endereço(s) com saldo fora de bin: o que não coube nas bins do endereço. Não "
+                                         "entra na ocupação das bins.", n=F["loose_n"]), f"/optimization/pool?{scope}",
+            _("Pool de bins"), "loose")
     if LV["over_n"]:
         add("danger", "layers", _("{n} nível(is) com mais bins do que a capacidade cadastrada.", n=LV["over_n"]),
             f"/levels?{scope}", _("Capacidade dos níveis"), "levels_over")

@@ -7570,5 +7570,9 @@
 "−{n} estante(s) (−{p} endereço(s))": "−{n} Regal(e) (−{p} Adresse(n))",
 "✓ terminou em {t}": "✓ fertig in {t}",
 "✓ terminou às {h}": "✓ fertig um {h}",
-"{n} SKU(s) não cabem inteiros em nenhum endereço livre e ficam no endereço de hoje, porque o mesmo SKU em mais de um endereço não está permitido: {v}.": "{n} SKU(s) passen in keinen freien Lagerplatz vollständig und bleiben an ihrem heutigen Lagerplatz, weil derselbe SKU auf mehreren Lagerplätzen nicht erlaubt ist: {v}."
+"{n} SKU(s) não cabem inteiros em nenhum endereço livre e ficam no endereço de hoje, porque o mesmo SKU em mais de um endereço não está permitido: {v}.": "{n} SKU(s) passen in keinen freien Lagerplatz vollständig und bleiben an ihrem heutigen Lagerplatz, weil derselbe SKU auf mehreren Lagerplätzen nicht erlaubt ist: {v}.",
+"{n} endereço(s) com saldo fora de bin: o que não coube nas bins do endereço. Não entra na ocupação das bins.": "{n} Lagerplatz/Lagerplätze mit Bestand außerhalb von Behältern: was nicht in die Behälter des Platzes passte. Zählt nicht zur Behälterauslastung.",
+"Fora de bin (un.)": "Außerhalb von Behältern (Stk.)",
+"Saldo no endereço": "Bestand am Lagerplatz",
+"Volume fora de bin (L)": "Volumen außerhalb von Behältern (L)"
 }

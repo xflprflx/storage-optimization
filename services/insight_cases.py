@@ -95,6 +95,19 @@ class Cases:
                  [[self.loc(l), round(p, 1), round(uv / 1000.0, 2), round(bv / 1000.0, 2), self.bins(l),
                    self.contents(l)] for l, p, uv, bv in rows])
 
+    def add_loose(self, loose: dict[int, dict[int, float]]) -> None:
+        """Saldo fora de bin, um SKU de cada endereço por linha, do maior volume fora para o menor."""
+        def litres(pid, q):
+            p = self.prods[pid]
+            return float(p.height * p.width * p.length) * q / 1000.0 if p.height and p.width and p.length else None
+
+        rows = [(l, pid, q, litres(pid, q)) for l, d in loose.items() for pid, q in d.items()]
+        rows.sort(key=lambda r: (-(r[3] or 0.0), natural(self.locs[r[0]].address), self.prods[r[1]].sku))
+        self.add("loose", [Col(_("Endereço")), Col("SKU"), Col(_("Fora de bin (un.)"), "num"),
+                           Col(_("Saldo no endereço"), "num"), Col(_("Volume fora de bin (L)"), "num"), Col(_("Bins"))],
+                 [[self.loc(l), self.sku(pid), q, self.stock[l][pid], "—" if v is None else round(v, 2), self.bins(l)]
+                  for l, pid, q, v in rows])
+
     def add_idle(self, lids: list[int]) -> None:
         rows = sorted(lids, key=lambda l: (-sum(self.bins_at[l].values()), natural(self.locs[l].address)))
         self.add("idle", [Col(_("Endereço")), Col(_("Quantidade de bins"), "num"), Col(_("Bins"))],

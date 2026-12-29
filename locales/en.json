@@ -7570,5 +7570,9 @@
 "−{n} estante(s) (−{p} endereço(s))": "−{n} bay(s) (−{p} address(es))",
 "✓ terminou em {t}": "✓ finished in {t}",
 "✓ terminou às {h}": "✓ finished at {h}",
-"{n} SKU(s) não cabem inteiros em nenhum endereço livre e ficam no endereço de hoje, porque o mesmo SKU em mais de um endereço não está permitido: {v}.": "{n} SKU(s) do not fit entirely in any free address and stay at their current address, because the same SKU in more than one address is not allowed: {v}."
+"{n} SKU(s) não cabem inteiros em nenhum endereço livre e ficam no endereço de hoje, porque o mesmo SKU em mais de um endereço não está permitido: {v}.": "{n} SKU(s) do not fit entirely in any free address and stay at their current address, because the same SKU in more than one address is not allowed: {v}.",
+"{n} endereço(s) com saldo fora de bin: o que não coube nas bins do endereço. Não entra na ocupação das bins.": "{n} address(es) with stock outside bins: what did not fit in the bins at the address. It does not count towards bin fill.",
+"Fora de bin (un.)": "Outside bins (units)",
+"Saldo no endereço": "Stock at the address",
+"Volume fora de bin (L)": "Volume outside bins (L)"
 }

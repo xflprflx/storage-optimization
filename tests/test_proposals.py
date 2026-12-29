@@ -1,12 +1,16 @@
 """Propostas de rearranjo e recomposição: aviso de proposta desatualizada e proposta combinada (planta + estruturas)."""
 
+WIDTHS = {"PST": 771, "PCB": 774, "PWP": 768}
+
 
 def _with_plan(db, code: str):
     from models import BranchLayout, PickHistory
     from services.branch_layout import auto_layout, clean, scope_bays
     from tests.test_shared_sides import _depot
 
-    bid, pc = _depot(db, code, ("01", "03", "05", "07", "09", "11"), width=771 + len(code))
+    # frente própria de cada código (os três com 3 letras): a troca só serve com as estruturas deste teste. Com a mesma
+    # frente, as estruturas de outro teste empatam no ganho e no custo e o otimizador pode escolher qualquer uma
+    bid, pc = _depot(db, code, ("01", "03", "05", "07", "09", "11"), width=WIDTHS[code])
     data = clean(auto_layout(scope_bays(db, bid, None)))
     data["L"] += 1000
     db.add(BranchLayout(branch_id=bid, warehouse_id=None, data=data))

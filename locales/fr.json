@@ -7569,5 +7569,6 @@
 "‹ anterior": "‹ précédente",
 "−{n} estante(s) (−{p} endereço(s))": "−{n} travée(s) (−{p} adresse(s))",
 "✓ terminou em {t}": "✓ terminé en {t}",
-"✓ terminou às {h}": "✓ terminé à {h}"
+"✓ terminou às {h}": "✓ terminé à {h}",
+"{n} SKU(s) não cabem inteiros em nenhum endereço livre e ficam no endereço de hoje, porque o mesmo SKU em mais de um endereço não está permitido: {v}.": "{n} SKU ne tiennent en entier dans aucune adresse libre et restent à leur adresse actuelle, car le même SKU à plusieurs adresses n'est pas autorisé : {v}."
 }

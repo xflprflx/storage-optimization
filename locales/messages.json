@@ -5005,7 +5005,7 @@
  },
  "Atingiu o máximo de {max_bins} bin(s) por SKU.": {
   "src": [
-   "services/pool_optimizer.py:1102"
+   "services/pool_optimizer.py:1103"
   ]
  },
  "Ativa": {
@@ -14665,7 +14665,7 @@
  "Faltam bins no escopo para este SKU.": {
   "src": [
    "services/or_engine.py:529",
-   "services/pool_optimizer.py:1111"
+   "services/pool_optimizer.py:1112"
   ]
  },
  "Faltam bins para alguns SKUs (situação \"Sem bin\"): eles não podem ser aplicados. Use \"Aplicar só os completos\" para aplicar o resto (ficam de fora os sem bin e os que dependem deles), ligue as alternativas em \"Quando faltar bin\", ou amplie o escopo, mude o objetivo, cadastre mais bins ou simule com \"Recurso infinito\".": {
@@ -21264,7 +21264,8 @@
  },
  "Nenhum endereço do escopo comporta todo o SKU (o mesmo SKU em mais de um endereço não está permitido).": {
   "src": [
-   "services/pool_optimizer.py:891"
+   "services/pool_optimizer.py:892",
+   "services/pool_rescue.py:459"
   ]
  },
  "Nenhum endereço encontrado. Use <a href=\"/locations/batch\">Gerar em lote</a> para criar vários de uma vez.": {
@@ -22398,7 +22399,7 @@
  "Não cabe em nenhum tipo de bin do escopo.": {
   "src": [
    "services/or_engine.py:445",
-   "services/pool_optimizer.py:746"
+   "services/pool_optimizer.py:747"
   ]
  },
  "Não cabe em nenhuma bin/estrutura": {
@@ -41371,6 +41372,11 @@
    "templates/layout/index.html:738"
   ],
   "js": true
+ },
+ "{n} SKU(s) não cabem inteiros em nenhum endereço livre e ficam no endereço de hoje, porque o mesmo SKU em mais de um endereço não está permitido: {v}.": {
+  "src": [
+   "services/pool_rescue.py:542"
+  ]
  },
  "{n} SKU(s) que exigem bin estão soltos num nível direto na estrutura: {v}. O Pool leva para bins.": {
   "src": [

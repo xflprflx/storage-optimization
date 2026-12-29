@@ -802,7 +802,8 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     sync_default_locations(db, touched_prods)
     # conteúdo de cada bin: SKUs aplicados conforme o plano; os demais continuam como estavam
     # endereços a regravar: todos do pool; com seleção ou foco, só os que o plano toca
-    targets = set(pool_bins) if (only_skus is None and focus is None) else ((affected | reshaped) & set(pool_bins))
+    # (o endereço que ficou sem nenhuma bin não está em pool_bins, mas o conteúdo de antes precisa sair)
+    targets = (set(pool_bins) if (only_skus is None and focus is None) else affected & set(pool_bins)) | reshaped
     for l in targets:
         entries = list(applied_entries.get(l, []))
         for b in pool_bins.get(l, []):

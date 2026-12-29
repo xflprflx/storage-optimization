@@ -127,13 +127,14 @@ class PoolParams:
     short_split: bool = False  # dividir o SKU entre endereços
     short_reuse: bool = False  # trazer bins vazias de outros endereços do escopo para o endereço do SKU
     short_add: bool = False  # acrescentar bins novas no endereço do SKU (no espaço livre do nível)
+    short_rearrange: bool = False  # mudar outros SKUs de endereço para abrir espaço
     short_staging: bool = False  # o que ainda sobrar fica fora de bin, na área de espera (o plano pode ser aplicado)
     # espaço dos níveis para acrescentar bins: {"slot": {endereço: chave do nível}, "ledger": LevelLedger}
     room: Optional[dict] = field(default=None, repr=False, compare=False)
 
     @property
     def rescue_on(self) -> bool:
-        return self.short_fill or self.short_split or self.short_reuse or self.short_add or self.short_staging
+        return self.short_fill or self.short_split or self.short_reuse or self.short_add or self.short_rearrange or self.short_staging
 
     @property
     def unlimited(self) -> bool:
@@ -372,12 +373,15 @@ def optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int
             from services.pool_rescue import keep_stock
 
             res = keep_stock(res, demands, types, prm, reserved_locations, no_dims)
-        from services.pool_rescue import add_what_fits, leave_leftover, one_address
+        from services.pool_rescue import leave_leftover, one_address, open_space
 
         res = one_address(res, list(demands) + list(secondary or []), types, prm, reserved_locations, no_dims)
         res = leave_leftover(res, demands, types, prm, reserved_locations, no_dims)
-        res = add_what_fits(res, demands, types, prm, reserved_locations, no_dims)
+        res = open_space(res, demands, types, prm, reserved_locations, no_dims)
         keep_in_place(res)
+        from services.pool_family import settle_joined
+
+        settle_joined(res)
     return res
 
 

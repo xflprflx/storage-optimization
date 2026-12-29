@@ -307,12 +307,19 @@ def sequence_moves(moves: list, addr, staging: str = N_("ÁREA DE ESPERA"), join
 # --------------------------------------------------------------------------- #
 # Modo "Cega aos endereços" (pool de bins)
 # --------------------------------------------------------------------------- #
+def _vacated(op: dict) -> bool:
+    """Bin levada a outro endereço que hoje guarda algo: só pode sair depois que o plano a esvazia."""
+    return op["kind"] == "move" and any(b.orig for b in op["removed"])
+
+
 def plan_sequence(results, addr, staging: str) -> tuple[list, list]:
-    """(passos das movimentações na ordem de execução, junções de compartimentos que vêm antes de guardar)."""
+    """(passos das movimentações na ordem de execução, operações nas bins que vêm no meio delas: junções de
+    compartimentos e bins levadas a outro endereço, depois de esvaziar e antes de guardar)."""
     plans = [p for r in results for p in r.plans]
     ops = [op for r in results for op in (r.reshape or [])]
     used_bins = {b.id for p in plans for b, _q in p.allocations + p.orig_bins}
     early = [op for op in ops if op["kind"] == "join" and any(c.id in used_bins for c in op["created"])]
+    early += [op for op in ops if _vacated(op)]
     return sequence_moves([mv for p in plans for mv in p.moves + p.stores], addr, staging, early), early
 
 
@@ -490,7 +497,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                 _flag(plan.steps[-1], plan.alerts, p.sku, ("short",))
         # bins a mais por falta de bin (services/pool_rescue): antes de guardar nelas, junto às bins do SKU
         extra: dict[tuple, list] = {}
-        for op in [o for o in ops if o["kind"] in ("move", "add")]:
+        for op in [o for o in ops if o["kind"] in ("move", "add") and not _vacated(o)]:
             extra.setdefault((op["kind"], lvl(op), op["child"], op.get("sku", "")), []).append(op)
         for (kind, where, t, sku), lst in sorted(extra.items(), key=lambda kv: (kv[0][0] != "move", _addr_key(kv[0][1]))):
             n += 1
@@ -509,6 +516,15 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
             mv, leg = item["move"], item["leg"]
             if leg == "join":
                 n += 1
+                if item["join"]["kind"] == "move":
+                    op = item["join"]
+                    b = op["removed"][0]
+                    plan.steps.append(Step(n, _("Onda {wave}", wave=item["wave"]), _("Trazer bin"), f"{addr(b.location_id)} · {b.tag}",
+                                           _("Levar {k}× {type} vazia(s) para {dst}, ao lado das bins de {sku}", k=1,
+                                             type=code(b.type_id), dst=lvl(op), sku=op.get("sku", "")), lvl(op), f"1× {code(b.type_id)}",
+                                           "move", _("livre após o(s) passo(s) ") + ", ".join(str(n0 + a) for a in item["after"])
+                                           if item["after"] else ""))
+                    continue
                 plan.steps.append(_join_step(n, _("Onda {wave}", wave=item["wave"]), item["join"], lvl, code))
                 continue
             src = f"{addr(mv.src_loc)} · {tag(mv.src_bin)}"

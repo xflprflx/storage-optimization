@@ -7574,5 +7574,10 @@
 "{n} endereço(s) com saldo fora de bin: o que não coube nas bins do endereço. Não entra na ocupação das bins.": "{n} 个库位有箱外库存：库位的料箱放不下的部分。不计入料箱占用率。",
 "Fora de bin (un.)": "箱外（件）",
 "Saldo no endereço": "库位库存",
-"Volume fora de bin (L)": "箱外体积（L）"
+"Volume fora de bin (L)": "箱外体积（L）",
+"Faltou bin: mudar outros SKUs de endereço": "缺少料箱：将其他 SKU 移至其他库位",
+"Mudar outros SKUs de endereço para abrir espaço": "将其他 SKU 移至其他库位以腾出空间",
+"vai inteiro para {dst}": "整体移至 {dst}",
+"{n} SKU(s) mudam de endereço para abrir espaço: {v}": "{n} 个 SKU 更换库位以腾出空间：{v}",
+"Só para o SKU que ainda ficaria sem bin: o sistema tenta levá-lo inteiro para outro endereço, tirando de lá quem couber em outro lugar, ou tira vizinhos do nível e passa as bins deles para o endereço do SKU. Fica a saída que move menos unidades. Quem sai vai inteiro para bins vazias de um só endereço. Aumenta as movimentações do plano.": "仅针对仍缺少料箱的 SKU：系统尝试将其整体移至其他库位，并将该处能放到别处的 SKU 移走；或将同层的相邻 SKU 移走，把它们的料箱转给该 SKU 的库位。采用移动件数最少的方案。被移走的 SKU 整体放入同一库位的空料箱。会增加计划的移动次数。"
 }

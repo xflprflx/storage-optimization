@@ -659,6 +659,11 @@ def _pool_rescue_view(results, staging: str) -> list:
                     txt.append(_("{n}× {type} nova(s) em {dst}{lvl}, junto às bins dele (a providenciar)",
                                  n=x["n"], type=x["type"], dst=x["to"], lvl=lvl)
                                + (_(" — espaço do nível não cadastrado: confira") if x.get("unknown_room") else ""))
+                elif x["kind"] == "whole":
+                    txt.append(_("vai inteiro para {dst}", dst=x["to"]))
+                elif x["kind"] == "room":
+                    txt.append(_("{n} SKU(s) mudam de endereço para abrir espaço: {v}", n=len(x["skus"]),
+                                 v=", ".join(x["skus"][:4]) + ("…" if len(x["skus"]) > 4 else "")))
                 elif x["kind"] == "stay":
                     txt.append(_("{n} un. continuam na bin de hoje, em {dst}", n=fmt_num(x["units"]), dst=x["to"]))
                 elif x["kind"] == "staging":
@@ -766,16 +771,17 @@ def _no_run(url: str) -> str:
 # Otimização cega aos endereços (pool de bins)
 # --------------------------------------------------------------------------- #
 POOL_KEYS = ENGINE_KEYS + RULE_KEYS + ("focus", "staging", "split", "bins_mode", "basis", "objective", "fill_limit", "growth", "geometry", "rotation", "weight", "mix",
-             "single_type", "max_bins", "short_fill", "short_split", "short_reuse", "short_add", "short_staging")
+             "single_type", "max_bins", "short_fill", "short_split", "short_reuse", "short_add", "short_rearrange", "short_staging")
 BINS_MODES = {"existing": N_("Bins existentes no escopo"), "unlimited": N_("Bins como recurso infinito")}
 POOL_DEFAULTS = {**ENGINE_DEFAULTS, **RULE_DEFAULTS, "focus": "1", "staging": N_("ÁREA DE ESPERA"), "split": "", "bins_mode": "existing", "basis": "stock", "objective": "min_bins", "fill_limit": "85", "growth": "0", "geometry": "1",
                  "rotation": "upright", "weight": "1", "mix": "", "single_type": "", "max_bins": "",
-                 "short_fill": "", "short_split": "", "short_reuse": "", "short_add": "", "short_staging": ""}
+                 "short_fill": "", "short_split": "", "short_reuse": "", "short_add": "", "short_rearrange": "", "short_staging": ""}
 # quando faltar bin para um SKU: o que o sistema pode fazer só para ele (services/pool_rescue)
 SHORT_OPTIONS = {"short_fill": N_("Encher as bins até 100% (passa do enchimento máximo)"),
                  "short_split": N_("Dividir o SKU entre endereços"),
                  "short_reuse": N_("Trazer bins vazias de outros endereços do escopo"),
                  "short_add": N_("Acrescentar bins novas no endereço (no espaço livre do nível)"),
+                 "short_rearrange": N_("Mudar outros SKUs de endereço para abrir espaço"),
                  "short_staging": N_("Deixar o que ainda sobrar fora de bin, no próprio endereço")}
 POOL_PER_PAGE = 200
 

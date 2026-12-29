@@ -7574,5 +7574,10 @@
 "{n} endereço(s) com saldo fora de bin: o que não coube nas bins do endereço. Não entra na ocupação das bins.": "{n} adresse(s) avec du stock hors bac : ce qui n'a pas tenu dans les bacs de l'adresse. Il ne compte pas dans le remplissage des bacs.",
 "Fora de bin (un.)": "Hors bac (un.)",
 "Saldo no endereço": "Stock à l'adresse",
-"Volume fora de bin (L)": "Volume hors bac (L)"
+"Volume fora de bin (L)": "Volume hors bac (L)",
+"Faltou bin: mudar outros SKUs de endereço": "Bac manquant : changer d'autres SKU d'adresse",
+"Mudar outros SKUs de endereço para abrir espaço": "Changer d'autres SKU d'adresse pour faire de la place",
+"vai inteiro para {dst}": "va entièrement à {dst}",
+"{n} SKU(s) mudam de endereço para abrir espaço: {v}": "{n} SKU changent d'adresse pour faire de la place : {v}",
+"Só para o SKU que ainda ficaria sem bin: o sistema tenta levá-lo inteiro para outro endereço, tirando de lá quem couber em outro lugar, ou tira vizinhos do nível e passa as bins deles para o endereço do SKU. Fica a saída que move menos unidades. Quem sai vai inteiro para bins vazias de um só endereço. Aumenta as movimentações do plano.": "Uniquement pour le SKU qui resterait sans bac : le système essaie de l'amener entièrement à une autre adresse, en retirant ceux qui tiennent ailleurs, ou retire des voisins du niveau et passe leurs bacs à l'adresse du SKU. La solution qui déplace le moins d'unités est retenue. Ceux qui partent vont entièrement dans des bacs vides d'une seule adresse. Augmente les mouvements du plan."
 }

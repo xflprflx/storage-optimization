@@ -394,9 +394,15 @@ decidiu. As alternativas são tentadas nesta ordem:
    nível não tem capacidade, a tela avisa para conferir. Se o endereço do SKU não tem espaço, vale outro endereço do
    escopo com espaço, e o SKU vai inteiro para lá. Bin a mais que o SKU acabou não usando é desfeita.
    Se as que cabem não resolvem o SKU inteiro, o plano ainda põe as que couberem no endereço em que ele fica (com a divisão
-   permitida, também em outros), mesmo sem a opção 4 (`pool_rescue.add_what_fits`). O SKU segue com falta de bin, e
+   permitida, também em outros), mesmo sem a opção 5 (`pool_rescue.add_what_fits`). O SKU segue com falta de bin, e
    "Aplicar só os completos" deixa essas bins de fora junto com ele.
-4. **Deixar fora de bin**: o que ainda sobrar fica fora de bin e o plano pode ser aplicado (situação "Parte fora de
+4. **Mudar outros SKUs de endereço para abrir espaço** (`pool_rescue.make_room`): só para quem ainda ficaria sem bin. O SKU vai
+   inteiro para outro endereço, também um de onde os ocupantes podem sair ou um sem nenhuma bin, ou fica onde está e recebe
+   as bins dos vizinhos do mesmo nível. Vale a saída que move menos unidades. Quem sai vai inteiro para bins vazias de um só
+   endereço. Só entra se resolver o SKU inteiro e se, no fim, ficarem menos unidades fora de bin do que sem remanejar.
+   Endereço sem bins só vale em planta sem cercas de faixa, fora de nível direto e de estrutura refrigerada, e se não for
+   o endereço padrão de nenhum SKU. No plano de ação, a bin só muda de endereço depois do passo que a esvazia.
+5. **Deixar fora de bin**: o que ainda sobrar fica fora de bin e o plano pode ser aplicado (situação "Parte fora de
    bin"). Se a bin de hoje fica livre no plano, essas unidades continuam nela (`pool_rescue.leave_leftover`); senão, o plano de
    ação manda tirá-las da bin, e elas continuam no próprio endereço, fora de bin, como o Aplicar grava.
 

@@ -333,6 +333,34 @@ def _joined_origins(res, ops: list) -> None:
             p.reset()
 
 
+def settle_joined(res) -> None:
+    """Fim do plano: o que está hoje nos compartimentos juntados e não fica na bin pai sai deles, antes de a divisória
+    sair (a bin pai ainda não existe nessa hora)."""
+    for op in [o for o in res.reshape or [] if o["kind"] == "join"]:
+        parent = op["created"][0]
+        for p in res.plans:
+            q = sum(n for b, n in p.orig_bins if b.id == parent.id)
+            out = q - p.physical_after.get(parent.id, 0)
+            if q <= EPS or out <= EPS:
+                continue
+            held = [(b, b.orig[p.sku]) for b in op["removed"] if b.orig.get(p.sku)]
+            if abs(sum(n for _b, n in held) - q) > EPS:
+                continue
+            rest = [(b, n) for b, n in p.orig_bins if b.id != parent.id]
+            if q - out > EPS:
+                rest.append((parent, q - out))
+                parent.orig[p.sku] = q - out
+            else:
+                parent.orig.pop(p.sku, None)
+            for b, n in held:
+                m = min(n, out)
+                out -= m
+                if m > EPS:
+                    rest.append((b, m))
+            p.orig_bins = rest
+            p.reset()
+
+
 def reshape(res, bins: list, demands: list, types: dict, prm, reserved, no_dims, secondary, solve: Callable):
     """Fracionar/juntar sobre o resultado do Pool (ver o topo do módulo)."""
     from services.pool_optimizer import rebuild_pool_result

@@ -16,7 +16,8 @@ Algoritmo puro (sem banco) para ser testável.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+import time
+from dataclasses import dataclass, field, replace
 from typing import Optional
 
 from services.bin_optimizer import CRITERIA, BinSpec, Params, ProductUnit, capacity
@@ -43,7 +44,7 @@ OBJ_TB = {"min_bins": "bins", "min_volume": "volume", "max_fill": "volume", "min
           "min_cost": "cost", "min_walk": "walk", "max_pick": "pick", "min_time": "time"}
 
 
-@dataclass
+@dataclass(eq=False)  # cada bin só é igual a ela mesma: tirar uma de uma lista não compara campo a campo com as outras
 class PoolBin:
     """Uma bin física (uma unidade de LocationBin)."""
     id: int
@@ -349,11 +350,19 @@ def optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int
     """Motor escolhido: pesquisa operacional (OR-Tools CP-SAT) ou a heurística gulosa.
     `secondary` = produtos fora do foco que podem ser desalojados (bins com saldo usadas pelo foco).
     Com compartimentos fracionáveis (bins existentes), fraciona/junta bins pai sobre o resultado (pool_family)."""
-    res = _solve_pool(bins, demands, types, prm, reserved_locations, no_dims, secondary)
-    if prm.splits and not prm.unlimited:
+    end = time.monotonic() + prm.time_limit if prm.engine == "or" and prm.time_limit else None
+
+    def solve(bins_, demands_, types_, prm_, reserved_, no_dims_, secondary_, part=0.5):
+        """O tempo limite vale para a rodada toda: cada vez que o solver roda usa uma parte do que ainda resta."""
+        if end is not None:
+            prm_ = replace(prm_, time_limit=max(1.0, (end - time.monotonic()) * part))
+        return _solve_pool(bins_, demands_, types_, prm_, reserved_, no_dims_, secondary_)
+    again = bool(prm.splits) and not prm.unlimited  # fracionar/juntar pode rodar o solver de novo: guarda tempo para isso
+    res = solve(bins, demands, types, prm, reserved_locations, no_dims, secondary, 0.6 if again else 1.0)
+    if again:
         from services.pool_family import reshape
 
-        res = reshape(res, bins, demands, types, prm, reserved_locations, no_dims, secondary, _solve_pool)
+        res = reshape(res, bins, demands, types, prm, reserved_locations, no_dims, secondary, solve)
     if prm.rescue_on and not prm.unlimited and any(p.shortage for p in res.plans):
         from services.pool_rescue import rescue
 
@@ -425,8 +434,6 @@ def handle_displaced(res: PoolResult, bins, demands, secondary, types, prm: Pool
     """Bins com saldo de outros produtos usadas pelo foco: esses produtos ficam órfãos (fora de bin, no mesmo
     endereço) ou são realocados — para as próprias bins que sobraram ou para bins livres, com o mínimo de
     movimentação."""
-    from dataclasses import replace
-
     if prm.unlimited:
         return res
     focus = {d.sku for d in demands}
@@ -521,8 +528,12 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
     fresh: dict[tuple[int, int], list[PoolBin]] = {}
     dem_skus = {d.sku for d in demands}
 
+    fb: dict[int, bool] = {}  # bin -> guarda hoje outro produto? (o conteúdo original não muda)
+
     def foreign(b) -> bool:
-        return any(s_ not in dem_skus and q_ > 0 for s_, q_ in b.orig.items())
+        if b.id not in fb:
+            fb[b.id] = any(s_ not in dem_skus and q_ > 0 for s_, q_ in b.orig.items())
+        return fb[b.id]
 
     # compartimentos fracionáveis: preferir os de uma bin pai já usada (as irmãs juntas), depois da zona de ouro e
     # da caminhada (é só desempate)
@@ -566,7 +577,8 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
     # Índice para escolher o endereço do SKU sem avaliar todos os endereços a cada SKU (antes, SKUs × endereços):
     # a "assinatura" de um endereço = as bins livres dele, por tipo, na ordem em que a escolha as considera (com a marca
     # "guarda outro produto"); endereços de mesma assinatura têm a mesma avaliação de capacidade, volume e largura.
-    fb = {b.id: foreign(b) for b in pool}  # o conteúdo original não muda
+    for b in pool:
+        foreign(b)  # preenche `fb`
     loc_types: dict[int, list[int]] = {}
     loc_order: dict[int, int] = {}  # ordem do endereço na varredura original (desempate igual ao de antes)
     for (t, l) in fresh:

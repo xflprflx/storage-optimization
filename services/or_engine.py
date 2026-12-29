@@ -409,7 +409,8 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
         def foreign_units(g):
             return sum(q for b in groups[g] for sk, q in b.orig.items() if sk not in dem_skus) / max(len(groups[g]), 1)
         stages.insert(2, ("displaced", sum(int(round(foreign_units(g))) * nb[g] for g in occ_groups)))
-    lex = _Lex(m, prm.time_limit)
+    # a heurística e a montagem do modelo também gastam o tempo da rodada
+    lex = _Lex(m, max(1.0, prm.time_limit - (time.monotonic() - t0)) if prm.time_limit else None)
     ok = lex.run(stages, hint_vars)
     if not ok:
         greedy.solver = _info("heuristic", t0, lex.stages, heur, heur, _("O solver não achou solução no tempo limite."))
@@ -790,7 +791,7 @@ def solve_addresses(addresses, types: dict[int, BinSpec], prm, ledger=None):
             if aid == a.id:
                 m.AddHint(v, int(pl.get(l, {}).get(t, 0)))
 
-    lex = _Lex(m, prm.time_limit)
+    lex = _Lex(m, max(1.0, prm.time_limit - (time.monotonic() - t0)) if prm.time_limit else None)
     if not lex.run(stages, hint_vars):
         return greedy, _info("heuristic", t0, lex.stages, heur, heur, _("O solver não achou solução no tempo limite."))
 

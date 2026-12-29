@@ -7574,5 +7574,10 @@
 "{n} endereço(s) com saldo fora de bin: o que não coube nas bins do endereço. Não entra na ocupação das bins.": "{n} dirección(es) con stock fuera de bin: lo que no cupo en los bins de la dirección. No cuenta en la ocupación de los bins.",
 "Fora de bin (un.)": "Fuera de bin (un.)",
 "Saldo no endereço": "Stock en la dirección",
-"Volume fora de bin (L)": "Volumen fuera de bin (L)"
+"Volume fora de bin (L)": "Volumen fuera de bin (L)",
+"Faltou bin: mudar outros SKUs de endereço": "Faltan bins: mover otros SKU de dirección",
+"Mudar outros SKUs de endereço para abrir espaço": "Mover otros SKU de dirección para hacer espacio",
+"vai inteiro para {dst}": "va entero a {dst}",
+"{n} SKU(s) mudam de endereço para abrir espaço: {v}": "{n} SKU cambian de dirección para hacer espacio: {v}",
+"Só para o SKU que ainda ficaria sem bin: o sistema tenta levá-lo inteiro para outro endereço, tirando de lá quem couber em outro lugar, ou tira vizinhos do nível e passa as bins deles para o endereço do SKU. Fica a saída que move menos unidades. Quem sai vai inteiro para bins vazias de um só endereço. Aumenta as movimentações do plano.": "Solo para el SKU que aún quedaría sin bin: el sistema intenta llevarlo entero a otra dirección, sacando de allí a quien quepa en otro lugar, o saca vecinos del nivel y pasa sus bins a la dirección del SKU. Se elige la salida que mueve menos unidades. Quien sale va entero a bins vacíos de una sola dirección. Aumenta los movimientos del plan."
 }

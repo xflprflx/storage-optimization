@@ -143,6 +143,7 @@ def _replay(plan, st: dict, bins: set) -> tuple[dict, dict]:
             st[src][sku] -= n
             st.setdefault(dst, {})[sku] = st.get(dst, {}).get(sku, 0) + n
             back[sku] = back.get(sku, 0) + (s.action == "Da espera")
+    st = {k: v for k, v in st.items() if any(q > 1e-6 for q in v.values())}  # o nº de uma bin que saiu pode ser o de outra
     return {names.get(k, k): v for k, v in st.items()}, back
 
 

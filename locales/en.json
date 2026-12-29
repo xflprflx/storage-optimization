@@ -7574,5 +7574,10 @@
 "{n} endereço(s) com saldo fora de bin: o que não coube nas bins do endereço. Não entra na ocupação das bins.": "{n} address(es) with stock outside bins: what did not fit in the bins at the address. It does not count towards bin fill.",
 "Fora de bin (un.)": "Outside bins (units)",
 "Saldo no endereço": "Stock at the address",
-"Volume fora de bin (L)": "Volume outside bins (L)"
+"Volume fora de bin (L)": "Volume outside bins (L)",
+"Faltou bin: mudar outros SKUs de endereço": "Bin shortage: move other SKUs to another address",
+"Mudar outros SKUs de endereço para abrir espaço": "Move other SKUs to another address to make room",
+"vai inteiro para {dst}": "moves entirely to {dst}",
+"{n} SKU(s) mudam de endereço para abrir espaço: {v}": "{n} SKU(s) change address to make room: {v}",
+"Só para o SKU que ainda ficaria sem bin: o sistema tenta levá-lo inteiro para outro endereço, tirando de lá quem couber em outro lugar, ou tira vizinhos do nível e passa as bins deles para o endereço do SKU. Fica a saída que move menos unidades. Quem sai vai inteiro para bins vazias de um só endereço. Aumenta as movimentações do plano.": "Only for the SKU that would still be without a bin: the system tries to move it entirely to another address, taking out whoever fits elsewhere, or takes neighbors out of the level and brings their bins to the SKU's address. It keeps the option that moves the fewest units. Whoever leaves goes entirely to empty bins at a single address. It increases the plan's movements."
 }

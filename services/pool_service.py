@@ -223,7 +223,7 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
     notes.extend(pallet_notes([d.unit for grp in groups.values() for d in grp["demands"].values()], types.values()))
     results: list[PoolResult] = []
     _no_fence_notes(db, groups, notes)
-    if (prm.short_add or prm.short_reuse or prm.splits) and not prm.unlimited:
+    if (prm.short_add or prm.short_reuse or prm.short_rearrange or prm.splits) and not prm.unlimited:
         prm.room = load_room(db, location_ids, types, [b for grp in groups.values() for b in grp["bins"]])
     groups, direct = _split_direct(db, groups, prm, set(location_ids), notes)
     groups = _split_by_condition(db, groups, notes)
@@ -237,6 +237,8 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
         if end is not None and grp["demands"]:
             run_prm = replace(prm, time_limit=max(1.0, (end - time.monotonic()) * len(grp["demands"]) / n_left))
             n_left -= len(grp["demands"])
+        if prm.short_rearrange and run_prm.room and len(gk) == 2 and focus is None:
+            run_prm = replace(run_prm, room={**run_prm.room, "bare": _bare_addresses(db, gk, location_ids)})
         gtypes, open_note = _open_types(db, types, grp["bins"], prm.unlimited)
         if open_note and open_note not in notes:
             notes.append(open_note)
@@ -434,6 +436,32 @@ def _split_by_condition(db: Session, groups: dict, notes: Optional[list] = None)
                 if n_ not in notes:
                     notes.append(n_)
     return out
+
+
+def _bare_addresses(db: Session, gk: tuple, location_ids: list[int]) -> list[int]:
+    """Endereços do escopo sem nenhuma bin e sem saldo, num nível cadastrado, que podem receber as primeiras bins
+    (pool_rescue.make_room). Só os sem condição: refrigerado, nível direto e planta com cercas de faixa ficam de fora."""
+    from models import LocationBin
+    from services.climate import address_climate
+    from services.direct_store import direct_levels
+    from services.structure_kinds import location_conditions
+
+    out: list[int] = []
+    for ch in _chunks(location_ids):
+        out += db.scalars(select(StorageLocation.id).where(
+            StorageLocation.id.in_(ch), StorageLocation.branch_id == gk[0], StorageLocation.warehouse_id == gk[1],
+            StorageLocation.bay != "", StorageLocation.level != "", StorageLocation.is_generic.is_(False),
+            ~select(LocationBin.id).where(LocationBin.location_id == StorageLocation.id, LocationBin.quantity > 0).exists(),
+            ~select(StockItem.id).where(StockItem.location_id == StorageLocation.id, StockItem.quantity > 0).exists(),
+            ~select(StockPolicy.id).where(StockPolicy.default_location_id == StorageLocation.id).exists()))
+    if not out:
+        return []
+    cl = address_climate(db, gk[0], gk[1], set(out))
+    if cl is not None and cl.active:
+        return []
+    direct = {lid for lv in direct_levels(db, gk[0], gk[1], set(location_ids))[0] for lid, _a in lv.locs}
+    cond = location_conditions(db, out)
+    return sorted(l for l in out if l not in direct and not cond.get(l))
 
 
 def _split_by_climate(db: Session, groups: dict, notes: list) -> dict:
@@ -639,15 +667,35 @@ def _reshape_bins(db: Session, results) -> set:
     return touched
 
 
-def _without_partial(r, skus: set):
-    """O resultado sem as bins a mais que só ajudam em parte (pool_rescue.add_what_fits) um SKU que não vai ser aplicado:
-    a bin trazida fica onde está hoje e a nova não é acrescentada."""
-    drop = [op for op in r.reshape or [] if op.get("partial") and op.get("sku") not in skus]
-    if not drop:
-        return r
-    gone = {b.id for op in drop for b in op["created"]}
-    return replace(r, reshape=[op for op in r.reshape if not any(op is x for x in drop)],
-                   bins=[b for b in r.bins if b.id not in gone] + [b for op in drop for b in op["removed"]])
+def _selected_ops(results, skus: set) -> tuple[list, set]:
+    """Aplicar só alguns SKUs: (resultados sem as bins trazidas ou acrescentadas para quem fica de fora, SKUs que vão
+    juntos). A bin que sai de um endereço leva junto quem estava nela; fracionar e juntar valem para o plano todo."""
+    need = pool_closure(results, skus)
+    users: dict[int, set] = {}
+    known = {p.sku for r in results for p in r.plans}
+    for r in results:
+        for p in r.plans:
+            for b, _n in p.allocations:
+                users.setdefault(b.id, set()).add(p.sku)
+    ops = [op for r in results for op in r.reshape or []]
+    keep: set = set()
+    while True:
+        keep = {id(op) for op in ops if op["kind"] not in ("move", "add")
+                or any(users.get(c.id, set()) & need for c in op["created"])}
+        more = {s for op in ops if id(op) in keep for b in op["removed"] for s in b.orig if s in known}
+        more |= {s for op in ops if id(op) in keep for c in op["created"] for s in users.get(c.id, ())}
+        if more <= need:
+            break
+        need = pool_closure(results, need | more)
+    out = []
+    for r in results:
+        drop = [op for op in r.reshape or [] if id(op) not in keep]
+        if drop:
+            gone = {b.id for op in drop for b in op["created"]}
+            r = replace(r, reshape=[op for op in r.reshape if id(op) in keep],
+                        bins=[b for b in r.bins if b.id not in gone] + [b for op in drop for b in op["removed"]])
+        out.append(r)
+    return out, need
 
 
 def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str = "stock",
@@ -684,14 +732,9 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                                why=short_reasons(results, [s_ for s_, (k, _o) in left_out.items() if k == "short"])))
         else:
             only_skus = (only_skus & good) if only_skus is not None else good
+    applied = all_skus
     if only_skus is not None:
-        results = [_without_partial(r, only_skus) for r in results]
-    applied = all_skus if only_skus is None else pool_closure(results, only_skus)
-    if only_skus is not None:  # fracionar/juntar: os produtos que estavam nas bins que mudam de forma vão junto
-        applied |= {s for r in results for op in (r.reshape or []) for b in op["removed"] for s in b.orig
-                    if s in all_skus}
-        applied |= {p.sku for r in results for p in r.plans
-                    if any(b.id in {c.id for op in (r.reshape or []) for c in op["created"]} for b, _n in p.allocations)}
+        results, applied = _selected_ops(results, only_skus)
     d_apply = [dp for dp in dplans if sel is None or dp.sku in sel]
     d_short = sorted(dp.sku for dp in d_apply if dp.short)
     if d_short and not complete_only and not partial:
@@ -733,6 +776,11 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                 pool_bins.setdefault(b.location_id, []).append(b)
         for plan in r.plans:
             if plan.sku not in applied:
+                # fica como está hoje, também o que ele já tem fora de bin
+                kept: dict[int, float] = {}
+                for b, q in plan.orig_bins:
+                    kept[b.location_id] = kept.get(b.location_id, 0) + q
+                staged_locs |= {l for l, q in plan.current.items() if q - kept.get(l, 0) > 1e-6}
                 continue
             planned = plan.planned
             if plan.loose:  # o que não coube (ou passa do considerado) fica fora de bin (área de espera): as bins do endereço são regravadas

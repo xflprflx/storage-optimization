@@ -7574,5 +7574,10 @@
 "{n} endereço(s) com saldo fora de bin: o que não coube nas bins do endereço. Não entra na ocupação das bins.": "{n} Lagerplatz/Lagerplätze mit Bestand außerhalb von Behältern: was nicht in die Behälter des Platzes passte. Zählt nicht zur Behälterauslastung.",
 "Fora de bin (un.)": "Außerhalb von Behältern (Stk.)",
 "Saldo no endereço": "Bestand am Lagerplatz",
-"Volume fora de bin (L)": "Volumen außerhalb von Behältern (L)"
+"Volume fora de bin (L)": "Volumen außerhalb von Behältern (L)",
+"Faltou bin: mudar outros SKUs de endereço": "Behälter fehlt: andere SKUs umlagern",
+"Mudar outros SKUs de endereço para abrir espaço": "Andere SKUs umlagern, um Platz zu schaffen",
+"vai inteiro para {dst}": "geht vollständig nach {dst}",
+"{n} SKU(s) mudam de endereço para abrir espaço: {v}": "{n} SKU(s) werden umgelagert, um Platz zu schaffen: {v}",
+"Só para o SKU que ainda ficaria sem bin: o sistema tenta levá-lo inteiro para outro endereço, tirando de lá quem couber em outro lugar, ou tira vizinhos do nível e passa as bins deles para o endereço do SKU. Fica a saída que move menos unidades. Quem sai vai inteiro para bins vazias de um só endereço. Aumenta as movimentações do plano.": "Nur für die SKU, die noch ohne Behälter bliebe: Das System versucht, sie vollständig an einen anderen Lagerplatz zu bringen und dort Artikel auszulagern, die woanders passen, oder es nimmt Nachbarn aus der Ebene und bringt deren Behälter zum Lagerplatz der SKU. Es gilt die Lösung mit den wenigsten bewegten Stück. Wer weicht, kommt vollständig in leere Behälter eines einzigen Lagerplatzes. Erhöht die Bewegungen des Plans."
 }

@@ -663,7 +663,8 @@ def solve_addresses(addresses, types: dict[int, BinSpec], prm, ledger=None):
                 for l in slots:
                     sl = lvl_slot.get(l)
                     caps = sl.caps if sl else None
-                    allowed = (not caps) or caps.get(t) or a.current_placement.get(l, {}).get(t)
+                    allowed = (((not caps) or caps.get(t)) and not (sl and t in sl.blocked)
+                               ) or a.current_placement.get(l, {}).get(t)
                     if not allowed:
                         continue
                     ub = max((o[0].get(t, 0) for o in opts), default=0)

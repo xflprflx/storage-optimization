@@ -332,7 +332,40 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
         return base[:4] + (level,) if level else base
 
     def free_of(sid):
-        return ledger.free(sid) if (ledger is not None and sid is not None) else None
+        """Fração livre do nível. A bin que está ali sem capacidade cadastrada (não caberia) ocupa a largura dela."""
+        fr = ledger.free(sid) if (ledger is not None and sid is not None) else None
+        if fr is None:
+            return None
+        caps_ = ledger.slots[sid].caps
+        odd = {t: n for t, n in (ledger.usage.get(sid) or {}).items() if n > 0 and not caps_.get(t)}
+        if odd:
+            width = max([n * types[t].fw for t, n in caps_.items() if t in types and types[t].fw] + [0.0])
+            if not width or any(t not in types or not types[t].fw for t in odd):
+                return 0.0
+            fr -= sum(n * types[t].fw for t, n in odd.items()) / width
+        return max(0.0, fr)
+
+    def fits_level(L, sid, t) -> bool:
+        """O tipo cabe no nível? Vale a capacidade e o vão cadastrados. Sem capacidade própria do tipo no nível, só o que
+        não é maior (altura, largura e comprimento por fora) que as bins que já estão ali: é o que se sabe que cabe."""
+        sl = ledger.slots.get(sid) if (ledger is not None and sid is not None) else None
+        if t in (sl.blocked if sl is not None else (room.get("blocked") or {}).get(L, ())):
+            return False
+        if sl is not None and sl.caps:
+            if not sl.caps.get(t):
+                return False
+            if t not in sl.derived:
+                return True
+        here = {b.type_id for b in bins if b.location_id == L and (sid is None or slot(L, b.level) == sid)}
+        if sl is not None:
+            here |= {x for x, n in (ledger.usage.get(sid) or {}).items() if n > 0} | (set(sl.caps or ()) - sl.derived)
+        if t in here:
+            return True
+        b, known = types[t], [types[x] for x in here if x in types and types[x].has_dims]
+        if not known or not b.has_dims:
+            return False
+        return ((sl is not None and sl.height is not None or b.oh <= max(x.oh for x in known) + EPS)
+                and b.ow <= max(x.ow for x in known) + EPS and b.ol <= max(x.ol for x in known) + EPS)
 
     # 1ª volta: só o que resolve o SKU inteiro; 2ª (com a área de espera): ajuda em parte quem ainda falta
     for sku, partial_ok in [(s_, False) for s_ in skus] + ([(s_, True) for s_ in skus] if prm.short_staging else []):
@@ -372,8 +405,8 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
                 c = cap(sku, t, fill)
                 if c <= 0:
                     continue
-                if caps_l is not None and not caps_l.get(t):
-                    continue  # o tipo não cabe no nível
+                if not fits_level(L, sid, t):
+                    continue
                 n = math.ceil(rest / c)
                 donors = []
                 if prm.short_reuse:

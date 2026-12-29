@@ -111,6 +111,17 @@ def apply_ops(bins: list, ops: list) -> list:
     return [b for b in bins if b.id not in gone] + [c for op in ops for c in op["created"]]
 
 
+def _fits(grp: list, p: int, prm) -> bool:
+    """A bin pai inteira cabe no nível destes compartimentos (pelas medidas cadastradas; sem elas, não se sabe: sim)."""
+    room = prm.room or {}
+    b, ledger = grp[0], room.get("ledger")
+    k = (room.get("slot") or {}).get(b.location_id)
+    if k is None or ledger is None:
+        return p not in (room.get("blocked") or {}).get(b.location_id, ())
+    sl = ledger.slots.get(k[:4] + (b.level,) if b.level else k)
+    return sl is None or p not in sl.blocked
+
+
 def _shortage_ops(res, bins, demands, types, prm, reserved, splits, prev: list) -> list:
     """Operações para quem ficou sem bin: fracionar bins pai que guardam pouco (cabe num compartimento) ou juntar
     grupos de compartimentos vazios, quando o SKU só cabe na bin pai. `prev` = as operações das voltas anteriores."""
@@ -168,7 +179,7 @@ def _shortage_ops(res, bins, demands, types, prm, reserved, splits, prev: list) 
                 if need <= 0:
                     break
                 t = g[2]
-                if splits[t][0] != p or len(grp) != splits[t][1]:
+                if splits[t][0] != p or len(grp) != splits[t][1] or not _fits(grp, p, prm):
                     continue
                 if any(x.contents or x.id in used_ids or not _usable(x, reserved) for x in grp):
                     continue
@@ -256,7 +267,7 @@ def consolidate(res, splits: dict, prm, reserved: set) -> int:
     return freed
 
 
-def join_empty(res, splits: dict, reserved: set, types: dict, prev: list) -> list:
+def join_empty(res, splits: dict, reserved: set, types: dict, prev: list, prm) -> list:
     """Grupos completos de compartimentos que o plano esvazia (e sem produto que fica) viram bins pai inteiras."""
     _gid, groups = groups_of(res.bins, splits)
     in_plan = {p.sku for p in res.plans}
@@ -267,7 +278,7 @@ def join_empty(res, splits: dict, reserved: set, types: dict, prev: list) -> lis
     for g, grp in sorted(groups.items(), key=lambda kv: kv[0]):
         t = g[2]
         p, k = splits[t]
-        if len(grp) != k or any(x.contents or not _usable(x, reserved) for x in grp):
+        if len(grp) != k or not _fits(grp, p, prm) or any(x.contents or not _usable(x, reserved) for x in grp):
             continue
         if any(s not in in_plan for x in grp for s in x.orig):
             continue
@@ -340,7 +351,7 @@ def reshape(res, bins: list, demands: list, types: dict, prm, reserved, no_dims,
     ops_best = _drop_unused(best, _used_ops(ops_best, best))
     _joined_origins(best, ops_best)
     moved = consolidate(best, splits, prm, reserved)
-    joins = join_empty(best, splits, reserved, types, ops_best)
+    joins = join_empty(best, splits, reserved, types, ops_best, prm)
     if moved or joins or ops_best:
         final_bins = apply_ops(best.bins, joins)
         out = rebuild_pool_result(final_bins, demands, best.plans, types, prm, reserved, no_dims)

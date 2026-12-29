@@ -190,7 +190,10 @@ def recalc_capacities(db: Session, bays: Optional[Iterable[BayKey]] = None, *, s
     from services.bin_optimizer import BinSpec
     from services.layout_service import level_order_key as natural_key
 
-    only = {tuple(b) for b in bays} if bays is not None else None
+    from services.app_settings import canon
+
+    eq = lambda b, w, a, y: (b, w, canon(a), canon(y))  # noqa: E731  (códigos equivalentes nas Configurações)
+    only = {eq(*b) for b in bays} if bays is not None else None
     if only is not None and not only:
         return 0
     q = select(BayStructure, StructureType).join(StructureType, StructureType.id == BayStructure.structure_type_id)
@@ -200,7 +203,7 @@ def recalc_capacities(db: Session, bays: Optional[Iterable[BayKey]] = None, *, s
             return 0
         q = q.where(BayStructure.structure_type_id.in_(ids))
     links = [(ln, st) for ln, st in db.execute(q).all()
-             if only is None or (ln.branch_id, ln.warehouse_id, ln.aisle, ln.bay) in only]
+             if only is None or eq(ln.branch_id, ln.warehouse_id, ln.aisle, ln.bay) in only]
     if not links:
         return 0
     specs = [BinSpec(bt.id, bt.code, float(bt.height), float(bt.width), float(bt.length), **outer_kw(bt))

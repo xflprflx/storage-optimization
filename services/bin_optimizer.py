@@ -194,6 +194,7 @@ class LevelSlot:
     caps: Optional[dict[int, int]] = None
     height: Optional[float] = None  # vão do nível (cm): bin mais alta faz a estrutura subir
     derived: set = field(default_factory=set)  # tipos com capacidade estimada pela largura do nível
+    blocked: set = field(default_factory=set)  # tipos que não cabem no nível (medidas da estrutura ou vão)
 
 
 class _ForkUsage:
@@ -874,7 +875,7 @@ def _current_fits(items, current: dict[int, int], types: dict[int, BinSpec], prm
 # --------------------------------------------------------------------------- #
 def place_in_levels(cfg: dict[int, int], slots: list[tuple], heights: Optional[dict[int, float]] = None):
     """Distribui as bins pelos níveis em ordem de preferência.
-    slots = [(id, capacidade{tipo:max}|None, fração livre|None, vão_cm|None)]."""
+    slots = [(id, capacidade{tipo:max}|None, fração livre|None, vão_cm|None, tipos que não cabem)]."""
     heights = heights or {}
     remaining = {t: n for t, n in cfg.items() if n > 0}
     alloc: dict[object, dict[int, int]] = {}
@@ -883,7 +884,9 @@ def place_in_levels(cfg: dict[int, int], slots: list[tuple], heights: Optional[d
         max_h = slot[3] if len(slot) > 3 else None
         if not remaining:
             break
-        fits_h = lambda t: max_h is None or heights.get(t) is None or heights[t] <= max_h + EPS  # noqa: E731
+        blocked = slot[4] if len(slot) > 4 else ()
+        fits_h = lambda t: t not in blocked and (  # noqa: E731
+            max_h is None or heights.get(t) is None or heights[t] <= max_h + EPS)
         if not caps or free is None:
             dst = None
             for t, n in list(remaining.items()):
@@ -918,7 +921,9 @@ def _level_slots(a: AddressIn, ledger: Optional[LevelLedger], prm: Params):
     for sid in order:
         slot = ledger.slots.get(sid)
         caps = slot.caps if slot else None
-        out.append((sid, caps, ledger.free(sid, exclude=a.current_placement.get(sid)), slot.height if slot else None))
+        # o tipo que o endereço já tem no nível continua valendo ali (o vão cadastrado é que está menor que o real)
+        blocked = slot.blocked - {t for t, n in a.current_placement.get(sid, {}).items() if n} if slot else set()
+        out.append((sid, caps, ledger.free(sid, exclude=a.current_placement.get(sid)), slot.height if slot else None, blocked))
     return out
 
 
@@ -1048,7 +1053,7 @@ def optimize_address(a: AddressIn, all_types: dict[int, BinSpec], prm: Params,
         if force is not None:
             v, pl = [], force[1]
         elif not v and slots is not None:
-            # Altura não restringe: se a bin for mais alta que o vão, a estrutura (vão) é que sobe.
+            # O tipo que não cabe no nível não entra; só o que já está ali e é mais alto que o vão cadastrado faz o vão subir.
             pl, rest = place_in_levels(c, slots)
             if rest:
                 v = [_("não cabe na capacidade do(s) nível(is)")]

@@ -98,6 +98,19 @@ def _run_branches(db, ids, cascade):
     db.execute(delete(Branch).where(Branch.id.in_(ids)))
 
 
+def _block_hidden(db, kind: str, out: dict, tree: Optional[dict] = None) -> dict:
+    """Bloqueio que nem a exclusão em cascata passa: em uso em filial que o usuário não acessa (sem dizer qual)."""
+    from services.branch_scope import hidden_text, hidden_use, restricted
+
+    if restricted():
+        tree = tree or {i: [i] for i in out}
+        hidden = hidden_use(db, kind, {x for i in out for x in tree[i]})
+        for i, it in out.items():
+            if hidden & set(tree[i]):
+                it.update(block=hidden_text(), hard=True)
+    return out
+
+
 def _impact_warehouses(db, ids):
     locs = _count_by(db, StorageLocation.warehouse_id, ids)
     stock = {}
@@ -114,7 +127,7 @@ def _impact_warehouses(db, ids):
                      "rel": {N_("endereços"): locs.get(w.id, 0), "saldos": stock.get(w.id, 0), N_("níveis"): lv.get(w.id, 0),
                              N_("estantes com estrutura"): bs.get(w.id, 0), "plantas": lay.get(w.id, 0)},
                      "block": _("tem {v} endereço(s)", v=locs[w.id]) if locs.get(w.id) else None}
-    return out
+    return _block_hidden(db, "warehouses", out)
 
 
 def _run_warehouses(db, ids, cascade):
@@ -154,7 +167,8 @@ def _impact_bin_types(db, ids):
                      "rel": {N_("endereços com a bin"): used.get(t.id, 0), N_("frações filhas"): kids.get(t.id, 0),
                              N_("capacidades de nível"): caps.get(t.id, 0)},
                      "block": "; ".join(w for w in why if w) or None}
-    return out
+    # a exclusão em cascata leva as frações filhas: a em uso em filial oculta também impede a do tipo pai
+    return _block_hidden(db, "bin_types", out, {t: _type_tree(db, [t]) for t in out})
 
 
 def _run_bin_types(db, ids, cascade):
@@ -175,9 +189,10 @@ def _run_bin_types(db, ids, cascade):
 
 def _impact_structures(db, ids):
     used = _count_by(db, BayStructure.structure_type_id, ids)
-    return {s.id: {"name": f"{s.code} - {s.name}", "rel": {N_("estantes com a estrutura"): used.get(s.id, 0)},
-                   "block": _("está em {v} estante(s)", v=used[s.id]) if used.get(s.id) else None}
-            for s in db.scalars(select(StructureType).where(StructureType.id.in_(ids)))}
+    return _block_hidden(db, "structures", {
+        s.id: {"name": f"{s.code} - {s.name}", "rel": {N_("estantes com a estrutura"): used.get(s.id, 0)},
+               "block": _("está em {v} estante(s)", v=used[s.id]) if used.get(s.id) else None}
+        for s in db.scalars(select(StructureType).where(StructureType.id.in_(ids)))})
 
 
 def _run_structures(db, ids, cascade):

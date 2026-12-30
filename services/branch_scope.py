@@ -105,6 +105,21 @@ def scope_statement(stmt, ids: frozenset, cache: dict):
         crit = [c for c in (crit_for(leftmost(f)) for f in sel.get_final_froms()) if c is not None]
         if crit:
             sel._where_criteria = sel._where_criteria + tuple(crit)
+        # select(A).join(B): a tabela unida só vira JOIN na hora de compilar, então a restrição entra aqui (na junção
+        # interna, no WHERE; no LEFT JOIN, no ON)
+        joins = []
+        for right, on, left, flags in sel._setup_joins:
+            target = right if on is not None or not hasattr(right, "property") else right.property.mapper.local_table
+            target = getattr(target, "selectable", target)
+            c = crit_for(target) if hasattr(target, "c") else None
+            if c is not None and not (flags.get("isouter") or flags.get("full")):
+                sel._where_criteria = sel._where_criteria + (c,)
+            elif c is not None and on is None and hasattr(right, "property"):
+                right = right.and_(c)
+            elif c is not None and on is not None:
+                on = on.and_(c) if hasattr(on, "property") else and_(on, c)
+            joins.append((right, on, left, flags))
+        sel._setup_joins = tuple(joins)
 
     stop = set(getattr(stmt, "_with_options", ()))
     out = visitors.cloned_traverse(stmt, {"stop_on": stop}, {"select": visit_select, "join": visit_join})
@@ -134,7 +149,8 @@ def install(session_cls) -> None:
         if tenancy.is_system():
             return
         stmt = state.statement
-        if stmt.get_execution_options().get("nk_branches") == ids:
+        # a marca de "já filtrada" passa da consulta para o selectinload dela, que ainda não foi filtrado
+        if stmt.get_execution_options().get("nk_branches") == ids and not state.is_relationship_load:
             return
         state.statement = scope_statement(stmt, ids, cache).execution_options(nk_branches=ids)
 
@@ -186,3 +202,47 @@ def used_elsewhere(db, product_ids) -> set:
             out |= set(db.scalars(select(UnaddressedStock.product_id).where(UnaddressedStock.product_id.in_(ch),
                                                                             UnaddressedStock.branch_id.not_in(ids))))
     return out
+
+
+def hidden_use(db, kind: str, ids) -> set:
+    """Quais dos tipos de bin ("bin_types"), modelos de estrutura ("structures") ou armazéns ("warehouses") de `ids` estão
+    em uso em filiais que o usuário NÃO acessa: ele não pode excluí-los, porque a exclusão mudaria (ou o banco recusaria,
+    por causa de) dados que ele nem vê. No armazém, a ligação com a filial já conta como uso; no tipo de bin, também o limite
+    manual dos níveis."""
+    allowed_ids = _ALLOWED.get()
+    ids = [int(i) for i in ids]
+    if allowed_ids is None or not ids:
+        return set()
+    from sqlalchemy import select
+
+    from models import (BayStructure, BinContent, BranchLayout, LevelCapacity, LocationBin, ShelfLevel, StorageLocation,
+                        branch_warehouse)
+    from services import tenancy
+
+    at = StorageLocation.branch_id
+    links = branch_warehouse.c
+    uses = {
+        "bin_types": [
+            (LocationBin.bin_type_id, at, lambda q: q.join(StorageLocation, StorageLocation.id == LocationBin.location_id)),
+            (BinContent.bin_type_id, at, lambda q: q.join(StorageLocation, StorageLocation.id == BinContent.location_id)),
+            (LevelCapacity.bin_type_id, ShelfLevel.branch_id, lambda q: q.join(
+                ShelfLevel, ShelfLevel.id == LevelCapacity.shelf_level_id).where(LevelCapacity.manual_bins.is_not(None)))],
+        "structures": [(BayStructure.structure_type_id, BayStructure.branch_id, None)],
+        "warehouses": [(m.warehouse_id, m.branch_id, None) for m in (StorageLocation, ShelfLevel, BayStructure, BranchLayout)]
+        + [(links.warehouse_id, links.branch_id, None)],
+    }[kind]
+    out: set = set()
+    with tenancy.system():  # sem filtro: os ids já são da empresa ativa
+        for k in range(0, len(ids), 900):
+            for col, branch, join in uses:
+                q = select(col).select_from(col.table if join is None else col.class_).where(
+                    col.in_(ids[k:k + 900]), branch.not_in(allowed_ids)).distinct()
+                out |= set(db.scalars(q if join is None else join(q)))
+    return out
+
+
+def hidden_text() -> str:
+    """O motivo do bloqueio, sem dizer qual filial nem quanto há nela."""
+    from services.i18n import _
+
+    return _("está em uso em filial que você não acessa")

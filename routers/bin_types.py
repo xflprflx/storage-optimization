@@ -239,6 +239,11 @@ def delete_bin_type(bin_type_id: int, db: Session = Depends(get_db)):
     if n_locs:
         return redirect("/bin-types", _("O tipo {code} está em uso em {n_locs} endereço(s). Remova-o dos endereços (Endereços → selecionar → Atribuir bins → Remover este tipo) antes de excluir.", code=bt.code, n_locs=n_locs),
                         "danger")
+    from services.branch_scope import hidden_use
+
+    if hidden_use(db, "bin_types", [bt.id]):  # não diz qual filial: o usuário não a vê
+        return redirect("/bin-types", _("O tipo {code} está em uso em filial que você não acessa e não foi excluído. Peça a um "
+                                        "administrador da empresa.", code=bt.code), "danger")
     kids = list(db.scalars(select(BinType.code).where(BinType.parent_id == bt.id)))
     if kids:
         return redirect("/bin-types", _("O tipo {code} é bin pai das frações {v}. Exclua ou altere essas frações antes.", code=bt.code, v=', '.join(kids)), "danger")

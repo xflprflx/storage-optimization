@@ -7615,5 +7615,20 @@
 "{len} produto(s) fora do arquivo mantido(s) — têm saldo ou política em filial que você não acessa: {few}.": "{len} Produkt(e), die nicht in der Datei stehen, wurden behalten – sie haben Bestand oder eine Richtlinie in einer Filiale ohne Ihren Zugriff: {few}.",
 "{n} SKU(s) estão hoje em bin de estrutura com outra condição ou faixa de armazenagem. O plano os tira dela quando há lugar certo, e essas bins só recebem outro SKU na próxima rodada: {v}": "{n} SKU liegen heute in einem Behälter auf einer Struktur mit anderer Lagerbedingung oder anderem Bereich. Der Plan nimmt sie heraus, wenn es einen passenden Platz gibt; diese Behälter erhalten erst im nächsten Lauf eine andere SKU: {v}",
 "Estante(s) marcada(s) como não recompor depois da proposta ({list}): nada foi aplicado. Gere uma nova proposta.": "Regal(e) nach dem Vorschlag als „nicht neu zusammensetzen“ markiert ({list}): Es wurde nichts angewendet. Erstellen Sie einen neuen Vorschlag.",
-"estante(s) marcada(s) como não recompor: {list}": "Regal(e) als „nicht neu zusammensetzen“ markiert: {list}"
+"estante(s) marcada(s) como não recompor: {list}": "Regal(e) als „nicht neu zusammensetzen“ markiert: {list}",
+"Atenção: o max level atual está abaixo do saldo ou do min level, e o tipo de material não permite aumentar.": "Achtung: Der aktuelle Max-Level liegt unter dem Bestand oder dem Mindestbestand, und die Materialart erlaubt keine Erhöhung.",
+"Atenção: o saldo ({a} un.) passa do que cabe nas bins com {p}% ({b} un.).": "Achtung: Der Bestand ({a} Stk.) übersteigt, was bei {p}% in die Behälter passt ({b} Stk.).",
+"Conflito: o min level ({a} un.) passa do que cabe nas bins com {p}% ({b} un.). Nada é gravado: reduza o min level, dê mais bins ao SKU ou aumente a ocupação desejada.": "Konflikt: Der Mindestbestand ({a} Stk.) übersteigt, was bei {p}% in die Behälter passt ({b} Stk.). Es wird nichts gespeichert: Mindestbestand senken, dem SKU mehr Behälter geben oder die gewünschte Belegung erhöhen.",
+"Em conflito (min acima do espaço)": "Im Konflikt (Min über dem Platz)",
+"Embalagens inteiras não chegam ao min level: mantido o min level": "Ganze Verpackungen erreichen den Mindestbestand nicht: Mindestbestand beibehalten",
+"O armazém {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "Das Lager {code} wird in einer Filiale verwendet, auf die Sie keinen Zugriff haben, und wurde nicht gelöscht. Wenden Sie sich an einen Administrator des Unternehmens.",
+"O filtro escolhe os SKUs; o saldo e as bins de cada um contam na filial inteira.": "Der Filter wählt die SKUs; Bestand und Behälter jedes SKU zählen in der ganzen Filiale.",
+"O modelo {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "Das Modell {code} wird in einer Filiale verwendet, auf die Sie keinen Zugriff haben, und wurde nicht gelöscht. Wenden Sie sich an einen Administrator des Unternehmens.",
+"O tipo {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "Der Typ {code} wird in einer Filiale verwendet, auf die Sie keinen Zugriff haben, und wurde nicht gelöscht. Wenden Sie sich an einen Administrator des Unternehmens.",
+"armazém {v}": "Lager {v}",
+"em uso em filial que você não acessa": "in Verwendung in einer Filiale, auf die Sie keinen Zugriff haben",
+"está em uso em filial que você não acessa": "wird in einer Filiale verwendet, auf die Sie keinen Zugriff haben",
+"{n} SKU(s) não foram gravados: o min level passa do que cabe nas bins ({v}).": "{n} SKU(s) wurden nicht gespeichert: Der Mindestbestand übersteigt, was in die Behälter passt ({v}).",
+"{n} SKU(s) têm o min level acima do que cabe nas bins com esta ocupação. Eles ficam sem sugestão e não são gravados, mesmo com “todos os SKUs”.": "{n} SKU(s) haben einen Mindestbestand über dem, was bei dieser Belegung in die Behälter passt. Sie erhalten keinen Vorschlag und werden nicht gespeichert, auch nicht mit „alle SKUs“.",
+"{n} fora do filtro": "{n} außerhalb des Filters"
 }

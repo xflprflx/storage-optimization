@@ -7615,5 +7615,20 @@
 "{len} produto(s) fora do arquivo mantido(s) — têm saldo ou política em filial que você não acessa: {few}.": "{len} produit(s) absents du fichier conservés — ils ont du stock ou une politique dans un site auquel vous n'avez pas accès : {few}.",
 "{n} SKU(s) estão hoje em bin de estrutura com outra condição ou faixa de armazenagem. O plano os tira dela quando há lugar certo, e essas bins só recebem outro SKU na próxima rodada: {v}": "{n} SKU sont aujourd'hui dans un bac d'une structure ayant une autre condition ou plage de stockage. Le plan les en sort quand il existe une place adaptée, et ces bacs ne reçoivent un autre SKU qu'à la prochaine exécution : {v}",
 "Estante(s) marcada(s) como não recompor depois da proposta ({list}): nada foi aplicado. Gere uma nova proposta.": "Travée(s) marquée(s) « ne pas recomposer » après la proposition ({list}) : rien n’a été appliqué. Générez une nouvelle proposition.",
-"estante(s) marcada(s) como não recompor: {list}": "travée(s) marquée(s) « ne pas recomposer » : {list}"
+"estante(s) marcada(s) como não recompor: {list}": "travée(s) marquée(s) « ne pas recomposer » : {list}",
+"Atenção: o max level atual está abaixo do saldo ou do min level, e o tipo de material não permite aumentar.": "Attention : le max level actuel est inférieur au stock ou au niveau min, et le type de matériau ne permet pas de l'augmenter.",
+"Atenção: o saldo ({a} un.) passa do que cabe nas bins com {p}% ({b} un.).": "Attention : le stock ({a} u.) dépasse ce qui tient dans les bacs à {p}% ({b} u.).",
+"Conflito: o min level ({a} un.) passa do que cabe nas bins com {p}% ({b} un.). Nada é gravado: reduza o min level, dê mais bins ao SKU ou aumente a ocupação desejada.": "Conflit : le niveau min ({a} u.) dépasse ce qui tient dans les bacs à {p}% ({b} u.). Rien n'est enregistré : réduisez le niveau min, donnez plus de bacs au SKU ou augmentez l'occupation souhaitée.",
+"Em conflito (min acima do espaço)": "En conflit (min au-dessus de l'espace)",
+"Embalagens inteiras não chegam ao min level: mantido o min level": "Les emballages entiers n'atteignent pas le niveau min : niveau min conservé",
+"O armazém {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "L'entrepôt {code} est utilisé dans un site auquel vous n'avez pas accès et n'a pas été supprimé. Demandez à un administrateur de l'entreprise.",
+"O filtro escolhe os SKUs; o saldo e as bins de cada um contam na filial inteira.": "Le filtre choisit les SKU ; le stock et les bacs de chacun comptent sur tout le site.",
+"O modelo {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "Le modèle {code} est utilisé dans un site auquel vous n'avez pas accès et n'a pas été supprimé. Demandez à un administrateur de l'entreprise.",
+"O tipo {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "Le type {code} est utilisé dans un site auquel vous n'avez pas accès et n'a pas été supprimé. Demandez à un administrateur de l'entreprise.",
+"armazém {v}": "entrepôt {v}",
+"em uso em filial que você não acessa": "utilisé dans un site auquel vous n'avez pas accès",
+"está em uso em filial que você não acessa": "est utilisé dans un site auquel vous n'avez pas accès",
+"{n} SKU(s) não foram gravados: o min level passa do que cabe nas bins ({v}).": "{n} SKU n'ont pas été enregistrés : le niveau min dépasse ce qui tient dans les bacs ({v}).",
+"{n} SKU(s) têm o min level acima do que cabe nas bins com esta ocupação. Eles ficam sem sugestão e não são gravados, mesmo com “todos os SKUs”.": "{n} SKU ont un niveau min supérieur à ce qui tient dans les bacs avec cette occupation. Ils restent sans suggestion et ne sont pas enregistrés, même avec « tous les SKU ».",
+"{n} fora do filtro": "{n} hors du filtre"
 }

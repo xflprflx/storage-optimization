@@ -144,6 +144,11 @@ def delete_warehouse(warehouse_id: int, db: Session = Depends(get_db)):
     n_locs = db.scalar(select(func.count()).where(StorageLocation.warehouse_id == warehouse_id))
     if n_locs:
         return redirect("/warehouses", _("Armazém {code} possui {n_locs} endereço(s). Exclua os endereços antes de excluir o armazém.", code=wh.code, n_locs=n_locs), "danger")
+    from services.branch_scope import hidden_use
+
+    if hidden_use(db, "warehouses", [wh.id]):
+        return redirect("/warehouses", _("O armazém {code} está em uso em filial que você não acessa e não foi excluído. Peça a "
+                                         "um administrador da empresa.", code=wh.code), "danger")
     code = wh.code
     db.delete(wh)
     db.commit()

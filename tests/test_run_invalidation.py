@@ -1,0 +1,255 @@
+"""Uma otimização guardada (cache do solver, rodada da tela, plano do projeto) só vale enquanto os dados que ela leu
+forem os mesmos: services/data_stamp. As mudanças são gravadas no mesmo segundo da rodada, com `updated_at` igual."""
+from decimal import Decimal as D
+
+import pytest
+
+from tests.test_apply_stored import _bins, _form, small  # noqa: F401
+from tests.test_bug_sweep import _cold, _level, site  # noqa: F401
+
+
+# --------------------------------------------------------------------------- #
+# O caso relatado: o máximo muda depois da otimização
+# --------------------------------------------------------------------------- #
+@pytest.fixture()
+def maxed(db, small):  # noqa: F811
+    """O SKU do endereço 1 com máximo de 100 un."""
+    from models import StockPolicy
+
+    pol = StockPolicy(branch_id=small["b"], product_id=small["p"], default_location_id=small["ids"][0], max_level=D(100))
+    db.add(pol)
+    db.commit()
+    yield pol
+    db.rollback()
+    db.query(StockPolicy).filter_by(branch_id=small["b"]).delete()
+    db.commit()
+
+
+@pytest.mark.parametrize("url,extra", [("/optimization", {"bins_mode": "unlimited", "objective": "min_volume", "levels": ""}),
+                                       ("/optimization/pool", {"bins_mode": "existing", "objective": "min_bins"})])
+@pytest.mark.parametrize("engine", ["heuristic", "or"])
+def test_new_maximum_from_the_occupancy_plan_voids_the_run(client, db, small, maxed, url, extra, engine):  # noqa: F811
+    """Máximo 100, otimiza pelo máximo, o Plano de ocupação grava 300 e tenta aplicar: recusado, sem gravar nada."""
+    from services.occupancy_plan import PlanRow, apply
+
+    q = {"branch_id": small["b"], "warehouse_id": "", "run": "1", "engine": engine, "tl": "2", "geometry": "1",
+         "rotation": "upright", "weight": "1", "fill_limit": "85", "growth": "0", "basis": "max", **extra}
+    page = client.get(url, params=q)
+    data = {**_form(page.text, f"{url}/apply"), "scope": ["all"]}
+    before = [_bins(db, i) for i in small["ids"]]
+    row = PlanRow.__new__(PlanRow)
+    row.product_id, row.new_max = small["p"], 300
+    assert apply(db, small["b"], [row]) == 1
+    db.commit()
+    r = client.post(f"{url}/apply", data=data, follow_redirects=False)
+    assert "level=warning" in r.headers["location"] and "mudaram" in r.headers["location"]
+    assert [_bins(db, i) for i in small["ids"]] == before
+    # otimizando de novo, com o máximo novo, aplica
+    data = {**_form(client.get(url, params=q).text, f"{url}/apply"), "scope": ["all"]}
+    r = client.post(f"{url}/apply", data=data, follow_redirects=False)
+    assert "level=warning" not in r.headers["location"] and "level=danger" not in r.headers["location"]
+
+
+def test_solver_cache_sees_the_new_maximum(db, small, maxed):  # noqa: F811
+    """O cache do motor exato não devolve o plano calculado com o máximo antigo."""
+    from services.bin_optimizer import Params
+    from services.optimization_service import run
+
+    def need():
+        prm = Params(objective="min_volume", engine="or", time_limit=2.0, basis="max")
+        res, _s, types = run(db, small["ids"][:1], prm)
+        return sum((types[t].volume_cm3 or 0) * n for t, n in (res[0].suggested or {}).items())
+
+    at_100 = need()
+    maxed.max_level = D(3000)
+    db.commit()
+    assert need() > at_100
+
+
+# --------------------------------------------------------------------------- #
+# Tudo o que influencia a otimização
+# --------------------------------------------------------------------------- #
+@pytest.fixture()
+def world(db, site):  # noqa: F811
+    """Uma filial com um registro de cada cadastro que a otimização lê."""
+    from models import (AppSetting, BayLock, BayStructure, BranchLayout, LevelCapacity, LocationBin, LockReason,
+                        PickHistory, StockItem, StockPolicy)
+
+    br, bt, ls, ps = site(3, {(0, 1): {"A": 5}, (1, 1): {"B": 7}})
+    _cold(db, br, ["01", "02"])
+    lv = _level(db, br, "01")
+    pol = StockPolicy(branch_id=br.id, product_id=ps["A"], default_location_id=ls[0], min_level=D(5), max_level=D(100))
+    why = LockReason(name=f"{br.code}-motivo")
+    db.add_all([pol, why, LevelCapacity(shelf_level_id=lv, bin_type_id=bt.id, max_bins=4, manual_bins=4),
+                PickHistory(branch_id=br.id, filename="h", data={"skus": {"A": [1, 2]}}),
+                BranchLayout(branch_id=br.id, data={"fences": [{"temp_max": 8}]}), AppSetting(key=f"{br.code}", value={"v": 1})])
+    db.flush()
+    db.add(BayLock(branch_id=br.id, aisle="V", bay="01", fixed_position=True, reason_id=why.id))
+    db.commit()
+    yield br, bt, ls, ps, lv
+    db.rollback()
+    for m in (BayLock, PickHistory, BranchLayout):
+        db.query(m).filter(m.branch_id == br.id).delete(synchronize_session=False)
+    db.query(LevelCapacity).filter_by(shelf_level_id=lv).delete()
+    db.query(LockReason).filter_by(id=why.id).delete()
+    db.query(AppSetting).filter_by(key=br.code).delete()
+    db.query(LocationBin).filter(LocationBin.location_id.in_(ls)).delete(synchronize_session=False)
+    db.query(StockItem).filter(StockItem.location_id.in_(ls)).delete(synchronize_session=False)
+    db.commit()
+
+
+# (nome, tabela, condição, mudança em SQL): {b} filial, {t} tipo de bin, {l0} {l1} endereços, {a} {b_} produtos, {v} nível
+CHANGES = [
+    ("máximo", "stock_policies", "product_id = {a}", "max_level = 3000000"),
+    ("mínimo", "stock_policies", "product_id = {a}", "min_level = 200000"),
+    ("endereço padrão", "stock_policies", "product_id = {a}", "default_location_id = {l1}"),
+    ("tipo de material na filial", "stock_policies", "product_id = {a}", "material_type = 'Frágil'"),
+    ("saldo trocado entre dois itens", "stock_items", "location_id IN ({l0}, {l1})", "quantity = 120000 - quantity"),
+    ("saldo em outro endereço", "stock_items", "location_id = {l0}", "location_id = {l2}"),
+    ("bin em outro endereço", "location_bins", "location_id = {l2}", "location_id = {l1}, shelf_level_id = {v}"),
+    ("item da bin", "bin_contents", "location_id = {l0}", "seq = 2"),
+    ("medida da bin", "bin_types", "id = {t}", "height = 200000"),
+    ("medida externa da bin", "bin_types", "id = {t}", "ext_width = 200000"),
+    ("bin aberta em cima", "bin_types", "id = {t}", "open_top = NOT open_top"),
+    ("medida do produto", "products", "id = {a}", "height = 200000"),
+    ("condição do produto", "products", "id = {a}", "storage_condition = 'congelado'"),
+    ("faixa do produto", "products", "id = {a}", "temp_max = 80000"),
+    ("só direto na estrutura", "products", "id = {a}", "handling = 'direct'"),
+    ("vão do nível", "shelf_levels", "id = {v}", "height_cm = 500000"),
+    ("nível direto", "shelf_levels", "id = {v}", "direct = NOT direct"),
+    ("capacidade do nível", "level_capacities", "shelf_level_id = {v}", "manual_bins = 2"),
+    ("endereço genérico", "storage_locations", "id = {l0}", "is_generic = NOT is_generic"),
+    ("condição da estrutura", "structure_kinds", "name = '{code}-frio'", "condition = 'congelado'"),
+    ("medida da estrutura", "structure_types", "code = '{code}-F'", "width = 2000000"),
+    ("estrutura da estante", "bay_structures", "branch_id = {b} AND bay = '01'", "first_level_cm = 300000"),
+    ("estrutura em outra estante", "bay_structures", "branch_id = {b} AND bay = '02'", "bay = '03'"),
+    ("trava da estante", "bay_locks", "branch_id = {b}", "no_recompose = NOT no_recompose"),
+    ("cercas da planta", "branch_layouts", "branch_id = {b}", "data = '{{\"fences\": []}}'"),
+    ("histórico de saídas", "pick_histories", "branch_id = {b}", "data = '{{\"skus\": {{\"A\": [2, 1]}}}}'"),
+    ("unitização da filial", "branches", "id = {b}", "unitization = 'full'"),
+    ("configurações", "app_settings", "key = '{code}'", "value = '{{\"v\": 2}}'"),
+]
+
+
+@pytest.mark.parametrize("name,table,where,change", CHANGES, ids=[c[0] for c in CHANGES])
+def test_any_change_in_what_the_optimization_reads_voids_the_run(db, world, name, table, where, change):
+    """Muda o valor sem mexer em `updated_at` (como duas gravações no mesmo segundo): a rodada guardada não vale mais, e
+    volta a valer se o valor voltar."""
+    from sqlalchemy import text
+
+    from services import run_store
+    from services.run_history import data_fingerprint
+
+    br, bt, ls, ps, lv = world
+    v = dict(b=br.id, t=bt.id, l0=ls[0], l1=ls[1], l2=ls[2], a=ps["A"], v=lv, code=br.code)
+    token = run_store.save(db, "pool", ls, [])
+    before = data_fingerprint(db)
+    assert run_store.load(db, token, "pool", ls)[0] is not None
+    sql = f"UPDATE {table} SET {change.format(**v)} WHERE {where.format(**v)}".replace(":", "\\:")
+    assert db.execute(text(sql)).rowcount > 0, name
+    e, why = run_store.load(db, token, "pool", ls)
+    assert e is None and "mudaram" in why, name
+    assert data_fingerprint(db) != before, name  # e vira outra execução no histórico, sem gravar por cima da anterior
+    db.rollback()
+    assert run_store.load(db, token, "pool", ls)[0] is not None
+
+
+def test_what_does_not_change_the_plan_keeps_the_run(db, world):
+    """Gravar de novo o mesmo conteúdo, ou mudar só o desenho no 3D, não obriga a otimizar outra vez."""
+    from models import BinContent, StockItem
+    from services import run_store
+
+    _br, bt, ls, ps, _lv = world
+    token = run_store.save(db, "pool", ls, [])
+    si = db.query(StockItem).filter_by(location_id=ls[0]).one()
+    bc = db.query(BinContent).filter_by(location_id=ls[0]).one()
+    again = [StockItem(location_id=ls[0], product_id=ps["A"], quantity=si.quantity),
+             BinContent(location_id=ls[0], bin_type_id=bt.id, seq=bc.seq, product_id=ps["A"], quantity=bc.quantity,
+                        presumed=bc.presumed)]
+    db.delete(si)
+    db.delete(bc)
+    db.flush()
+    db.add_all(again)
+    bt.look_model = "simple"
+    db.commit()
+    assert run_store.load(db, token, "pool", ls)[0] is not None
+
+
+def test_every_table_the_optimization_reads_is_in_the_stamp(client, db, seeded):
+    """Vigia: roda as duas otimizações, com e sem posição pela saída, e confere cada tabela lida."""
+    import re
+
+    from sqlalchemy import event
+
+    from database import Base, engine
+    from services.data_stamp import digest
+    from services.optimization_service import run
+    from services.bin_optimizer import Params
+    from services.pool_optimizer import PoolParams
+    from services.pool_service import run_pool
+    from models import StorageLocation
+
+    ids = list(db.scalars(StorageLocation.__table__.select().with_only_columns(StorageLocation.id)
+                          .where(StorageLocation.branch_id == seeded["b"])))
+    covered = {t[0] for t in digest(db)}
+    read: set = set()
+
+    def spy(_c, _cur, sql, *_a):
+        read.update(re.findall(r"(?:FROM|JOIN)\s+\"?(\w+)", sql))
+
+    event.listen(engine, "before_cursor_execute", spy)
+    try:
+        run(db, ids, Params(objective="min_volume", limit_inventory=True, basis="max"))
+        run_pool(db, ids, PoolParams(short_add=True, short_reuse=True, short_rearrange=True), "max", None)
+    finally:
+        event.remove(engine, "before_cursor_execute", spy)
+        db.rollback()
+    assert {"stock_policies", "structure_kinds", "stock_items"} <= read
+    assert not (read & set(Base.metadata.tables)) - covered
+
+
+@pytest.mark.parametrize("url,where", [("/optimization", "routers.optimization.run"),
+                                       ("/optimization/pool", "routers.optimization.run_pool")])
+def test_change_while_the_solver_works_voids_the_run(client, db, small, monkeypatch, url, where):  # noqa: F811
+    """Alguém muda o saldo enquanto a otimização roda: o plano já nasce desatualizado e não é aplicado."""
+    import importlib
+
+    from database import SessionLocal
+    from models import StockItem
+
+    mod, name = where.rsplit(".", 1)
+    real = getattr(importlib.import_module(mod), name)
+
+    def add(v):  # em outra sessão, como outro usuário
+        with SessionLocal() as other:
+            assert other.query(StockItem).filter_by(product_id=small["p"]).update({"quantity": StockItem.quantity + D(v)})
+            other.commit()
+
+    def slow(session, *a, **k):
+        out = real(session, *a, **k)
+        session.commit()
+        add(1)
+        return out
+
+    monkeypatch.setattr(where, slow)
+    q = {"branch_id": small["b"], "run": "1", "bins_mode": "existing", "engine": "heuristic", "geometry": "1",
+         "rotation": "upright", "weight": "1", "fill_limit": "85", "growth": "0", "basis": "stock", "levels": ""}
+    try:
+        data = {**_form(client.get(url, params=q).text, f"{url}/apply"), "scope": ["all"]}
+        r = client.post(f"{url}/apply", data=data, follow_redirects=False)
+        assert "level=warning" in r.headers["location"] and "mudaram" in r.headers["location"]
+    finally:
+        add(-1)
+
+
+def test_site_plan_is_recalculated_when_the_structure_kind_changes(db, world):
+    """Projeto de filial: o plano exibido não vale mais quando muda o tipo de estrutura (porta, coluna, condição)."""
+    from models import StructureKind
+    from routers.site import _cfg_key
+
+    br, *_x = world
+    before = _cfg_key(db, {})
+    assert _cfg_key(db, {}) == before
+    db.query(StructureKind).filter_by(name=f"{br.code}-frio").update({"door_type": "swing"})
+    assert _cfg_key(db, {}) != before
+    db.rollback()

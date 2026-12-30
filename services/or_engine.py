@@ -835,43 +835,10 @@ _CACHE_MAX = 12
 
 
 def _fingerprint(db) -> tuple:
-    from sqlalchemy import text
+    """Conteúdo de tudo o que a otimização lê (services/data_stamp)."""
+    from services.data_stamp import digest
 
-    from database import sql_total as T
-    from database import try_sql
-
-    from services import tenancy
-
-    out = [tenancy.current()]
-    for t, extra in (("stock_items", T("quantity")), ("location_bins", T("quantity")),
-                     ("bin_contents", T("quantity")), ("bin_types", "COUNT(*)"), ("products", "COUNT(*)"),
-                     ("level_capacities", T("max_bins")), ("shelf_levels", T("height_cm")),
-                     ("storage_locations", "COUNT(*)"),
-                     # embalagens e unitização da filial: mudam quanto cabe em cada bin. updated_at tem resolução de
-                     # 1 s, por isso os valores entram junto
-                     ("branches", "COUNT(*)"),
-                     ("packaging_models", ", ".join(T(k) for k in ("height", "width", "length", "tare"))),
-                     ("product_packagings", ", ".join(T(k) for k in ("inner_qty", "weight", "sort", "inner_id"))),
-                     ("packaging_pallets", f"{T('layer')}, {T('layers')}")):
-        c = {"c": tenancy.current()}  # SQL textual: o filtro por empresa é explícito
-        res = try_sql(db, text(f"SELECT COUNT(*), MAX(updated_at), {extra} FROM {t} WHERE company_id = :c"), c)
-        if res is None:
-            res = db.execute(text(f"SELECT COUNT(*), {extra} FROM {t} WHERE company_id = :c"), c)
-        out.append(tuple(res.one()))
-    # filiais em que cada embalagem está habilitada (tabela de ligação, sem empresa nem data)
-    out.append(tuple(db.execute(text(
-        f"SELECT COUNT(*), {T('pb.packaging_id')}, {T('pb.branch_id')}, {T('1.0 * pb.packaging_id * pb.branch_id')} "
-        "FROM packaging_branches pb JOIN product_packagings k ON k.id = pb.packaging_id WHERE k.company_id = :c"),
-        {"c": tenancy.current()}).one()))
-    # herança pela hierarquia dos modelos: o que cada um contém e as exceções dos SKUs
-    out.append(tuple(db.execute(text(
-        f"SELECT COUNT(*), {T('qty')}, {T('sort')}, {T('1.0 * model_id * inner_model_id')}, {T('model_id')} "
-        "FROM packaging_model_contents WHERE company_id = :c"), {"c": tenancy.current()}).one()))
-    out.append(tuple(db.execute(text(
-        f"SELECT COUNT(*), {T('s.product_id')}, {T('s.model_id')}, {T('1.0 * s.product_id * s.model_id')} "
-        "FROM product_packaging_skips s JOIN products p ON p.id = s.product_id WHERE p.company_id = :c"),
-        {"c": tenancy.current()}).one()))
-    return tuple(out)
+    return digest(db)
 
 
 def cached(db, kind: str, location_ids, prm, extra, compute):

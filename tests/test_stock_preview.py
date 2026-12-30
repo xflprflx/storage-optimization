@@ -161,3 +161,67 @@ def test_screen_flow(client, base, db):
     assert r.status_code == 200 and 'id="previewForm"' not in r.text
     assert base.stock() == {("1", "A-9"): 10, ("2", "A-2"): 5, ("2", "B-1"): 7}
     assert base.occupied()["A-1"] is False
+
+
+@pytest.mark.parametrize("ref", [b"A1", b"A1:E2", b"A1:XFD1048576"])
+@pytest.mark.parametrize("release", ["1", ""])
+def test_zero_missing_with_a_spreadsheet_that_declares_the_wrong_size(client, base, db, tmp_path, monkeypatch, ref, release):
+    """O caso da produção, pela tela: a planilha diz que tem menos linhas do que tem, com "Zerar saldos ausentes" ligado.
+    A prévia e a gravação leem até a última linha: só zera o que não está mesmo na planilha."""
+    import io
+    import zipfile
+
+    from openpyxl import Workbook
+
+    import services.stock_preview as sp
+
+    c, w1, w2 = base.code, base.w1, base.w2
+    # saldos existentes: os 3 da base + 40 endereços do item 1; o item 2 em A-2 é o único que não vem na planilha
+    base.imp(*[(w1, f"C-{i}", 1, i) for i in range(1, 41)])
+    before = base.stock()
+    assert len(before) == 43
+    wb = Workbook()
+    for r in [["Filial", "Armazem", "Posicao", "SKU", "Qtd"], [c, w1, "A-1", f"{c}-1", 10],
+              *[[c, w1, f"C-{i}", f"{c}-1", i + (100 if i == 40 else 0)] for i in range(1, 41)],
+              [], [c, w2, "B-1", f"{c}-2", 7], [c, w2, "B-9", f"{c}-1", 3]]:
+        wb.active.append(r)
+    raw, bad = io.BytesIO(), io.BytesIO()
+    wb.save(raw)
+    with zipfile.ZipFile(raw) as zi, zipfile.ZipFile(bad, "w") as zo:
+        for n in zi.namelist():
+            d = zi.read(n)
+            if n.endswith("sheet1.xml"):
+                d, k = re.subn(rb'<dimension ref="[^"]*"', b'<dimension ref="' + ref + b'"', d)
+                assert k == 1
+            zo.writestr(n, d)
+    want = {**before, ("1", "C-40"): 140, ("1", "B-9"): 3}
+    del want[("2", "A-2")]
+
+    shown = []
+    real = sp.preview_stock
+    monkeypatch.setattr(sp, "preview_stock", lambda *a, **k: shown.append(real(*a, **k)) or shown[-1])
+    r = client.post("/imports/stock/upload", files={"file": ("saldos.xlsx", bad.getvalue())}, data={"has_header": "1"})
+    form = {"token": re.search(r'name="token" value="([^"]+)"', r.text).group(1), "has_header": "1",
+            "filename": "saldos.xlsx", "map_branch_code": "0", "map_warehouse_code": "1", "map_location": "2",
+            "map_sku": "3", "qty_columns": "4", "zero_missing": "1", "release_empty": release}
+    r = client.post("/imports/stock/process", data=form)
+    assert r.status_code == 200 and base.stock() == before  # a prévia não grava
+    [pv] = shown
+    assert (pv.result.rows_read, pv.result.rows_ok, pv.result.error_count) == (43, 43, 0)
+    assert [(x["address"], x["before"], x["after"]) for x in pv.changed] == [("C-40", 40, 140)]
+    assert [x["address"] for x in pv.zeroed] == ["A-2"] and pv.moves == []
+    assert [x["address"] for x in pv.added] == ["B-9"]
+
+    hidden = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)">',
+                             r.text.split('id="previewForm"')[1].split("</form>")[0]))
+    r = client.post("/imports/stock/process", data={**hidden, "step": "save"})
+    assert r.status_code == 200 and 'id="previewForm"' not in r.text and len(shown) == 1  # gravou o que foi visto
+    got = base.stock()
+    assert {k: v for k, v in got.items() if v} == want  # sem liberar as posições, o ausente fica com 0
+    assert set(got) - set(want) == (set() if release else {("2", "A-2")})
+    # o gravado é o que a prévia mostrou: aplicar as diferenças dela ao saldo de antes dá o mesmo resultado
+    calc = dict(before)
+    for x in pv.changed + pv.zeroed + pv.added:
+        calc[(x["sku"][-1], x["address"])] = float(x["after"])
+    assert {k: v for k, v in calc.items() if v} == want
+    assert float(pv.units_after - pv.units_before) == sum(want.values()) - sum(before.values())

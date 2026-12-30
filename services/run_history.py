@@ -42,27 +42,11 @@ def _plain(v):
 
 
 def data_fingerprint(db: Session) -> tuple:
-    """O que os dados de entrada têm (quantidades e contagens), sem datas de atualização: a manutenção feita ao
-    iniciar o sistema não muda o resultado e não deve criar outro registro."""
-    from sqlalchemy import text
+    """O que os dados de entrada têm (services/data_stamp), sem datas de atualização: a manutenção feita ao iniciar o
+    sistema não muda o resultado e não deve criar outro registro."""
+    from services.data_stamp import digest
 
-    from database import sql_total as T
-    from database import try_sql
-    from services import tenancy
-
-    out = []
-    for t, extra in (("stock_items", T("quantity")), ("location_bins", T("quantity")),
-                     ("bin_types", f"{T('height')} + {T('width')} + {T('length')}"), ("products", "COUNT(*)"),
-                     ("level_capacities", T("max_bins")), ("shelf_levels", T("height_cm")),
-                     ("storage_locations", "COUNT(*)"), ("stock_policies", f"{T('min_level')} + {T('max_level')}"),
-                     ("pick_histories", T("LENGTH(data)")),
-                     ("packaging_models", ", ".join(T(k) for k in ("height", "width", "length", "tare"))),
-                     ("product_packagings", f"{T('inner_qty')}, {T('weight')}"),
-                     ("packaging_pallets", f"{T('layer')}, {T('layers')}"),
-                     ("packaging_model_contents", f"{T('qty')}, {T('1.0 * model_id * inner_model_id')}")):
-        res = try_sql(db, text(f"SELECT COUNT(*), {extra} FROM {t} WHERE company_id = :c"), {"c": tenancy.current()})
-        out.append(tuple(res.one()) if res is not None else ())
-    return tuple(out)
+    return digest(db)
 
 
 def run_key(kind: str, params: dict, fingerprint) -> str:

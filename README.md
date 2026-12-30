@@ -1908,6 +1908,13 @@ Os testes usam um banco SQLite próprio, em pasta temporária (não tocam no ban
 Para rodar a suíte num PostgreSQL, use `SLOTTA_TEST_DB_URL` com um banco **descartável** (o schema `public` é apagado no
 início): `SLOTTA_TEST_DB_URL=postgresql://postgres@localhost/slotta_test python -m pytest tests`.
 
+A ordem dos testes é **aleatória** (pytest-randomly) e a semente aparece no cabeçalho; para repetir a mesma ordem, use
+`python -m pytest tests --randomly-seed=<semente>` (na publicação, a semente é o número da execução). Cada arquivo começa com
+o banco só com o cadastro inicial, e cada teste começa sem o que o servidor guarda em memória (rodadas e cache do otimizador,
+filiais fictícias, histórico de desfazer, configurações, idioma e empresa): veja `_fresh_db` e `_fresh_memory` em
+`tests/conftest.py`. Um cache novo em memória deve entrar em `_reset_memory`. Por isso cada arquivo também passa sozinho:
+`for f in tests/test_*.py; do python -m pytest -q "$f" || echo "FALHOU $f"; done`.
+
 ## Estrutura do Projeto
 
 - `main.py`: entrypoint FastAPI.

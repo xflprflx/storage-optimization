@@ -3,11 +3,23 @@ o imóvel" marcado (o padrão, e o de todo projeto antigo), nada muda."""
 import copy
 import re
 
+import pytest
+
 from models import SiteProject
 from services.site_service import has_building, merged, parse_config, run_project, suggest_size
 from tests.test_form_roundtrip import _Forms, _post
 from tests.test_objectives import NO_LIMIT, project, steady_solver  # noqa: F401  (fixtures)
 from tests.test_rearrange import _wait_job
+
+
+@pytest.fixture(autouse=True)
+def _same_config(db, project):  # noqa: F811
+    """O projeto é um só no arquivo: cada teste devolve a configuração como a encontrou."""
+    start = copy.deepcopy(db.get(SiteProject, project).config)
+    yield
+    db.expire_all()
+    db.get(SiteProject, project).config = start
+    db.commit()
 
 
 def _cfg(db, pid, time_limit=10, **building):

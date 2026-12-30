@@ -945,7 +945,7 @@ def case_page(request: Request, db: Session = Depends(get_db)):
                     note += (_(" · o planejado é maior que o saldo: o saldo é dividido entre as bins planejadas e o "
                              "restante fica reservado (tracejado)"))
                 if plan.shortage:
-                    note += _(" · sem bin: {shortage} un.", shortage=plan.shortage)
+                    note += _(" · sem bin: {shortage} un.", shortage=fmt_num(plan.shortage))
                 if plan.excess:
                     note += _(" · acima da quantidade considerada, fora de bin: {n} un.", n=fmt_num(round(plan.excess, 2)))
                 lv = _level_note(db, [key], c, to_int(filters.get("branch_id")))

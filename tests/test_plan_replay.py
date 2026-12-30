@@ -143,7 +143,7 @@ def _replay(plan, st: dict, bins: set) -> tuple[dict, dict]:
         elif s.action == "Numeração":
             names.update({(s.where, a): (s.where, b) for a, b in re.findall(r"(\S+ #\d+) passa a ser (\S+ #\d+)", s.detail)})
         elif s.action in ("Mover", "Trocar de bin", "Guardar", "Para a espera", "Da espera", "Deixar fora de bin"):
-            sku, n = re.search(r"un\. de (\S+)", s.detail).group(1), float(re.match(r"\d+", s.qty).group(0))
+            sku, n = re.search(r"un\. de (\S+)", s.detail).group(1), float(re.match(r"[\d,]+", s.qty).group(0).replace(",", "."))
             src, dst = at(s.where), at(s.to)
             if dst not in bins and come.get((dst[0], dst[1].split(" #")[0])):
                 come[(dst[0], dst[1].split(" #")[0])] -= 1

@@ -773,14 +773,14 @@
                 <td class="mono fw-semibold text-nowrap">{{ p.sku }}</td>
                 <td><span class="badge text-bg-{{ chip_cls.get(m.status, 'secondary') }}">{{ chip_lbl.get(m.status, m.status) }}</span>
                   {% if p.note %}<div class="text-danger" style="font-size:.72rem">{{ p.note }}</div>{% endif %}
-                  {% if p.shortage %}<div class="text-danger" style="font-size:.72rem">{{ _h("sem bin: {shortage} un.", shortage=(p.shortage)) }}{% if not unlimited and p.unplaced < 0.0001 %} {{ _("(só reserva: o saldo fica todo em bin)") }}{% endif %}</div>{% endif %}
+                  {% if p.shortage %}<div class="text-danger" style="font-size:.72rem">{{ _h("sem bin: {shortage} un.", shortage=(p.shortage|dec)) }}{% if not unlimited and p.unplaced < 0.0001 %} {{ _("(só reserva: o saldo fica todo em bin)") }}{% endif %}</div>{% endif %}
                   {% if p.excess and not unlimited %}<div class="text-danger" style="font-size:.72rem">{{ _h("saldo acima do considerado, fora de bin: {n} un.", n=(p.excess|dec)) }}</div>{% endif %}</td>
                 <td class="text-end">{{ p.needed|dec }}{% if p.needed != p.qty %}<div class="text-muted">{{ _h("base {qty}", qty=(p.qty|dec)) }}</div>{% endif %}{% set cur = p.current.values()|sum %}{% if (cur - p.needed)|abs > 0.0001 %}<div class="text-muted" title="{{ _("O plano reserva espaço para o planejado; as bins recebem só o saldo físico, o resto fica como reserva.") }}">{{ _h("saldo hoje {cur}", cur=(cur|dec)) }}</div>{% endif %}</td>
                 <td>{% for l, q in p.current|dictsort %}<div class="nk-line"><span class="mono">{{ locs[l][0] }}</span> · {{ q|dec }}</div>{% for b, n in p.orig_bins if b.location_id == l %}{{ pack(packs.get((p.sku, 'o', b.id)), b.tag ~ ' · ' ~ (n|dec), p.sku, 'text-bg-light') }}{% endfor %}{% else %}<span class="text-muted">{{ _("sem saldo") }}</span>{% endfor %}</td>
                 <td>
                   {% if unlimited %}
                     {% set per = {} %}{% for b, n in p.allocations %}{% set _ = per.setdefault(b.type_id, []).append(n) %}{% endfor %}
-                    {% for t, ns in per.items() %}<div class="nk-line"><span class="badge text-bg-light border mono">{{ ns|length }}× {{ types[t].code if t in types else '?' }}</span> <span class="text-muted">{{ _h("({ns} un.)", ns=(ns|join(' + '))) }}</span></div>{% endfor %}
+                    {% for t, ns in per.items() %}<div class="nk-line"><span class="badge text-bg-light border mono">{{ ns|length }}× {{ types[t].code if t in types else '?' }}</span> <span class="text-muted">{{ _h("({ns} un.)", ns=(ns|map('dec')|join(' + '))) }}</span></div>{% endfor %}
                     <div>{% for b, n in p.allocations %}{{ pack(packs.get((p.sku, b.id)), plbl(b, n, p.sku)|trim, p.sku, 'bg-primary-subtle text-primary-emphasis') }}{% endfor %}</div>
                   {% else %}
                     {% set groups = {} %}{% for b, n in p.allocations %}{% set _ = groups.setdefault(b.location_id, []).append((b, n)) %}{% endfor %}

@@ -294,6 +294,7 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
 
     m = cp_model.CpModel()
     mix = prm.mix_skus
+    scale = SCALE * prm.parts  # saldo fracionado: a capacidade vem multiplicada por `parts`
     q, k, kept, short = {}, {}, {}, {}
     u = {}
     hint_vars = []
@@ -333,7 +334,7 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
         if mix:
             u[g] = m.NewIntVar(0, n_g, "")
             hint_vars.append(u[g])
-            m.Add(sum(q[(s_, g)] * (SCALE // cap_of(s_, g)) for s_ in members) <= u[g] * SCALE)
+            m.Add(sum(q[(s_, g)] * (scale // cap_of(s_, g)) for s_ in members) <= u[g] * scale)
         else:
             m.Add(sum(k[(s_, g)] for s_ in members) <= n_g)
     # um endereço por SKU (sem dividir), um tipo por SKU, máximo de bins por SKU
@@ -353,7 +354,7 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
                 m.Add(q[(s_, g)] <= need * bt[g[1]])
         if prm.max_bins:
             if mix:
-                m.Add(sum(q[(s_, g)] * (SCALE // cap_of(s_, g)) for g in cand[s_]) <= prm.max_bins * SCALE)
+                m.Add(sum(q[(s_, g)] * (scale // cap_of(s_, g)) for g in cand[s_]) <= prm.max_bins * scale)
             else:
                 m.Add(sum(k[(s_, g)] for g in cand[s_]) <= prm.max_bins)
 

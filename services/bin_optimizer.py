@@ -90,6 +90,7 @@ class ProductUnit:
     weight: Optional[float] = None
     pack: Optional["Pack"] = None  # embalagem padrão (caixa e paletes), se cadastrada e a unitização permitir
     alts: tuple = ()  # outras embalagens (embalagens diferentes por bin), na ordem: usadas onde a padrão não serve
+    parts: int = 1  # capacidade contada em partes da unidade (saldo fracionado, ver pool_optimizer.optimize_pool)
 
     @property
     def has_dims(self) -> bool:
@@ -560,6 +561,11 @@ def case_unit(p: ProductUnit, pk: Optional[Pack] = None) -> ProductUnit:
 
 
 def capacity(p: ProductUnit, b: BinSpec, prm: Params) -> int:
+    """Unidades (ou partes da unidade, `p.parts`) de um SKU que cabem em UMA bin do tipo: só unidades inteiras contam."""
+    return _capacity(p, b, prm) * p.parts
+
+
+def _capacity(p: ProductUnit, b: BinSpec, prm: Params) -> int:
     """Unidades de um SKU que cabem em UMA bin do tipo (modo um SKU por bin). 0 = não cabe.
     Unitização: na bin que guarda caixas, contam embalagens inteiras (× unidades por embalagem); no palete fechado,
     caixas por camada × as camadas que cabem na altura (e no peso) — sem paletização, o arranjo das caixas."""

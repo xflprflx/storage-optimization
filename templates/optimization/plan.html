@@ -142,7 +142,7 @@
     <table class="table table-sm table-hover mb-0 small">
       <thead><tr>{% for c in plan.depara_cols %}<th>{{ c }}</th>{% endfor %}</tr></thead>
       <tbody>
-      {% for row in plan.depara %}<tr>{% for c in row %}<td class="{{ 'text-end' if c is number else '' }}">{{ (c|dec(1) if c is float else c|dec) if c is number else (c if c is not none else '—') }}</td>{% endfor %}</tr>
+      {% for row in plan.depara %}<tr>{% for c in row %}<td class="{{ 'text-end' if c is number else '' }}">{{ c|dec if c is number else (c if c is not none else '—') }}</td>{% endfor %}</tr>
       {% else %}<tr><td colspan="{{ plan.depara_cols|length }}" class="text-center text-muted py-3">{{ _("Sem linhas.") }}</td></tr>{% endfor %}
       </tbody>
     </table>

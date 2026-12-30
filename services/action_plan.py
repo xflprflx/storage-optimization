@@ -12,20 +12,24 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from typing import Optional
 
 from services.layout_service import natural_key
 from services.addressing import split_address
-from services.i18n import N_, _, localize_number_text
+from services.i18n import N_, _, fmt_num, localize_number_text
 
 
 def _addr_key(address: str):
     return tuple(natural_key(p) for p in split_address(address))
 
 
-def _fmt(v, places=0) -> str:
+def _fmt(v, places=None) -> str:
+    """Número para leitura. Sem ``places`` (quantidades): sem zeros à direita e sem arredondar a fração (3; 2,5)."""
     if v is None:
         return "—"
+    if places is None:
+        return fmt_num(round(Decimal(str(v)), 4))
     s = f"{v:,.{places}f}"
     return localize_number_text(s)
 
@@ -460,7 +464,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
             for t, qs in per.items():
                 n += 1
                 plan.steps.append(Step(n, _("Armazenamento por SKU"), _("Armazenar"), p.sku,
-                                       f"{p.sku}: {len(qs)}× {code(t)} ({' + '.join(str(q) for q in qs)} un.)",
+                                       f"{p.sku}: {len(qs)}× {code(t)} ({' + '.join(_fmt(q) for q in qs)} un.)",
                                        "", f"{len(qs)}× {code(t)}", "info"))
             plan.depara.append([p.sku, p.needed, ", ".join(f"{addr(l)} ({_fmt(q)})" for l, q in sorted(p.current.items(), key=lambda kv: _addr_key(addr(kv[0])))),
                                 " + ".join(f"{len(v)}× {code(t)}" for t, v in per.items()) or "—", p.shortage or None, p.note])
@@ -640,7 +644,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
     spare = [p for p in plans if p.staged and p.unplaced <= 1e-6]
     if spare:
         plan.warnings.append(_("{len} SKU(s) com o saldo todo em bin, mas sem bin para a reserva inteira: ", len=len(spare))
-                             + ", ".join(f"{p.sku} ({p.staged} un.)" for p in spare[:10]) + ("…" if len(spare) > 10 else ""))
+                             + ", ".join(f"{p.sku} ({_fmt(p.staged)} un.)" for p in spare[:10]) + ("…" if len(spare) > 10 else ""))
     excess = [p for p in plans if p.excess] if not unlimited else []
     if excess:
         plan.warnings.append(_("{len} SKU(s) têm saldo acima da quantidade considerada e deixam o excesso fora de bin, no próprio "

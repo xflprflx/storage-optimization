@@ -12,6 +12,7 @@ from tests.test_bug_sweep import _cold, _level, _now, site  # noqa: F401
 from tests.test_plan_replay import STAGING, _clean, _replay, _state
 
 SEEDS = range(36)
+FRACTIONS = range(100, 118)  # os mesmos casos, com saldos como 2,5 e 0,75 un.
 
 
 def _prm(bt, seed: int):
@@ -55,6 +56,9 @@ def mixed(db, site):  # noqa: F811
                     content[pool[0]] = {s: r.randint(1, 10)}
             if r.random() < .5:
                 loose.append((r.randrange(6) if s != "G" else r.randrange(6, 8), s, r.randint(1, 14)))
+        if seed in FRACTIONS:
+            content = {k: {s: q - r.choice([0, 0.5, 0.25]) for s, q in c.items()} for k, c in content.items()}
+            loose = [(l, s, q + r.choice([0, 0.5, 0.75])) for l, s, q in loose]
         br, bt, ls, ps = site(8, content, bins=0, cond="FG", no_dims="N", loose=loose)
         db.add_all([LocationBin(location_id=ls[l], bin_type_id=bt.id, quantity=k) for l, k in n.items()])
         db.commit()
@@ -105,7 +109,7 @@ def _check(db, bt, ls, ps, before, touch):
 
 
 @pytest.mark.parametrize("complete", [True, False], ids=["só os completos", "plano inteiro"])
-@pytest.mark.parametrize("seed", SEEDS)
+@pytest.mark.parametrize("seed", [*SEEDS, *FRACTIONS])
 def test_everything_at_once(db, mixed, seed, complete):
     from models import LocationBin, Product
     from services import fictitious

@@ -7,7 +7,7 @@ from dataclasses import replace
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from models import Product, ShelfLevel, StockItem, StockPolicy, StorageLocation
@@ -273,6 +273,11 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
         if not results:
             results.append(PoolResult([], [], [], set()))
         results[0].direct = direct
+    if results:
+        for ch in _chunks(locs):
+            results[0].stock.update({l: float(q) for l, q in db.execute(
+                select(StockItem.location_id, func.sum(StockItem.quantity))
+                .where(StockItem.location_id.in_(ch), StockItem.quantity > 0).group_by(StockItem.location_id))})
     return results, locs, types, notes
 
 
@@ -661,52 +666,95 @@ def _split_by_climate(db: Session, groups: dict, notes: list) -> dict:
     return out
 
 
-def pool_closure(results, skus) -> set:
-    """SKUs que precisam ir junto ao aplicar só alguns: se um SKU escolhido vai para uma bin de onde outro SKU
-    precisa sair, esse outro entra também (e assim por diante)."""
-    plans = {p.sku: p for r in results for p in r.plans}
-    need = {s for s in skus if s in plans}
-    changed = True
-    while changed:
-        changed = False
-        for s in list(need):
-            for b, _n in plans[s].allocations:
-                for o, q in b.orig.items():
-                    if o == s or o in need or o not in plans:
-                        continue
-                    if plans[o].physical_after.get(b.id, 0) < q - 1e-9:
-                        need.add(o)
-                        changed = True
+def _leavers(results):
+    """Função (nº do resultado, bin, plano) -> planos dos OUTROS SKUs que precisam sair daquela bin. O mesmo SKU pode ter
+    um plano por armazém: conta o do pool da bin ou, com faixas de armazenagem, o que tem saldo no endereço dela."""
+    by_sku: dict[str, list] = {}
+    for i, r in enumerate(results):
+        for p in r.plans:
+            by_sku.setdefault(p.sku, []).append((i, p))
+
+    def out(i, b, plan) -> list:
+        res = []
+        for o, q in b.orig.items():
+            if o == plan.sku:
+                continue
+            ps = by_sku.get(o, ())
+            same = [p for k, p in ps if k == i] or [p for _k, p in ps if getattr(p, "current", {}).get(b.location_id, 0) > 0]
+            res += [p for p in same if p.physical_after.get(b.id, 0) < q - 1e-9]
+        return res
+    return out
+
+
+def _closure(results, chosen: list) -> dict:
+    """{id(plano): plano} dos planos que precisam ir juntos: se um escolhido vai para uma bin de onde outro SKU precisa
+    sair, o plano desse outro entra também (e assim por diante)."""
+    leavers = _leavers(results)
+    at = {id(p): i for i, r in enumerate(results) for p in r.plans}
+    need, todo = {id(p): p for p in chosen}, list(chosen)
+    while todo:
+        p = todo.pop()
+        for b, _n in p.allocations:
+            for o in leavers(at[id(p)], b, p):
+                if id(o) not in need:
+                    need[id(o)] = o
+                    todo.append(o)
     return need
 
 
-def pool_blocked(results) -> tuple[set, dict]:
-    """(SKUs aplicáveis, {SKU bloqueado: (motivo, SKU de que depende)}). Bloqueados: os SKUs com falta de bin
-    ("short") e os que dependem deles ("dep": vão para uma bin de onde um bloqueado precisaria sair — a mesma regra
-    de pool_closure). Os aplicáveis não dependem de nenhum bloqueado: aplicá-los nunca puxa um SKU com falta."""
-    plans = {p.sku: p for r in results for p in r.plans}
-    rev: dict[str, set] = {}  # o -> SKUs que precisam que o saia das bins
-    for s_, p in plans.items():
-        for b, _n in p.allocations:
-            for o, q in b.orig.items():
-                if o == s_ or o not in plans:
-                    continue
-                if plans[o].physical_after.get(b.id, 0) < q - 1e-9:
-                    rev.setdefault(o, set()).add(s_)
-    blocked: dict = {s_: ("short", None) for s_, p in plans.items() if p.shortage > getattr(p, "staged", 0)}
-    stack = list(blocked)
+def blocked_plans(results) -> dict:
+    """{id(plano): (plano, motivo, SKU de que depende)} do que não pode ser aplicado: os planos com falta de bin ("short")
+    e os que dependem deles ("dep": vão para uma bin de onde um bloqueado precisaria sair, a mesma regra de _closure).
+    A falta de um SKU num armazém não bloqueia o plano dele em outro."""
+    leavers = _leavers(results)
+    rev: dict[int, dict] = {}  # plano -> planos que precisam que ele saia das bins
+    for i, r in enumerate(results):
+        for p in r.plans:
+            for b, _n in p.allocations:
+                for o in leavers(i, b, p):
+                    rev.setdefault(id(o), {})[id(p)] = p
+    stack = [p for r in results for p in r.plans if p.shortage > getattr(p, "staged", 0)]
+    blocked = {id(p): (p, "short", None) for p in stack}
     while stack:
         o = stack.pop()
-        for s_ in sorted(rev.get(o, ())):
-            if s_ not in blocked:
-                blocked[s_] = ("dep", o)
-                stack.append(s_)
-    return set(plans) - set(blocked), blocked
+        for p in sorted(rev.get(id(o), {}).values(), key=lambda p: p.sku):
+            if id(p) not in blocked:
+                blocked[id(p)] = (p, "dep", o.sku)
+                stack.append(p)
+    return blocked
+
+
+def pool_blocked(results) -> tuple[set, dict]:
+    """(SKUs aplicáveis, {SKU bloqueado: (motivo, SKU de que depende)}), ver blocked_plans. Os aplicáveis não dependem de
+    nenhum bloqueado. O SKU completo num armazém e com falta em outro está nos dois."""
+    blocked = blocked_plans(results)
+    good = {p.sku for r in results for p in r.plans if id(p) not in blocked}
+    out: dict = {}
+    for p, why, dep in blocked.values():
+        if p.sku not in out or why == "short":
+            out[p.sku] = (why, dep)
+    return good, out
+
+
+def plan_key(results, plan) -> str:
+    """Valor da caixa de seleção de um plano na tela: o SKU ou, se ele tem plano em mais de um armazém, "SKU@nº"."""
+    at = [i for i, r in enumerate(results) for p in r.plans if p.sku == plan.sku]
+    return plan.sku if len(at) < 2 else f"{plan.sku}@{next(i for i, r in enumerate(results) for p in r.plans if p is plan)}"
+
+
+def plan_place(db: Session, plan) -> str:
+    """Armazém de um plano (de onde está o saldo ou, sem saldo, para onde vai)."""
+    from models import Warehouse
+
+    lid = next(iter([*plan.current, *plan.planned]), None)
+    return (db.scalar(select(Warehouse.code).join(StorageLocation, StorageLocation.warehouse_id == Warehouse.id)
+                      .where(StorageLocation.id == lid)) if lid else None) or _("sem armazém")
 
 
 def short_reasons(results, skus) -> str:
     """Os SKUs com falta agrupados pelo motivo (a observação do plano): "motivo: A, B, C; outro: D"."""
     plans = {p.sku: p for r in results for p in r.plans}
+    plans.update({p.sku: p for r in results for p in r.plans if p.shortage > getattr(p, "staged", 0)})
     by: dict[str, list] = {}
     for s_ in sorted(skus):
         p = plans.get(s_)
@@ -772,26 +820,27 @@ def _reshape_bins(db: Session, results) -> set:
     return touched
 
 
-def _selected_ops(results, skus: set) -> tuple[list, set]:
-    """Aplicar só alguns SKUs: (resultados sem as bins trazidas ou acrescentadas para quem fica de fora, SKUs que vão
-    juntos). A bin que sai de um endereço leva junto quem estava nela; fracionar e juntar valem para o plano todo."""
-    need = pool_closure(results, skus)
-    users: dict[int, set] = {}
-    known = {p.sku for r in results for p in r.plans}
+def _selected_ops(results, chosen: list) -> tuple[list, dict]:
+    """Aplicar só alguns planos (um SKU num armazém): (resultados sem as bins trazidas ou acrescentadas para quem fica de
+    fora, {id(plano): plano} dos que vão juntos). A bin que sai de um endereço leva junto quem estava nela; fracionar e
+    juntar valem para o plano todo."""
+    need = _closure(results, chosen)
+    users: dict[int, dict] = {}
     for r in results:
         for p in r.plans:
             for b, _n in p.allocations:
-                users.setdefault(b.id, set()).add(p.sku)
-    ops = [op for r in results for op in r.reshape or []]
+                users.setdefault(b.id, {})[id(p)] = p
+    ops = [(op, {p.sku: p for p in r.plans}) for r in results for op in r.reshape or []]
     keep: set = set()
     while True:
-        keep = {id(op) for op in ops if op["kind"] not in ("move", "add")
-                or any(users.get(c.id, set()) & need for c in op["created"])}
-        more = {s for op in ops if id(op) in keep for b in op["removed"] for s in b.orig if s in known}
-        more |= {s for op in ops if id(op) in keep for c in op["created"] for s in users.get(c.id, ())}
-        if more <= need:
+        keep = {id(op) for op, _p in ops if op["kind"] not in ("move", "add")
+                or any(users.get(c.id, {}).keys() & need.keys() for c in op["created"])}
+        kept = [(op, here) for op, here in ops if id(op) in keep]
+        more = [here[s] for op, here in kept for b in op["removed"] for s in b.orig if s in here]
+        more += [p for op, _h in kept for c in op["created"] for p in users.get(c.id, {}).values()]
+        if all(id(p) in need for p in more):
             break
-        need = pool_closure(results, need | more)
+        need = _closure(results, [*need.values(), *more])
     out = []
     for r in results:
         drop = [op for op in r.reshape or [] if id(op) not in keep]
@@ -808,11 +857,12 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                results: Optional[list] = None, complete_only: bool = False,
                partial: bool = False) -> tuple[int, int, set, dict]:
     """Executa o plano: move os saldos entre endereços e grava o conteúdo de cada bin física. As bins não mudam de
-    lugar. `only_skus` = aplicar só esses SKUs (mais os que dependem deles). `results` = os da rodada mostrada na
+    lugar. `only_skus` = aplicar só esses SKUs (mais os que dependem deles; ver plan_key). `results` = os da rodada mostrada na
     tela (services/run_store); sem eles, recalcula o plano. `complete_only`: aplica só os SKUs completos (deixa de fora
     os com falta de bin e os que dependem deles). `partial` (só na filial fictícia): aplica também o plano incompleto; o
     que não tem bin fica fora de bin, como na opção da área de espera. Retorna (SKUs alterados, endereços tocados, SKUs aplicados,
-    {SKU deixado de fora: (motivo, SKU de que depende)})."""
+    {SKU deixado de fora: (motivo, SKU de que depende)}). O SKU que ficou de fora só num dos armazéns aparece nos dois, com
+    o armazém no nome: "SKU (armazém)"."""
     from services.bin_content_service import refresh_contents, set_contents
     from services.pool_rehome import apply_rehome, move_zero_rows
 
@@ -820,26 +870,34 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
         results, _locs, _x, _x = run_pool(db, location_ids, prm, basis, focus)
     if prm.unlimited:
         raise ValueError(_("Com bins como recurso infinito o plano é só um dimensionamento e não pode ser aplicado."))
-    all_skus = {p.sku for r in results for p in r.plans}
+    chosen = [p for r in results for p in r.plans]
     dplans = [dp for r in results for dp in (r.direct or [])]  # direto na estrutura
     if partial:
         for r in results:
             for p in r.plans:
                 p.staged = p.shortage
     sel = only_skus  # a seleção da tela (antes de "só os completos")
+    if sel is not None:
+        chosen = [p for p in chosen if p.sku in sel or plan_key(results, p) in sel]
     left_out: dict = {}
     if complete_only:
-        good, left_out = pool_blocked(results)
-        if not left_out:
+        blocked = blocked_plans(results)
+        good = {p.sku for r in results for p in r.plans if id(p) not in blocked}
+        for p, why, dep in blocked.values():
+            left_out[f"{p.sku} ({plan_place(db, p)})" if p.sku in good else p.sku] = (why, dep)
+        if not blocked:
             only_skus = None  # nada com falta: é o plano inteiro
+            chosen = [p for r in results for p in r.plans]
         elif not good and not any(not dp.short for dp in dplans):
             raise ValueError(_("Nenhum SKU completo para aplicar: todos têm falta de bin ou dependem de um que tem ({why}).",
-                               why=short_reasons(results, [s_ for s_, (k, _o) in left_out.items() if k == "short"])))
+                               why=short_reasons(results, [p.sku for p, why, _d in blocked.values() if why == "short"])))
         else:
-            only_skus = (only_skus & good) if only_skus is not None else good
-    applied = all_skus
+            chosen = [p for p in chosen if id(p) not in blocked]
+            only_skus = {p.sku for p in chosen}
+    going = {id(p): p for p in chosen}
     if only_skus is not None:
-        results, applied = _selected_ops(results, only_skus)
+        results, going = _selected_ops(results, chosen)
+    applied = {p.sku for p in going.values()}
     d_apply = [dp for dp in dplans if sel is None or dp.sku in sel]
     d_short = sorted(dp.sku for dp in d_apply if dp.short)
     if d_short and not complete_only and not partial:
@@ -851,7 +909,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     d_apply = [dp for dp in d_apply if not dp.short]
     if not applied and not d_apply:
         raise ValueError(_("Nenhum SKU selecionado."))
-    short = sorted(p.sku for r in results for p in r.plans if p.sku in applied and p.shortage > p.staged)
+    short = sorted({p.sku for p in going.values() if p.shortage > p.staged})
     if short and complete_only:  # só pela mudança de forma das bins (fracionar/juntar), que vale para o plano todo
         raise ValueError(_("Não dá para aplicar só os completos: a mudança de forma das bins (fracionar/juntar) envolve "
                            "SKUs sem bin ({skus}). Nada foi alterado.", skus=", ".join(short[:8])))
@@ -865,10 +923,11 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     for r in results:  # produtos fora do foco: continuam nas bins de hoje
         for sku, pid in (r.fixed_pids or {}).items():
             pid_of.setdefault(sku, pid)
-    moved_direct = {dp.sku for dp in d_apply if dp.moves}
     for dp in dplans:  # direto na estrutura: o que não sai do lugar continua registrado nas bins de hoje
-        if dp.sku not in moved_direct:
-            pid_of.setdefault(dp.sku, dp.product_id)
+        pid_of.setdefault(dp.sku, dp.product_id)
+    # (SKU, endereço) que o plano aplicado grava; o mesmo SKU em outro armazém pode ter ficado de fora
+    done_at = {(p.sku, l) for p in going.values() for l in (*p.current, *p.planned)}
+    moved_at = {(dp.sku, l) for dp in d_apply if dp.moves for l in (dp.dst, *(l for l, _q in dp.moves))}
     reshaped = _reshape_bins(db, results)  # bins pai fracionadas / compartimentos juntados (LocationBin)
     changed, touched_locs, touched_prods = 0, set(), set()
     applied_entries: dict[int, list] = {}  # endereço -> [(tipo, nº, produto, qtd)] dos SKUs aplicados
@@ -881,7 +940,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
         for b in r.bins:
             (kept_bins if b.location_id in r.reserved_locations else pool_bins).setdefault(b.location_id, []).append(b)
         for plan in r.plans:
-            if plan.sku not in applied:
+            if id(plan) not in going:
                 # fica como está hoje, também o que ele já tem fora de bin
                 kept: dict[int, float] = {}
                 for b, q in plan.orig_bins:
@@ -967,7 +1026,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
         touched_prods.add(dp.product_id)
         changed += 1
     # itens sem saldo que perderam o endereço padrão para um SKU aplicado
-    touched_locs |= apply_rehome(db, results, applied | {dp.sku for dp in d_apply})
+    touched_locs |= apply_rehome(db, results, done_at | moved_at | {(dp.sku, dp.dst) for dp in d_apply})
     db.flush()
     refresh_occupancy(db, touched_locs)
     sync_default_locations(db, touched_prods)
@@ -980,10 +1039,10 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
         targets |= {b.location_id for r in results for _s, _l, b, _q in (r.orphans or []) if b is not None} & set(pool_bins)
     bins_at = {l: pool_bins.get(l, []) + kept_bins.get(l, []) for l in targets}
     # quem está nas bins e não faz parte do plano (ex.: item sem dimensões) continua nelas
-    others = {s_ for bs in bins_at.values() for b in bs for s_ in b.orig} - set(pid_of) - moved_direct
+    others = {s_ for bs in bins_at.values() for b in bs for s_ in b.orig} - set(pid_of)
     for ch in _chunks(others):
         pid_of.update(db.execute(select(Product.sku, Product.id).where(Product.sku.in_(ch))).all())
-    applied_pids = {pid_of[s_] for s_ in applied if s_ in pid_of} | {dp.product_id for dp in d_apply}
+    applied_pids = {(pid_of[s_], l) for s_, l in done_at | moved_at | {(dp.sku, l) for dp in d_apply for l in dp.current}}
     stock_at: dict[int, dict] = {}
     for ch in _chunks(targets):
         for l, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
@@ -993,14 +1052,14 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
         entries = list(applied_entries.get(l, []))
         for b in bins_at[l]:
             for sku, q in b.orig.items():
-                if (sku not in applied and sku in pid_of and (sku, b.id) not in orphan_keys
+                if ((sku, l) not in done_at and (sku, l) not in moved_at and sku in pid_of and (sku, b.id) not in orphan_keys
                         and pid_of[sku] in stock_at.get(l, {})):
                     entries.append((b.type_id, b.seq, pid_of[sku], Decimal(str(round(q, 4)))))
         in_bin: dict[int, float] = {}
         for _t, _s, pid, q in entries:
             in_bin[pid] = in_bin.get(pid, 0) + float(q)
         # quem está fora do plano pode ter saldo fora de bin: fica como está
-        loose = any(q - in_bin.get(pid, 0) > 1e-6 for pid, q in stock_at.get(l, {}).items() if pid not in applied_pids)
+        loose = any(q - in_bin.get(pid, 0) > 1e-6 for pid, q in stock_at.get(l, {}).items() if (pid, l) not in applied_pids)
         # órfãos (opção "deixar fora de bin"): o saldo continua no endereço, sem bin
         err = set_contents(db, l, entries, allow_loose=bool(orphan_keys) or l in staged_locs or loose)
         if err:

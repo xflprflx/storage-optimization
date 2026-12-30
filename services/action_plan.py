@@ -17,6 +17,7 @@ from typing import Optional
 
 from services.layout_service import natural_key
 from services.addressing import split_address
+from services.pool_optimizer import vacated
 from services.i18n import N_, _, fmt_num, localize_number_text
 
 
@@ -174,7 +175,7 @@ def build_address_plan(results, summary, types, scope: list, params: list, conte
                     sub.append((N_("Retirar"), where, f"Retirar {-d}× {code}", f"{-d}× {code}", "remove"))
                 elif d > 0:
                     sub.append((_("Colocar"), where, f"Colocar {d}× {code}", f"{d}× {code}", "add"))
-        if r.status == "liberar":
+        if r.status == "liberar" and not any((r.suggested or {}).values()):  # quem cede só parte das bins: os passos acima
             sub = [(N_("Liberar"), r.address, _("Retirar todas as bins ({cfg_text}) — endereço sem saldo", cfg_text=_cfg_text(r.current, types)),
                     _cfg_text(r.current, types), "remove")]
         # retirar antes de colocar
@@ -605,12 +606,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                                      v="; ".join(_("{a} passa a ser {b}", a=a, b=b) for a, b in pairs)), "", "", "info"))
         transfers = all_moves
         # endereços que ficam vazios
-        freed = []
-        for r in results:
-            used = {b.location_id for b in r.bins if b.contents} | r.reserved_locations
-            before = {l for p in r.plans for l, q in p.current.items() if q > 0}
-            freed += sorted((addr(l) for l in before - used), key=_addr_key)
-        for a in freed:
+        for a in sorted((addr(l) for l in vacated(results)), key=_addr_key):
             n += 1
             plan.steps.append(Step(n, _("Ao final"), _("Liberado"), a, _("Endereço {a} fica vazio (todas as bins livres)", a=a), "", "", "info"))
         # visual: bins usadas por endereço antes × depois (top endereços que mudam)
@@ -652,6 +648,6 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                              + ", ".join(f"{p.sku} ({_fmt(p.excess)} un.)" for p in excess[:10]) + ("…" if len(excess) > 10 else ""))
     short = [p for p in plans if p.shortage > p.staged]
     if short:
-        plan.warnings.append(_("{len} SKU(s) sem bin: ", len=len(short)) + ", ".join(f"{p.sku} ({p.shortage} un.)" for p in short[:10])
+        plan.warnings.append(_("{len} SKU(s) sem bin: ", len=len(short)) + ", ".join(f"{p.sku} ({_fmt(p.shortage)} un.)" for p in short[:10])
                              + ("…" if len(short) > 10 else ""))
     return plan

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import html
 import math
+from collections import Counter
 from typing import Mapping, Optional
 from urllib.parse import urlencode
 
@@ -22,10 +23,10 @@ from services.action_plan import build_address_plan, build_pool_plan
 from services.file_reader import parse_decimal
 from services.optimization_service import apply as apply_suggestions
 from services.optimization_service import run
-from services.pool_optimizer import POOL_OBJECTIVES, PoolParams
+from services.pool_optimizer import POOL_OBJECTIVES, PoolParams, vacated
 from routers.packing import NO_VAO, Arranger, bin_card, section
 from services.plan_export import to_pdf, to_xlsx
-from services.pool_service import apply_pool, run_pool
+from services.pool_service import apply_pool, plan_key, plan_place, run_pool
 from services.i18n import N_, _, fmt_num
 from services.qty_rule import DEFAULTS as RULE_DEFAULTS, FIELDS as RULE_FIELDS, KEYS as RULE_KEYS, OPS as RULE_OPS
 from services.qty_rule import over_note, parse_rule
@@ -1135,9 +1136,11 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                 if sl.get("on"):
                     from services.slotting import kpis as slot_kpis
 
-                    before = {p.sku: [(b.location_id, float(q)) for b, q in p.orig_bins] for r in results for p in r.plans}
-                    after = {p.sku: [(b.location_id, float(q)) for b, q in p.allocations if b.location_id is not None]
-                             for r in results for p in r.plans}
+                    before, after = {}, {}  # o SKU pode ter um plano por armazém: soma os dois
+                    for p in (p for r in results for p in r.plans):
+                        before.setdefault(p.sku, []).extend((b.location_id, float(q)) for b, q in p.orig_bins)
+                        after.setdefault(p.sku, []).extend((b.location_id, float(q)) for b, q in p.allocations
+                                                           if b.location_id is not None)
                     ctx["slot"] = {"before": slot_kpis(before, sl["pop"], sl["geo"], sl["counts"], sl["aff"]),
                                    "after": slot_kpis(after, sl["pop"], sl["geo"], sl["counts"], sl["aff"]),
                                    "ref": sl["ref"], "info": sl, "applied": bool(prm.slotting),
@@ -1156,11 +1159,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                 page = max(1, to_int(qp.get("page"), 1))
                 pages = max(1, math.ceil(len(shown) / POOL_PER_PAGE))
                 page = min(page, pages)
-                freed_addr = []
-                for r in results:
-                    used = {b.location_id for b in r.bins if b.contents or b.locked} | r.reserved_locations
-                    before = {l for p in r.plans for l, q in p.current.items() if q > 0}
-                    freed_addr += sorted((locs[l][0] for l in before - used), key=str)
+                freed_addr = [] if prm.unlimited else sorted((locs[l][0] for l in vacated(results)), key=str)
                 by_type: dict[int, dict] = {}
                 for r in results:
                     for t, v in r.by_type.items():
@@ -1173,8 +1172,11 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                 where = lambda b: f"{locs[b.location_id][0]} · {b.tag}" if b.location_id in locs else f"bin nova · {b.tag}"  # noqa: E731
                 phys = physical_map(results)
                 vaos = _pool_vaos(db, [b for m in page_rows for b, _n in (*m["plan"].orig_bins, *m["plan"].allocations)])
+                many = Counter(m["sku"] for m in rows_all)
                 for m in page_rows:
                     p = m["plan"]
+                    m["key"] = plan_key(results, p)  # o mesmo SKU em mais de um armazém: uma linha e uma seleção por plano
+                    m["place"] = plan_place(db, p) if many[p.sku] > 1 else ""
                     before = list({b.id: b for b, _n in p.orig_bins}.values())
                     after = list({b.id: b for b, _n in p.allocations}.values())
                     case = case_link(qp, "pool", p.sku)
@@ -1216,11 +1218,11 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                 shortage = any(r.shortage for r in results)
                 n_complete, n_blocked = 0, 0
                 if shortage and not prm.unlimited:  # "Aplicar só os completos": SKUs que andam e não dependem de um sem bin
-                    from services.pool_service import pool_blocked
+                    from services.pool_service import blocked_plans
 
-                    good, blocked_ = pool_blocked(results)
-                    n_complete = sum(1 for m in rows_all if m["status"] in ("mover", "espera") and m["sku"] in good)
-                    n_blocked = len(blocked_)
+                    blocked_ = blocked_plans(results)
+                    n_complete = sum(1 for m in rows_all if m["status"] in ("mover", "espera") and id(m["plan"]) not in blocked_)
+                    n_blocked = len({p.sku for p, _w, _d in blocked_.values()})
                 ctx.update(n_complete=n_complete, n_blocked=n_blocked)
                 ctx["storage_alerts"] = [] if prm.unlimited else pool_alerts(db, locs, results, _staging(raw))
                 # filial fictícia: aplica também o plano incompleto, então conta também os SKUs sem bin suficiente
@@ -1313,9 +1315,10 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
     _drop_run(form)
     log = rec.finish(to_int(form.get("run_id")))
     extra = ""
-    if only is not None and len(applied) > len(only):
-        dep = sorted(applied - only)
-        extra = (_(" Foram junto {len} SKU(s) que precisavam sair das bins de destino: ", len=len(dep))
+    if only is not None:
+        mine = {p.sku for r in stored for p in r.plans if p.sku in only or plan_key(stored, p) in only}
+        dep = sorted(applied - mine)
+        extra = "" if not dep else (_(" Foram junto {len} SKU(s) que precisavam sair das bins de destino: ", len=len(dep))
                  + ", ".join(dep[:10]) + ("…" if len(dep) > 10 else "") + ".")
     if left_out:
         sh = sorted(s_ for s_, (k, _o) in left_out.items() if k == "short")

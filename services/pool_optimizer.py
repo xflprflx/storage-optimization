@@ -346,6 +346,8 @@ class PoolResult:
     direct: list = field(default_factory=list)  # SKUs direto na estrutura (services/direct_store.DirectPlan)
     rehomed: list = field(default_factory=list)  # itens sem saldo que trocam de endereço padrão (services/pool_rehome)
     notes: list = field(default_factory=list)
+    stock: dict = field(default_factory=dict)  # no 1º resultado da rodada: saldo de TODOS os SKUs por endereço, também os
+    # que o plano não trata (fora do filtro, sem medidas, desconsiderados pela condição)
 
     @property
     def shortage(self) -> bool:
@@ -363,6 +365,32 @@ class PoolResult:
     @property
     def moved_units(self) -> float:
         return 0.0 if self.unlimited else sum(p.moved_units for p in self.plans)
+
+
+def vacated(results: list) -> set:
+    """Endereços que tinham saldo e ficam vazios depois do plano: nenhuma unidade de nenhum SKU (em bin, fora de bin, fora
+    do filtro ou trazida por outro pool da rodada) e nenhuma bin reservada pelo plano."""
+    left: dict[int, float] = {}
+    for r in results:
+        for l, q in (r.stock or {}).items():
+            left[l] = left.get(l, 0) + q
+    if not left:  # resultado montado sem o saldo dos endereços: só o que está nos planos
+        for x in (x for r in results for x in [*r.plans, *(r.direct or [])]):
+            for l, q in x.current.items():
+                left[l] = left.get(l, 0) + q
+    had = {l for l, q in left.items() if q > EPS}
+    for r in results:
+        for p in r.plans:
+            for mv in p.moves:
+                left[mv.src_loc] = left.get(mv.src_loc, 0) - mv.qty
+                left[mv.dst_loc] = left.get(mv.dst_loc, 0) + mv.qty
+        for dp in r.direct or []:
+            for l, q in dp.moves:
+                left[l] = left.get(l, 0) - q
+                left[dp.dst] = left.get(dp.dst, 0) + q
+    used = {b.location_id for r in results for b in r.bins if b.contents}
+    used |= {l for r in results for l in r.reserved_locations}
+    return {l for l in had - used if left[l] < 1e-6}
 
 
 def _parts_of(quantities) -> int:

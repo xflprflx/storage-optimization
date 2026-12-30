@@ -111,7 +111,7 @@ def _check(db, bt, ls, ps, before, touch):
 @pytest.mark.parametrize("complete", [True, False], ids=["só os completos", "plano inteiro"])
 @pytest.mark.parametrize("seed", [*SEEDS, *FRACTIONS])
 def test_everything_at_once(db, mixed, seed, complete):
-    from models import LocationBin, Product
+    from models import LocationBin, Product, StorageLocation
     from services import fictitious
     from services.action_plan import build_pool_plan
     from services.pool_service import apply_pool, run_pool
@@ -169,6 +169,8 @@ def test_everything_at_once(db, mixed, seed, complete):
     assert _where(_clean(after), {sku[s] for s in done}) == _where(_clean(final), {sku[s] for s in done})
     if not left:
         assert _clean(after) == _clean(final)
+        had, has = ({db.get(StorageLocation, ls[l]).address for l, _s in st} for st in (before[0], _now(db, ls, ps)[0]))
+        assert {s.where for s in plan.steps if s.action == "Liberado"} == had - has
     db.expire_all()
     assert db.get(Product, ps["N"]) is not None
 

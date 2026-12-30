@@ -769,8 +769,8 @@
             {% if POOL %}
             {% for m in rows %}{% set p = m.plan %}
               <tr>
-                <td><input type="checkbox" class="form-check-input opt-check" name="ids" value="{{ p.sku }}" {% if not can_apply or m.status not in ('mover', 'espera') %}disabled{% endif %}></td>
-                <td class="mono fw-semibold text-nowrap">{{ p.sku }}</td>
+                <td><input type="checkbox" class="form-check-input opt-check" name="ids" value="{{ m.key }}" {% if not can_apply or m.status not in ('mover', 'espera') %}disabled{% endif %}></td>
+                <td class="mono fw-semibold text-nowrap">{{ p.sku }}{% if m.place %}<div class="fw-normal text-muted">{{ _h("armazém {v}", v=m.place) }}</div>{% endif %}</td>
                 <td><span class="badge text-bg-{{ chip_cls.get(m.status, 'secondary') }}">{{ chip_lbl.get(m.status, m.status) }}</span>
                   {% if p.note %}<div class="text-danger" style="font-size:.72rem">{{ p.note }}</div>{% endif %}
                   {% if p.shortage %}<div class="text-danger" style="font-size:.72rem">{{ _h("sem bin: {shortage} un.", shortage=(p.shortage|dec)) }}{% if not unlimited and p.unplaced < 0.0001 %} {{ _("(só reserva: o saldo fica todo em bin)") }}{% endif %}</div>{% endif %}

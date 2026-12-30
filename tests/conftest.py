@@ -1,4 +1,6 @@
-"""Testes de regressão: cada sessão de testes usa um banco SQLite próprio, em pasta temporária.
+"""Testes de regressão: cada sessão de testes usa um banco SQLite próprio, em pasta temporária, e cada arquivo de teste
+começa com esse banco vazio. A ordem é aleatória (pytest-randomly): o cabeçalho mostra a semente, e a mesma ordem se repete
+com `--randomly-seed=<semente>`.
 
 Com SLOTTA_TEST_DB_URL (ex.: postgresql://postgres@/slotta_test?host=/tmp), os testes rodam nesse banco, que é
 APAGADO no início (schema public recriado)."""
@@ -42,9 +44,76 @@ def client():
         yield c
 
 
-@pytest.fixture(scope="session", autouse=True)
-def _app(client):
-    """As tabelas e o cadastro inicial existem em todo teste: cada arquivo (e cada teste) passa também quando roda sozinho."""
+def _reset_db(rows: dict) -> None:
+    """Volta todas as tabelas às linhas de `rows` ({tabela: linhas}), com a numeração dos ids recomeçando."""
+    from sqlalchemy import text
+
+    from database import IS_SQLITE, Base, engine
+
+    tables = Base.metadata.sorted_tables
+    with engine.connect() as conn:
+        if IS_SQLITE:
+            conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
+            conn.commit()
+        else:
+            conn.execute(text("TRUNCATE " + ", ".join(f'"{t.name}"' for t in tables) + " RESTART IDENTITY CASCADE"))
+        for t in tables:
+            if IS_SQLITE:
+                conn.execute(t.delete())
+            if rows[t.name]:
+                conn.execute(t.insert(), rows[t.name])
+                if not IS_SQLITE and "id" in t.c:
+                    conn.execute(text(f"SELECT setval(pg_get_serial_sequence('{t.name}', 'id'), (SELECT MAX(id) FROM \"{t.name}\"))"))
+        conn.commit()
+        if IS_SQLITE:
+            conn.exec_driver_sql("PRAGMA foreign_keys=ON")
+            conn.commit()
+
+
+def _reset_memory() -> None:
+    """Esvazia o que o servidor guarda em memória: rodadas e cache do solver, filiais fictícias, histórico de desfazer,
+    planos de projeto, tarefas, prévias, configurações e tentativas de login; e volta empresa, usuário e idioma ao inicial."""
+    from routers import site
+    from services import (app_settings, auth, branch_layout, branch_scope, fictitious, i18n, jobs, layout_service, map_edit,
+                          or_engine, route_compare, run_store)
+
+    for token in list(fictitious._STORE):
+        fictitious._STORE.pop(token).dispose()
+    for store in (run_store._STORE, or_engine._CACHE, map_edit._UNDO, jobs._JOBS, site._PLAN_CACHE, site._JOBS,
+                  layout_service._PREVIEWS, route_compare._STORE, branch_layout._NET_CACHE, app_settings._caches, auth._fails):
+        store.clear()
+    tenancy.set_company(1)
+    auth.set_current(None)
+    branch_scope.set_allowed(None)
+    i18n.set_lang(i18n.DEFAULT_LANG)
+    i18n.set_units("auto")
+
+
+@pytest.fixture(scope="session")
+def _start(client):
+    """O banco e o navegador logo depois do 1º login: o ponto de partida de cada arquivo de teste."""
+    from database import Base, engine
+
+    with engine.connect() as conn:
+        rows = {t.name: [dict(r) for r in conn.execute(t.select()).mappings()] for t in Base.metadata.sorted_tables}
+    return rows, dict(client.cookies)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _fresh_db(_start):
+    """Cada arquivo começa com o banco vazio (só o cadastro inicial): não vê o que os outros criaram, em qualquer ordem."""
+    _reset_memory()
+    _reset_db(_start[0])
+
+
+@pytest.fixture(autouse=True)
+def _fresh_memory(_start, _fresh_db, client):
+    """Cada teste começa sem caches, rodadas guardadas, filiais fictícias, desfazer ou idioma deixados por outro."""
+    _reset_memory()
+    client.cookies.clear()
+    client.cookies.update(_start[1])
+    yield
+    _reset_memory()
 
 
 @pytest.fixture()
@@ -66,7 +135,7 @@ def settings(db):
 
 @pytest.fixture()
 def seeded(db):
-    """Dados de exemplo das telas (filial HB com endereços, planta, histórico e projeto), criados uma vez por sessão."""
+    """Dados de exemplo das telas (filial HB com endereços, planta, histórico e projeto), criados uma vez por arquivo."""
     from models import Branch, BinType, Product, SiteProject, StorageLocation, StructureType, Warehouse
     from tests.test_field_help import _seed
 

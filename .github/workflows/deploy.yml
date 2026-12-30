@@ -23,7 +23,7 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -q
+      - run: python -m pytest -q --randomly-seed=${{ github.run_number }}   # ordem aleatória, a mesma ao repetir a execução
       - run: python scripts/i18n_extract.py --check
 
   tests-postgres:   # o banco da produção: recusa o que o SQLite aceita (tamanho de texto, limites de número, trava de linhas)
@@ -44,7 +44,7 @@ jobs:
           python-version: "3.13"
           cache: pip
       - run: pip install -r requirements-dev.txt
-      - run: python -m pytest -q
+      - run: python -m pytest -q --randomly-seed=${{ github.run_number }}   # ordem aleatória, a mesma ao repetir a execução
         env:
           SLOTTA_TEST_DB_URL: postgresql://postgres:postgres@localhost:5432/slotta_test
 

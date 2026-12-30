@@ -128,9 +128,8 @@ def test_random_branches_never_gain_an_address(db, world, name):  # noqa: F811
         for s, at in now.items():
             assert len(at) <= 1 or at <= was[s], (name, seed, s, was[s], at)
         if not prm.mix_skus:  # o passo a passo termina no que a cópia mostra
-            forms = [op for r in results for op in r.reshape or [] if op["kind"] in ("join", "split")]
+            forms = [op for r in results for op in r.reshape or []]
             gone = {(b.address, b.tag) for op in forms for b in op["removed"]}
-            # as bins trazidas ou novas já estão no lugar antes das movimentações
             new = {c.id for op in forms for c in op["created"]}
             final, _back = _replay(plan, before, {(b.address, b.tag) for r in results for b in r.bins if b.id not in new} | gone)
             assert _clean(final) == _clean(got), (name, seed)

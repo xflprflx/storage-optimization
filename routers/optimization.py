@@ -489,6 +489,9 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
         if not filters.get("branch_id"):
             ctx["errors"] = [_("Selecione ao menos a filial do escopo.")]
         else:
+            from services import run_store
+
+            before_run = run_store.inputs(db)
             try:
                 ids, donors = address_scope(db, filters, raw)
                 results, summary, types = run(db, ids, prm, donors)
@@ -500,10 +503,8 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
             except ValueError as exc:
                 ctx["errors"] = [str(exc)]
             else:
-                from services import run_store
-
                 # o plano de ação mostra, e o Aplicar grava, esta rodada
-                ctx["run_token"] = run_store.save(db, "address", ids, results, view=(summary, types))
+                ctx["run_token"] = run_store.save(db, "address", ids, results, before_run, view=(summary, types))
                 status_f = qp.get("status", "")
                 shown = [r for r in results if not status_f or r.status == status_f]
                 sort = qp.get("sort", "status")
@@ -1126,6 +1127,9 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
         if not filters.get("branch_id"):
             ctx["errors"] = [_("Selecione ao menos a filial do escopo.")]
         else:
+            from services import run_store
+
+            before_run = run_store.inputs(db)
             try:
                 ids, (results, locs, types, notes), sl = _pool_run(db, filters, prm, basis, raw)
                 if sl.get("on"):
@@ -1141,10 +1145,8 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
             except ValueError as exc:
                 ctx["errors"] = [str(exc)]
             else:
-                from services import run_store
-
                 # o plano de ação mostra, e o Aplicar grava, esta rodada (com a posição pela saída, se ligada)
-                ctx["run_token"] = run_store.save(db, "pool", ids, results, view=(locs, types, notes))
+                ctx["run_token"] = run_store.save(db, "pool", ids, results, before_run, view=(locs, types, notes))
                 rows_all = [pool_row(p, types, prm.unlimited) for r in results for p in r.plans]
                 status_f = qp.get("status", "")
                 shown = [m for m in rows_all if not status_f or m["status"] == status_f]

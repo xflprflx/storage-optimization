@@ -13,7 +13,7 @@ def _usage(db, b, bay, lv="1"):
     return usage_for(db, [k])[k]
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture()
 def cap(client):
     """Filial CP: estruturas CP-E1 (estante 01) e CP-E2 (estante 02), frente 100, prof. 60, 4 níveis de vão 45;
     bins CP-A (20 × 30 × 40: 3 por nível) e CP-T (50 de altura: não cabe no vão de 45)."""

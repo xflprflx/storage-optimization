@@ -2,8 +2,8 @@
 gravar exatamente o plano que está na tela, sem rodar a otimização de novo.
 
 Cada rodada ganha um token (vai no formulário do Aplicar) com: o tipo ("address" | "pool"), os endereços do escopo, os
-resultados e o carimbo dos dados (contagens, totais e última alteração das tabelas que a otimização lê). Ao aplicar,
-se os dados mudaram depois da rodada, o plano guardado não vale mais: a tela pede para otimizar de novo.
+resultados e o carimbo do conteúdo dos dados que a otimização lê (services/data_stamp). Ao aplicar, se os dados mudaram
+depois que a rodada começou, o plano guardado não vale mais: a tela pede para otimizar de novo.
 Vale para um processo do servidor (como as tarefas em segundo plano); guarda as últimas MAX rodadas por TTL segundos.
 """
 from __future__ import annotations
@@ -26,15 +26,29 @@ def stamp(db) -> tuple:
     return _fingerprint(db)
 
 
-def save(db, kind: str, ids: list[int], results, **extra) -> str:
+def inputs(db) -> tuple:
+    """Carimbo para tirar ANTES de rodar e passar ao `save`: sem o que a própria rodada grava (capacidade recalculada e
+    distribuição presumida do saldo nas bins)."""
+    from services.data_stamp import digest
+
+    return digest(db, derived=False)
+
+
+def save(db, kind: str, ids: list[int], results, before: Optional[tuple] = None, **extra) -> str:
+    """Guarda a rodada e devolve o token. `before` = `inputs(db)` de antes de rodar: se alguém mudou os dados enquanto o
+    solver trabalhava, a rodada já nasce desatualizada."""
     token = secrets.token_hex(8)
+    now_ = stamp(db)
+    if before is not None:
+        same = set(before) <= set(now_)
+        now_ = now_ if same else ("changed while running",)
     with _LOCK:
         now = time.monotonic()
         for k in [k for k, v in _STORE.items() if now - v["t"] > TTL]:
             _STORE.pop(k, None)
         while len(_STORE) >= MAX:
             _STORE.pop(min(_STORE, key=lambda k: _STORE[k]["t"]))
-        _STORE[token] = {"kind": kind, "ids": sorted(ids), "results": results, "stamp": stamp(db), "t": now, **extra}
+        _STORE[token] = {"kind": kind, "ids": sorted(ids), "results": results, "stamp": now_, "t": now, **extra}
     return token
 
 

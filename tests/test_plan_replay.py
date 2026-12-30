@@ -120,7 +120,16 @@ def _replay(plan, st: dict, bins: set) -> tuple[dict, dict]:
     st, back = copy.deepcopy(st), {}
     at = lambda text: tuple(text.split(" · ", 1)) if " · " in text else STAGING  # noqa: E731
     names: dict = {}
+    come: dict = {}  # {(endereço, tipo): bins trazidas ou novas ainda sem uso} (o passo não diz o nº delas)
     for s in plan.steps:
+        if s.action in ("Trazer bin", "Acrescentar bin"):
+            n, kind = re.match(r"(\d+)× (\S+)", s.qty).groups()
+            old = [at(x) for x in s.where.split(", ")] if s.action == "Trazer bin" else []
+            assert len(old) in (0, int(n)) and set(old) <= bins, s
+            assert not [k for b in old for k, v in st.get(b, {}).items() if v > 1e-6], f"{s}: a bin levada não está vazia"
+            bins = bins - set(old)
+            to = ((s.to or s.where).split(" · ")[0], kind)
+            come[to] = come.get(to, 0) + int(n)
         if s.action in ("Fracionar", "Juntar"):
             old, new = ([(s.where, t) for t in side.split(" + ")] for side in
                         re.search(r"\(([^()]* → [^()]*)\)$", s.detail).group(1).split(" → "))
@@ -136,6 +145,9 @@ def _replay(plan, st: dict, bins: set) -> tuple[dict, dict]:
         elif s.action in ("Mover", "Trocar de bin", "Guardar", "Para a espera", "Da espera", "Deixar fora de bin"):
             sku, n = re.search(r"un\. de (\S+)", s.detail).group(1), float(re.match(r"\d+", s.qty).group(0))
             src, dst = at(s.where), at(s.to)
+            if dst not in bins and come.get((dst[0], dst[1].split(" #")[0])):
+                come[(dst[0], dst[1].split(" #")[0])] -= 1
+                bins = bins | {dst}
             for b in (src, dst):
                 assert b == STAGING or b[1] == LOOSE or b in bins, f"{s}: a bin não existe neste passo"
             assert st.get(src, {}).get(sku, 0) >= n - 1e-6, f"{s}: a origem não tem as unidades"

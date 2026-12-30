@@ -46,6 +46,12 @@ def two(client):
     return {"beta": beta, "sa": sa, "badm": _login("beta_adm", "betaSenha12")}
 
 
+@pytest.fixture(autouse=True)
+def _sa_in_beta(two):
+    """Todo teste começa com o superadmin na empresa Beta (alguns testes trocam a empresa dele)."""
+    two["sa"].post("/company/switch", data={"company_id": str(two["beta"])}, follow_redirects=False)
+
+
 def test_nothing_of_company_1_shows_in_the_other(two, client):
     # empresa 1 vê (com busca: a 1ª página de produtos e de filiais depende de quantos a suíte já criou)
     assert f"Produto {MARK}" in client.get(f"/products?q={MARK}").text

@@ -51,19 +51,14 @@ _PLAN_CACHE: dict[int, tuple[str, object]] = {}
 
 
 def _cfg_key(db: Session, cfg: dict) -> str:
-    """Configuração do projeto + "versão" dos cadastros que entram no plano (estruturas, bins, produtos, saldos)."""
+    """Configuração do projeto + o conteúdo dos cadastros que entram no plano (services/data_stamp)."""
     import json
 
-    from sqlalchemy import func
-
-    from models import BinType, Product, StockItem
-
-    marks = [db.execute(select(func.count(), func.max(M.updated_at))).one()
-             for M in (StructureType, BinType, Product, StockItem)]
+    from services.data_stamp import digest
     # idioma/unidades também: o plano guarda textos prontos (critérios, avisos, rótulos)
     from services import i18n
 
-    return json.dumps([cfg, [tuple(map(str, m)) for m in marks], i18n.get_lang(), i18n.unit_system()], sort_keys=True, default=str)
+    return json.dumps([cfg, digest(db), i18n.get_lang(), i18n.unit_system()], sort_keys=True, default=str)
 
 
 def _plan_for(db: Session, pr: SiteProject, fresh: bool = False):

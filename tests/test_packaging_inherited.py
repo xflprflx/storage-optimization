@@ -127,7 +127,7 @@ def test_hierarchy_changes_invalidate_the_stored_optimization(client, db):
 
     def mark():
         db.expire_all()
-        return _fingerprint(db)[-2:]
+        return [x for x in _fingerprint(db) if x[0] in ("packaging_model_contents", "product_packaging_skips")]
 
     start = mark()
     _skip(client, p, cx, "0")

@@ -14,7 +14,7 @@
   <h1><i class="bi bi-bucket"></i> {{ _("Plano de ocupação") }}</h1>
   <a href="/material-types" class="btn btn-outline-secondary"><i class="bi bi-tags"></i> {{ _("Tipos de material") }}</a>
 </div>
-<div class="small text-muted mb-3">{{ _("Calcula o max level de cada SKU para que as bins que ele já ocupa fiquem com X% do volume: elimina a ociosidade volumétrica e aumenta o lote de reposição — a filial pede menos vezes ao CD que a abastece (menos separação lá e menos frete). As bins e os endereços não mudam; só o max level da política de estoque da filial.") }}</div>
+<div class="small text-muted mb-3">{{ _("Calcula o max level de cada SKU para que as bins que ele já ocupa fiquem com X% do volume: elimina a ociosidade volumétrica e aumenta o lote de reposição — a filial pede menos vezes ao CD que a abastece (menos separação lá e menos frete). As bins e os endereços não mudam; só o max level da política de estoque da filial.") }} {{ _("O filtro escolhe os SKUs; o saldo e as bins de cada um contam na filial inteira.") }}</div>
 <form method="get" class="card mb-3" id="ocForm">
   <input type="hidden" name="run" value="1">
   <div class="card-body row g-3 align-items-end">
@@ -81,6 +81,7 @@
     <div>{{ _("Max level sobe") }}: <b class="text-success">{{ S.raised|dec }}</b>{% if S.lowered %} · {{ _("desce") }}: <b class="text-danger">{{ S.lowered|dec }}</b>{% endif %}</div>
     <div>{{ _("Sem max level hoje") }}: <b>{{ S.no_max|dec }}</b> · {{ _("fora do plano") }}: <b>{{ S.skipped|dec }}</b></div>
     <div>{{ _("Ocupação com o saldo atual") }}: <b>{{ (S.fill_stock|dec ~ '%') if S.fill_stock is not none else '—' }}</b></div>
+    {% if S.conflicts %}<div class="text-danger">{{ _("Em conflito (min acima do espaço)") }}: <b>{{ S.conflicts|dec }}</b></div>{% endif %}
     {% if S.blocked %}<div>{{ _("Sem aumento pelo tipo de material") }}: <b>{{ S.blocked|dec }}</b></div>{% endif %}
     {% if S.cover_days and S.history %}<div>{{ _("Reduzidos pela cobertura") }}: <b>{{ S.limited|dec }}</b> · {{ _("acima do limite") }}: <b>{{ S.cover_kept|dec }}</b></div>
     <div>{{ _("Sem saída no histórico (só espaço)") }}: <b>{{ S.no_history|dec }}</b></div>{% endif %}
@@ -118,6 +119,9 @@
 <div class="alert alert-info small">{{ _("O max sugerido é o menor entre o que cabe nas bins e a saída de {d} dias. Ele só passa desse limite para não ficar abaixo do saldo, do min level ou de uma embalagem inteira.", d=S.cover_days|dec) }}
   {% if raw.only_increase %}<b>{{ _("Com “Só aumentar” marcado, o max atual que já passa do limite é mantido; desmarque para reduzi-lo.") }}</b>{% endif %}</div>
 {% endif %}
+{% if S.conflicts %}
+<div class="alert alert-danger small">{{ _("{n} SKU(s) têm o min level acima do que cabe nas bins com esta ocupação. Eles ficam sem sugestão e não são gravados, mesmo com “todos os SKUs”.", n=S.conflicts|dec) }}</div>
+{% endif %}
 <form method="post" action="/optimization/occupancy/apply" id="ocApply">
   {% for k, v in filters.items() %}<input type="hidden" name="p_{{ k }}" value="{{ v }}">{% endfor %}
   {% for k, v in raw.items() %}<input type="hidden" name="p_{{ k }}" value="{{ v }}">{% endfor %}
@@ -140,10 +144,10 @@
     {% for r in plan.rows %}
       <tr class="{{ 'text-muted' if r.new_max is none else '' }}">
         <td>{% if r.new_max is not none %}<input type="checkbox" class="form-check-input oc-check" name="ids" value="{{ r.product_id }}">{% endif %}</td>
-        <td><span class="mono">{{ r.sku }}</span><div class="small text-muted text-truncate" style="max-width:240px">{{ r.name }}</div>{% if r.note %}<div class="small text-warning-emphasis">{{ r.note }}</div>{% endif %}</td>
+        <td><span class="mono">{{ r.sku }}</span><div class="small text-muted text-truncate" style="max-width:240px">{{ r.name }}</div>{% if r.note %}<div class="small {{ 'text-danger' if r.conflict else 'text-warning-emphasis' }}">{{ r.note }}</div>{% endif %}</td>
         <td class="mono small">{{ r.addresses[:3]|join(', ') }}{% if r.addresses|length > 3 %} …{% endif %}</td>
         <td class="text-end">{{ r.bins }}</td>
-        <td class="text-end">{{ r.stock|dec }}</td>
+        <td class="text-end">{{ r.stock|dec }}{% if r.outside %}<div class="small text-muted">{{ _("{n} fora do filtro", n=r.outside|dec) }}</div>{% endif %}</td>
         <td class="text-end">{{ r.min_level|dec if r.min_level is not none else '—' }}</td>
         <td class="text-end">{{ r.max_level|dec if r.max_level is not none else '—' }}</td>
         <td class="text-end fw-semibold">{% if r.new_max is not none %}{{ r.new_max|dec }}{% if r.delta %} <span class="small {{ 'text-success' if r.delta > 0 else 'text-danger' }}">({{ '+' if r.delta > 0 else '' }}{{ r.delta|dec }})</span>{% endif %}{% if r.pack %}<div class="small text-muted fw-normal">{{ _("embalagem de {k} un.", k=r.pack) }}</div>{% endif %}{% if r.rule %}<div class="small text-muted fw-normal">{{ r.rule }}{% if r.cover_max is not none %}<br>{{ _("espaço: {a} · cobertura: {b}", a=r.space_max|dec, b=r.cover_max|dec) }}{% endif %}</div>{% endif %}{% else %}—{% endif %}</td>

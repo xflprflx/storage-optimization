@@ -42,6 +42,11 @@ def client():
         yield c
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _app(client):
+    """As tabelas e o cadastro inicial existem em todo teste: cada arquivo (e cada teste) passa também quando roda sozinho."""
+
+
 @pytest.fixture()
 def db(client):
     from database import SessionLocal

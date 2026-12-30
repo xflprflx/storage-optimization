@@ -1903,7 +1903,7 @@ pip install -r requirements-dev.txt
 python -m pytest tests
 ```
 
-Os testes usam um banco SQLite próprio, em pasta temporária (não tocam no banco do app), e entram como administrador (`tests/conftest.py`). Além das regras de negócio, eles conferem que todo texto está traduzido (`test_i18n.py`), que todo campo tem ajuda (`test_field_help.py`) e que todo seletor dos tours existe na tela (`test_onboarding.py`).
+Os testes usam um banco SQLite próprio, em pasta temporária (não tocam no banco do app), e entram como administrador (`tests/conftest.py`). Com `SLOTTA_TEST_DB_URL` eles rodam em um PostgreSQL (o banco indicado é **apagado** no início); a publicação roda nos dois bancos. Além das regras de negócio, eles conferem que todo texto está traduzido (`test_i18n.py`), que todo campo tem ajuda (`test_field_help.py`) e que todo seletor dos tours existe na tela (`test_onboarding.py`).
 
 Para rodar a suíte num PostgreSQL, use `SLOTTA_TEST_DB_URL` com um banco **descartável** (o schema `public` é apagado no
 início): `SLOTTA_TEST_DB_URL=postgresql://postgres@localhost/slotta_test python -m pytest tests`.

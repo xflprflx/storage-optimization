@@ -107,9 +107,9 @@ def sku_changes(results, locs, types: dict) -> list:
         for p in r.plans:
             c = rows[p.sku] = SkuChange(p.sku)
             before = {b.id: b for b, q in p.orig_bins if q > EPS}
-            after = {b.id: b for b, q in p.allocations if q > EPS}
+            after = {b.id: b for b, q in p.allocations if q > EPS} | {b.id: b for _l, b, q in p.stays if q > EPS}
             c.loose_before = max(0.0, sum(p.current.values()) - sum(q for _b, q in p.orig_bins)) + p.over_before
-            c.loose_after = p.unplaced + p.over_after
+            c.loose_after = p.outside + p.over_after
             c.bins_before, c.bins_after = len(before), len(after)
             c.liters_before, c.liters_after = liters(before.values()), liters(after.values())
             c.addr_before = sorted({addr(l) for l, q in p.current.items() if q > EPS})

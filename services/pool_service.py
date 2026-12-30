@@ -1,6 +1,7 @@
 """Ponte entre o banco e a otimização cega (pool de bins): carrega o escopo, executa e aplica o plano."""
 from __future__ import annotations
 
+import itertools
 import time
 from dataclasses import replace
 from decimal import Decimal
@@ -228,10 +229,13 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
     groups, direct = _split_direct(db, groups, prm, set(location_ids), notes)
     groups = _split_by_condition(db, groups, notes)
     groups = _split_by_climate(db, groups, notes)
+    elsewhere = _lock_misplaced(groups, notes) if not prm.unlimited else {}
     # o tempo limite do motor exato é da rodada toda: cada pool (armazém, condição, faixa) usa uma parte do que resta,
     # na proporção dos SKUs dele
     end = time.monotonic() + prm.time_limit if prm.engine == "or" and prm.time_limit else None
     n_left = sum(len(g["demands"]) for g in groups.values())
+    ids = itertools.count(max([b.id for g in groups.values() for b in g["bins"]] + [0]) + 1)
+    by_group: dict[tuple, PoolResult] = {}
     for gk, grp in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0, kv[0][2:] if len(kv[0]) > 2 else ())):
         run_prm = prm
         if end is not None and grp["demands"]:
@@ -239,6 +243,8 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
             n_left -= len(grp["demands"])
         if prm.short_rearrange and run_prm.room and len(gk) == 2 and focus is None:
             run_prm = replace(run_prm, room={**run_prm.room, "bare": _bare_addresses(db, gk, location_ids)})
+        if run_prm.room and grp.get("away"):
+            run_prm = replace(run_prm, room={**run_prm.room, "away": grp["away"]})
         gtypes, open_note = _open_types(db, types, grp["bins"], prm.unlimited)
         if open_note and open_note not in notes:
             notes.append(open_note)
@@ -255,7 +261,14 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
             r.focus = {"skus": len(grp["demands"]), "locked_bins": sum(1 for b in avail if b.locked),
                        "free_bins": sum(1 for b in avail if not b.locked and not b.orig),
                        "fixed_skus": len(grp.get("fixed", {}))}
+        _own_ids(r, ids)
         results.append(r)
+        by_group[gk] = r
+    _attach_misplaced(by_group, elsewhere, types)
+    for r in results:
+        for p in r.plans:
+            p.held = {b.id for b, _q in p.orig_bins if b.locked or b.location_id in r.reserved_locations}
+            p.reset()
     if direct:
         if not results:
             results.append(PoolResult([], [], [], set()))
@@ -411,7 +424,8 @@ def _split_by_condition(db: Session, groups: dict, notes: Optional[list] = None)
     refrigeradas só recebem SKUs refrigerados, e vice-versa. Sem condição cadastrada, nada muda."""
     from services.structure_kinds import CONDITIONS, location_conditions, product_conditions
 
-    loc_ids = [b.location_id for g in groups.values() for b in g["bins"]]
+    loc_ids = {b.location_id for g in groups.values() for b in g["bins"]} | {
+        l for g in groups.values() for d in g["demands"].values() for l in d.current}
     pids = [d.product_id for g in groups.values() for d in g["demands"].values()] + \
         [d.product_id for g in groups.values() for d in (g.get("secondary") or [])]
     lc, pcnd = location_conditions(db, loc_ids), product_conditions(db, pids)
@@ -424,6 +438,7 @@ def _split_by_condition(db: Session, groups: dict, notes: Optional[list] = None)
             sub = dict(grp)
             sub["bins"] = [b for b in grp["bins"] if lc.get(b.location_id, "") == c]
             sub["demands"] = {k: d for k, d in grp["demands"].items() if pcnd.get(d.product_id, "") == c}
+            sub["away"] = {l for d in sub["demands"].values() for l in d.current if lc.get(l, "") != c}
             if grp.get("secondary"):
                 sub["secondary"] = [d for d in grp["secondary"] if pcnd.get(d.product_id, "") == c]
             if sub["bins"] or sub["demands"]:
@@ -436,6 +451,94 @@ def _split_by_condition(db: Session, groups: dict, notes: Optional[list] = None)
                 if n_ not in notes:
                     notes.append(n_)
     return out
+
+
+def _lock_misplaced(groups: dict, notes: list) -> dict:
+    """SKU guardado hoje numa bin de outra condição ou faixa: ele é planejado num pool, e a bin dele está em outro. A bin
+    fica travada (não é dada a outro SKU nesta rodada) e volta para o plano do SKU em `_attach_misplaced`, com o passo de
+    esvaziá-la. Retorna {grupo do SKU: [(SKU, bin, grupo da bin)]}."""
+    owner: dict[tuple, dict] = {}  # (filial, armazém) -> {SKU: grupo}
+    for gk, grp in groups.items():
+        for d in list(grp["demands"].values()) + list(grp.get("secondary") or []):
+            owner.setdefault(gk[:2], {})[d.sku] = gk
+    out: dict[tuple, list] = {}
+    for gk, grp in groups.items():
+        own = owner.get(gk[:2], {})
+        for b in grp["bins"]:
+            for sku in b.orig:
+                if own.get(sku, gk) != gk:
+                    b.locked = True
+                    out.setdefault(own[sku], []).append((sku, b, gk))
+    skus = sorted({sku for lst in out.values() for sku, _b, _gk in lst})
+    if skus:
+        notes.append(_("{n} SKU(s) estão hoje em bin de estrutura com outra condição ou faixa de armazenagem. O plano os tira "
+                       "dela quando há lugar certo, e essas bins só recebem outro SKU na próxima rodada: {v}", n=len(skus),
+                       v=", ".join(skus[:10]) + ("…" if len(skus) > 10 else "")) + ".")
+    return out
+
+
+def _own_ids(r: PoolResult, ids) -> None:
+    """As bins criadas no plano (fracionadas, juntadas, trazidas ou novas) são numeradas dentro de cada pool: aqui ganham
+    um nº que nenhuma bin dos outros pools tem."""
+    new = {b.id: next(ids) for op in r.reshape or [] for b in op["created"]}
+    if not new:
+        return
+    seen: dict[int, PoolBin] = {id(b): b for b in r.bins}
+    for op in r.reshape:
+        seen.update((id(b), b) for b in op["created"] + op["removed"])
+    for p in r.plans:
+        seen.update((id(b), b) for b, _q in p.allocations + p.orig_bins)
+        p.top_up = {new.get(i, i): q for i, q in p.top_up.items()}
+        p.reset()
+    seen.update((id(o[2]), o[2]) for o in r.orphans or [] if o[2] is not None)
+    for b in seen.values():
+        b.id = new.get(b.id, b.id)
+
+
+def _attach_misplaced(by_group: dict, elsewhere: dict, types: dict) -> None:
+    """Devolve a cada SKU as bins de outra condição em que ele está hoje (`_lock_misplaced`): as movimentações saem delas,
+    e o que não tem bin no plano continua nelas. Elas entram nos indicadores do pool a que pertencem."""
+    if not elsewhere:
+        return
+    # o cálculo trabalha com cópias das bins: valem as do resultado (as que o Aplicar numera de novo)
+    now = {gk: {b.id: b for b in r.bins} for gk, r in by_group.items()}
+    elsewhere = {gk: [(sku, now.get(bgk, {}).get(b.id, b), bgk) for sku, b, bgk in lst] for gk, lst in elsewhere.items()}
+    seen: dict[int, tuple] = {}
+    for gk, lst in elsewhere.items():
+        plans = {p.sku: p for p in by_group[gk].plans} if gk in by_group else {}
+        for sku, b, bgk in lst:
+            seen[b.id] = (b, bgk)
+            p = plans.get(sku)
+            if p is None:
+                continue
+            if not any(x.id == b.id for x, _q in p.orig_bins):
+                p.orig_bins = list(p.orig_bins) + [(b, b.orig[sku])]
+                p.reset()
+    for p in (p for r in by_group.values() for p in r.plans):  # o que continua nelas, inclusive de quem é do pool delas
+        for _l, b, q in p.left:
+            if b is not None and seen.get(b.id, (None,))[0] is b:
+                b.contents[p.sku] = q
+    for gk, lst in elsewhere.items():
+        planned = {p.sku for p in by_group[gk].plans} if gk in by_group else set()
+        for sku, b, _bgk in lst:
+            if sku not in planned:
+                b.contents[sku] = b.orig[sku]
+    for b, bgk in seen.values():
+        r = by_group.get(bgk)
+        if r is None or b.location_id in r.reserved_locations:
+            continue
+        t = types.get(b.type_id)
+        vol, wid = ((t.unit_volume_cm3 or 0.0) / 1000.0, t.fw or 0.0) if t is not None else (0.0, 0.0)
+        cnt = r.by_type.setdefault(b.type_id, {"existing": 0, "needed": 0})
+        cnt["existing"] += 1
+        r.bins_used_before += 1
+        r.volume_before += vol
+        r.width_before += wid
+        if b.contents:
+            cnt["needed"] += 1
+            r.bins_used_after += 1
+            r.volume_after += vol
+            r.width_after += wid
 
 
 def _bare_addresses(db: Session, gk: tuple, location_ids: list[int]) -> list[int]:
@@ -548,6 +651,8 @@ def _split_by_climate(db: Session, groups: dict, notes: list) -> dict:
             sub = dict(grp)
             sub["bins"] = [b for b in grp["bins"] if not isinstance(k, tuple) and cl.key(b.location_id) == k]
             sub["demands"] = {pk: d for pk, d in grp["demands"].items() if cls[d.product_id] == k}
+            sub["away"] = set(grp.get("away") or ()) | {l for d in sub["demands"].values() for l in d.current
+                                                        if isinstance(k, tuple) or cl.key(l) != k}
             if grp.get("secondary"):
                 sub["secondary"] = [d for d in grp["secondary"] if cls[d.product_id] == k]
             if sub["bins"] or sub["demands"]:
@@ -769,11 +874,12 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     applied_entries: dict[int, list] = {}  # endereço -> [(tipo, nº, produto, qtd)] dos SKUs aplicados
     affected: set[int] = set()
     staged_locs: set[int] = set()  # endereços com unidades fora de bin por irem para a área de espera
+    left_locs: set[int] = set()  # endereços de onde sai saldo
     pool_bins: dict[int, list] = {}
+    kept_bins: dict[int, list] = {}  # dos endereços reservados (têm item sem dimensões): regravados só se algo sai deles
     for r in results:
         for b in r.bins:
-            if b.location_id not in r.reserved_locations:
-                pool_bins.setdefault(b.location_id, []).append(b)
+            (kept_bins if b.location_id in r.reserved_locations else pool_bins).setdefault(b.location_id, []).append(b)
         for plan in r.plans:
             if plan.sku not in applied:
                 # fica como está hoje, também o que ele já tem fora de bin
@@ -782,6 +888,9 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
                     kept[b.location_id] = kept.get(b.location_id, 0) + q
                 staged_locs |= {l for l, q in plan.current.items() if q - kept.get(l, 0) > 1e-6}
                 continue
+            for l, b, q in plan.stays:  # sem bin no plano, na bin de hoje que ninguém mais usa: continua nela
+                applied_entries.setdefault(l, []).append((b.type_id, b.seq, plan.product_id, Decimal(str(round(q, 4)))))
+            left_locs |= {mv.src_loc for mv in plan.moves}
             planned = plan.planned
             if plan.loose:  # o que não coube (ou passa do considerado) fica fora de bin (área de espera): as bins do endereço são regravadas
                 affected |= set(plan.current)
@@ -853,6 +962,7 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
         for l, _q in dp.moves:
             db.execute(delete(StockItem).where(StockItem.product_id == dp.product_id, StockItem.location_id == l))
             affected.add(l)
+            left_locs.add(l)
         touched_locs |= {dp.dst} | {l for l, _q in dp.moves}
         touched_prods.add(dp.product_id)
         changed += 1
@@ -865,14 +975,34 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     # endereços a regravar: todos do pool; com seleção ou foco, só os que o plano toca
     # (o endereço que ficou sem nenhuma bin não está em pool_bins, mas o conteúdo de antes precisa sair)
     targets = (set(pool_bins) if (only_skus is None and focus is None) else affected & set(pool_bins)) | reshaped
+    targets |= left_locs & set(kept_bins)
+    if only_skus is None:  # o órfão sai da bin também quando ela só foi reservada (SKU sem saldo)
+        targets |= {b.location_id for r in results for _s, _l, b, _q in (r.orphans or []) if b is not None} & set(pool_bins)
+    bins_at = {l: pool_bins.get(l, []) + kept_bins.get(l, []) for l in targets}
+    # quem está nas bins e não faz parte do plano (ex.: item sem dimensões) continua nelas
+    others = {s_ for bs in bins_at.values() for b in bs for s_ in b.orig} - set(pid_of) - moved_direct
+    for ch in _chunks(others):
+        pid_of.update(db.execute(select(Product.sku, Product.id).where(Product.sku.in_(ch))).all())
+    applied_pids = {pid_of[s_] for s_ in applied if s_ in pid_of} | {dp.product_id for dp in d_apply}
+    stock_at: dict[int, dict] = {}
+    for ch in _chunks(targets):
+        for l, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
+                                    .where(StockItem.location_id.in_(ch), StockItem.quantity > 0)):
+            stock_at.setdefault(l, {})[pid] = float(q)
     for l in targets:
         entries = list(applied_entries.get(l, []))
-        for b in pool_bins.get(l, []):
+        for b in bins_at[l]:
             for sku, q in b.orig.items():
-                if sku not in applied and sku in pid_of and (sku, b.id) not in orphan_keys:
+                if (sku not in applied and sku in pid_of and (sku, b.id) not in orphan_keys
+                        and pid_of[sku] in stock_at.get(l, {})):
                     entries.append((b.type_id, b.seq, pid_of[sku], Decimal(str(round(q, 4)))))
+        in_bin: dict[int, float] = {}
+        for _t, _s, pid, q in entries:
+            in_bin[pid] = in_bin.get(pid, 0) + float(q)
+        # quem está fora do plano pode ter saldo fora de bin: fica como está
+        loose = any(q - in_bin.get(pid, 0) > 1e-6 for pid, q in stock_at.get(l, {}).items() if pid not in applied_pids)
         # órfãos (opção "deixar fora de bin"): o saldo continua no endereço, sem bin
-        err = set_contents(db, l, entries, allow_loose=bool(orphan_keys) or l in staged_locs)
+        err = set_contents(db, l, entries, allow_loose=bool(orphan_keys) or l in staged_locs or loose)
         if err:
             refresh_contents(db, [l], force=True)
     db.commit()

@@ -224,11 +224,12 @@ def pool_alerts(db: Session, location_ids, results: list, staging: str) -> list[
         if p.unplaced > EPS:
             if p.shortage > p.staged:
                 pairs.append(("short", p.product_id, p.sku, None, "—", p.unplaced))
-            else:  # fica fora de bin no próprio endereço
-                out_of: dict[int, float] = {}
-                for l, _b, q in p.left:
-                    out_of[l] = out_of.get(l, 0) + q
-                pairs += [("staging", p.product_id, p.sku, l, "", q) for l, q in out_of.items()]
+            else:  # fica no próprio endereço, fora de bin ou na bin de hoje
+                out_of: dict[tuple, float] = {}
+                for l, b, q in p.left:
+                    k = ("stay" if b is not None and b.id in p.held else "staging", l)
+                    out_of[k] = out_of.get(k, 0) + q
+                pairs += [(k, p.product_id, p.sku, l, "", q) for (k, l), q in out_of.items()]
     for dp in direct:
         had = {l for l, q in dp.current.items() if q > 0}
         planned |= {(dp.product_id, chk.depot.get(l)) for l in had}

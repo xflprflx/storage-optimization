@@ -164,7 +164,7 @@ def install(session_cls) -> None:
 
 
 def used_elsewhere(db, product_ids) -> set:
-    """Produtos (dos ids dados) com saldo ou política de estoque em filiais que o usuário NÃO acessa: o usuário com
+    """Produtos (dos ids dados) com saldo (em endereço ou sem endereço) ou política de estoque em filiais que o usuário NÃO acessa: o usuário com
     filiais definidas não pode excluí-los (a exclusão levaria junto dados que ele nem vê)."""
     ids = _ALLOWED.get()
     product_ids = [int(i) for i in product_ids]
@@ -172,7 +172,7 @@ def used_elsewhere(db, product_ids) -> set:
         return set()
     from sqlalchemy import select
 
-    from models import StockItem, StockPolicy, StorageLocation
+    from models import StockItem, StockPolicy, StorageLocation, UnaddressedStock
     from services import tenancy
 
     out: set = set()
@@ -183,4 +183,6 @@ def used_elsewhere(db, product_ids) -> set:
                                   .where(StockItem.product_id.in_(ch), StorageLocation.branch_id.not_in(ids))))
             out |= set(db.scalars(select(StockPolicy.product_id).where(StockPolicy.product_id.in_(ch),
                                                                        StockPolicy.branch_id.not_in(ids))))
+            out |= set(db.scalars(select(UnaddressedStock.product_id).where(UnaddressedStock.product_id.in_(ch),
+                                                                            UnaddressedStock.branch_id.not_in(ids))))
     return out

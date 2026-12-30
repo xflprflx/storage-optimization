@@ -119,7 +119,8 @@ def test_zero_item_respects_the_range_of_the_fences(client, db):
 
 @pytest.mark.parametrize("engine", ["heuristic", "or"])
 def test_staging_short_and_untouched_items_warn(client, db, engine):
-    """O que não cabe na câmara: sem bin (ou área de espera) com aviso; o item sem medidas que fica no salão também."""
+    """O que não cabe na câmara: sem bin com aviso, ou continua na bin do salão, também com aviso (o plano não dá essa bin
+    a ninguém); o item sem medidas que fica no salão também avisa."""
     code = "SAD" + engine[0].upper()
     br, locs = _cold_site(db, code)
     ids = list(locs.values())
@@ -131,8 +132,8 @@ def test_staging_short_and_untouched_items_warn(client, db, engine):
     got = lambda al: {(a.sku[-1], a.kind) for a in al}  # noqa: E731
     assert got(_pool(db, ids, engine=engine)[1]) == {("G", "short"), ("N", "stay")}
     alerts = _pool(db, ids, engine=engine, short_split=True, short_staging=True)[1]
-    assert got(alerts) == {("G", "staging"), ("N", "stay")}
-    stay = next(a for a in alerts if a.kind == "stay")
+    assert got(alerts) == {("G", "stay"), ("N", "stay")}
+    stay = next(a for a in alerts if a.sku.endswith("N"))
     assert stay.address == f"{code}-S-04-1" and "exige estrutura Refrigerado" in stay.why
 
 
@@ -168,7 +169,7 @@ def test_pool_page_plan_exports_fictitious_and_apply_warn(client, db):
     _prod(db, "SAG-F", loc=locs[("05", "1")], qty=5, temp_min=Decimal(2), temp_max=Decimal(8))
     q = {**Q, "branch_id": br.id, "short_staging": "1"}
     page = client.get("/optimization/pool?" + urlencode(q)).text
-    assert 'id="storageAlerts"' in page and "ATENÇÃO: 2 SKU(s)" in page and KINDS["staging"] in page
+    assert 'id="storageAlerts"' in page and "ATENÇÃO: 2 SKU(s)" in page and KINDS["stay"] in page
     assert "const stWarn = \"ATEN" in page
     rt = _token(page)
     qs = urlencode({**q, "rt": rt})

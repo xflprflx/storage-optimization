@@ -337,6 +337,13 @@ def _loose_step(n: int, group: str, src: str, b, dst: str, sku: str, qty: str, t
     return Step(n, group, _("Deixar fora de bin"), src, text, dst, f"{qty} un.", "info" if b is None else "remove")
 
 
+def _stay_step(n: int, src: str, sku: str, qty: str) -> Step:
+    """O saldo sem bin no plano que continua na bin de hoje, porque o plano não a dá a ninguém."""
+    return Step(n, _("Sem bin"), _("Continua na bin"), src,
+                _("{fmt} un. de {sku} não têm bin no plano e continuam na bin de hoje (nada a fazer)", fmt=qty, sku=sku),
+                src, f"{qty} un.", "info")
+
+
 def _flag(step: Step, alerts: list, sku: str, kinds: tuple, loc: Optional[int] = None) -> Step:
     """Escreve no próprio passo o aviso de condição de armazenagem do SKU, para quem executa ler ali."""
     a = next((a for a in alerts if a.sku == sku and a.kind in kinds and a.loc == loc), None)
@@ -492,6 +499,10 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
         for p in sorted((p for p in plans if p.excess), key=lambda p: p.sku):
             for l, b, q in sorted(p.left, key=lambda x: (_addr_key(addr(x[0])), tag(x[1]))):
                 n += 1
+                if b is not None and b.id in p.held:
+                    plan.steps.append(_stay_step(n, f"{addr(l)} · {tag(b)}", p.sku, _fmt(q)))
+                    _flag(plan.steps[-1], plan.alerts, p.sku, ("staging", "stay"), l)
+                    continue
                 plan.steps.append(_loose_step(n, _("Acima da quantidade considerada"), f"{addr(l)} · {tag(b)}", b, loose_at(l), p.sku, _fmt(q),
                                        _("Tirar {fmt} un. de {sku} da bin e deixar fora de bin no próprio endereço {src} (saldo "
                                          "acima da quantidade considerada pela condição)", fmt=_fmt(q), sku=p.sku, src=addr(l))))
@@ -501,6 +512,11 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
         for p in sorted((p for p in plans if p.shortage and not p.excess), key=lambda p: p.sku):
             for l, b, q in sorted(p.left, key=lambda x: (_addr_key(addr(x[0])), tag(x[1]))):
                 n += 1
+                if b is not None and b.id in p.held:
+                    plan.steps.append(_stay_step(n, f"{addr(l)} · {tag(b)}", p.sku, _fmt(q)))
+                    _flag(plan.steps[-1], plan.alerts, p.sku, ("staging", "stay"), l)
+                    _flag(plan.steps[-1], plan.alerts, p.sku, ("short",))
+                    continue
                 plan.steps.append(_loose_step(n, _("Sem bin"), f"{addr(l)} · {tag(b)}", b, loose_at(l), p.sku, _fmt(q),
                                        _("Tirar {fmt} un. de {sku} da bin e deixar fora de bin no próprio endereço {src} (sem bin "
                                          "no plano)", fmt=_fmt(q), sku=p.sku, src=addr(l))))
@@ -617,10 +633,10 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
     if no_dims:
         plan.warnings.append(_("{len} SKU(s) sem dimensões ficaram fora do plano: {v}", len=len(no_dims), v=', '.join(no_dims[:15]))
                              + ("…" if len(no_dims) > 15 else ""))
-    staged = [p for p in plans if p.staged and p.unplaced > 1e-6]
+    staged = [p for p in plans if p.staged and p.outside > 1e-6]
     if staged:
         plan.warnings.append(_("{len} SKU(s) ficam com parte do saldo fora de bin, no próprio endereço: ", len=len(staged))
-                             + ", ".join(f"{p.sku} ({_fmt(p.unplaced)} un.)" for p in staged[:10]) + ("…" if len(staged) > 10 else ""))
+                             + ", ".join(f"{p.sku} ({_fmt(p.outside)} un.)" for p in staged[:10]) + ("…" if len(staged) > 10 else ""))
     spare = [p for p in plans if p.staged and p.unplaced <= 1e-6]
     if spare:
         plan.warnings.append(_("{len} SKU(s) com o saldo todo em bin, mas sem bin para a reserva inteira: ", len=len(spare))

@@ -33,8 +33,10 @@ def stamp(db: Session, branch_id: int, wid: Optional[int]) -> dict:
             "recomp": f"{log.id}:{int(bool(log.undone))}:{log.updated_at}" if log is not None else ""}
 
 
-def stale_reason(db: Session, branch_id: int, wid: Optional[int], old: Optional[dict], kind: str) -> str:
-    """Por que a proposta (`kind` = "recompose", "rearrange" ou "combined") ficou desatualizada; "" = em dia."""
+def stale_reason(db: Session, branch_id: int, wid: Optional[int], old: Optional[dict], kind: str,
+                 recomps: tuple = ()) -> str:
+    """Por que a proposta (`kind` = "recompose", "rearrange" ou "combined") ficou desatualizada; "" = em dia.
+    `recomps`: as recomposições da proposta, para avisar das estantes travadas depois (o Aplicar as recusa)."""
     if not old:
         return ""
     now = stamp(db, branch_id, wid)
@@ -43,6 +45,13 @@ def stale_reason(db: Session, branch_id: int, wid: Optional[int], old: Optional[
         why.append(_("a planta da filial mudou (rearranjo aplicado ou desfeito, ou planta editada)"))
     if kind in ("rearrange", "combined") and now["recomp"] != old.get("recomp"):
         why.append(_("uma recomposição das estruturas foi aplicada ou desfeita"))
+    if recomps:
+        from services.recompose import locked_since
+
+        bays = sorted({b for r in recomps for b in locked_since(db, r)})
+        if bays:
+            why.append(_("estante(s) marcada(s) como não recompor: {list}",
+                         list=", ".join(bays[:12]) + ("…" if len(bays) > 12 else "")))
     return "; ".join(why)
 
 
@@ -93,6 +102,7 @@ def apply_combined(db: Session, res: dict, idx: int) -> tuple[str, str]:
     """Grava a opção `idx`: a planta da variação (a anterior fica guardada para Desfazer rearranjo) e a recomposição
     calculada nela (Desfazer a última recomposição). Retorna (mensagem, nível do aviso)."""
     from services.branch_layout import clean, get_layout
+    from services.recompose import LockedBays, check_locks
     from services.recompose import apply as apply_recompose
 
     try:
@@ -102,6 +112,11 @@ def apply_combined(db: Session, res: dict, idx: int) -> tuple[str, str]:
     bid, wid = res["branch_id"], res["warehouse_id"]
     if not opt["feasible"]:
         return _("Esta opção não cabe nas peças existentes: gere a proposta com peças ilimitadas."), "warning"
+    if opt["recomp"].get("changes"):  # antes de gravar a planta: ou vale a proposta inteira, ou nada
+        try:
+            check_locks(db, opt["recomp"])
+        except LockedBays as exc:
+            return str(exc), "warning"
     parts = []
     v = opt["variant"]
     if not v.get("current"):

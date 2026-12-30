@@ -572,12 +572,35 @@ def _snapshot_bay(db: Session, branch_id: int, wid: Optional[int], aisle: str, b
     return {"aisle": aisle, "bay": bay, "structure_id": link.structure_type_id if link else None, "levels": levels}
 
 
+class LockedBays(Exception):
+    """Estantes da proposta marcadas como "não recompor" depois que ela foi gerada: nada é gravado."""
+
+
+def locked_since(db: Session, res: dict, idx: Optional[list[int]] = None) -> list[str]:
+    """Estantes que a proposta (todas ou as de `idx`) recompõe e que hoje estão travadas como "não recompor"."""
+    from services.app_settings import canon
+    from services.bay_locks import no_recompose_bays
+
+    locked = {(canon(a), canon(b)) for a, b in no_recompose_bays(db, res["branch_id"], res["warehouse_id"])}
+    return [f"{c['aisle']}-{c['bay']}" for i, c in enumerate(res["changes"])
+            if (idx is None or i in idx) and (canon(c["aisle"]), canon(c["bay"])) in locked]
+
+
+def check_locks(db: Session, res: dict, idx: Optional[list[int]] = None) -> None:
+    """Levanta LockedBays (com a mensagem para a tela) se a proposta mexe numa estante travada depois."""
+    bays = locked_since(db, res, idx)
+    if bays:
+        raise LockedBays(_("Estante(s) marcada(s) como não recompor depois da proposta ({list}): nada foi aplicado. Gere uma nova proposta.",
+                           list=", ".join(bays[:12]) + ("…" if len(bays) > 12 else "")))
+
+
 def apply(db: Session, res: dict, idx: Optional[list[int]] = None) -> dict:
-    """Grava as recomposições escolhidas (todas ou as de `idx`): estrutura da estante, vão de cada nível, níveis
+    """Confere as travas de novo (LockedBays = nada gravado) e grava as recomposições escolhidas (todas ou as de `idx`): estrutura da estante, vão de cada nível, níveis
     novos (reservados, sem endereço) e de cima removidos (sem endereço nem bins), e a capacidade de cada nível.
     Guarda o estado anterior para desfazer. Retorna {bays, levels_created, levels_removed, log_id}."""
     from models import RecompositionLog
 
+    check_locks(db, res, idx)
     b_id, wid = res["branch_id"], res["warehouse_id"]
     chosen = [c for i, c in enumerate(res["changes"]) if idx is None or i in idx]
     snap = [_snapshot_bay(db, b_id, wid, c["aisle"], c["bay"]) for c in chosen]

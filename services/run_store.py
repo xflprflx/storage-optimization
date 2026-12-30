@@ -26,22 +26,28 @@ def stamp(db) -> tuple:
     return _fingerprint(db)
 
 
-def inputs(db) -> tuple:
-    """Carimbo para tirar ANTES de rodar e passar ao `save`: sem o que a própria rodada grava (capacidade recalculada e
-    distribuição presumida do saldo nas bins)."""
-    from services.data_stamp import digest
+def inputs(db) -> dict:
+    """O estado dos dados para tirar ANTES de rodar e passar ao `save`: o carimbo sem as tabelas que a própria rodada
+    grava (capacidade recalculada e distribuição presumida do saldo nas bins) e, delas, só o que as pessoas informaram
+    (limites manuais e conteúdo conferido das bins)."""
+    from services.data_stamp import digest, informed
 
-    return digest(db, derived=False)
+    return {"stamp": digest(db, derived=False), "informed": informed(db)}
 
 
-def save(db, kind: str, ids: list[int], results, before: Optional[tuple] = None, **extra) -> str:
+def _unchanged(db, before: dict, now: tuple) -> bool:
+    from services.data_stamp import same_informed
+
+    return set(before["stamp"]) <= set(now) and same_informed(db, before["informed"])
+
+
+def save(db, kind: str, ids: list[int], results, before: Optional[dict] = None, **extra) -> str:
     """Guarda a rodada e devolve o token. `before` = `inputs(db)` de antes de rodar: se alguém mudou os dados enquanto o
     solver trabalhava, a rodada já nasce desatualizada."""
     token = secrets.token_hex(8)
     now_ = stamp(db)
-    if before is not None:
-        same = set(before) <= set(now_)
-        now_ = now_ if same else ("changed while running",)
+    if before is not None and not _unchanged(db, before, now_):
+        now_ = ("changed while running",)
     with _LOCK:
         now = time.monotonic()
         for k in [k for k, v in _STORE.items() if now - v["t"] > TTL]:

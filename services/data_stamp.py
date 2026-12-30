@@ -71,3 +71,61 @@ def digest(db, derived: bool = True) -> tuple:
                                   {"c": cid}).one()
         out.append((name, int(n), str(total)))  # a soma não depende da ordem das linhas
     return tuple(out)
+
+
+def informed(db) -> dict:
+    """O que as pessoas informaram nas tabelas que a própria rodada também grava (`DERIVED`), valor a valor:
+    "limits" = {(nível, tipo): limite manual} e "contents" = {endereço: {(tipo, nº, produto, quantidade)}}."""
+    from sqlalchemy import select
+
+    from models import BinContent, LevelCapacity
+
+    limits = {(lv, t): n for lv, t, n in db.execute(
+        select(LevelCapacity.shelf_level_id, LevelCapacity.bin_type_id, LevelCapacity.manual_bins)
+        .where(LevelCapacity.manual_bins.is_not(None)))}
+    contents: dict[int, set] = {}
+    for lid, *row in db.execute(select(BinContent.location_id, BinContent.bin_type_id, BinContent.seq,
+                                       BinContent.product_id, BinContent.quantity).where(BinContent.presumed.is_(False))):
+        contents.setdefault(lid, set()).add(tuple(row))
+    return {"limits": limits, "contents": contents}
+
+
+def same_informed(db, before: dict) -> bool:
+    """O que foi informado continua como em `before`? Não conta o que a própria rodada descarta: o limite de um tipo que
+    não cabe no nível (structure_service.recalc_capacities) e o conteúdo que não bate com as bins e o saldo do endereço
+    (bin_content_service.refresh_contents)."""
+    now = informed(db)
+    if any(before["limits"].get(k) != n for k, n in now["limits"].items()) or any(
+            before["contents"].get(k) != v for k, v in now["contents"].items()):
+        return False
+    lost = [k for k in before["limits"] if k not in now["limits"]]
+    if lost and not _dropped_limits(db, lost):
+        return False
+    gone = {k: v for k, v in before["contents"].items() if k not in now["contents"]}
+    if gone:
+        from services.bin_content_service import coherent, physical_bins, stock_by_location
+
+        phys, stock = physical_bins(db, list(gone)), stock_by_location(db, list(gone))
+        return not any(coherent([(t, seq, pid, q) for t, seq, pid, q in rows], phys.get(lid, []), stock.get(lid, {}))
+                       for lid, rows in gone.items())
+    return True
+
+
+def _dropped_limits(db, keys: list[tuple]) -> bool:
+    """Todos os limites de `keys` = [(nível, tipo)] saíram pelo recálculo: nível de estante com estrutura, tipo inteiro
+    com medidas e sem capacidade no nível (se coubesse, o recálculo teria deixado a capacidade gravada)."""
+    from sqlalchemy import select
+
+    from models import BayStructure, BinType, LevelCapacity, ShelfLevel
+    from services.app_settings import canon
+
+    bay = lambda r: (r.branch_id, r.warehouse_id, canon(r.aisle), canon(r.bay))  # noqa: E731
+    built = {bay(r) for r in db.scalars(select(BayStructure))}
+    types = {t.id for t in db.scalars(select(BinType))
+             if not t.is_fraction and None not in (t.height, t.width, t.length)}
+    for lv, t in keys:
+        sl = db.get(ShelfLevel, lv)
+        if sl is None or bay(sl) not in built or t not in types or db.scalar(select(LevelCapacity.id).where(
+                LevelCapacity.shelf_level_id == lv, LevelCapacity.bin_type_id == t)) is not None:
+            return False
+    return True

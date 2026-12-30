@@ -436,7 +436,7 @@ R(POPT, "cond", "Condição por SKU", "Troca a quantidade considerada só nos SK
 R(POPT, "cond_when|cond_than", "Quantidades comparadas", "Saldo, mínimo ou máximo de cada SKU, no endereço padrão dele. Ex.: Saldo < Mín escolhe os SKUs abaixo do mínimo.", "stock:basis")
 R(POPT, "cond_op", "Comparação", "Como comparar as duas quantidades: maior, menor, igual, maior ou igual, menor ou igual ou diferente.", "stock:basis")
 R(POPT, "cond_use", "Considere", "Quantidade usada nos SKUs que atendem à condição, com o valor exato. Se for menor que o saldo, o que passa pode ficar sem bin (o resultado avisa).", "stock:basis")
-R(POPT, "objective", "Objetivo", "O que o plano deve melhorar primeiro: menos bins, menor volume (= maior ocupação das bins), menor largura, menos trocas, menor custo, menor caminhada, mais saídas na zona de ouro ou menor tempo de separação.", "swap:objective")
+R(POPT, "objective", "Objetivo", "O que o plano deve melhorar primeiro: menos bins, menor volume (= maior ocupação das bins), menor largura, menos trocas, reduzir o que está fora de bin sem mexer no resto, menor custo, menor caminhada, mais saídas na zona de ouro ou menor tempo de separação.", "swap:objective")
 R(POPT, "#rcKind", "Rota do separador", "Rota usada na simulação de separação do resultado (hoje × proposta): otimizada, serpentina ou lista de separação (ordem dos endereços).", "route:opt")
 R(POPT, "slot_v", "Velocidade de caminhada (m/s)", "Usada no objetivo \"Menor tempo\" e no indicador \"Tempo estimado por saída\" do resultado.", "time:v")
 R(POPT, "slot_gold_s", "Fora da zona de ouro (s por item)", "Tempo a mais por item pego num nível fora da zona de ouro da pega. No objetivo \"Menor tempo\", vira metros de caminhada pela velocidade.", "time:gold")

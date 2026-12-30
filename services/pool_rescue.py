@@ -552,17 +552,18 @@ def one_address(res, demands: list, types: dict, prm, reserved: Optional[set], n
     return out_
 
 
-def leave_leftover(res, demands: list, types: dict, prm, reserved: Optional[set], no_dims):
+def leave_leftover(res, demands: list, types: dict, prm, reserved: Optional[set], no_dims, whole: bool = False):
     """O que não coube no destino do SKU e hoje está numa bin que ninguém ocupa no plano continua nela, até o enchimento
     da rodada: tirá-lo só o deixaria fora de bin ao lado de uma bin vazia. Com isso o SKU fica em dois endereços; por isso
-    vale quando a rodada aceita dividir ou deixar saldo fora de bin, ou quando o destino é o próprio endereço."""
+    vale quando a rodada aceita dividir ou deixar saldo fora de bin, ou quando o destino é o próprio endereço.
+    `whole` (objetivo "Reduzir excedente"): fica tudo o que cabe de fato na bin, mesmo acima do enchimento."""
     from services.pool_optimizer import rebuild_pool_result
 
     by_sku = {d.sku: d for d in demands}
     reserved = set(reserved or set())
     known = {p.sku for p in res.plans}
     here = {b.id: b for b in res.bins if b.location_id not in reserved and not b.locked}
-    full = 1.0 if prm.short_fill else prm.fill_limit
+    full = 1.0 if prm.short_fill or whole else prm.fill_limit
     base = dataclasses.replace(prm.as_params(), fill_limit=full)
     done = False
     for p in sorted(res.plans, key=lambda p: p.sku):

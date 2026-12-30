@@ -1036,7 +1036,7 @@ def parse_pool_params(src: Mapping):
     prm.unitization = raw.get("unitization") if raw.get("unitization") in ("branch", "off", "cases", "full") else "branch"
     for k in SHORT_OPTIONS:
         setattr(prm, k, on(k))
-    if prm.unlimited and prm.objective == "min_moves":
+    if prm.unlimited and prm.objective in ("min_moves", "min_loose"):
         prm.objective = "min_bins"  # sem bins físicas não há movimentação a minimizar
     basis = raw["basis"] if raw["basis"] in BASES else "stock"
     return prm, basis, raw, errors
@@ -1222,6 +1222,8 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                 # filial fictícia: aplica também o plano incompleto, então conta também os SKUs sem bin suficiente
                 ctx["n_fict"] = 0 if prm.unlimited else (sum(1 for m in rows_all if m["moves"] or m["plan"].shortage)
                                                          + sum(1 for r in results for dp in (r.direct or []) if dp.status == "move" or dp.short))
+                from services.plan_summary import grouped, sku_changes
+
                 ctx.update(results=results, rows=page_rows, by_type=by_type, packs=packs, phys=phys,
                            n_shown=len(shown), n_total=len(rows_all), page_no=page, pages=pages, sort=sort,
                            sort_dir="desc" if desc else "asc", status_filter=status_f, chips=chips, kpis=kpis,
@@ -1233,6 +1235,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                            splits=_pool_reshape_view(results, types),
                            rescue=_pool_rescue_view(results, _staging(raw)),
                            extra_bins=_extra_bins(results, types),
+                           changes=grouped(sku_changes(results, locs, types)),
                            displaced=sum(len(r.displaced or {}) for r in results),
                            rehomed=[x for r in results for x in (r.rehomed or [])],
                            focus_info=({k: sum((r.focus or {}).get(k, 0) for r in results)

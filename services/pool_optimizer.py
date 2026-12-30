@@ -9,6 +9,8 @@ Objetivos (escolhidos pelo usuário):
   - min_bins   : usar o menor número de bins (bins de maior capacidade primeiro; o resto vai na menor bin que cabe)
   - min_volume : menor volume ocioso (bins com menor volume por unidade do SKU; resto na menor bin que cabe)
   - min_moves  : mínimo de movimentações (usa primeiro as bins dos endereços onde o SKU já está)
+  - min_loose  : reduzir excedente: só otimiza quem tem saldo fora de bin ou além do que cabe nas bins; os outros ficam
+                 onde estão (`_well_stored`), e só saem para abrir espaço, se a opção estiver ligada (pool_rescue.make_room)
 Em empate, prefere bins dos endereços onde o SKU já está (menos movimentação).
 
 Algoritmo puro (sem banco) para ser testável.
@@ -30,6 +32,7 @@ POOL_OBJECTIVES = {
     "max_fill": N_("Maior ocupação das bins (volume das unidades ÷ volume das bins)"),
     "min_width": N_("Menor largura de frente (mais espaço livre na prateleira)"),
     "min_moves": N_("Mínimo de movimentações (mantém o que já está nas bins)"),
+    "min_loose": N_("Reduzir excedente (guarda o que está fora de bin e não mexe em quem está bem guardado)"),
     "min_cost": N_("Menor custo de bins (R$)"),
     "min_walk": N_("Menor caminhada na separação (mais procurados perto da expedição)"),
     "max_pick": N_("Mais saídas na zona de ouro da pega (mais procurados nos níveis de ouro)"),
@@ -41,7 +44,7 @@ SLOT_CRITERIA = {"walk": N_("Menor caminhada na separação"), "pick": N_("Mais 
                  "time": N_("Menor tempo de separação")}
 POOL_CRITERIA = {**CRITERIA, **SLOT_CRITERIA}
 OBJ_TB = {"min_bins": "bins", "min_volume": "volume", "max_fill": "volume", "min_width": "width", "min_moves": "changes",
-          "min_cost": "cost", "min_walk": "walk", "max_pick": "pick", "min_time": "time"}
+          "min_loose": "changes", "min_cost": "cost", "min_walk": "walk", "max_pick": "pick", "min_time": "time"}
 
 
 @dataclass(eq=False)  # cada bin só é igual a ela mesma: tirar uma de uma lista não compara campo a campo com as outras
@@ -160,6 +163,8 @@ class SkuPlan:
     unit_vol: float = 0.0  # cm³ por unidade
     secondary: bool = False  # produto desalojado e realocado (fora do foco)
     rescue: list = field(default_factory=list)  # alternativas usadas por faltar bin (services/pool_rescue)
+    over_before: float = 0.0  # unidades registradas nas bins de hoje além do que cabe nelas (100%)
+    over_after: float = 0.0  # o mesmo nas bins do plano (bin que a rodada não mexe)
     staged: int = 0  # unidades que ficam fora de bin, na área de espera (opção do usuário)
     # condição que considera menos que o saldo: unidades além do planejado que ainda cabem nas bins do próprio SKU
     top_up: dict = field(default_factory=dict)  # bin id -> unidades
@@ -352,12 +357,22 @@ def optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int
     `secondary` = produtos fora do foco que podem ser desalojados (bins com saldo usadas pelo foco).
     Com compartimentos fracionáveis (bins existentes), fraciona/junta bins pai sobre o resultado (pool_family)."""
     end = time.monotonic() + prm.time_limit if prm.engine == "or" and prm.time_limit else None
+    hold = prm.objective == "min_loose"
+    if hold:  # quem precisa de lugar segue o mínimo de movimentações
+        prm = replace(prm, objective="min_moves")
+        hold = not prm.unlimited
+    reserve = False
+    if hold:  # só o saldo que existe: reservar espaço (nível mín./máx., margem) tiraria do lugar quem está bem guardado
+        have = {d.sku: sum(d.current.values()) for d in demands}
+        reserve = any(d.qty * (1 + prm.growth) > have[d.sku] + EPS for d in demands)
+        prm = replace(prm, growth=0.0)
+        demands = [replace(d, qty=min(d.qty, have[d.sku])) for d in demands if have[d.sku] > EPS]
 
     def solve(bins_, demands_, types_, prm_, reserved_, no_dims_, secondary_, part=0.5):
         """O tempo limite vale para a rodada toda: cada vez que o solver roda usa uma parte do que ainda resta."""
         if end is not None:
             prm_ = replace(prm_, time_limit=max(1.0, (end - time.monotonic()) * part))
-        return _solve_pool(bins_, demands_, types_, prm_, reserved_, no_dims_, secondary_)
+        return (_solve_loose if hold else _solve_pool)(bins_, demands_, types_, prm_, reserved_, no_dims_, secondary_)
     again = bool(prm.splits) and not prm.unlimited  # fracionar/juntar pode rodar o solver de novo: guarda tempo para isso
     res = solve(bins, demands, types, prm, reserved_locations, no_dims, secondary, 0.6 if again else 1.0)
     if again:
@@ -375,14 +390,180 @@ def optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int
             res = keep_stock(res, demands, types, prm, reserved_locations, no_dims)
         from services.pool_rescue import leave_leftover, one_address, open_space
 
-        res = one_address(res, list(demands) + list(secondary or []), types, prm, reserved_locations, no_dims)
+        kept = _well_stored(res.bins, demands, types, prm, reserved_locations) if hold else {}
+        res = one_address(res, [d for d in demands if d.sku not in kept] + list(secondary or []), types, prm,
+                          reserved_locations, no_dims)
         res = leave_leftover(res, demands, types, prm, reserved_locations, no_dims)
         res = open_space(res, demands, types, prm, reserved_locations, no_dims)
+        if hold:
+            res = leave_leftover(res, demands, types, prm, reserved_locations, no_dims, whole=True)
         keep_in_place(res)
         from services.pool_family import settle_joined
 
         settle_joined(res)
+        if reserve:
+            res.notes = list(res.notes or []) + [_("Reduzir excedente considera só o saldo que existe: o nível mínimo ou máximo "
+                                                   "e a margem não reservam espaço.")]
+        _count_over(res, list(demands) + list(secondary or []), types, prm)
     return res
+
+
+def _count_over(res: PoolResult, demands: list, types: dict, prm: PoolParams) -> None:
+    """Quanto de cada SKU passa do que cabe nas bins (100%), hoje e no plano: é saldo sem lugar, mesmo registrado na bin."""
+    full = replace(prm.as_params(), fill_limit=1.0)
+    units = {d.sku: d.unit for d in demands}
+    memo: dict = {}
+
+    def over(sku: str, b, q: float) -> float:
+        if b.type_id not in types:
+            return 0.0
+        if (sku, b.type_id) not in memo:
+            memo[(sku, b.type_id)] = capacity(units[sku], types[b.type_id], full)
+        return max(0.0, q - memo[(sku, b.type_id)])
+
+    for p in res.plans:
+        if p.sku not in units:
+            continue
+        now: dict = {}
+        for b, q in p.orig_bins:
+            now[b.id] = (b, now.get(b.id, (b, 0))[1] + q)
+        p.over_before = sum(over(p.sku, b, q) for b, q in now.values())
+        bins = {b.id: b for b, _m in p.allocations}
+        p.over_after = sum(over(p.sku, bins[i], q) for i, q in p.physical_after.items() if i in bins)
+
+
+def _well_stored(bins, demands, types, prm: PoolParams, reserved_locations=None) -> dict:
+    """Objetivo "Reduzir excedente": {SKU: [(bin, unidades)]} de quem já está bem guardado e fica onde está. É quem tem
+    todo o saldo em bins em que ele cabe de fato (100%, mesmo acima do enchimento máximo ou em mais de um endereço). Se um dos SKUs que dividem a bin não está bem
+    guardado, os outros dela também entram na otimização."""
+    reserved = reserved_locations or set()
+    by_sku = {d.sku: d for d in demands}
+    held: dict[str, list] = {s: [] for s in by_sku}
+    out: set = set()
+    full = replace(prm.as_params(), fill_limit=1.0)
+    memo: dict = {}
+
+    def cap(sku: str, t: int) -> int:
+        if (sku, t) not in memo:
+            memo[(sku, t)] = capacity(by_sku[sku].unit, types[t], full) if t in types else 0
+        return memo[(sku, t)]
+
+    shared: list = []
+    for b in bins:
+        here = {s: q for s, q in b.orig.items() if q > EPS}
+        if not here:
+            continue
+        ok = (b.location_id not in reserved and not b.locked and all(s in by_sku for s in here)
+              and sum(q / (cap(s, b.type_id) or EPS) for s, q in here.items()) <= 1 + 1e-6)
+        for s, q in here.items():
+            if s in held:
+                held[s].append((b, q))
+        if not ok:
+            out |= set(here)
+        elif len(here) > 1:
+            shared.append(set(here))
+    alloc: dict[str, list] = {}
+    for s, at in held.items():
+        d = by_sku[s]
+        have = sum(d.current.values())
+        if not at or sum(q for _b, q in at) < have - EPS or d.qty < have - EPS:
+            out.add(s)  # parte fora de bin, ou a condição considera menos que o saldo
+            continue
+        alloc[s] = [(b, int(q) if float(q).is_integer() else q) for b, q in at]
+    while True:
+        more = {s for g in shared if g & out for s in g} - out
+        if not more:
+            break
+        out |= more
+    return {s: a for s, a in alloc.items() if s not in out}
+
+
+def _solve_loose(bins, demands, types, prm: PoolParams, reserved_locations=None, no_dims=None, secondary=None):
+    """Objetivo "Reduzir excedente": resolve só quem não está bem guardado, com as bins dos outros fora do cálculo, e
+    devolve o resultado completo (as etapas seguintes ainda podem mudar um vizinho para abrir espaço). Quem ficaria com
+    mais saldo fora de bin do que hoje continua nas bins dele, com o que cabe nelas, e os demais são refeitos."""
+    kept = _well_stored(bins, demands, types, prm, reserved_locations)
+    end = time.monotonic() + prm.time_limit if prm.time_limit else None
+    full = replace(prm.as_params(), fill_limit=1.0)
+    by_sku = {d.sku: d for d in demands}
+    reserved = reserved_locations or set()
+    at_now: dict = {}
+    for b in bins:
+        for s in b.orig:
+            at_now.setdefault(s, []).append(b)
+
+    def today(d) -> list:
+        """[(bin, unidades)] que o SKU mantém se ficar onde está: só em bins dele, até o que cabe de fato."""
+        out = []
+        for b in at_now.get(d.sku, ()):
+            q = b.orig[d.sku]
+            if q > EPS and len(b.orig) == 1 and not b.locked and b.location_id not in reserved and b.type_id in types:
+                m = min(q, capacity(d.unit, types[b.type_id], full))
+                if m > 0:
+                    out.append((b, int(m) if float(m).is_integer() else m))
+        return out
+
+    for last in (False, False, True):
+        if not kept:
+            res = _solve_pool(bins, demands, types, prm, reserved_locations, no_dims, secondary)
+        else:
+            res = _solve_around(kept, bins, demands, types, prm, reserved_locations, no_dims, secondary)
+        worse = {}
+        for p in res.plans if not last else ():
+            if p.sku in by_sku and p.sku not in kept and p.unplaced > EPS:
+                at = today(by_sku[p.sku])
+                if sum(p.current.values()) - sum(m for _b, m in at) < p.unplaced - EPS:
+                    worse[p.sku] = at
+        if not worse:
+            break
+        kept |= worse
+        for b in bins:
+            if not b.locked:
+                b.contents, b.used = {}, 0.0
+        if end is not None:
+            prm = replace(prm, time_limit=max(1.0, end - time.monotonic()))
+    return res
+
+
+def _solve_around(kept: dict, bins, demands, types, prm: PoolParams, reserved_locations, no_dims, secondary) -> PoolResult:
+    """Resolve os SKUs fora de `kept` {SKU: [(bin, unidades)]} sem usar as bins de `kept`, e junta os planos."""
+    mine = {b.id: b for at in kept.values() for b, _m in at}
+    for b in mine.values():
+        b.locked = True
+    rest = [d for d in demands if d.sku not in kept]
+    if rest:
+        res = _solve_pool(bins, rest, types, prm, reserved_locations, no_dims, secondary)
+    else:
+        res = greedy_pool(bins, [], types, prm, reserved_locations, no_dims)
+    for b in mine.values():
+        b.locked = False
+        b.contents, b.used = {}, 0.0
+    full = replace(prm.as_params(), fill_limit=1.0)
+    plans = list(res.plans)
+    now: dict = {}
+    for b in bins:
+        for s, q in b.orig.items():
+            if s in kept and q > 0:
+                now.setdefault(s, []).append((b, q))
+    for d in demands:
+        if d.sku not in kept:
+            continue
+        need = math.ceil(d.qty - EPS)
+        p = SkuPlan(d.sku, d.product_id, d.qty, need, dict(d.current), list(kept[d.sku]), spread=False,
+                    shortage=max(0, math.ceil(d.qty - sum(m for _b, m in kept[d.sku]) - EPS)),
+                    orig_bins=now.get(d.sku, []), unit_vol=d.unit.volume_cm3 or 0.0)
+        if p.shortage:
+            p.note = _("Faltam bins no escopo para este SKU.")
+        for b, m in p.allocations:
+            b.contents[d.sku] = m
+            b.used += m / (capacity(d.unit, types[b.type_id], full) or m)
+        plans.append(p)
+    there = {p.sku for p in res.plans}
+    out = rebuild_pool_result(bins, list(demands) + [d for d in secondary or [] if d.sku in there],
+                              plans, types, prm, reserved_locations, no_dims)
+    for k_ in ("solver", "orphans", "displaced", "fixed_pids", "focus", "direct", "notes"):
+        setattr(out, k_, getattr(res, k_))
+    return out
 
 
 def keep_in_place(res: PoolResult) -> None:

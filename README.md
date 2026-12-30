@@ -416,6 +416,15 @@ O resultado lista o que foi feito por SKU e quantas bins novas providenciar; o p
 "Acrescentar bin" (antes das movimentações) e "Deixar fora de bin". O Aplicar grava as bins nos endereços (LocationBin) e o
 Desfazer da aplicação volta tudo.
 
+**Objetivo Reduzir excedente** (Pool, `min_loose`): só otimiza quem tem saldo fora de bin ou registrado além do que cabe nas
+bins (100%). Quem está bem guardado fica onde está, mesmo acima do enchimento máximo ou em mais de um endereço, e só sai para
+abrir espaço, com a opção 4 ligada, ou se perder a bin para o foco. O SKU que não teria ganho continua nas bins dele. Vale só o
+saldo que existe: nível mínimo ou máximo e margem não reservam espaço. Ao escolher o objetivo, a tela liga as opções 1, 3 e 4.
+
+**O que mudou por SKU** (`services/plan_summary.py`): o resultado do Pool e o plano de ação (tela, Excel, com aba própria, e PDF)
+agrupam os SKUs: reduziram, aumentaram ou mantiveram o saldo fora de bin; deram lugar a outro SKU (a qual e em que bin);
+ganharam ou perderam espaço em bins; e mudaram de endereço por outro motivo. Tudo sai do plano pronto, não das etapas do cálculo.
+
 **Desempenho do motor exato (Por endereço):** para montar as opções de cada endereço, o motor
 simula o endereço sobre o uso dos níveis da filial; essa simulação usa uma cópia que só duplica os níveis que o
 endereço mexe (antes, a filial inteira era copiada a cada endereço — numa filial de 3.200 endereços, 73 dos 93 s da

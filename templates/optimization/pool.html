@@ -87,7 +87,7 @@
         {% for key, label in objectives.items() %}
         <div class="form-check mb-1">
           <input class="form-check-input" type="radio" name="objective" id="po_{{ key }}" value="{{ key }}" {% if params.objective == key %}checked{% endif %}>
-          <label class="form-check-label small" for="po_{{ key }}">{{ label }}{% if key == 'min_moves' %} <span class="text-muted">{{ _("(só com bins existentes)") }}</span>{% endif %}</label>
+          <label class="form-check-label small" for="po_{{ key }}">{{ label }}{% if key in ('min_moves', 'min_loose') %} <span class="text-muted">{{ _("(só com bins existentes)") }}</span>{% endif %}</label>
         </div>
         {% endfor %}
         <div class="form-text">{{ _("Em empate, o motor prefere as bins dos endereços onde o SKU já está.") }}</div>

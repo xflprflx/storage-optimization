@@ -667,7 +667,7 @@ def metrics(cfg: dict[int, int], types: dict[int, BinSpec]) -> Metrics:
 CRITERIA = {"bins": N_("Menos bins"), "volume": N_("Menos volume de bins"), "width": N_("Menor largura de frente"),
             "changes": N_("Mínimo de mudanças / movimentações"), "cost": N_("Menor custo de bins")}
 OBJ_CRITERION = {"min_bins": "bins", "min_volume": "volume", "min_width": "width", "min_changes": "changes",
-                 "min_moves": "changes", "min_cost": "cost"}
+                 "min_moves": "changes", "min_loose": "changes", "min_cost": "cost"}
 
 
 def canonical_objective(objective: str) -> str:

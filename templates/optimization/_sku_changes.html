@@ -1,0 +1,23 @@
+{# O que mudou por SKU no plano do Pool (services/plan_summary). `changes` = grouped(...); `limit` = linhas por grupo #}
+{% if changes %}
+<div class="card mb-3" id="skuChanges">
+  <div class="card-header bg-white"><strong>{{ _("O que mudou por SKU") }}</strong>
+    <small class="text-muted">{{ _("Hoje × plano. Um SKU pode aparecer em mais de um grupo. \"Fora de bin\" inclui o que passa do que cabe nas bins.") }}</small></div>
+  {% for key, title, cls, rows in changes %}
+  <details class="border-top"{% if key in ('loose_down', 'gave') %} open{% endif %}>
+    <summary class="px-3 py-2 small fw-semibold" style="cursor:pointer">{{ title }} <span class="badge text-bg-{{ cls }} {% if cls == 'light' %}border{% endif %}">{{ rows|length|dec }}</span></summary>
+    <div class="table-responsive"><table class="table table-sm table-hover mb-0 small" data-no-resize>
+      <thead><tr><th>SKU</th>
+        {% if key.startswith('loose') %}<th class="text-end">{{ _("Fora de bin") }}</th>{% endif %}
+        {% if key == 'gave' %}<th>{{ _("Deu lugar a") }}</th>{% endif %}
+        <th>{{ _("Endereço") }}</th><th>{{ _("Espaço em bins") }}</th><th>{{ _("Detalhe") }}</th></tr></thead>
+      <tbody>{% for c in (rows[:limit] if limit else rows) %}<tr><td class="mono fw-semibold">{{ c.sku }}</td>
+        {% if key.startswith('loose') %}<td class="text-end text-nowrap">{{ c.loose_text }}</td>{% endif %}
+        {% if key == 'gave' %}<td class="mono">{{ c.gave_text }}</td>{% endif %}
+        <td class="mono">{{ c.addr_text }}</td><td class="text-nowrap">{{ c.bins_text }}</td><td>{{ c.why_text or '—' }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if limit and rows|length > limit %}<div class="px-3 py-1 small text-muted">{{ _h("Mostrando {n} de {total}. A lista completa está no plano de ação e no Excel dele.", n=limit, total=(rows|length|dec)) }}</div>{% endif %}
+  </details>
+  {% endfor %}
+</div>
+{% endif %}

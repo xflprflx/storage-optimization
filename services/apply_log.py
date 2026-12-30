@@ -428,8 +428,7 @@ def _fmt(q) -> str:
     """Quantidade para leitura, sem zeros à direita (3; 2,5)."""
     from services.action_plan import _fmt as fmtn
 
-    s = fmtn(float(Decimal(str(q))), 4)
-    return s.rstrip("0").rstrip(",.") if any(c in s for c in ",.") and s[-1] == "0" else s
+    return fmtn(q)
 
 
 # --------------------------------------------------------------------------- #

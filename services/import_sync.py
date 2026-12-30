@@ -73,6 +73,11 @@ def sync_warehouses(db: Session, seen: set[int], links: Optional[dict[int, set[i
             kept["tem endereços ou níveis"].append(w.code)
         else:
             gone.append(w.id)
+    from services.branch_scope import can, hidden_use
+
+    hidden = hidden_use(db, "warehouses", gone)
+    kept[N_("em uso em filial que você não acessa")] = list(db.scalars(select(Warehouse.code).where(Warehouse.id.in_(hidden))))
+    gone = [w for w in gone if w not in hidden]
     for ch in _chunks(gone):
         db.execute(delete(Warehouse).where(Warehouse.id.in_(ch)))
     n_links, kept_links = 0, []
@@ -81,7 +86,7 @@ def sync_warehouses(db: Session, seen: set[int], links: Optional[dict[int, set[i
         codes_w = dict(db.execute(select(Warehouse.id, Warehouse.code)).all())
         for bid, wid in db.execute(select(branch_warehouse.c.branch_id, branch_warehouse.c.warehouse_id)
                                    .where(branch_warehouse.c.warehouse_id.in_(list(links)))).all():
-            if bid in links[wid]:
+            if bid in links[wid] or not can(bid):  # a ligação com filial que o usuário não acessa fica como está
                 continue
             if (bid, wid) in used_pairs:
                 kept_links.append(f"{codes_b.get(bid)}×{codes_w.get(wid)}")
@@ -97,10 +102,15 @@ def sync_warehouses(db: Session, seen: set[int], links: Optional[dict[int, set[i
 
 def sync_bin_types(db: Session, seen_codes: set[str]) -> tuple[int, list[str]]:
     used = set(db.scalars(select(LocationBin.bin_type_id).distinct())) | set(db.scalars(select(BinContent.bin_type_id).distinct()))
+    from services.branch_scope import hidden_use
+
     types = list(db.scalars(select(BinType)))
     cand = {t.id: t for t in types if t.code not in seen_codes}
     kept = {N_("usado em endereços"): [t.code for t in cand.values() if t.id in used]}
     cand = {i: t for i, t in cand.items() if i not in used}
+    hidden = hidden_use(db, "bin_types", cand)
+    kept[N_("em uso em filial que você não acessa")] = [t.code for t in cand.values() if t.id in hidden]
+    cand = {i: t for i, t in cand.items() if i not in hidden}
     # bin pai só sai se todos os compartimentos dela também saírem
     changed = True
     kept["é bin pai de compartimento mantido"] = []

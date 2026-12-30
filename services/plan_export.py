@@ -372,7 +372,7 @@ def to_pdf(plan: ActionPlan) -> bytes:
     story.append(Paragraph("De-para", h2))
     if plan.depara:
         n = len(plan.depara_cols)
-        dd = [plan.depara_cols] + [[P(_fmt(c, 1) if isinstance(c, float) else c) for c in row] for row in plan.depara]
+        dd = [plan.depara_cols] + [[P(_fmt(c) if isinstance(c, (int, float)) else c) for c in row] for row in plan.depara]
         story.append(table([[P(c, ParagraphStyle("hc", parent=cell, textColor=colors.white, fontName=FONT_B)) for c in dd[0]]] + dd[1:],
                            [width / n] * n))
     else:

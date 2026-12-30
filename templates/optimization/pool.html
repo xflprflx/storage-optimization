@@ -217,7 +217,7 @@
               {% set per = {} %}
               {% for b, n in p.allocations %}{% set _ = per.setdefault(b.type_id, []).append(n) %}{% endfor %}
               {% for t, ns in per.items() %}<div class="nk-line"><span class="badge text-bg-light border mono">{{ ns|length }}× {{ types[t].code if t in types else '?' }}</span>
-                <span class="text-muted">{{ _h("({ns} un.)", ns=(ns|join(' + '))) }}</span></div>{% endfor %}
+                <span class="text-muted">{{ _h("({ns} un.)", ns=(ns|map('dec')|join(' + '))) }}</span></div>{% endfor %}
               <div>{% for b, n in p.allocations %}{{ pack(packs.get((p.sku, b.id)), plbl(b, n, p.sku)|trim, p.sku, 'bg-primary-subtle text-primary-emphasis') }}{% endfor %}</div>
             {% else %}
             {% set groups = {} %}
@@ -225,7 +225,7 @@
             {% for l, items in groups.items() %}<div class="nk-line"><span class="mono">{{ locs[l][0] }}</span>:
               </div>{% for b, n in items %}{{ pack(packs.get((p.sku, b.id)), plbl(b, n, p.sku)|trim, p.sku, 'text-bg-light' if p.sku in b.orig else 'bg-primary-subtle text-primary-emphasis') }}{% endfor %}{% endfor %}
             {% endif %}
-            {% if p.shortage %}<span class="badge text-bg-warning">{{ _h("Sem bin: {shortage} un.", shortage=(p.shortage)) }}</span>{% endif %}
+            {% if p.shortage %}<span class="badge text-bg-warning">{{ _h("Sem bin: {shortage} un.", shortage=(p.shortage|dec)) }}</span>{% endif %}
           </td>
           <td>{% if unlimited %}<span class="text-muted">{{ _("— (dimensionamento)") }}</span>{% else %}{% for mv in p.moves %}<div class="nk-line"><span class="mono">{{ locs[mv.src_loc][0] }}</span> <small class="text-muted">{{ mv.src_bin.tag if mv.src_bin else _('fora de bin') }}</small> → <span class="mono">{{ locs[mv.dst_loc][0] }}</span> <small class="text-muted">{{ mv.dst_bin.tag }}</small> · {{ mv.qty|dec }}</div>{% else %}<span class="text-muted">{{ _("fica onde está") }}</span>{% endfor %}{% endif %}</td>
         </tr>

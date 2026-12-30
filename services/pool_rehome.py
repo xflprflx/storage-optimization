@@ -271,7 +271,8 @@ def move_zero_rows(db: Session, product_id: int, branch_id: int, src_loc: Option
 
 
 def apply_rehome(db: Session, results: list, applied: set) -> set:
-    """Grava as trocas de endereço padrão que valem para os SKUs aplicados (inclusive os do nível direto). A troca não
+    """Grava as trocas de endereço padrão que valem para os SKUs aplicados (inclusive os do nível direto). `applied` =
+    {(SKU, endereço)}: o mesmo SKU pode ter sido aplicado num armazém e ficado de fora em outro. A troca não
     é gravada se um SKU que ficou de fora ainda ocupa a bin de destino. Retorna os endereços tocados."""
     from services.policy_service import get_policy
 
@@ -279,16 +280,16 @@ def apply_rehome(db: Session, results: list, applied: set) -> set:
     for rh in [x for r in results for x in (r.rehomed or [])]:
         rh.done = rh.missed = False
         if rh.planned:  # gravada com o próprio SKU (apply_pool)
-            rh.done = rh.sku in applied
+            rh.done = (rh.sku, rh.dst_loc) in applied
             continue
-        if not set(rh.takers) & applied:
+        if not any((s, rh.src_loc) in applied for s in rh.takers):
             continue
         rh.missed = True
         pol = get_policy(db, rh.branch_id, rh.product_id)
         if pol is None or pol.default_location_id != rh.src_loc:
             rh.missed = False  # o cadastro mudou depois da rodada: fica como o usuário deixou
             continue
-        if rh.dst_loc is None or not set(rh.waits) <= applied:
+        if rh.dst_loc is None or not all((s, rh.dst_loc) in applied for s in rh.waits):
             continue
         pol.default_location_id = rh.dst_loc
         move_zero_rows(db, rh.product_id, rh.branch_id, rh.src_loc, rh.dst_loc)

@@ -18,6 +18,7 @@ Algoritmo puro (sem banco) para ser testável.
 from __future__ import annotations
 
 import math
+from fractions import Fraction
 import time
 from dataclasses import dataclass, field, replace
 from typing import Optional
@@ -135,6 +136,7 @@ class PoolParams:
     short_staging: bool = False  # o que ainda sobrar fica fora de bin, na área de espera (o plano pode ser aplicado)
     # espaço dos níveis para acrescentar bins: {"slot": {endereço: chave do nível}, "ledger": LevelLedger}
     room: Optional[dict] = field(default=None, repr=False, compare=False)
+    parts: int = 1  # interno: em quantas partes a unidade foi dividida (saldo fracionado, ver optimize_pool)
 
     @property
     def rescue_on(self) -> bool:
@@ -202,11 +204,11 @@ class SkuPlan:
             # precisa sair de onde está é dividido entre as bins planejadas, na proporção do espaço que falta encher
             from decimal import Decimal
 
-            from services.bin_content_service import split_units
+            from services.bin_content_service import split_whole
 
             kept = {i: min(have.get(i, 0), q) for i, q in want.items()}
             ids = [i for i in want if want[i] - kept[i] > EPS]
-            parts = split_units(Decimal(str(round(max(total - sum(kept.values()), 0), 4))), [want[i] - kept[i] for i in ids])
+            parts = split_whole(Decimal(str(round(max(total - sum(kept.values()), 0), 4))), [want[i] - kept[i] for i in ids])
             want = kept | {i: kept[i] + float(p) for i, p in zip(ids, parts)}
         sources = []  # (loc, bin|None, qtd)
         in_bins: dict[int, float] = {}
@@ -344,6 +346,8 @@ class PoolResult:
     direct: list = field(default_factory=list)  # SKUs direto na estrutura (services/direct_store.DirectPlan)
     rehomed: list = field(default_factory=list)  # itens sem saldo que trocam de endereço padrão (services/pool_rehome)
     notes: list = field(default_factory=list)
+    stock: dict = field(default_factory=dict)  # no 1º resultado da rodada: saldo de TODOS os SKUs por endereço, também os
+    # que o plano não trata (fora do filtro, sem medidas, desconsiderados pela condição)
 
     @property
     def shortage(self) -> bool:
@@ -363,9 +367,103 @@ class PoolResult:
         return 0.0 if self.unlimited else sum(p.moved_units for p in self.plans)
 
 
+def vacated(results: list) -> set:
+    """Endereços que tinham saldo e ficam vazios depois do plano: nenhuma unidade de nenhum SKU (em bin, fora de bin, fora
+    do filtro ou trazida por outro pool da rodada) e nenhuma bin reservada pelo plano."""
+    left: dict[int, float] = {}
+    for r in results:
+        for l, q in (r.stock or {}).items():
+            left[l] = left.get(l, 0) + q
+    if not left:  # resultado montado sem o saldo dos endereços: só o que está nos planos
+        for x in (x for r in results for x in [*r.plans, *(r.direct or [])]):
+            for l, q in x.current.items():
+                left[l] = left.get(l, 0) + q
+    had = {l for l, q in left.items() if q > EPS}
+    for r in results:
+        for p in r.plans:
+            for mv in p.moves:
+                left[mv.src_loc] = left.get(mv.src_loc, 0) - mv.qty
+                left[mv.dst_loc] = left.get(mv.dst_loc, 0) + mv.qty
+        for dp in r.direct or []:
+            for l, q in dp.moves:
+                left[l] = left.get(l, 0) - q
+                left[dp.dst] = left.get(dp.dst, 0) + q
+    used = {b.location_id for r in results for b in r.bins if b.contents}
+    used |= {l for r in results for l in r.reserved_locations}
+    return {l for l in had - used if left[l] < 1e-6}
+
+
+def _parts_of(quantities) -> int:
+    """Em quantas partes dividir a unidade para todas as quantidades (até 4 casas) virarem números inteiros: 1 sem saldo
+    fracionado, 2 para 2,5, 10 para 0,1…"""
+    parts = 1
+    for q in quantities:
+        parts = math.lcm(parts, Fraction(round(q * 10000), 10000).denominator)
+    return parts
+
+
 def optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, BinSpec], prm: PoolParams,
                   reserved_locations: Optional[set] = None, no_dims: Optional[list] = None,
                   secondary: Optional[list] = None) -> PoolResult:
+    """O plano do pool (ver _optimize_pool). Os motores contam em números inteiros. Com saldo fracionado (2,5 un.), o
+    cálculo inteiro é feito em partes da unidade (meias unidades, décimos…): a capacidade de cada bin e as quantidades são
+    multiplicadas pelo mesmo número, e o resultado volta para unidades. Assim a fração conta no que cabe e não se perde."""
+    parts = _parts_of([q for d in list(demands) + list(secondary or []) for q in (d.qty, *d.current.values())]
+                      + [q for b in bins for q in b.orig.values()])
+    if parts == 1:
+        return _optimize_pool(bins, demands, types, prm, reserved_locations, no_dims, secondary)
+    up = lambda q: round(q * parts)  # noqa: E731
+
+    def scaled(ds):
+        return [replace(d, unit=replace(d.unit, parts=parts), qty=up(d.qty), current={l: up(q) for l, q in d.current.items()})
+                for d in ds]
+    for b in bins:
+        b.orig = {s: up(q) for s, q in b.orig.items()}
+    res = _optimize_pool(bins, scaled(demands), types, replace(prm, parts=parts), reserved_locations, no_dims,
+                         None if secondary is None else scaled(secondary))
+    _to_units(res, bins, parts)
+    return res
+
+
+def _to_units(res: PoolResult, bins, parts: int) -> None:
+    """Volta o resultado calculado em partes da unidade (`optimize_pool`) para unidades."""
+    def down(q):
+        v = round(q / parts, 4)
+        return int(v) if float(v).is_integer() else v
+
+    seen = {id(b): b for b in [*bins, *res.bins]}
+    for op in res.reshape or []:
+        seen.update((id(b), b) for b in [*op["created"], *op["removed"]])
+    for p in res.plans:
+        seen.update((id(b), b) for b, _q in [*p.allocations, *p.orig_bins])
+    seen.update((id(o[2]), o[2]) for o in res.orphans or [] if o[2] is not None)
+    for b in seen.values():
+        b.orig = {s: down(q) for s, q in b.orig.items()}
+        b.contents = {s: down(q) for s, q in b.contents.items()}
+    for p in res.plans:
+        p.qty, p.needed, p.shortage, p.staged = down(p.qty), down(p.needed), down(p.shortage), down(p.staged)
+        p.over_before, p.over_after = down(p.over_before), down(p.over_after)
+        p.current = {l: down(q) for l, q in p.current.items()}
+        p.allocations = [(b, down(m)) for b, m in p.allocations]
+        p.orig_bins = [(b, down(q)) for b, q in p.orig_bins]
+        p.top_up = {i: down(q) for i, q in p.top_up.items()}
+        p.rescue = [{**x, "units": down(x["units"])} if "units" in x else x for x in p.rescue]
+        p.reset()
+    res.orphans = [(*o[:3], down(o[3]), *o[4:]) for o in res.orphans or []]
+    res.displaced = {s: down(q) for s, q in (res.displaced or {}).items()}
+    res.units_volume /= parts
+    res.units_volume_after /= parts
+    if res.solver:
+        for m in {id(res.solver[k]): res.solver[k] for k in ("heuristic", "final") if res.solver.get(k)}.values():
+            m.update({c: down(m[c]) for c in ("short", "changes") if c in m})
+        for st in res.solver.get("stages") or []:
+            if st["criterion"] in ("short", "changes", "displaced"):
+                st["value"], st["bound"] = down(st["value"]), down(st["bound"])
+
+
+def _optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, BinSpec], prm: PoolParams,
+                   reserved_locations: Optional[set] = None, no_dims: Optional[list] = None,
+                   secondary: Optional[list] = None) -> PoolResult:
     """Motor escolhido: pesquisa operacional (OR-Tools CP-SAT) ou a heurística gulosa.
     `secondary` = produtos fora do foco que podem ser desalojados (bins com saldo usadas pelo foco).
     Com compartimentos fracionáveis (bins existentes), fraciona/junta bins pai sobre o resultado (pool_family)."""

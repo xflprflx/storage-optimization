@@ -294,6 +294,7 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
 
     m = cp_model.CpModel()
     mix = prm.mix_skus
+    scale = SCALE * prm.parts  # saldo fracionado: a capacidade vem multiplicada por `parts`
     q, k, kept, short = {}, {}, {}, {}
     u = {}
     hint_vars = []
@@ -333,7 +334,7 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
         if mix:
             u[g] = m.NewIntVar(0, n_g, "")
             hint_vars.append(u[g])
-            m.Add(sum(q[(s_, g)] * (SCALE // cap_of(s_, g)) for s_ in members) <= u[g] * SCALE)
+            m.Add(sum(q[(s_, g)] * (scale // cap_of(s_, g)) for s_ in members) <= u[g] * scale)
         else:
             m.Add(sum(k[(s_, g)] for s_ in members) <= n_g)
     # um endereço por SKU (sem dividir), um tipo por SKU, máximo de bins por SKU
@@ -353,7 +354,7 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
                 m.Add(q[(s_, g)] <= need * bt[g[1]])
         if prm.max_bins:
             if mix:
-                m.Add(sum(q[(s_, g)] * (SCALE // cap_of(s_, g)) for g in cand[s_]) <= prm.max_bins * SCALE)
+                m.Add(sum(q[(s_, g)] * (scale // cap_of(s_, g)) for g in cand[s_]) <= prm.max_bins * scale)
             else:
                 m.Add(sum(k[(s_, g)] for g in cand[s_]) <= prm.max_bins)
 
@@ -735,9 +736,7 @@ def solve_addresses(addresses, types: dict[int, BinSpec], prm, ledger=None):
                 continue
             fixed_n = sum(cfg.get(t, 0) for cfg in fixed.values())
             expr = sum(xo * o[0].get(t, 0) for a, opts, _x in entries for xo, o in zip(x[a.id], opts))
-            slack = m.NewIntVar(0, 100000, "")
-            pen.append(slack)
-            m.Add(expr + fixed_n <= budget.get(t, 0) + slack)
+            m.Add(expr + fixed_n <= budget.get(t, 0))  # sem folga: deixar tudo como está sempre cabe no estoque
         # família bin pai + compartimentos fracionáveis: em bins pai — cada endereço usa ⌈n/k⌉ bins pai por tipo de
         # compartimento (g ≥ n/k); fracionar e juntar são a mesma bin mudando de forma
         gvars = []
@@ -755,9 +754,7 @@ def solve_addresses(addresses, types: dict[int, BinSpec], prm, ledger=None):
                     terms.append(g)
                     gvars.append(g)
             fixed_n = sum(cfg.get(p, 0) + sum(ceil_div(cfg.get(t, 0), k) for t, k in kids) for cfg in fixed.values())
-            slack = m.NewIntVar(0, 100000, "")
-            pen.append(slack)
-            m.Add(sum(terms) + fixed_n <= fstock.get(p, 0) + slack)
+            m.Add(sum(terms) + fixed_n <= fstock.get(p, 0))
         split_total = sum(gvars) if gvars else None
     else:
         split_total = None

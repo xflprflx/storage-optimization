@@ -142,4 +142,9 @@ def occupancy_apply(form: FormData = Depends(form_data), db: Session = Depends(g
         return redirect(back, _("Marque ao menos um SKU (ou escolha aplicar em todos)."), "warning")
     n = apply(db, int(filters["branch_id"]), plan["rows"], only)
     db.commit()
-    return redirect(back, _("Max level atualizado em {n} SKU(s) na política de estoque da filial.", n=n))
+    bad = sorted(r.sku for r in plan["rows"] if r.conflict and (only is None or r.product_id in only))
+    msg = _("Max level atualizado em {n} SKU(s) na política de estoque da filial.", n=n)
+    if bad:
+        msg += " " + _("{n} SKU(s) não foram gravados: o min level passa do que cabe nas bins ({v}).", n=len(bad),
+                       v=", ".join(bad[:8]) + ("…" if len(bad) > 8 else ""))
+    return redirect(back, msg, "warning" if bad else "success")

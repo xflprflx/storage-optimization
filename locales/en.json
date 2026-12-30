@@ -7615,5 +7615,20 @@
 "{len} produto(s) fora do arquivo mantido(s) — têm saldo ou política em filial que você não acessa: {few}.": "{len} product(s) not in the file were kept — they have stock or a policy in a branch you cannot access: {few}.",
 "{n} SKU(s) estão hoje em bin de estrutura com outra condição ou faixa de armazenagem. O plano os tira dela quando há lugar certo, e essas bins só recebem outro SKU na próxima rodada: {v}": "{n} SKU(s) are today in a bin on a structure with another storage condition or range. The plan takes them out when there is a proper place, and those bins only receive another SKU in the next run: {v}",
 "Estante(s) marcada(s) como não recompor depois da proposta ({list}): nada foi aplicado. Gere uma nova proposta.": "Bay(s) marked as do not recompose after the proposal ({list}): nothing was applied. Generate a new proposal.",
-"estante(s) marcada(s) como não recompor: {list}": "bay(s) marked as do not recompose: {list}"
+"estante(s) marcada(s) como não recompor: {list}": "bay(s) marked as do not recompose: {list}",
+"Atenção: o max level atual está abaixo do saldo ou do min level, e o tipo de material não permite aumentar.": "Warning: the current max level is below the stock or the min level, and the material type does not allow increasing it.",
+"Atenção: o saldo ({a} un.) passa do que cabe nas bins com {p}% ({b} un.).": "Warning: the stock ({a} units) exceeds what fits in the bins at {p}% ({b} units).",
+"Conflito: o min level ({a} un.) passa do que cabe nas bins com {p}% ({b} un.). Nada é gravado: reduza o min level, dê mais bins ao SKU ou aumente a ocupação desejada.": "Conflict: the min level ({a} units) exceeds what fits in the bins at {p}% ({b} units). Nothing is saved: lower the min level, give the SKU more bins or raise the target occupancy.",
+"Em conflito (min acima do espaço)": "In conflict (min above the space)",
+"Embalagens inteiras não chegam ao min level: mantido o min level": "Whole packs do not reach the min level: min level kept",
+"O armazém {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "Warehouse {code} is in use in a branch you cannot access and was not deleted. Ask a company administrator.",
+"O filtro escolhe os SKUs; o saldo e as bins de cada um contam na filial inteira.": "The filter chooses the SKUs; the stock and bins of each one count across the whole branch.",
+"O modelo {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "Model {code} is in use in a branch you cannot access and was not deleted. Ask a company administrator.",
+"O tipo {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "Type {code} is in use in a branch you cannot access and was not deleted. Ask a company administrator.",
+"armazém {v}": "warehouse {v}",
+"em uso em filial que você não acessa": "in use in a branch you cannot access",
+"está em uso em filial que você não acessa": "is in use in a branch you cannot access",
+"{n} SKU(s) não foram gravados: o min level passa do que cabe nas bins ({v}).": "{n} SKU(s) were not saved: the min level exceeds what fits in the bins ({v}).",
+"{n} SKU(s) têm o min level acima do que cabe nas bins com esta ocupação. Eles ficam sem sugestão e não são gravados, mesmo com “todos os SKUs”.": "{n} SKU(s) have a min level above what fits in the bins at this occupancy. They get no suggestion and are not saved, even with “all SKUs”.",
+"{n} fora do filtro": "{n} outside the filter"
 }

@@ -169,7 +169,7 @@ def split_units(total: Decimal, weights: list[float]) -> list[Decimal]:
         w = [1.0] * n
     tw = sum(w)
     if total != total.to_integral_value():
-        parts = [total * Decimal(str(x / tw)) for x in w]
+        parts = [(total * Decimal(str(x / tw))).quantize(Decimal("0.0001")) for x in w]
         parts[-1] = total - sum(parts[:-1])
         return parts
     t = int(total)
@@ -184,6 +184,17 @@ def split_units(total: Decimal, weights: list[float]) -> list[Decimal]:
                 out[j] -= 1
                 out[i] += 1
     return [Decimal(x) for x in out]
+
+
+def split_whole(total: Decimal, weights: list[float]) -> list[Decimal]:
+    """Como split_units, mas com saldo fracionado a parte inteira é dividida em unidades inteiras e a fração vai junto,
+    para a parte com mais espaço (2,5 em duas bins = 1,5 e 1, e não 1,25 e 1,25)."""
+    whole = total.to_integral_value(rounding="ROUND_FLOOR")
+    parts = split_units(whole, weights)
+    if parts and total != whole:
+        i = max(range(len(parts)), key=lambda i: weights[i] - float(parts[i]))
+        parts[i] += total - whole
+    return parts
 
 
 def presume_distribution(bins: list[PhysBin], stock: dict[int, Decimal], products: dict[int, Product],

@@ -12,20 +12,25 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from decimal import Decimal
 from typing import Optional
 
 from services.layout_service import natural_key
 from services.addressing import split_address
-from services.i18n import N_, _, localize_number_text
+from services.pool_optimizer import vacated
+from services.i18n import N_, _, fmt_num, localize_number_text
 
 
 def _addr_key(address: str):
     return tuple(natural_key(p) for p in split_address(address))
 
 
-def _fmt(v, places=0) -> str:
+def _fmt(v, places=None) -> str:
+    """Número para leitura. Sem ``places`` (quantidades): sem zeros à direita e sem arredondar a fração (3; 2,5)."""
     if v is None:
         return "—"
+    if places is None:
+        return fmt_num(round(Decimal(str(v)), 4))
     s = f"{v:,.{places}f}"
     return localize_number_text(s)
 
@@ -170,7 +175,7 @@ def build_address_plan(results, summary, types, scope: list, params: list, conte
                     sub.append((N_("Retirar"), where, f"Retirar {-d}× {code}", f"{-d}× {code}", "remove"))
                 elif d > 0:
                     sub.append((_("Colocar"), where, f"Colocar {d}× {code}", f"{d}× {code}", "add"))
-        if r.status == "liberar":
+        if r.status == "liberar" and not any((r.suggested or {}).values()):  # quem cede só parte das bins: os passos acima
             sub = [(N_("Liberar"), r.address, _("Retirar todas as bins ({cfg_text}) — endereço sem saldo", cfg_text=_cfg_text(r.current, types)),
                     _cfg_text(r.current, types), "remove")]
         # retirar antes de colocar
@@ -460,7 +465,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
             for t, qs in per.items():
                 n += 1
                 plan.steps.append(Step(n, _("Armazenamento por SKU"), _("Armazenar"), p.sku,
-                                       f"{p.sku}: {len(qs)}× {code(t)} ({' + '.join(str(q) for q in qs)} un.)",
+                                       f"{p.sku}: {len(qs)}× {code(t)} ({' + '.join(_fmt(q) for q in qs)} un.)",
                                        "", f"{len(qs)}× {code(t)}", "info"))
             plan.depara.append([p.sku, p.needed, ", ".join(f"{addr(l)} ({_fmt(q)})" for l, q in sorted(p.current.items(), key=lambda kv: _addr_key(addr(kv[0])))),
                                 " + ".join(f"{len(v)}× {code(t)}" for t, v in per.items()) or "—", p.shortage or None, p.note])
@@ -601,12 +606,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                                      v="; ".join(_("{a} passa a ser {b}", a=a, b=b) for a, b in pairs)), "", "", "info"))
         transfers = all_moves
         # endereços que ficam vazios
-        freed = []
-        for r in results:
-            used = {b.location_id for b in r.bins if b.contents} | r.reserved_locations
-            before = {l for p in r.plans for l, q in p.current.items() if q > 0}
-            freed += sorted((addr(l) for l in before - used), key=_addr_key)
-        for a in freed:
+        for a in sorted((addr(l) for l in vacated(results)), key=_addr_key):
             n += 1
             plan.steps.append(Step(n, _("Ao final"), _("Liberado"), a, _("Endereço {a} fica vazio (todas as bins livres)", a=a), "", "", "info"))
         # visual: bins usadas por endereço antes × depois (top endereços que mudam)
@@ -640,7 +640,7 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
     spare = [p for p in plans if p.staged and p.unplaced <= 1e-6]
     if spare:
         plan.warnings.append(_("{len} SKU(s) com o saldo todo em bin, mas sem bin para a reserva inteira: ", len=len(spare))
-                             + ", ".join(f"{p.sku} ({p.staged} un.)" for p in spare[:10]) + ("…" if len(spare) > 10 else ""))
+                             + ", ".join(f"{p.sku} ({_fmt(p.staged)} un.)" for p in spare[:10]) + ("…" if len(spare) > 10 else ""))
     excess = [p for p in plans if p.excess] if not unlimited else []
     if excess:
         plan.warnings.append(_("{len} SKU(s) têm saldo acima da quantidade considerada e deixam o excesso fora de bin, no próprio "
@@ -648,6 +648,6 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
                              + ", ".join(f"{p.sku} ({_fmt(p.excess)} un.)" for p in excess[:10]) + ("…" if len(excess) > 10 else ""))
     short = [p for p in plans if p.shortage > p.staged]
     if short:
-        plan.warnings.append(_("{len} SKU(s) sem bin: ", len=len(short)) + ", ".join(f"{p.sku} ({p.shortage} un.)" for p in short[:10])
+        plan.warnings.append(_("{len} SKU(s) sem bin: ", len=len(short)) + ", ".join(f"{p.sku} ({_fmt(p.shortage)} un.)" for p in short[:10])
                              + ("…" if len(short) > 10 else ""))
     return plan

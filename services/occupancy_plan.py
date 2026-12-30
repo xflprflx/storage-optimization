@@ -3,13 +3,18 @@
 Para que serve: eliminar a ociosidade volumétrica (bins com espaço sobrando), subir o max level para a filial receber
 lotes maiores — menos reposições a partir do CD que a abastece, menos separação lá e menos frete.
 
-Como calcula, por SKU, nos endereços do escopo:
+O max level é da filial inteira: o filtro escolhe os SKUs do plano (os que têm bin nos endereços do escopo), mas o saldo,
+as bins e a capacidade de cada um contam em todos os endereços da filial.
+
+Como calcula, por SKU:
 - as bins do SKU são as do conteúdo por bin (BinContent: o informado ou o presumido pela distribuição do saldo);
 - a capacidade de uma bin para o SKU é a mesma da otimização (medidas, rotação, peso, unitização da filial) com o
   enchimento máximo = X%; na bin aberta em cima, a carga sobe até o máximo acima da borda do tipo ou até o vão do nível do
   endereço, o que for menor; numa bin com mais de um SKU, cada um fica com a parte proporcional ao volume que ocupa hoje;
 - novo max level = a soma das capacidades (arredondado para embalagens inteiras, se pedido), nunca abaixo do saldo; com
   "só aumentar", nunca abaixo do max level atual;
+- o max level nunca é gravado abaixo do min level: se o espaço não chega ao min, o SKU aparece como conflito, sem
+  sugestão, e não é gravado. Com o saldo acima do que cabe, o max é o saldo, com aviso;
 - com a cobertura máxima (dias) informada, o max level também não passa da saída por dia × dias (`cover_limit`): vale o
   menor entre o espaço e a demanda. O limite cede ao min level, a uma embalagem inteira, ao saldo e, com "só aumentar",
   ao max level atual. SKU sem saída no histórico fica só pelo espaço;
@@ -31,7 +36,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from services.demand_rate import HALF_LIFE, PEAK_TIMES, Rate, rates
-from services.i18n import N_, _
+from services.i18n import N_, _, fmt_num
 
 TRUST = {"high": N_("alta"), "mid": N_("média"), "low": N_("baixa")}  # confiança da média da saída por dia
 
@@ -60,6 +65,8 @@ class PlanRow:
     limited: bool = False  # o limite pela cobertura reduziu o max level sugerido
     rule: str = ""  # a regra que definiu o max level sugerido (cobertura máxima ou tipo de material)
     blocked: bool = False  # o tipo de material impediu o aumento do max level
+    conflict: bool = False  # não há max level válido (abaixo do min level): sem sugestão, nada é gravado
+    outside: float = 0.0  # parte do saldo em endereços fora do filtro
 
     @property
     def delta(self) -> Optional[float]:
@@ -117,6 +124,22 @@ def cover_limit(daily: float, cover_days: float, min_level: Optional[float] = No
     return (units, need, "min") if need > limit else (units, limit, rule)
 
 
+def _whole_branch(db: Session, branch_id: int, scope: set, products: Optional[set]) -> list[int]:
+    """Os endereços do escopo mais os outros da filial onde está o saldo dos SKUs que têm saldo no escopo."""
+    from models import StockItem, StorageLocation
+
+    ids, pids = sorted(scope), set()
+    for i in range(0, len(ids), 900):
+        pids |= set(db.scalars(select(StockItem.product_id).where(StockItem.location_id.in_(ids[i:i + 900]),
+                                                                  StockItem.quantity > 0)))
+    look, more = sorted(pids if products is None else pids & products), set()
+    for i in range(0, len(look), 900):
+        more |= set(db.scalars(select(StockItem.location_id).join(StorageLocation, StorageLocation.id == StockItem.location_id)
+                               .where(StorageLocation.branch_id == branch_id, StockItem.product_id.in_(look[i:i + 900]),
+                                      StockItem.quantity > 0)))
+    return ids + sorted(more - scope)
+
+
 def build(db: Session, branch_id: int, location_ids: list[int], target: float, only_increase: bool = True,
           round_packs: bool = True, days: int = 30, unit_run: str = "branch",
           cover_days: Optional[float] = None, adjusted: bool = True, half_life: Optional[float] = HALF_LIFE,
@@ -132,7 +155,8 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
     from services.packaging import branch_mode, product_packs, run_mode
 
     target = max(1.0, min(100.0, float(target)))
-    ids = list(location_ids)
+    scope = set(location_ids)
+    ids = _whole_branch(db, branch_id, scope, products)
     refresh_contents(db, ids)  # o conteúdo por bin (presumido quando não informado) coerente com o saldo
     db.flush()
     types = {t.id: t for t in db.scalars(select(BinType))}
@@ -143,15 +167,19 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
             contents.append(c)
         for lid, a in db.execute(select(StorageLocation.id, StorageLocation.address).where(StorageLocation.id.in_(ids[i:i + 900]))):
             addr[lid] = a
+    inside = {c.product_id for c in contents if c.location_id in scope}  # os SKUs do plano
     pids = sorted({c.product_id for c in contents})
     prods = {}
     for i in range(0, len(pids), 900):
         for p in db.scalars(select(Product).where(Product.id.in_(pids[i:i + 900]))):
             prods[p.id] = p
-    stock = defaultdict(float)
+    stock, outside = defaultdict(float), defaultdict(float)
     for i in range(0, len(ids), 900):
-        for pid, q in db.execute(select(StockItem.product_id, StockItem.quantity).where(StockItem.location_id.in_(ids[i:i + 900]))):
+        for pid, lid, q in db.execute(select(StockItem.product_id, StockItem.location_id, StockItem.quantity)
+                                      .where(StockItem.location_id.in_(ids[i:i + 900]))):
             stock[pid] += float(q)
+            if lid not in scope:
+                outside[pid] += float(q)
     pols = {p.product_id: p for p in db.scalars(select(StockPolicy).where(StockPolicy.branch_id == branch_id))}
     mode = run_mode(branch_mode(db, branch_id), unit_run)
     prm = Params(fill_limit=target / 100.0)
@@ -170,7 +198,7 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
         tv = sum(vols.values())
         for c in items:
             p = prods.get(c.product_id)
-            if p is None or (products is not None and p.id not in products):
+            if p is None or p.id not in inside or (products is not None and p.id not in products):
                 continue
             r = rows.get(p.id)
             if r is None:
@@ -199,7 +227,7 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
     for pid, r in rows.items():
         p = prods[pid]
         pol = pols.get(pid)
-        r.stock = round(stock.get(pid, 0.0), 4)
+        r.stock, r.outside = round(stock.get(pid, 0.0), 4), round(outside.get(pid, 0.0), 4)
         r.min_level = float(pol.min_level) if pol is not None and pol.min_level is not None else None
         r.max_level = float(pol.max_level) if pol is not None and pol.max_level is not None else None
         r.rate = daily.get(p.sku)
@@ -255,10 +283,26 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
             r.blocked = True
             r.rule = _("Tipo de material não permite aumentar: mantido o max atual")
             new = int(r.max_level) if r.max_level == int(r.max_level) else r.max_level
+        if new < (r.min_level or 0) <= r.capacity and not r.blocked:
+            new = int(math.ceil(r.min_level - 1e-9))
+            r.rule = _("Embalagens inteiras não chegam ao min level: mantido o min level")
+        if new < (r.min_level or 0) and not r.blocked:  # nem com o saldo e o max atual chega ao min level
+            r.conflict, r.rule = True, ""
+            r.note = _("Conflito: o min level ({a} un.) passa do que cabe nas bins com {p}% ({b} un.). Nada é gravado: "
+                       "reduza o min level, dê mais bins ao SKU ou aumente a ocupação desejada.", a=fmt_num(r.min_level),
+                       p=f"{target:g}", b=fmt_num(r.space_max))
+            out_rows.append(r)
+            continue
         r.limited = new < by_space and not r.blocked
         r.new_max = new
         r.fill_new = pct(new)
-        if r.max_level and by_space < r.max_level:
+        if new < max(r.stock, r.min_level or 0):  # só com o tipo de material travado: o max atual continua como está
+            r.note = _("Atenção: o max level atual está abaixo do saldo ou do min level, e o tipo de material não permite "
+                       "aumentar.")
+        elif new == floor_stock > r.space_max:
+            r.note = _("Atenção: o saldo ({a} un.) passa do que cabe nas bins com {p}% ({b} un.).", a=fmt_num(r.stock),
+                       p=f"{target:g}", b=fmt_num(r.space_max))
+        if not r.note and r.max_level and by_space < r.max_level:
             r.note = _("O max level atual não cabe nas bins com {p}%.", p=f"{target:g}")
         out_rows.append(r)
     out_rows.sort(key=lambda r: (-(r.delta or 0), r.sku))
@@ -291,6 +335,7 @@ def build(db: Session, branch_id: int, location_ids: list[int], target: float, o
         "repl_new": round(sum(r.per_month(r.new_max) or 0 for r in hist), 1) if hist else None,
         "unit_mode": mode, "cover_days": cover_days, "limited": sum(1 for r in ok if r.limited),
         "cover_kept": sum(1 for r in ok if r.cover_max is not None and r.new_max > r.cover_max),
+        "conflicts": sum(1 for r in out_rows if r.conflict),
         "blocked": sum(1 for r in out_rows if r.blocked),
         "no_history": sum(1 for r in ok if not r.daily),
     }

@@ -7615,5 +7615,20 @@
 "{len} produto(s) fora do arquivo mantido(s) — têm saldo ou política em filial que você não acessa: {few}.": "{len} 个不在文件中的产品已保留 — 在您无权访问的分支有库存或策略：{few}。",
 "{n} SKU(s) estão hoje em bin de estrutura com outra condição ou faixa de armazenagem. O plano os tira dela quando há lugar certo, e essas bins só recebem outro SKU na próxima rodada: {v}": "{n} 个 SKU 目前位于其他存储条件或范围的结构料箱中。有合适位置时计划会将其移出，这些料箱要到下次运行才接收其他 SKU：{v}",
 "Estante(s) marcada(s) como não recompor depois da proposta ({list}): nada foi aplicado. Gere uma nova proposta.": "方案生成后有货架被标记为不重组（{list}）：未应用任何更改。请生成新方案。",
-"estante(s) marcada(s) como não recompor: {list}": "货架被标记为不重组：{list}"
+"estante(s) marcada(s) como não recompor: {list}": "货架被标记为不重组：{list}",
+"Atenção: o max level atual está abaixo do saldo ou do min level, e o tipo de material não permite aumentar.": "注意：当前最大库存低于库存或最低库存，且该物料类型不允许提高。",
+"Atenção: o saldo ({a} un.) passa do que cabe nas bins com {p}% ({b} un.).": "注意：库存（{a} 件）超过料箱在 {p}% 时可容纳的数量（{b} 件）。",
+"Conflito: o min level ({a} un.) passa do que cabe nas bins com {p}% ({b} un.). Nada é gravado: reduza o min level, dê mais bins ao SKU ou aumente a ocupação desejada.": "冲突：最低库存（{a} 件）超过料箱在 {p}% 时可容纳的数量（{b} 件）。不会保存任何内容：请降低最低库存、为该 SKU 增加料箱或提高目标占用率。",
+"Em conflito (min acima do espaço)": "存在冲突（最低库存高于空间）",
+"Embalagens inteiras não chegam ao min level: mantido o min level": "整包装达不到最低库存：保留最低库存",
+"O armazém {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "仓库 {code} 正在您无权访问的分支中使用，未被删除。请联系公司管理员。",
+"O filtro escolhe os SKUs; o saldo e as bins de cada um contam na filial inteira.": "筛选只选择 SKU；每个 SKU 的库存和料箱按整个分支计算。",
+"O modelo {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "型号 {code} 正在您无权访问的分支中使用，未被删除。请联系公司管理员。",
+"O tipo {code} está em uso em filial que você não acessa e não foi excluído. Peça a um administrador da empresa.": "类型 {code} 正在您无权访问的分支中使用，未被删除。请联系公司管理员。",
+"armazém {v}": "仓库 {v}",
+"em uso em filial que você não acessa": "在您无权访问的分支中使用",
+"está em uso em filial que você não acessa": "正在您无权访问的分支中使用",
+"{n} SKU(s) não foram gravados: o min level passa do que cabe nas bins ({v}).": "{n} 个 SKU 未保存：最低库存超过料箱可容纳的数量（{v}）。",
+"{n} SKU(s) têm o min level acima do que cabe nas bins com esta ocupação. Eles ficam sem sugestão e não são gravados, mesmo com “todos os SKUs”.": "{n} 个 SKU 的最低库存高于此占用率下料箱可容纳的数量。它们没有建议值，即使选择“所有 SKU”也不会保存。",
+"{n} fora do filtro": "{n} 在筛选之外"
 }

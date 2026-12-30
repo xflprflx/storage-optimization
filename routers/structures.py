@@ -284,6 +284,11 @@ def delete_structure(sid: int, db: Session = Depends(get_db)):
     n = usage_counts(db).get(st.id, 0)
     if n:
         return redirect("/structures", _("O modelo {code} está em {n} estante(s). Remova-o das estantes em Capacidade dos níveis → Aplicar modelo → remover, antes de excluir.", code=st.code, n=n), "danger")
+    from services.branch_scope import hidden_use
+
+    if hidden_use(db, "structures", [st.id]):
+        return redirect("/structures", _("O modelo {code} está em uso em filial que você não acessa e não foi excluído. Peça a um "
+                                         "administrador da empresa.", code=st.code), "danger")
     code = st.code
     from services.structure_service import orphan_bay_structures
 

@@ -511,7 +511,7 @@ def recompose_result(token: str, request: Request, db: Session = Depends(get_db)
     from services.proposals import stale_reason
 
     return render(request, "levels/recompose.html", res=res, token=token, scope=_scope_label(db, bid, wid), back=back,
-                  last=last_log(db, bid, wid), stale=stale_reason(db, bid, wid, res.get("stamp"), "recompose"))
+                  last=last_log(db, bid, wid), stale=stale_reason(db, bid, wid, res.get("stamp"), "recompose", (res,)))
 
 
 @router.get("/recompose/job/{token}/workplan")
@@ -533,7 +533,7 @@ def recompose_workplan(token: str, request: Request, db: Session = Depends(get_d
 
 @router.post("/recompose/apply")
 def recompose_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
-    from services.recompose import apply
+    from services.recompose import LockedBays, apply
 
     bid, wid, j = _recomp_job(db, str(form.get("token") or ""))
     back = f"/levels?branch_id={bid}&warehouse_id={wid or 'none'}" if bid else "/levels"
@@ -543,7 +543,10 @@ def recompose_apply(form: FormData = Depends(form_data), db: Session = Depends(g
     idx = [i for i in sel if i is not None] if form.get("only") == "1" else None
     if idx is not None and not idx:
         return redirect(back, _("Marque as estantes a recompor."), "warning")
-    st = apply(db, j["res"], idx)
+    try:
+        st = apply(db, j["res"], idx)
+    except LockedBays as exc:
+        return redirect(back, str(exc), "warning")
     j["res"] = {**j["res"], "applied": True}
     return redirect(back, _("Recomposição aplicada em {bays} estante(s): {created} nível(is) criado(s), {removed} removido(s). Use Desfazer a última recomposição para voltar.", bays=st["bays"], created=st["levels_created"], removed=st["levels_removed"]))
 

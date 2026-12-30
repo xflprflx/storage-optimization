@@ -263,6 +263,28 @@ def presume_distribution(bins: list[PhysBin], stock: dict[int, Decimal], product
     return out
 
 
+def coherent(rows: list[tuple], bins: list[PhysBin], stock: dict[int, Decimal]) -> bool:
+    """O conteúdo informado [(tipo, nº, produto, quantidade)] bate com o endereço: as bins existem e nenhum SKU passa do
+    saldo (a soma pode ser menor: o resto está fora de bin, ex. órfãos)."""
+    valid = {(b.type_id, b.seq) for b in bins}
+    sums: dict[int, Decimal] = {}
+    for t, seq, pid, q in rows:
+        if (t, seq) not in valid:
+            return False
+        sums[pid] = sums.get(pid, Decimal("0")) + q
+    return all(p in stock and q <= stock[p] + EPS for p, q in sums.items())
+
+
+def stock_by_location(db: Session, location_ids: Iterable[int]) -> dict[int, dict[int, Decimal]]:
+    """{endereço: {produto: saldo}} dos saldos maiores que zero."""
+    out: dict[int, dict[int, Decimal]] = {}
+    for ch in _chunks(location_ids):
+        for lid, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
+                                      .where(StockItem.location_id.in_(ch), StockItem.quantity > 0)):
+            out.setdefault(lid, {})[pid] = q
+    return out
+
+
 def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, force: bool = False, prm=None) -> list[int]:
     """Garante conteúdo coerente nos endereços. Retorna os endereços cujo conteúdo informado foi descartado."""
     if location_ids is None:
@@ -272,12 +294,9 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
     if not ids:
         return []
     phys = physical_bins(db, ids)
-    stock: dict[int, dict[int, Decimal]] = {}
+    stock = stock_by_location(db, ids)
     contents: dict[int, list[BinContent]] = {}
     for ch in _chunks(ids):
-        for lid, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
-                                      .where(StockItem.location_id.in_(ch), StockItem.quantity > 0)):
-            stock.setdefault(lid, {})[pid] = q
         for bc in db.scalars(select(BinContent).where(BinContent.location_id.in_(ch))):
             contents.setdefault(bc.location_id, []).append(bc)
     from services.arrange_walk import EMPTY_SIG
@@ -312,15 +331,7 @@ def refresh_contents(db: Session, location_ids: Optional[Iterable[int]] = None, 
             if fresh == sorted((c.bin_type_id, c.seq, c.product_id, round(float(c.quantity), 4)) for c in cur):
                 continue
         if manual and not force:
-            valid = {(b.type_id, b.seq) for b in bins}
-            sums: dict[int, Decimal] = {}
-            ok = True
-            for c in manual:
-                if (c.bin_type_id, c.seq) not in valid:
-                    ok = False
-                sums[c.product_id] = sums.get(c.product_id, Decimal("0")) + c.quantity
-            # informado e coerente: mantém (a soma pode ser menor que o saldo: o resto está fora de bin, ex. órfãos)
-            if ok and set(sums) <= set(st) and all(sums[p] <= st[p] + EPS for p in sums) and len(manual) == len(cur):
+            if len(manual) == len(cur) and coherent([(c.bin_type_id, c.seq, c.product_id, c.quantity) for c in manual], bins, st):
                 continue
             dropped.append(lid)
         # recalcula a distribuição presumida

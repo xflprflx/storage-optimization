@@ -242,6 +242,146 @@ def test_change_while_the_solver_works_voids_the_run(client, db, small, monkeypa
         add(-1)
 
 
+# --------------------------------------------------------------------------- #
+# O que a própria rodada também grava: o limite do nível e o conteúdo das bins
+# --------------------------------------------------------------------------- #
+def _run_while(client, monkeypatch, small, mode, engine, change):  # noqa: F811
+    """Roda pela tela; `change(sessão)` é gravado por outro usuário depois do cálculo e antes de guardar o resultado.
+    Devolve o endereço da tela depois de tentar aplicar tudo."""
+    import importlib
+
+    from database import SessionLocal
+
+    url, where = MODES[mode]
+    mod, name = where.rsplit(".", 1)
+    real = getattr(importlib.import_module(mod), name)
+    ran = []
+
+    def slow(session, *a, **k):
+        out = real(session, *a, **k)
+        session.commit()
+        if change is not None and not ran:
+            with SessionLocal() as other:
+                change(other)
+                other.commit()
+        ran.append(1)
+        return out
+
+    monkeypatch.setattr(where, slow)
+    q = {"branch_id": small["b"], "run": "1", "bins_mode": "unlimited" if mode == "address" else "existing",
+         "objective": "min_volume" if mode == "address" else "min_bins", "engine": engine, "tl": "2", "geometry": "1",
+         "rotation": "upright", "weight": "1", "fill_limit": "85", "growth": "0", "basis": "stock", "levels": ""}
+    data = {**_form(client.get(url, params=q).text, f"{url}/apply"), "scope": ["all"]}
+    return client.post(f"{url}/apply", data=data, follow_redirects=False).headers["location"]
+
+
+MODES = {"address": ("/optimization", "routers.optimization.run"),
+         "pool": ("/optimization/pool", "routers.optimization.run_pool")}
+
+
+def _state(db, small):  # noqa: F811
+    from models import BinContent
+
+    db.expire_all()
+    return ([_bins(db, i) for i in small["ids"]],
+            sorted((c.location_id, c.bin_type_id, c.seq, c.product_id, c.quantity)
+                   for c in db.query(BinContent).filter(BinContent.location_id.in_(small["ids"]))))
+
+
+@pytest.fixture()
+def limited(db, small):  # noqa: F811
+    """Limites manuais no nível 1 da estante: 4 pequenas e 4 grandes."""
+    from models import LevelCapacity, ShelfLevel
+    from services.level_service import set_capacity
+
+    keys = [(small["b"], None, "P", "01", "1")]
+    for t in ("small", "big"):
+        set_capacity(db, keys, small[t], 4)
+    db.commit()
+    yield keys
+    db.rollback()
+    lv = [i for (i,) in db.query(ShelfLevel.id).filter_by(branch_id=small["b"])]
+    db.query(LevelCapacity).filter(LevelCapacity.shelf_level_id.in_(lv)).delete(synchronize_session=False)
+    db.commit()
+
+
+@pytest.mark.parametrize("engine", ["heuristic", "or"])
+@pytest.mark.parametrize("mode", list(MODES))
+@pytest.mark.parametrize("new", [1, None])
+def test_manual_limit_changed_while_the_solver_works_voids_the_run(client, db, small, limited, monkeypatch, mode,  # noqa: F811
+                                                                   engine, new):
+    """O limite de bins do nível muda (ou sai) depois do cálculo: o plano feito com o limite antigo é recusado."""
+    from services.level_service import set_capacity
+
+    before = _state(db, small)[0]
+    loc = _run_while(client, monkeypatch, small, mode, engine, lambda s: set_capacity(s, limited, small["small"], new))
+    assert "level=warning" in loc and "mudaram" in loc, loc
+    assert _state(db, small)[0] == before  # nenhuma bin mudou
+
+
+@pytest.mark.parametrize("engine", ["heuristic", "or"])
+@pytest.mark.parametrize("mode", list(MODES))
+def test_bin_content_informed_while_the_solver_works_voids_the_run(client, db, small, monkeypatch, mode, engine):  # noqa: F811
+    """Alguém confere o arranjo (o saldo não muda, só o que está em cada bin) depois do cálculo."""
+    from models import BinContent
+
+    def tell(s):
+        s.query(BinContent).filter_by(location_id=small["ids"][0]).delete()
+        s.add(BinContent(location_id=small["ids"][0], bin_type_id=small["big"], seq=1, product_id=small["p"],
+                         quantity=D(2), presumed=False))  # 2 na bin e 1 fora
+
+    try:
+        loc = _run_while(client, monkeypatch, small, mode, engine, tell)
+        assert "level=warning" in loc and "mudaram" in loc, loc
+        assert [c[4] for c in _state(db, small)[1] if c[0] == small["ids"][0]] == [2]  # a conferência ficou
+    finally:
+        db.query(BinContent).filter(BinContent.location_id.in_(small["ids"])).delete(synchronize_session=False)
+        db.commit()
+
+
+def test_what_the_run_recalculates_does_not_void_it(db, small):  # noqa: F811
+    """A rodada recalcula capacidades (inclusive tira o limite de um tipo que não cabe no nível) e refaz o conteúdo que
+    não bate com o saldo: isso não a deixa desatualizada. Limite igual, com a capacidade calculada diferente, também não."""
+    from models import BinContent, BinType, BayStructure, LevelCapacity, ShelfLevel, StructureType
+    from services import run_store
+    from services.bin_content_service import refresh_contents
+    from services.level_service import set_capacity
+    from services.structure_service import apply_structure, recalc_capacities
+
+    st = StructureType(code="RI-E", name="RI", kind="Estante", width=D(100), depth=D(90), height=D(200), levels=2,
+                       level_height=D(60))
+    tall = BinType(code="RI-T", name="Alta", height=D(90), width=D(20), length=D(20))
+    db.add_all([st, tall])
+    db.flush()
+    bay = (small["b"], None, "P", "01")
+    keys = [(*bay, "1")]
+    apply_structure(db, [bay], st)
+    set_capacity(db, keys, small["small"], 2)
+    set_capacity(db, keys, tall.id, 5)  # não cabe no vão de 60
+    lv = db.query(ShelfLevel.id).filter_by(branch_id=small["b"], level="1").scalar()
+    db.query(LevelCapacity).filter_by(shelf_level_id=lv, bin_type_id=small["small"]).update({"calc_bins": 1, "max_bins": 1})
+    db.query(BinContent).filter_by(location_id=small["ids"][0]).delete()
+    db.add(BinContent(location_id=small["ids"][0], bin_type_id=small["big"], seq=9, product_id=small["p"], quantity=D(3),
+                      presumed=False))  # bin 9 não existe
+    db.commit()
+    try:
+        before = run_store.inputs(db)
+        assert recalc_capacities(db, [bay]) >= 2 and refresh_contents(db, small["ids"]) == [small["ids"][0]]
+        db.commit()
+        assert db.query(LevelCapacity).filter_by(shelf_level_id=lv, bin_type_id=tall.id).count() == 0
+        token = run_store.save(db, "pool", small["ids"], [], before)
+        assert run_store.load(db, token, "pool", small["ids"])[0] is not None
+    finally:
+        db.rollback()
+        lvs = [i for (i,) in db.query(ShelfLevel.id).filter_by(branch_id=small["b"])]
+        db.query(LevelCapacity).filter(LevelCapacity.shelf_level_id.in_(lvs)).delete(synchronize_session=False)
+        db.query(BinContent).filter(BinContent.location_id.in_(small["ids"])).delete(synchronize_session=False)
+        db.query(BayStructure).filter_by(branch_id=small["b"]).delete()
+        db.query(StructureType).filter_by(code="RI-E").delete()
+        db.query(BinType).filter_by(code="RI-T").delete()
+        db.commit()
+
+
 def test_site_plan_is_recalculated_when_the_structure_kind_changes(db, world):
     """Projeto de filial: o plano exibido não vale mais quando muda o tipo de estrutura (porta, coluna, condição)."""
     from models import StructureKind

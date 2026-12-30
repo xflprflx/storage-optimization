@@ -7613,5 +7613,7 @@
 "O saldo destas estantes mudou depois da ação ({v}): desfazer duplicaria ou apagaria saldo. Nada foi alterado.": "这些货架的库存在操作后已变化（{v}）：撤销会重复或删除库存。未做任何更改。",
 "Um produto que estava nestas estantes foi excluído depois da ação: não dá para desfazer. Nada foi alterado.": "这些货架中的某个产品在操作后已被删除：无法撤销。未做任何更改。",
 "{len} produto(s) fora do arquivo mantido(s) — têm saldo ou política em filial que você não acessa: {few}.": "{len} 个不在文件中的产品已保留 — 在您无权访问的分支有库存或策略：{few}。",
-"{n} SKU(s) estão hoje em bin de estrutura com outra condição ou faixa de armazenagem. O plano os tira dela quando há lugar certo, e essas bins só recebem outro SKU na próxima rodada: {v}": "{n} 个 SKU 目前位于其他存储条件或范围的结构料箱中。有合适位置时计划会将其移出，这些料箱要到下次运行才接收其他 SKU：{v}"
+"{n} SKU(s) estão hoje em bin de estrutura com outra condição ou faixa de armazenagem. O plano os tira dela quando há lugar certo, e essas bins só recebem outro SKU na próxima rodada: {v}": "{n} 个 SKU 目前位于其他存储条件或范围的结构料箱中。有合适位置时计划会将其移出，这些料箱要到下次运行才接收其他 SKU：{v}",
+"Estante(s) marcada(s) como não recompor depois da proposta ({list}): nada foi aplicado. Gere uma nova proposta.": "方案生成后有货架被标记为不重组（{list}）：未应用任何更改。请生成新方案。",
+"estante(s) marcada(s) como não recompor: {list}": "货架被标记为不重组：{list}"
 }

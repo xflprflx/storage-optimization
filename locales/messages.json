@@ -2043,7 +2043,7 @@
  },
  "A bin nº {seq} do tipo informado não existe neste endereço.": {
   "src": [
-   "services/bin_content_service.py:387"
+   "services/bin_content_service.py:398"
   ]
  },
  "A bin pai não pode ser o próprio tipo.": {
@@ -2338,7 +2338,7 @@
  },
  "A filial não tem planta desenhada.": {
   "src": [
-   "services/proposals.py:110",
+   "services/proposals.py:125",
    "templates/optimization/page.html:527"
   ]
  },
@@ -2533,11 +2533,11 @@
  "A proposta expirou: gere de novo.": {
   "src": [
    "routers/layout.py:670",
-   "routers/layout.py:908",
-   "routers/layout.py:881",
+   "routers/layout.py:909",
+   "routers/layout.py:882",
    "routers/levels.py:525",
    "routers/levels.py:541",
-   "services/proposals.py:101"
+   "services/proposals.py:111"
   ]
  },
  "A proposta usa a amostra de pedidos do histórico de saídas da filial (aba Pedidos). Envie o histórico na etapa Posição pela saída.": {
@@ -13167,7 +13167,7 @@
  },
  "Esta opção não cabe nas peças existentes: gere a proposta com peças ilimitadas.": {
   "src": [
-   "services/proposals.py:104"
+   "services/proposals.py:114"
   ]
  },
  "Esta opção não muda a planta (ou não tem desenho).": {
@@ -13318,7 +13318,12 @@
  "Estante(s) com posição fixa mudariam de lugar ({list}): gere a proposta de novo.": {
   "src": [
    "routers/layout.py:675",
-   "services/proposals.py:115"
+   "services/proposals.py:130"
+  ]
+ },
+ "Estante(s) marcada(s) como não recompor depois da proposta ({list}): nada foi aplicado. Gere uma nova proposta.": {
+  "src": [
+   "services/recompose.py:593"
   ]
  },
  "Estante, porta-palete, palete no chão… O palete no chão é desenhado sem montantes, em camadas.": {
@@ -13619,7 +13624,7 @@
  },
  "Estrutura {code}": {
   "src": [
-   "services/recompose.py:634",
+   "services/recompose.py:657",
    "services/site_service.py:1058",
    "services/structure_service.py:331",
    "services/structure_service.py:425",
@@ -21117,7 +21122,7 @@
  },
  "Nada a aplicar nesta opção (a planta atual, sem recomposição).": {
   "src": [
-   "services/proposals.py:127"
+   "services/proposals.py:142"
   ]
  },
  "Nada a excluir.": {
@@ -22729,7 +22734,7 @@
  },
  "Não há recomposição para desfazer.": {
   "src": [
-   "routers/levels.py:560"
+   "routers/levels.py:563"
   ]
  },
  "Não permitir": {
@@ -23442,7 +23447,7 @@
  },
  "O escopo mudou depois desta otimização: otimize de novo e aplique.": {
   "src": [
-   "services/run_store.py:65"
+   "services/run_store.py:71"
   ]
  },
  "O escopo tem {len} endereços (limite {MAX_SCOPE}). Filtre por armazém ou corredor.": {
@@ -23973,7 +23978,7 @@
  },
  "O resultado desta otimização expirou (o servidor guarda as últimas rodadas por 1 hora): otimize de novo e aplique.": {
   "src": [
-   "services/run_store.py:62"
+   "services/run_store.py:68"
   ]
  },
  "O resultado é um <b>plano de movimentação</b> por SKU. Ao aplicar, os <b>saldos</b> são movidos (as bins continuam onde estão) e o endereço padrão acompanha.": {
@@ -24794,7 +24799,7 @@
  },
  "Os dados (saldos, bins, níveis ou cadastros) mudaram depois desta otimização: otimize de novo para aplicar um plano atualizado.": {
   "src": [
-   "services/run_store.py:67"
+   "services/run_store.py:73"
   ]
  },
  "Os dados mudaram depois da prévia anterior, e nada foi gravado. Confira a prévia atualizada abaixo.": {
@@ -26513,7 +26518,7 @@
  },
  "Plano de obra e movimentação · {label} · {scope}": {
   "src": [
-   "routers/layout.py:887"
+   "routers/layout.py:888"
   ]
  },
  "Plano de ocupação": {
@@ -27675,7 +27680,7 @@
  },
  "Pronto": {
   "src": [
-   "services/proposals.py:86",
+   "services/proposals.py:95",
    "services/rearrange.py:191",
    "services/rearrange.py:1180",
    "services/recompose.py:523",
@@ -27749,7 +27754,7 @@
  },
  "Proposta combinada aplicada — {v}. Para voltar: Desfazer rearranjo (na planta) e Desfazer a última recomposição (em Capacidade dos níveis).": {
   "src": [
-   "services/proposals.py:128"
+   "services/proposals.py:143"
   ]
  },
  "Proposta combinada — {code}": {
@@ -28833,7 +28838,7 @@
  },
  "Recomposição aplicada em {bays} estante(s): {created} nível(is) criado(s), {removed} removido(s). Use Desfazer a última recomposição para voltar.": {
   "src": [
-   "routers/levels.py:548"
+   "routers/levels.py:551"
   ]
  },
  "Recomposição das estruturas": {
@@ -28849,12 +28854,12 @@
  },
  "Recomposição desfeita: {n} estante(s) voltaram à estrutura, aos vãos e às capacidades de antes.": {
   "src": [
-   "routers/levels.py:562"
+   "routers/levels.py:565"
   ]
  },
  "Recomposição na variação: {label}": {
   "src": [
-   "services/proposals.py:74"
+   "services/proposals.py:83"
   ]
  },
  "Recurso infinito": {
@@ -32123,7 +32128,7 @@
  },
  "Só é possível colocar nas bins produtos que têm saldo neste endereço.": {
   "src": [
-   "services/bin_content_service.py:389"
+   "services/bin_content_service.py:400"
   ]
  },
  "Tabela inválida para exportar.": {
@@ -35725,7 +35730,7 @@
  },
  "a planta da filial mudou (rearranjo aplicado ou desfeito, ou planta editada)": {
   "src": [
-   "services/proposals.py:43"
+   "services/proposals.py:45"
   ]
  },
  "a planta da filial não tem cerca de condição: não dá para confirmar a faixa exigida": {
@@ -37025,6 +37030,11 @@
    "templates/structures/list.html:47"
   ]
  },
+ "estante(s) marcada(s) como não recompor: {list}": {
+  "src": [
+   "services/proposals.py:53"
+  ]
+ },
  "estantes com a estrutura": {
   "src": [
    "services/delete_service.py:178"
@@ -37367,7 +37377,7 @@
  "gira para o outro sentido": {
   "src": [
    "routers/layout.py:637",
-   "routers/layout.py:816",
+   "routers/layout.py:817",
    "templates/layout/combined.html:31",
    "templates/layout/rearrange.html:30"
   ]
@@ -37952,7 +37962,7 @@
  "muda de lugar": {
   "src": [
    "routers/layout.py:637",
-   "routers/layout.py:816",
+   "routers/layout.py:817",
    "templates/layout/combined.html:31",
    "templates/layout/rearrange.html:30"
   ]
@@ -39010,7 +39020,7 @@
  },
  "planta: {label}": {
   "src": [
-   "services/proposals.py:120"
+   "services/proposals.py:135"
   ]
  },
  "pode tirar bins de outros itens": {
@@ -39236,17 +39246,17 @@
  },
  "recompor": {
   "src": [
-   "routers/layout.py:815"
+   "routers/layout.py:816"
   ]
  },
  "recompor e mudar de lugar": {
   "src": [
-   "routers/layout.py:815"
+   "routers/layout.py:816"
   ]
  },
  "recomposição em {bays} estante(s) ({created} nível(is) criado(s), {removed} removido(s))": {
   "src": [
-   "services/proposals.py:124"
+   "services/proposals.py:139"
   ]
  },
  "recria os endereços livres": {
@@ -40173,7 +40183,7 @@
  },
  "uma recomposição das estruturas foi aplicada ou desfeita": {
   "src": [
-   "services/proposals.py:45"
+   "services/proposals.py:47"
   ]
  },
  "umidade até {v}%": {
@@ -42595,7 +42605,7 @@
  },
  "{sku}: a soma nas bins ({get}) precisa ser igual ao saldo do endereço ({q}).": {
   "src": [
-   "services/bin_content_service.py:399"
+   "services/bin_content_service.py:410"
   ]
  },
  "{sku}: de {a} para {b}": {

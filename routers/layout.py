@@ -780,7 +780,8 @@ def combined_result(token: str, request: Request, db: Session = Depends(get_db))
         return redirect(back, j["error"] or (res or {}).get("error") or _("Busca sem resultado."), "danger")
     svgs, cur_svg, sel = _combined_svgs(db, br.id, wid, res)
     return render(request, "layout/combined.html", res=res, branch=br, wid=wid, wlabel=wlabel, token=token, back=back,
-                  stale=stale_reason(db, br.id, wid, res.get("stamp"), "combined"), svgs=svgs, cur_svg=cur_svg,
+                  stale=stale_reason(db, br.id, wid, res.get("stamp"), "combined",
+                                     tuple(o["recomp"] for o in res["options"] if o["recomp"].get("changes"))), svgs=svgs, cur_svg=cur_svg,
                   sel=sel)
 
 

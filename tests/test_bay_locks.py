@@ -90,6 +90,75 @@ def test_no_recompose_bays_stay_as_they_are(db):
     assert "01" not in {c["bay"] for c in res["changes"]} and res["skipped"]["locked"] == 1
 
 
+def _levels(db, bid):
+    """Estrutura, vãos e capacidades de cada estante da filial, como gravados."""
+    from models import BayStructure, LevelCapacity, ShelfLevel
+
+    db.expire_all()
+    caps = {}
+    for c in db.query(LevelCapacity).join(ShelfLevel, ShelfLevel.id == LevelCapacity.shelf_level_id).filter(
+            ShelfLevel.branch_id == bid):
+        caps.setdefault(c.shelf_level_id, set()).add((c.bin_type_id, c.max_bins, c.calc_bins, c.manual_bins))
+    out = {x.bay: [x.structure_type_id] for x in db.query(BayStructure).filter_by(branch_id=bid)}
+    for sl in db.query(ShelfLevel).filter_by(branch_id=bid).order_by(ShelfLevel.bay, ShelfLevel.level):
+        out[sl.bay].append((sl.id, sl.level, sl.height_cm, sl.notes, frozenset(caps.get(sl.id, ()))))
+    return out
+
+
+def test_bay_locked_after_the_proposal_is_not_recomposed(client, db):
+    """Gera a proposta, trava a estante e aplica a proposta antiga: recusada, com níveis e estrutura intactos."""
+    import re
+
+    from models import RecompositionLog
+    from tests.test_recompose import _wait
+
+    bid, _d = _plan(db, "LKA")
+    before = _levels(db, bid)
+    r = client.post("/levels/recompose", data={"branch_id": bid, "warehouse_id": "none", "pieces": "unlimited", "min_gain": "1"})
+    base = re.search(r"const base = '([^']+)'", r.text).group(1)
+    assert not _wait(client, base)["error"]
+    token = base.rsplit("/", 1)[1]
+    from services import jobs
+
+    changes = jobs.get(token, jobs.owner_of(token))["res"]["changes"]
+    pos = {c["bay"]: str(i) for i, c in enumerate(changes)}
+    assert {"01", "03"} <= set(pos)
+    client.post("/levels/locks", data={"f_branch_id": str(bid), "f_warehouse_id": "none", "f_level": "", "k_aisle": "S",
+                                       "k_bay": "01", "no_recompose": "1", "action": "save"})
+    assert "S-01" in client.get(base + "/result").text.split("marcada(s) como não recompor: ")[1][:200]  # a tela já avisa
+    for pick in ({}, {"only": "1", "pick": [pos["01"], pos["03"]]}):  # tudo, ou uma seleção com a travada
+        r = client.post("/levels/recompose/apply", data={"token": token, **pick})
+        assert "S-01" in r.text and "nova proposta" in r.text
+        assert _levels(db, bid) == before
+        assert db.query(RecompositionLog).filter_by(branch_id=bid).count() == 0
+    # só estantes sem trava: aplica, e a travada fica como estava
+    r = client.post("/levels/recompose/apply", data={"token": token, "only": "1", "pick": [pos["03"]]}, follow_redirects=False)
+    assert "level=warning" not in r.headers["location"]
+    after = _levels(db, bid)
+    assert after["01"] == before["01"] and after["03"] != before["03"]
+
+
+def test_combined_proposal_respects_a_bay_locked_later(db):
+    """Na proposta combinada, a trava nova recusa tudo: nem a planta nem as estruturas mudam."""
+    from services.bay_locks import set_locks
+    from services.branch_layout import get_layout
+    from services.proposals import apply_combined, propose_combined
+    from tests.test_proposals import _with_plan
+    from models import StorageLocation
+
+    bid = _with_plan(db, "PWP")
+    lid = db.query(StorageLocation).filter_by(branch_id=bid, address="S-11-1-1").one().id
+    res = propose_combined(db, bid, None, assign={"X": [(lid, 1)]}, pieces="unlimited")
+    idx = next(i for i, o in enumerate(res["options"]) if not o["variant"].get("current") and o["feasible"]
+               and any(c["bay"] == "01" for c in o["recomp"]["changes"]))
+    before, plan = _levels(db, bid), get_layout(db, bid, None).data
+    set_locks(db, [(bid, None, "S", "01")], None, True)
+    db.commit()
+    msg, level = apply_combined(db, res, idx)
+    assert level == "warning" and "S-01" in msg
+    assert _levels(db, bid) == before and get_layout(db, bid, None).data == plan
+
+
 def test_fixed_bays_do_not_move(client, db):
     from services.bay_locks import keep_fixed, set_locks
     from services.branch_layout import build, clean, scope_bays

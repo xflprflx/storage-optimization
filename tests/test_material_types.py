@@ -106,3 +106,14 @@ def test_page_saves_and_plan_respects_it(client, db):
     got = {p.name: float(q) for p, q in db.query(Product, StockPolicy.max_level).join(
         StockPolicy, StockPolicy.product_id == Product.id).filter(StockPolicy.branch_id == br.id)}
     assert got == {"NORMAL": 19, "OBS": 5, "SALDO": 5, "ZERO": 0, "FRACAO": 5.5, "ACIMA": 30}
+
+
+def test_spelling_does_not_depend_on_the_row_order():
+    """O mesmo tipo com grafias diferentes: a lista mostra sempre a mesma, na ordem que o banco devolver."""
+    from types import SimpleNamespace as NS
+
+    from services.material_service import material_types
+
+    rows = [("Ativo", 1), ("Obsoleto", 1), ("OBSOLETO", 1), ("", 2)]
+    lists = [material_types(NS(execute=lambda _q, rs=rs: rs)) for rs in (rows, rows[::-1])]
+    assert lists[0] == lists[1] == [("Ativo", 1), ("OBSOLETO", 1), ("Obsoleto", 1), ("", 2)]

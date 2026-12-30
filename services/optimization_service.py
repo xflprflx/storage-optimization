@@ -146,7 +146,8 @@ def load_addresses(db: Session, location_ids: list[int], basis: str = "stock",
                 bays.add(a.own_level[:4])
             out[r.id] = a
         rows = db.execute(select(LocationBin.location_id, LocationBin.bin_type_id, LocationBin.quantity,
-                                 LocationBin.shelf_level_id).where(LocationBin.location_id.in_(chunk))).all()
+                                 LocationBin.shelf_level_id).where(LocationBin.location_id.in_(chunk))
+                          .order_by(LocationBin.id)).all()
         need = {r[3] for r in rows if r[3] and r[3] not in sl_key}
         if need:
             for sl in db.scalars(select(ShelfLevel).where(ShelfLevel.id.in_(need))):
@@ -169,7 +170,7 @@ def load_addresses(db: Session, location_ids: list[int], basis: str = "stock",
             .join(StorageLocation, StorageLocation.id == StockItem.location_id)
             .outerjoin(StockPolicy, (StockPolicy.product_id == Product.id)
                        & (StockPolicy.branch_id == StorageLocation.branch_id))
-            .where(StockItem.location_id.in_(chunk))
+            .where(StockItem.location_id.in_(chunk)).order_by(StockItem.id)
         ):
             seen.add((lid, pid))
             q = float(qty)
@@ -185,6 +186,7 @@ def load_addresses(db: Session, location_ids: list[int], basis: str = "stock",
             select(StockPolicy.default_location_id, Product.id, Product.sku, Product.height, Product.width,
                    Product.length, Product.weight, *levels)
             .join(Product, Product.id == StockPolicy.product_id).where(StockPolicy.default_location_id.in_(chunk))
+            .order_by(StockPolicy.id)
         ):
             out[lid].linked_without_stock = True
             q = quantity(basis, rule, 0.0, mn, mx)[0] if (lid, pid) not in seen else 0.0

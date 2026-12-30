@@ -60,7 +60,8 @@ class PoolBin:
     contents: dict = field(default_factory=dict)  # sku -> unidades no PLANO
     orig: dict = field(default_factory=dict)  # sku -> unidades HOJE (conteúdo atual da bin física)
     type_code: str = ""
-    locked: bool = False  # bin ocupada por um produto fora do foco: fica como está (não entra no pool)
+    # bin ocupada por um produto fora do foco, ou por um SKU de outra condição de armazenagem: não entra no pool
+    locked: bool = False
 
     @property
     def label(self) -> str:
@@ -168,6 +169,8 @@ class SkuPlan:
     staged: int = 0  # unidades que ficam fora de bin, na área de espera (opção do usuário)
     # condição que considera menos que o saldo: unidades além do planejado que ainda cabem nas bins do próprio SKU
     top_up: dict = field(default_factory=dict)  # bin id -> unidades
+    # bins de hoje que o plano não dá a ninguém (travadas ou de endereço reservado): o que não sai delas continua nelas
+    held: set = field(default_factory=set)  # bin ids
     _left: Optional[list] = None
     _moves: Optional[list] = None
     _phys: Optional[dict] = None
@@ -271,6 +274,16 @@ class SkuPlan:
         """Unidades do saldo que o plano não guarda em bin. Pode ser menos que `shortage`, que conta também a reserva
         (nível mín./máx. ou margem) que ficou sem bin."""
         return sum(q for _l, _b, q in self.left)
+
+    @property
+    def stays(self) -> list:
+        """[(endereço, bin, unidades)] do que não tem bin no plano e continua na bin de hoje, que ninguém mais usa."""
+        return [(l, b, q) for l, b, q in self.left if b is not None and b.id in self.held]
+
+    @property
+    def outside(self) -> float:
+        """Unidades do saldo que ficam de fato fora de bin."""
+        return self.unplaced - sum(q for _l, _b, q in self.stays)
 
     @property
     def loose(self) -> float:
@@ -1265,7 +1278,7 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
         if prm.objective == "min_moves" and not prm.unlimited:
             # mínimo de movimentações: o que já está numa bin fica nela (até a capacidade física da bin)
             for b, q in sorted(plan.orig_bins, key=lambda bq: -bq[1]):
-                if need <= 0 or b.location_id in reserved_locations or b.used > EPS or not cap.get(b.type_id):
+                if need <= 0 or b.location_id in reserved_locations or b.locked or b.used > EPS or not cap.get(b.type_id):
                     continue
                 if only["loc"] is not None and b.location_id != only["loc"]:
                     continue

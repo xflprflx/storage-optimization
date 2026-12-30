@@ -192,8 +192,13 @@ def _iter_raw_rows(path: Path) -> Iterator[list[str]]:
         wb = load_workbook(path, read_only=True, data_only=True)
         try:
             ws = wb.worksheets[0]
+            # o tamanho gravado no arquivo pode estar errado (alguns sistemas gravam só "A1"): lê até a última linha e
+            # coluna que existem de fato
+            ws.reset_dimensions()
+            width = 0
             for row in ws.iter_rows(values_only=True):
-                yield [cell_to_str(c) for c in row]
+                width = max(width, len(row))  # sem o tamanho, a linha termina na última célula: completa com vazios
+                yield [cell_to_str(c) for c in row] + [""] * (width - len(row))
         finally:
             wb.close()
     else:

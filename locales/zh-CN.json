@@ -7606,5 +7606,12 @@
 "mudou só para abrir espaço para {v}": "仅为给 {v} 腾出空间而移动",
 "ocupa o lugar de {v}": "占用 {v} 的位置",
 "{n} bin(s) nova(s), a providenciar": "{n} 个新料箱，需准备",
-"{n} bin(s) trazida(s) de outro endereço": "从其他库位调来 {n} 个料箱"
+"{n} bin(s) trazida(s) de outro endereço": "从其他库位调来 {n} 个料箱",
+"Continua na bin": "留在料箱中",
+"{fmt} un. de {sku} não têm bin no plano e continuam na bin de hoje (nada a fazer)": "{fmt} 件 {sku} 在计划中没有料箱，留在当前料箱（无需操作）",
+"{n} un. continuam na bin de hoje": "{n} 件留在当前料箱",
+"O saldo destas estantes mudou depois da ação ({v}): desfazer duplicaria ou apagaria saldo. Nada foi alterado.": "这些货架的库存在操作后已变化（{v}）：撤销会重复或删除库存。未做任何更改。",
+"Um produto que estava nestas estantes foi excluído depois da ação: não dá para desfazer. Nada foi alterado.": "这些货架中的某个产品在操作后已被删除：无法撤销。未做任何更改。",
+"{len} produto(s) fora do arquivo mantido(s) — têm saldo ou política em filial que você não acessa: {few}.": "{len} 个不在文件中的产品已保留 — 在您无权访问的分支有库存或策略：{few}。",
+"{n} SKU(s) estão hoje em bin de estrutura com outra condição ou faixa de armazenagem. O plano os tira dela quando há lugar certo, e essas bins só recebem outro SKU na próxima rodada: {v}": "{n} 个 SKU 目前位于其他存储条件或范围的结构料箱中。有合适位置时计划会将其移出，这些料箱要到下次运行才接收其他 SKU：{v}"
 }

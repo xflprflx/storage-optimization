@@ -597,6 +597,7 @@ def read_sheets(path: Path, limit: Optional[int] = None) -> dict[str, list[list[
     out: dict[str, list[list[str]]] = {}
     try:
         for ws in wb.worksheets:
+            ws.reset_dimensions()  # o tamanho gravado no arquivo pode estar errado (ver file_reader._iter_raw_rows)
             rows = (r for r in ws.iter_rows(values_only=True) if any(c not in (None, "") for c in r))
             out[ws.title] = [[cell_to_str(c) for c in r] for r in islice(rows, limit)]
     finally:

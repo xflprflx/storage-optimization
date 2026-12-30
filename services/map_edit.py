@@ -9,7 +9,8 @@ mensagem.
 Desfazer: antes de cada ação, uma foto COMPLETA das estantes afetadas (endereços, bins, conteúdo das bins, níveis,
 capacidades e a estrutura da estante); desfazer restaura a foto. Fica na memória do servidor, por usuário (as últimas
 UNDO_MAX ações). Desfazer volta a estante inteira ao momento da foto — inclusive mudanças feitas nela por outra tela
-depois disso.
+depois disso, menos as de saldo: se o saldo das estantes mudou depois da ação (movido, importado, contado...), voltar a
+foto o duplicaria ou apagaria, e o desfazer é recusado.
 """
 from __future__ import annotations
 
@@ -193,7 +194,40 @@ def restore(db: Session, snap: dict) -> None:
     refresh_occupancy(db, [r["id"] for r in snap["locs"]] + old_defaults)
 
 
-def _push(label: str, snap: dict) -> None:
+def _stock_now(db: Session, snap: dict) -> dict:
+    """{(endereço, produto): saldo} do que o desfazer regravaria: os endereços da foto e os que as estantes têm agora."""
+    from models import StockItem, StorageLocation
+
+    ids = {r["id"] for r in snap["locs"]} | set(snap.get("new_locs") or [])
+    for bk in snap["bays"]:
+        ids |= {x.id for x in db.scalars(_bay_filter(StorageLocation, *bk))}
+    out: dict = {}
+    ids = sorted(ids)
+    for k in range(0, len(ids), 900):
+        for lid, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity).where(
+                StockItem.location_id.in_(ids[k:k + 900]), StockItem.quantity != 0)):
+            out[(lid, pid)] = out.get((lid, pid), 0) + q
+    return out
+
+
+def _check_undo(db: Session, snap: dict) -> None:
+    """Recusa o desfazer quando o saldo mudou depois da ação ou um produto da foto não existe mais."""
+    from models import Product
+
+    if _stock_now(db, snap) != snap["stock_after"]:
+        raise ValueError(_("O saldo destas estantes mudou depois da ação ({v}): desfazer duplicaria ou apagaria saldo. "
+                           "Nada foi alterado.", v=", ".join(f"{a}-{bay}" for _b, _w, a, bay in snap["bays"][:5])))
+    pids = sorted({r["product_id"] for r in snap["stock"] + snap["contents"]})
+    for k in range(0, len(pids), 900):
+        ch = pids[k:k + 900]
+        if len(set(db.scalars(select(Product.id).where(Product.id.in_(ch))))) != len(ch):
+            raise ValueError(_("Um produto que estava nestas estantes foi excluído depois da ação: não dá para desfazer. "
+                               "Nada foi alterado."))
+
+
+def _push(db: Session, label: str, snap: dict) -> None:
+    db.flush()
+    snap["stock_after"] = _stock_now(db, snap)
     with _LOCK:
         st = _UNDO.setdefault(_user_key(), [])
         st.append({"label": label, "snap": snap})
@@ -213,6 +247,7 @@ def undo(db: Session) -> tuple[str, str]:
     if item is None:
         return _("Nada para desfazer."), "warning"
     try:
+        _check_undo(db, item["snap"])
         restore(db, item["snap"])
     except ValueError as exc:
         db.rollback()
@@ -352,7 +387,7 @@ def adjust_bins(db: Session, loc_id, type_id, level: str, delta: int) -> tuple[s
     lbl = (_("{n} bin(s) {code} a mais em {address}", n=done, code=bt.code, address=loc.address) if done > 0 else
            _("{n} bin(s) {code} a menos em {address}", n=-done, code=bt.code, address=loc.address))
     res = _finish(db, keys, lbl + ".")
-    _push(lbl, snap)
+    _push(db, lbl, snap)
     db.commit()
     return _climate_warn(db, res, loc, [loc.id])
 
@@ -411,7 +446,7 @@ def move_bins(db: Session, loc_id, type_id, from_level: str, to_loc_id, to_level
         where = _("o nível {l}", l=to_level or dst.level) if dst.id == src.id else dst.address
         return _("Não foi possível levar {n} bin(s) {code} para {w}: não cabe(m) (capacidade do nível cheia). "
                  "Nada foi alterado.", n=qty, code=bt.code, w=where), "danger"
-    _push(lbl, snap)
+    _push(db, lbl, snap)
     db.commit()
     return _climate_warn(db, res, src, [src.id, dst.id])
 
@@ -451,7 +486,7 @@ def delete_location(db: Session, loc_id, keep_items: bool = False) -> tuple[str,
     snap["pending_ids"] = pend
     db.execute(delete(StorageLocation).where(StorageLocation.id == loc.id))
     lbl = _("endereço {address} excluído", address=address)
-    _push(lbl, snap)
+    _push(db, lbl, snap)
     db.commit()
     msg = _("Endereço {address} excluído.", address=address)
     if n:
@@ -525,7 +560,7 @@ def rename_location(db: Session, loc_id, fields: dict, confirm_stock: bool = Fal
     if back:
         msg += " " + _("{n} bin(s) que estavam em outros níveis da estante antiga voltaram para o nível do endereço.", n=back)
     res = _finish(db, keys, msg)
-    _push(lbl, snap)
+    _push(db, lbl, snap)
     db.commit()
     return res
 
@@ -573,7 +608,7 @@ def update_level(db: Session, sl_id, caps: dict, height, notes: Optional[str],
     recalc_capacities(db, [bay])
     lbl = _("nível {code} alterado", code=sl.code)
     res = _finish(db, {(sl.branch_id, sl.warehouse_id, sl.aisle, sl.bay, sl.level)}, _("Nível {code} salvo.", code=sl.code))
-    _push(lbl, snap)
+    _push(db, lbl, snap)
     db.commit()
     return res
 
@@ -607,7 +642,7 @@ def delete_level(db: Session, sl_id) -> tuple[str, str]:
     db.flush()
     if n_locs:
         recalc_capacities(db, [bay])
-    _push(_("nível {code} excluído", code=code), snap)
+    _push(db, _("nível {code} excluído", code=code), snap)
     db.commit()
     if n_locs:
         return _("Capacidades do nível {code} removidas (o nível continua existindo pelos seus endereços).", code=code), "success"
@@ -731,7 +766,7 @@ def add_product(db: Session, bk: tuple, sku: str, items, confirm_range: bool = F
         msg += " " + _("Endereço(s) criado(s): {v}.", v=", ".join(locs[i].address for i in snap["new_locs"]))
     if summed:
         msg += " " + _("Somado ao saldo que já havia: {v}.", v="; ".join(summed))
-    _push(_("{sku} adicionado em {n} endereço(s)", sku=prod.sku, n=len(qty)), snap)
+    _push(db, _("{sku} adicionado em {n} endereço(s)", sku=prod.sku, n=len(qty)), snap)
     db.commit()
     return " ".join([msg, *warns]), ("warning" if warns else "success")
 
@@ -847,7 +882,7 @@ def set_direct_level(db: Session, loc_id, level: str, on: bool = True) -> tuple[
     inf = direct_levels_info(db, loc.id) or {"over": []}
     if inf["over"]:
         notes.append(_("Ainda não cabe: {v}.", v=", ".join(f"{o['sku']} ({o['qty']:g})" for o in inf["over"])))
-    _push(lbl, snap)
+    _push(db, lbl, snap)
     db.commit()
     return " ".join([lbl + ".", *notes]), ("warning" if inf["over"] else "success")
 
@@ -893,7 +928,7 @@ def batch(db: Session, ids: list, action: str, type_id=None, qty: int = 1, keep_
         msg = lbl + "."
         if n_pend:
             msg += " " + _("{n} saldo(s) ficaram em Saldos sem endereço.", n=n_pend)
-        _push(lbl, snap)
+        _push(db, lbl, snap)
         db.commit()
         return msg, ("warning" if n_pend else "success")
     if action == "remove":  # tira até qty bins do tipo de cada endereço (no nível do próprio endereço)
@@ -923,7 +958,7 @@ def batch(db: Session, ids: list, action: str, type_id=None, qty: int = 1, keep_
     for x in locs:
         keys |= _keys_of(db, x)
     res = _finish(db, keys, lbl + ".")
-    _push(lbl, snap)
+    _push(db, lbl, snap)
     db.commit()
     return res
 
@@ -1018,7 +1053,7 @@ def bay_structure(db: Session, bays: list[tuple], structure_id, *, first_level=N
             db.rollback()
             return _("As estantes {list} não têm modelo de estrutura.", list=names), "warning"
         lbl = _("modelo de estrutura removido de {list}", list=names)
-        _push(lbl, snap)
+        _push(db, lbl, snap)
         db.commit()
         return _("Modelo removido de {n} estante(s). Vão e capacidades dos níveis foram mantidos (as capacidades "
                  "passam a ser limites manuais).", n=n), "success"
@@ -1057,7 +1092,7 @@ def bay_structure(db: Session, bays: list[tuple], structure_id, *, first_level=N
         if extra:
             msg += " " + extra
             level = "warning"
-    _push(lbl, snap)
+    _push(db, lbl, snap)
     db.commit()
     return msg, level
 
@@ -1079,7 +1114,7 @@ def bay_locks(db: Session, bays: list[tuple], fixed: bool, no_recompose: bool, r
         return _("Nada mudou."), "info"
     names = _bay_label(bays)
     lbl = _("travas de {list}", list=names)
-    _push(lbl, snap)
+    _push(db, lbl, snap)
     db.commit()
     if not (fixed or no_recompose):
         return _("{n} estante(s) destravada(s).", n=n), "success"
@@ -1151,7 +1186,7 @@ def add_level(db: Session, bk: tuple, code: str = "", height=None, notes: str = 
     sl = _create_level(db, bk, code, h, notes)
     h = sl.height_cm
     lbl = _("nível {code} criado", code=sl.code)
-    _push(lbl, snap)
+    _push(db, lbl, snap)
     db.commit()
     return _("Nível {code} criado (reservado, sem endereços){h}.", code=sl.code,
              h=_(", vão {v} cm", v=f"{float(h):g}") if h is not None else ""), "success"
@@ -1233,7 +1268,7 @@ def save_as_structure(db: Session, bk: tuple, code: str, name: str) -> tuple[str
     db.flush()
     recalc_capacities(db, [bk])
     snap["new_types"] = [st.id]
-    _push(_("modelo {code} criado da estante {aisle}-{bay}", code=code, aisle=a, bay=bay), snap)
+    _push(db, _("modelo {code} criado da estante {aisle}-{bay}", code=code, aisle=a, bay=bay), snap)
     db.commit()
     msg = _("Modelo {code} criado a partir da estante {aisle}-{bay} ({n} níveis: {v} cm) e aplicado a ela.",
             code=code, aisle=a, bay=bay, n=len(vaos), v=" · ".join(f"{v:g}" for v in reversed(vaos)))

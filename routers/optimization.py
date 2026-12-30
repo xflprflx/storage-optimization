@@ -667,9 +667,11 @@ def _pool_rescue_view(results, staging: str) -> list:
                 elif x["kind"] == "stay":
                     txt.append(_("{n} un. continuam na bin de hoje, em {dst}", n=fmt_num(x["units"]), dst=x["to"]))
                 elif x["kind"] == "staging":
-                    if p.unplaced > 1e-6:
-                        txt.append(_("{n} un. ficam fora de bin, no próprio endereço", n=fmt_num(round(p.unplaced, 2))))
-                    else:
+                    if p.outside > 1e-6:
+                        txt.append(_("{n} un. ficam fora de bin, no próprio endereço", n=fmt_num(round(p.outside, 2))))
+                    if p.stays:
+                        txt.append(_("{n} un. continuam na bin de hoje", n=fmt_num(round(sum(q for _l, _b, q in p.stays), 2))))
+                    if p.unplaced <= 1e-6:
                         txt.append(_("o saldo fica todo em bin; falta bin só para a reserva ({n} un.)", n=fmt_num(x["units"])))
             out.append((p.sku, txt, p.shortage > p.staged))
     return sorted(out)

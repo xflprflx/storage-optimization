@@ -933,7 +933,7 @@ def make_room(res, demands: list, types: dict, prm, reserved: Optional[set], no_
         if not move_out(names, {lid} | {b.location_id for b in donors}):
             return None
         gone = [b for op in ops + new for b in op["removed"]]
-        nid = max(b.id for b in bins + donors + gone) + 1
+        nid = max([b.id for b in bins + donors + gone] + [0]) + 1  # o grupo pode não ter nenhuma bin
         for b in donors:
             p = plans[sku]
             m = min(cap(sku, b.type_id), p.shortage)
@@ -1000,8 +1000,8 @@ def make_room(res, demands: list, types: dict, prm, reserved: Optional[set], no_
             lv = [b.level for b, _m in p.allocations if b.location_id == l]
             level = max(sorted(set(lv)), key=lv.count) if lv else ""
             sid = slot(l, level)
-            if sid is None or l in reserved:
-                continue
+            if sid is None or l in reserved or l in (room.get("away") or ()):
+                continue  # endereço de outra condição ou faixa: o SKU sai dele, não ganha bins ali
             near = [m for m, bs in at.items() if m != l and any(slot(m, b.level) == sid for b in bs)]
             fits = lambda b: cap(sku, b.type_id) and b.id not in made and slot(b.location_id, b.level) == sid  # noqa: B023,E731
             donors = [b for m in near for b in at[m] if free(b) and b.orig and fits(b)]

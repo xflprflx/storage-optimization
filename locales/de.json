@@ -7606,5 +7606,12 @@
 "mudou só para abrir espaço para {v}": "nur umgelagert, um Platz für {v} zu schaffen",
 "ocupa o lugar de {v}": "nimmt den Platz von {v} ein",
 "{n} bin(s) nova(s), a providenciar": "{n} neue Bin(s), zu beschaffen",
-"{n} bin(s) trazida(s) de outro endereço": "{n} Bin(s) von einer anderen Adresse geholt"
+"{n} bin(s) trazida(s) de outro endereço": "{n} Bin(s) von einer anderen Adresse geholt",
+"Continua na bin": "Bleibt im Behälter",
+"{fmt} un. de {sku} não têm bin no plano e continuam na bin de hoje (nada a fazer)": "{fmt} Stk. von {sku} haben keinen Behälter im Plan und bleiben im heutigen Behälter (nichts zu tun)",
+"{n} un. continuam na bin de hoje": "{n} Stk. bleiben im heutigen Behälter",
+"O saldo destas estantes mudou depois da ação ({v}): desfazer duplicaria ou apagaria saldo. Nada foi alterado.": "Der Bestand dieser Regale hat sich nach der Aktion geändert ({v}): Rückgängigmachen würde Bestand verdoppeln oder löschen. Es wurde nichts geändert.",
+"Um produto que estava nestas estantes foi excluído depois da ação: não dá para desfazer. Nada foi alterado.": "Ein Produkt, das in diesen Regalen lag, wurde nach der Aktion gelöscht: Rückgängigmachen ist nicht möglich. Es wurde nichts geändert.",
+"{len} produto(s) fora do arquivo mantido(s) — têm saldo ou política em filial que você não acessa: {few}.": "{len} Produkt(e), die nicht in der Datei stehen, wurden behalten – sie haben Bestand oder eine Richtlinie in einer Filiale ohne Ihren Zugriff: {few}.",
+"{n} SKU(s) estão hoje em bin de estrutura com outra condição ou faixa de armazenagem. O plano os tira dela quando há lugar certo, e essas bins só recebem outro SKU na próxima rodada: {v}": "{n} SKU liegen heute in einem Behälter auf einer Struktur mit anderer Lagerbedingung oder anderem Bereich. Der Plan nimmt sie heraus, wenn es einen passenden Platz gibt; diese Behälter erhalten erst im nächsten Lauf eine andere SKU: {v}"
 }

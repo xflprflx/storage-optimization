@@ -4,7 +4,7 @@ Regras de segurança (todas as importações):
 - só roda se o arquivo não teve nenhuma linha com erro e teve ao menos uma linha válida — uma linha recusada
   poderia ser justamente um cadastro que "não está no arquivo" e seria apagado por engano;
 - nunca exclui o que está em uso (endereço ocupado/com saldo, filial/armazém com endereços, tipo de bin usado,
-  produto com saldo); o que fica é contado e listado com o motivo.
+  produto com saldo ou usado em filial que o usuário não acessa); o que fica é contado e listado com o motivo.
 """
 from __future__ import annotations
 
@@ -185,15 +185,24 @@ def sync_levels(db: Session, scopes: set[tuple], cap_seen: set[tuple], height_se
 
 
 def sync_products(db: Session, seen: set[int]) -> tuple[int, list[str]]:
+    from services.branch_scope import used_elsewhere
+
     with_stock = set(db.scalars(select(StockItem.product_id).where(StockItem.quantity != 0).distinct()))
     gone, kept = [], []
     for pid, sku in db.execute(select(Product.id, Product.sku)).all():
         if pid in seen:
             continue
-        (kept.append(sku) if pid in with_stock else gone.append(pid))
+        (kept.append(sku) if pid in with_stock else gone.append((pid, sku)))
+    # quem só acessa algumas filiais não vê o saldo das outras: excluir o produto levaria esses dados junto
+    hidden = used_elsewhere(db, [pid for pid, _sku in gone])
+    other = [sku for pid, sku in gone if pid in hidden]
+    gone = [pid for pid, _sku in gone if pid not in hidden]
     for ch in _chunks(gone):
         db.execute(delete(Product).where(Product.id.in_(ch)))
     notes = [_("{len} produto(s) fora do arquivo mantido(s) — têm saldo: {few}.", len=len(kept), few=_few(kept))] if kept else []
+    if other:
+        notes.append(_("{len} produto(s) fora do arquivo mantido(s) — têm saldo ou política em filial que você não "
+                       "acessa: {few}.", len=len(other), few=_few(other)))
     return len(gone), notes
 
 

@@ -7606,5 +7606,12 @@
 "mudou só para abrir espaço para {v}": "déplacé uniquement pour faire de la place à {v}",
 "ocupa o lugar de {v}": "prend la place de {v}",
 "{n} bin(s) nova(s), a providenciar": "{n} nouveau(x) bac(s), à fournir",
-"{n} bin(s) trazida(s) de outro endereço": "{n} bac(s) apporté(s) d'une autre adresse"
+"{n} bin(s) trazida(s) de outro endereço": "{n} bac(s) apporté(s) d'une autre adresse",
+"Continua na bin": "Reste dans le bac",
+"{fmt} un. de {sku} não têm bin no plano e continuam na bin de hoje (nada a fazer)": "{fmt} un. de {sku} n'ont pas de bac dans le plan et restent dans le bac actuel (rien à faire)",
+"{n} un. continuam na bin de hoje": "{n} un. restent dans le bac actuel",
+"O saldo destas estantes mudou depois da ação ({v}): desfazer duplicaria ou apagaria saldo. Nada foi alterado.": "Le stock de ces travées a changé après l'action ({v}) : annuler dupliquerait ou supprimerait du stock. Rien n'a été modifié.",
+"Um produto que estava nestas estantes foi excluído depois da ação: não dá para desfazer. Nada foi alterado.": "Un produit qui était dans ces travées a été supprimé après l'action : impossible d'annuler. Rien n'a été modifié.",
+"{len} produto(s) fora do arquivo mantido(s) — têm saldo ou política em filial que você não acessa: {few}.": "{len} produit(s) absents du fichier conservés — ils ont du stock ou une politique dans un site auquel vous n'avez pas accès : {few}.",
+"{n} SKU(s) estão hoje em bin de estrutura com outra condição ou faixa de armazenagem. O plano os tira dela quando há lugar certo, e essas bins só recebem outro SKU na próxima rodada: {v}": "{n} SKU sont aujourd'hui dans un bac d'une structure ayant une autre condition ou plage de stockage. Le plan les en sort quand il existe une place adaptée, et ces bacs ne reçoivent un autre SKU qu'à la prochaine exécution : {v}"
 }

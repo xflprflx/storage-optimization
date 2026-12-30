@@ -938,7 +938,7 @@ def _placement_key(pl: Optional[dict]) -> tuple:
 # Otimização de um endereço
 # --------------------------------------------------------------------------- #
 def optimize_address(a: AddressIn, all_types: dict[int, BinSpec], prm: Params,
-                     ledger: Optional[LevelLedger] = None, limits: Optional[dict[int, int]] = None,
+                     ledger: Optional[LevelLedger] = None, limits: Optional["StockLimit"] = None,
                      collect: Optional[dict] = None, force: Optional[tuple] = None) -> AddressResult:
     """`limits` = máximo de bins de cada tipo que este endereço pode ter (bins disponíveis no escopo).
     Pesquisa operacional: `collect` (dict) recebe as configurações candidatas que respeitam as restrições do próprio
@@ -1047,7 +1047,7 @@ def optimize_address(a: AddressIn, all_types: dict[int, BinSpec], prm: Params,
     for c in candidates:
         m = metrics(c, all_types)
         v = violations(c, m, prm, max_w, max_h)
-        if not v and limits is not None and any(n > limits.get(t, 0) for t, n in c.items()):
+        if not v and limits is not None and not limits.allows(c):
             v = ["faltam bins desse tipo no escopo (bins existentes)"]
         pl = None
         if force is not None:
@@ -1144,6 +1144,25 @@ def _after(r: AddressResult) -> dict[int, int]:
     return dict(r.suggested or {}) if (r.applicable and r.status != "ok") or r.status == "liberar" else dict(r.current or {})
 
 
+class StockLimit(dict):
+    """Máximo de bins que um endereço pode ter: {tipo: qtd} e, na família bin pai + compartimentos (services/bin_family),
+    `fam` = {bin pai: (bins pai, compartimentos)} — a bin pai serve inteira ou dividida, mas uma vez só."""
+
+    def __init__(self, limits: dict, fam: Optional[dict] = None):
+        super().__init__(limits)
+        self.fam = fam or {}
+        for p, (units, kids) in self.fam.items():
+            self[p] = units
+            for t, k in kids:
+                self[t] = units * k
+
+    def allows(self, cfg: dict[int, int]) -> bool:
+        from services.bin_family import parent_units
+
+        return all(n <= self.get(t, 0) for t, n in cfg.items() if n) and all(
+            parent_units([cfg], p, kids) <= units for p, (units, kids) in self.fam.items())
+
+
 def inventory_budget(results: list, prm: Params) -> dict:
     """Bins de cada tipo disponíveis ao plano (bins existentes): as do escopo + as de outros endereços (foco)."""
     budget: dict[int, int] = dict(prm.extra_inventory or {})
@@ -1196,71 +1215,122 @@ def _limit_inventory(addresses: list[AddressIn], results: list[AddressResult], t
                 out += [p] + [t for t, _k in kids]
         return out
 
-    while True:
-        over = over_types()
-        if not over:
-            return
-        prio = {"corrigir": 0, "melhoria": 1}
-        gainers = [i for i, r in enumerate(results) if r.id not in done and r.status in prio
-                   and any(_after(r).get(t, 0) > (r.current or {}).get(t, 0) for t in over)]
-        if not gainers:
-            # ainda passa do estoque (uma melhoria ficou com o que outra devolveria): desfaz melhorias que ganham o tipo
-            for t in over:
-                for j in sorted(range(len(results)), key=lambda j: results[j].address):
-                    if t not in over_types():
-                        break
-                    o = results[j]
-                    if o.status == "melhoria" and _after(o).get(t, 0) > (o.current or {}).get(t, 0):
-                        a_ = by_id[o.id]
-                        if ledger is not None and o.placement is not None:
-                            ledger.commit(o.placement, a_.current_placement)
-                        nr = AddressResult(a_.id, a_.address, "ok", dict(a_.current), o.current_metrics,
-                                           suggested=dict(a_.current), suggested_metrics=o.current_metrics,
-                                           used_volume_l=o.used_volume_l, fill_now=o.fill_now, fill_after=o.fill_now,
-                                           current_fits=o.current_fits, own_level=o.own_level,
-                                           current_placement=o.current_placement, placement=o.current_placement)
-                        nr.notes = list(a_.notes) + [_("Haveria melhoria, mas faltam bins desse tipo no escopo (bins existentes).")]
-                        results[j] = nr
-            return
-        i = min(gainers, key=lambda i: (prio[results[i].status], results[i].address))
-        r, a = results[i], by_id[results[i].id]
-        done.add(r.id)
-        others: dict[int, int] = {}
-        o_cfgs = []
+    def limits_for(i: int, give_up: bool) -> StockLimit:
+        """O que sobra do estoque para o endereço `i`. `give_up`: as melhorias ainda não decididas abrem mão do ganho."""
+        cfgs = []
         for j, o in enumerate(results):
             if j == i:
                 continue
             oa = _after(o)
-            if o.status == "melhoria" and o.id not in done:  # melhoria ainda não decidida: pode abrir mão do ganho
+            if give_up and o.status == "melhoria" and o.id not in done:
                 oa = {t: min(n, (o.current or {}).get(t, 0)) for t, n in oa.items()}
-            o_cfgs.append(oa)
-            for t, n in oa.items():
-                others[t] = others.get(t, 0) + n
-        limits = {t: max(budget.get(t, 0) - others.get(t, 0), 0) for t in set(budget) | set(types)}
-        for p, kids in fam.items():  # família: o que sobra em bins pai serve inteiro ou fracionado
-            spare = max(0, fstock.get(p, 0) - parent_units(o_cfgs, p, kids))
-            limits[p] = spare
-            for t, k in kids:
-                limits[t] = spare * k
+            cfgs.append(oa)
+        others = _merge(cfgs)
+        return StockLimit({t: max(budget.get(t, 0) - others.get(t, 0), 0) for t in set(budget) | set(types)},
+                          {p: (max(0, fstock.get(p, 0) - parent_units(cfgs, p, kids)), kids) for p, kids in fam.items()})
+
+    def swap(i: int, nr: AddressResult) -> None:
+        """Troca o resultado do endereço `i` e acerta o uso dos níveis."""
+        r, a = results[i], by_id[results[i].id]
+        if ledger is not None:
+            if r.applicable and r.placement is not None:
+                ledger.commit(r.placement, a.current_placement)
+            if nr.applicable and nr.placement is not None:
+                ledger.commit(a.current_placement, nr.placement)
+        results[i] = nr
+
+    def redo(i: int, give_up: bool) -> None:
+        """Refaz o endereço `i` com as bins que sobram para ele."""
+        r, a = results[i], by_id[results[i].id]
+        limits = limits_for(i, give_up)
         if ledger is not None and r.applicable and r.placement is not None:
             ledger.commit(r.placement, a.current_placement)  # desfaz a sugestão antes de refazer
         nr = optimize_address(a, types, prm, ledger, limits)
+        if ledger is not None and r.applicable and r.placement is not None:
+            ledger.commit(a.current_placement, r.placement)
         if nr.status == "inviavel" and r.status == "melhoria":
-            # a melhoria precisaria de bins que não existem no escopo: fica como está
-            nr = AddressResult(a.id, a.address, "ok", dict(a.current), r.current_metrics, suggested=dict(a.current),
-                               suggested_metrics=r.current_metrics, used_volume_l=r.used_volume_l, fill_now=r.fill_now,
-                               fill_after=r.fill_now, current_fits=r.current_fits, own_level=r.own_level,
-                               current_placement=r.current_placement, placement=r.current_placement)
-            nr.notes = list(a.notes) + [_("Haveria melhoria, mas faltam bins desse tipo no escopo (bins existentes).")]
+            nr = _as_is(a, r)  # a melhoria precisaria de bins que não existem no escopo: fica como está
         elif nr.status == "inviavel":
             nr.notes.append(_("Faltam bins no escopo para corrigir (bins existentes) — simule com recurso infinito."))
         elif nr.status == "ok" and r.status == "melhoria":
             nr.notes.append(_("Haveria melhoria, mas faltam bins desse tipo no escopo (bins existentes)."))
         elif nr.applicable and _key(nr.suggested or {}) != _key(r.suggested or {}):
             nr.notes.append(_("Sugestão ajustada às bins existentes no escopo."))
-        if ledger is not None and nr.applicable and nr.placement is not None:
-            ledger.commit(a.current_placement, nr.placement)
-        results[i] = nr
+        swap(i, nr)
+
+    def _as_is(a: AddressIn, r: AddressResult) -> AddressResult:
+        """O endereço como está hoje, no lugar de uma sugestão que usaria bins que não existem."""
+        fix = r.status == "corrigir"
+        nr = AddressResult(a.id, a.address, "inviavel" if fix else "ok", dict(a.current), r.current_metrics,
+                           used_volume_l=r.used_volume_l, fill_now=r.fill_now, current_fits=r.current_fits,
+                           own_level=r.own_level, current_placement=r.current_placement)
+        if not fix:
+            nr.suggested, nr.suggested_metrics, nr.fill_after = dict(a.current), r.current_metrics, r.fill_now
+            nr.placement = r.current_placement
+        nr.notes = list(a.notes) + [_("Faltam bins no escopo para corrigir (bins existentes) — simule com recurso infinito.") if fix
+                                    else _("Haveria melhoria, mas faltam bins desse tipo no escopo (bins existentes).")]
+        return nr
+
+    # 1) refaz quem ganha os tipos que faltam, contando que as melhorias ainda não decididas abrem mão do ganho
+    prio = {"corrigir": 0, "melhoria": 1}
+    while True:
+        over = over_types()
+        gainers = [i for i, r in enumerate(results) if r.id not in done and r.status in prio
+                   and any(_after(r).get(t, 0) > (r.current or {}).get(t, 0) for t in over)]
+        if not gainers:
+            break
+        i = min(gainers, key=lambda i: (prio[results[i].status], results[i].address))
+        done.add(results[i].id)
+        redo(i, True)
+
+    # 2) uma melhoria decidida pode ter ficado com o que as correções contavam que ela devolveria: ela é desfeita. Se
+    # ainda faltar bin (ou espaço no nível que ela tinha liberado), as correções são refeitas com o que existe de fato,
+    # e por fim ficam como estão. Cada passo só anda para a frente, e tudo como está sempre cabe no estoque
+    start = {k: _level_use(ledger, k) for k in ledger.slots} if ledger is not None else {}
+    if ledger is not None:
+        for r in results:  # o uso de antes do plano: o de agora sem as sugestões
+            for k, cfg in _moves(r).items():
+                if k in start:
+                    caps = ledger.slots[k].caps or {}
+                    start[k] -= sum(n / caps[t] for t, n in cfg.items() if caps.get(t))
+
+    def over_levels() -> set:
+        return {k for k, u in start.items() if _level_use(ledger, k) > max(1.0, u) + EPS} if prm.respect_levels else set()
+
+    redone: set[int] = set()
+    while True:
+        over, full = over_types(), over_levels()
+        if not over and not full:
+            return
+        gain = [i for i, r in enumerate(results) if r.status in prio and (
+            any(_after(r).get(t, 0) > (r.current or {}).get(t, 0) for t in over)
+            or any(n > 0 for k, cfg in _moves(r).items() if k in full for n in cfg.values()))]
+        if not gain:
+            return
+        i = min(gain, key=lambda i: (results[i].status != "melhoria", results[i].id in redone, results[i].address))
+        r = results[i]
+        if r.status == "melhoria" and r.id not in redone or r.id in redone:
+            swap(i, _as_is(by_id[r.id], r))
+        else:
+            redone.add(r.id)
+            redo(i, False)
+
+
+def _moves(r: AddressResult) -> dict:
+    """{nível: {tipo: bins a mais (ou a menos)}} que o plano do endereço muda."""
+    new = {} if r.status == "liberar" else (r.placement if r.applicable and r.placement is not None else r.current_placement)
+    out: dict = {}
+    for sign, pl in ((1, new or {}), (-1, r.current_placement or {})):
+        for k, cfg in pl.items():
+            for t, n in cfg.items():
+                out.setdefault(k, {})[t] = out.get(k, {}).get(t, 0) + sign * n
+    return out
+
+
+def _level_use(ledger: LevelLedger, k) -> float:
+    """Fração do nível em uso (1 = cheio); nível sem capacidade cadastrada = 0."""
+    caps = ledger.slots[k].caps or {}
+    return sum(n / caps[t] for t, n in (ledger.usage.get(k) or {}).items() if n > 0 and caps.get(t))
 
 
 def optimize(addresses: list[AddressIn], types: dict[int, BinSpec], prm: Params,
@@ -1355,24 +1425,60 @@ def donors_inventory(donors: list[Donor], prm: Params) -> dict[int, int]:
     return inv
 
 
+def plan_with_donors(focus: list[AddressIn], donors: list[Donor], types: dict[int, BinSpec], prm: Params,
+                     ledger: Optional[LevelLedger] = None):
+    """Foco: o plano dos endereços filtrados com as bins que os doadores podem ceder. Um doador com saldo pode não
+    conseguir: o que ele não cobriu sai do estoque e o plano é refeito; se ainda faltar, valem só as bins dos endereços
+    sem saldo, que sempre podem ceder. Assim toda bin do plano sai de um lugar. Retorna (resultados, resumo, resultados
+    dos doadores, bins sem origem (vazio), órfãos, estoque de fora usado)."""
+    import dataclasses
+
+    from services.bin_family import parents_of
+
+    fam = parents_of(prm.splits)
+    extra = donors_inventory(donors, prm)
+    for turn in range(5):
+        if turn == 4:
+            extra = donors_inventory([d for d in donors if not d.stocked], prm)
+        led = ledger.fork() if ledger is not None else None  # o livro de origem não muda: cópia barata
+        results, summary = optimize(focus, types, dataclasses.replace(prm, extra_inventory=extra), led)
+        dres, uncovered, orphans = assign_donors(results, donors, types, prm, led)
+        if not uncovered:
+            break
+        extra = dict(extra)
+        for t, n in uncovered.items():
+            for s_, per in [(t, 1)] + list(fam.get(t, [])):  # família: bins pai inteiras e depois as divididas
+                x = min(extra.get(s_, 0), n * per)
+                extra[s_] = extra.get(s_, 0) - x
+                n -= x // per
+    return results, summary, dres, uncovered, orphans, extra
+
+
 def assign_donors(results: list[AddressResult], donors: list[Donor], types: dict[int, BinSpec], prm: Params,
                   ledger: Optional[LevelLedger] = None) -> tuple[list[AddressResult], dict[int, int], list]:
     """Depois do plano dos endereços filtrados, decide DE ONDE vêm as bins que eles ganham: primeiro de endereços
     sem saldo; com "qualquer bin", também de endereços com saldo de outros itens — que são rearranjados nas bins
     que sobram (realocar) ou cedem as bins mais vazias e o conteúdo delas fica fora de bin (órfãos).
     Retorna (resultados dos doadores, bins que faltaram {tipo: qtd}, órfãos [(sku, endereço, bin, qtd)])."""
+    from services.bin_family import ceil_div, family_types, parent_units, parents_of
+
+    # família bin pai + compartimentos: contada em bins pai (chave = a bin pai), que o doador cede inteiras ou divididas
+    fam, ftypes = parents_of(prm.splits), family_types(prm.splits)
     need: dict[int, int] = {}
     spare: dict[int, int] = {}
+    for p, kids in fam.items():
+        d = parent_units([_after(r) for r in results], p, kids) - parent_units([r.current or {} for r in results], p, kids)
+        (need if d > 0 else spare)[p] = abs(d)
     for r in results:
         after = _after(r)
-        for t in set(after) | set(r.current or {}):
+        for t in (set(after) | set(r.current or {})) - ftypes:
             d = after.get(t, 0) - (r.current or {}).get(t, 0)
             if d > 0:
                 need[t] = need.get(t, 0) + d
             elif d < 0:
                 spare[t] = spare.get(t, 0) - d
     # o que os próprios endereços filtrados liberam cobre primeiro
-    for t in list(need):
+    for t in [t for t in need if t not in fam]:
         c = min(need[t], spare.get(t, 0))
         need[t] -= c
         spare[t] = spare.get(t, 0) - c
@@ -1382,9 +1488,18 @@ def assign_donors(results: list[AddressResult], donors: list[Donor], types: dict
     orphans: list = []
     code = lambda t: types[t].code if t in types else str(t)  # noqa: E731
 
-    def give(d: Donor, t: int, k: int) -> None:
-        taken.setdefault(d.a.id, {})[t] = taken.get(d.a.id, {}).get(t, 0) + k
-        need[t] -= k
+    def give(d: Donor, t: int, s_: int, units: int) -> dict[int, int]:
+        """O doador cede `units` do tipo `t` com as bins do tipo `s_` (o próprio ou, na família, os compartimentos que
+        completam bins pai). Retorna {tipo: bins cedidas}."""
+        n, k = remaining(d).get(s_, 0), dict(sources(t))[s_]
+        x = n - (ceil_div(n, k) - units) * k
+        taken.setdefault(d.a.id, {})[s_] = taken.get(d.a.id, {}).get(s_, 0) + x
+        need[t] -= units
+        return {s_: x}
+
+    def sources(t: int) -> list[tuple[int, int]]:
+        """[(tipo, quantas bins dele valem uma do tipo `t`)]."""
+        return [(t, 1)] + list(fam.get(t, []))
 
     def remaining(d: Donor) -> dict[int, int]:
         tk = taken.get(d.a.id, {})
@@ -1393,9 +1508,10 @@ def assign_donors(results: list[AddressResult], donors: list[Donor], types: dict
     # 1) endereços sem saldo
     for d in sorted((d for d in donors if not d.stocked), key=lambda d: d.a.address):
         for t in list(need):
-            k = min(need[t], remaining(d).get(t, 0))
-            if k > 0:
-                give(d, t, k)
+            for s_, per in sources(t):
+                u = min(need[t], ceil_div(remaining(d).get(s_, 0), per))
+                if u > 0:
+                    give(d, t, s_, u)
         if not any(need.values()):
             break
     for d in donors:
@@ -1417,18 +1533,30 @@ def assign_donors(results: list[AddressResult], donors: list[Donor], types: dict
         stocked = [d for d in donors if d.stocked]
         for t in sorted(need, key=lambda t: -need[t]):
             # quem desaloja menos unidades primeiro (bins mais vazias), depois quem tem mais bins do tipo
-            def cost(d):
-                k = min(need[t], d.a.current.get(t, 0))
-                return (sum(sum(b[2].values()) for b in _emptiest(d, t, k)) / max(k, 1), -d.a.current.get(t, 0), d.a.address)
-            for d in sorted((d for d in stocked if d.a.current.get(t, 0) > 0 and d.a.id not in out), key=cost):
+            def gives(d, s_, per):
+                """(unidades, bins do tipo `s_`) que o doador pode ceder para o que falta."""
+                n = d.a.current.get(s_, 0)
+                u = min(need[t], ceil_div(n, per))
+                return u, max(0, n - (ceil_div(n, per) - u) * per)
+
+            def cost(ds):
+                d, s_, per = ds
+                u, x = gives(d, s_, per)
+                return (sum(sum(b[2].values()) for b in _emptiest(d, s_, x)) / max(u, 1), per > 1,
+                        -d.a.current.get(s_, 0), d.a.address)
+            for d, s_, per in sorted(((d, s_, per) for d in stocked for s_, per in sources(t)
+                                      if d.a.current.get(s_, 0) > 0 and d.a.id not in out), key=cost):
                 if need[t] <= 0:
                     break
-                k = min(need[t], d.a.current.get(t, 0))
+                if d.a.id in out:
+                    continue
+                units, k = gives(d, s_, per)
+                cede = _("Cede {k}× {code} para os itens filtrados", k=k, code=code(s_))
                 if prm.orphans == "leave":
-                    give(d, t, k)
-                    gone = _emptiest(d, t, k)
+                    give(d, t, s_, units)
+                    gone = _emptiest(d, s_, k)
                     left = remaining(d)
-                    pl = _remove_from_placement(d.a.current_placement, d.a.own_level, {t: k})
+                    pl = _remove_from_placement(d.a.current_placement, d.a.own_level, {s_: k})
                     r = AddressResult(d.a.id, d.a.address, "orfao", dict(d.a.current), metrics(d.a.current, types),
                                       suggested=left, suggested_metrics=metrics(left, types), own_level=d.a.own_level,
                                       current_placement={kk: dict(v) for kk, v in d.a.current_placement.items()},
@@ -1436,9 +1564,8 @@ def assign_donors(results: list[AddressResult], donors: list[Donor], types: dict
                     r.removed_bins = [(b[0], b[1]) for b in gone]
                     loose = [(sku, f"{code(b[0])} #{b[1]}", q) for b in gone for sku, q in b[2].items() if q > 0]
                     orphans += [(sku, d.a.address, tag, q) for sku, tag, q in loose]
-                    r.notes.append(_("Cede {k}× {code} para os itens filtrados", k=k, code=code(t))
-                                   + (_("; ficam fora de bin: ") + ", ".join(f"{sku} {q:g} un." for sku, _tg, q in loose)
-                                      if loose else " (bins vazias).") )
+                    r.notes.append(cede + (_("; ficam fora de bin: ") + ", ".join(f"{sku} {q:g} un." for sku, _tg, q in loose)
+                                           if loose else " (bins vazias)."))
                     if ledger is not None and d.a.current_placement:
                         ledger.commit(d.a.current_placement, pl)
                     out[d.a.id] = r
@@ -1446,26 +1573,28 @@ def assign_donors(results: list[AddressResult], donors: list[Donor], types: dict
                 # realocar: o doador é refeito só com as bins que ficam com ele + as que sobraram no plano
                 # (o ponto de partida é "atual menos as bins cedidas": menos trocas = só tirar as bins)
                 rest = {tt: n for tt, n in d.a.current.items()}
-                rest[t] = rest.get(t, 0) - k
+                rest[s_] = rest.get(s_, 0) - k
                 rest = {tt: n for tt, n in rest.items() if n > 0}
-                rest_pl = _remove_from_placement(d.a.current_placement, d.a.own_level, {t: k})
-                lim = dict(rest)
-                for tt, n in spare.items():
-                    lim[tt] = lim.get(tt, 0) + n
+                rest_pl = _remove_from_placement(d.a.current_placement, d.a.own_level, {s_: k})
+                lim = StockLimit({tt: rest.get(tt, 0) + (spare.get(tt, 0) if tt not in ftypes else 0)
+                                  for tt in set(rest) | set(spare)},
+                                 {p: (parent_units([rest], p, kids) + spare.get(p, 0), kids) for p, kids in fam.items()})
                 a2 = AddressIn(d.a.id, d.a.address, rest, d.a.items, d.a.linked_without_stock, d.a.own_level,
                                rest_pl, d.a.bay_levels, [])
                 if ledger is not None and d.a.current_placement:
                     ledger.commit(d.a.current_placement, rest_pl)
                 nr = optimize_address(a2, types, prm, ledger, lim)
                 cfg = nr.suggested if nr.suggested is not None else dict(rest)
-                ok = nr.status in ("melhoria", "corrigir", "ok") and all(n <= lim.get(tt, 0) for tt, n in cfg.items() if n)
+                ok = nr.status in ("melhoria", "corrigir", "ok") and lim.allows(cfg)
                 if not ok:
                     if ledger is not None and d.a.current_placement:
                         ledger.commit(rest_pl, d.a.current_placement)
                     continue
-                give(d, t, k)
-                for tt in set(cfg) | set(rest):
+                give(d, t, s_, units)
+                for tt in (set(cfg) | set(rest)) - ftypes:
                     spare[tt] = spare.get(tt, 0) - (cfg.get(tt, 0) - rest.get(tt, 0))  # usa / devolve sobras
+                for p, kids in fam.items():
+                    spare[p] = spare.get(p, 0) - (parent_units([cfg], p, kids) - parent_units([rest], p, kids))
                 pl = nr.placement if nr.placement is not None else (rest_pl if d.a.current_placement else None)
                 if ledger is not None and nr.placement is not None:
                     ledger.commit(rest_pl, nr.placement)
@@ -1477,8 +1606,7 @@ def assign_donors(results: list[AddressResult], donors: list[Donor], types: dict
                     nr.fill_now = nr.used_volume_l / nr.current_metrics.volume_l * 100.0
                 if nr.used_volume_l and nr.suggested_metrics.volume_l:
                     nr.fill_after = nr.used_volume_l / nr.suggested_metrics.volume_l * 100.0
-                nr.notes.append(_("Cede {k}× {code} para os itens filtrados", k=k, code=code(t))
-                                + (_(" e é rearranjado com o que sobra.") if _key(cfg) != _key(rest) else
+                nr.notes.append(cede + (_(" e é rearranjado com o que sobra.") if _key(cfg) != _key(rest) else
                                    _("; os itens cabem nas bins que ficam.")))
                 out[d.a.id] = nr
     uncovered = {t: n for t, n in need.items() if n > 0}

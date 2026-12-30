@@ -314,10 +314,7 @@ def _direct_split(db: Session, addresses: list, types: dict) -> tuple[list, list
 
 
 def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[list[int]] = None):
-    import copy
-    import dataclasses
-
-    from services.bin_optimizer import Donor, assign_donors, donors_inventory, split_report, summarize
+    from services.bin_optimizer import Donor, plan_with_donors, split_report, summarize
 
     if len(location_ids) + len(donors or []) > MAX_SCOPE:
         raise ValueError(_("O escopo tem {len} endereços (limite {MAX_SCOPE}). Filtre por armazém ou corredor.", len=f"{len(location_ids) + len(donors or []):,}", MAX_SCOPE=f"{MAX_SCOPE:,}"))
@@ -346,20 +343,11 @@ def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[lis
     pbins = _donor_bins(db, [d.a.id for d in dn if d.stocked], {})
     for d in dn:
         d.bins = pbins.get(d.a.id, [])
-    extra = donors_inventory(dn, prm)
-    for _x in range(4):
-        ledger = ledger0.fork() if ledger0 is not None else None  # ledger0 não muda: cópia barata
-        p2 = dataclasses.replace(prm, extra_inventory=extra)
-        results, summary = optimize(addresses, types, p2, ledger)
-        dres, uncovered, orphans = assign_donors(results, dn, types, prm, ledger)
-        if not uncovered:
-            break
-        # doadores com saldo que não conseguiram ceder: tira do estoque disponível e refaz
-        extra = {t: max(0, n - uncovered.get(t, 0)) for t, n in extra.items()}
+    results, summary, dres, uncovered, orphans, _extra = plan_with_donors(addresses, dn, types, prm, ledger0)
     all_res = _in_order(results + direct, location_ids) + dres
     s = summarize(all_res)
     s.solver = summary.solver
-    s.splits = split_report(results, dataclasses.replace(prm, extra_inventory=extra))
+    s.splits = split_report(all_res, prm)  # com os doadores: a bin pai que um cede pode ser dividida no destino
     s.orphans = orphans
     s.over = [x for a in every if a.id in focus for x in a.over]
     s.donors = {"free": sum(1 for d in dn if not d.stocked), "stocked": sum(1 for d in dn if d.stocked),

@@ -44,6 +44,17 @@ def client():
         yield c
 
 
+def _drop_extra_columns(conn, tables) -> None:
+    """Tira as colunas que não são dos modelos: um teste de migração recria as de versões antigas."""
+    from sqlalchemy import inspect, text
+
+    insp = inspect(conn)
+    for t in tables:
+        for c in insp.get_columns(t.name):
+            if c["name"] not in t.c:
+                conn.execute(text(f'ALTER TABLE "{t.name}" DROP COLUMN "{c["name"]}"'))
+
+
 def _reset_db(rows: dict) -> None:
     """Volta todas as tabelas às linhas de `rows` ({tabela: linhas}), com a numeração dos ids recomeçando."""
     from sqlalchemy import text
@@ -52,6 +63,8 @@ def _reset_db(rows: dict) -> None:
 
     tables = Base.metadata.sorted_tables
     with engine.connect() as conn:
+        _drop_extra_columns(conn, tables)
+        conn.commit()
         if IS_SQLITE:
             conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
             conn.commit()

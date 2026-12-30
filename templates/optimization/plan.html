@@ -63,6 +63,8 @@
 
 {% for w in plan.warnings %}<div class="alert alert-warning py-2 small"><i class="bi bi-exclamation-triangle"></i> {{ w }}</div>{% endfor %}
 
+{% set changes, limit = plan.changes_by_group, none %}{% include 'optimization/_sku_changes.html' %}
+
 {% if plan.by_type %}
 {% set names = (_('Existentes'), _('Necessárias')) if plan.mode == 'pool_unlimited' else ((_('Existentes'), _('Usadas no plano')) if plan.mode == 'pool' else (_('Antes'), _('Depois'))) %}
 {% set ymax = [plan.by_type|map(attribute=1)|max, plan.by_type|map(attribute=2)|max, 1]|max %}

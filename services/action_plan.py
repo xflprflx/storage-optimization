@@ -88,7 +88,14 @@ class ActionPlan:
     by_type: list = field(default_factory=list)  # [(código, antes, depois)]
     warnings: list = field(default_factory=list)
     alerts: list = field(default_factory=list)  # condições de armazenagem não atendidas (services/storage_check)
+    changes: list = field(default_factory=list)  # o que mudou por SKU, no Pool (services/plan_summary.SkuChange)
     applicable: bool = True
+
+    @property
+    def changes_by_group(self) -> list:
+        from services.plan_summary import grouped
+
+        return grouped(self.changes)
 
     @property
     def n_steps(self) -> int:
@@ -412,6 +419,10 @@ def build_pool_plan(results, locs, types, scope: list, params: list, unlimited: 
     plan.applicable = not unlimited and not any(r.shortage for r in results)
     code = lambda t: types[t].code if t in types else str(t)  # noqa: E731
     addr = lambda l: locs[l][0] if l in locs else "?"  # noqa: E731
+    if not unlimited:
+        from services.plan_summary import sku_changes
+
+        plan.changes = sku_changes(results, locs, types)
     plans = [p for r in results for p in r.plans]
     by_type: dict[int, list] = {}
     for r in results:

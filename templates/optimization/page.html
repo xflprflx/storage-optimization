@@ -187,9 +187,10 @@
         {% for key, label in objectives.items() %}
         <div class="form-check mb-1">
           <input class="form-check-input" type="radio" name="objective" id="obj_{{ key }}" value="{{ key }}" {% if params.objective == key %}checked{% endif %}>
-          <label class="form-check-label small" for="obj_{{ key }}">{{ label }}{% if key == 'min_moves' %} <span class="text-muted">{{ _("(só com bins existentes)") }}</span>{% endif %}{% if key in ('min_walk', 'max_pick', 'min_time') %} <span class="text-muted">{{ _("(usa o histórico de saídas; motor heurístico)") }}</span>{% endif %}</label>
+          <label class="form-check-label small" for="obj_{{ key }}">{{ label }}{% if key in ('min_moves', 'min_loose') %} <span class="text-muted">{{ _("(só com bins existentes)") }}</span>{% endif %}{% if key in ('min_walk', 'max_pick', 'min_time') %} <span class="text-muted">{{ _("(usa o histórico de saídas; motor heurístico)") }}</span>{% endif %}</label>
         </div>
         {% endfor %}
+        {% if POOL %}<div class="form-text mb-2">{{ _("Reduzir excedente: ao escolher, as opções de \"Quando faltar bin\" são ligadas, menos dividir o SKU e deixar fora de bin. Você pode desligar qualquer uma.") }}</div>{% endif %}
         {% if not POOL %}<div class="form-text mb-2"><i class="bi bi-signpost-split"></i> {{ _h("Trajeto e pega: neste modo os produtos ficam nos endereços — use as <b>trocas sugeridas</b> da posição pela saída (no resultado) ou o modo <a href=\"/optimization/pool\">Pool</a>, que tem os objetivos de menor caminhada e de zona de ouro da pega.") }}</div>{% endif %}
         </div>
         <div data-tour="opt-prio">
@@ -693,6 +694,8 @@
         {% else %}{{ _("Faltam bins para alguns SKUs (situação \"Sem bin\"): eles não podem ser aplicados. Use \"Aplicar só os completos\" para aplicar o resto (ficam de fora os sem bin e os que dependem deles), ligue as alternativas em \"Quando faltar bin\", ou amplie o escopo, mude o objetivo, cadastre mais bins ou simule com \"Recurso infinito\".") }}{% if n_blocked %} {{ _h("Ficariam de fora: {n} SKU(s).", n=n_blocked) }}{% endif %}{% endif %}</div>{% endif %}
     {% endif %}
 
+    {% if POOL %}{% set limit = 50 %}{% include 'optimization/_sku_changes.html' %}{% endif %}
+
     {# ---- bins por tipo (mesmo quadro nos dois modos) ---- #}
     <div class="card mb-3">
       <div class="card-header bg-white d-flex justify-content-between align-items-center">
@@ -872,13 +875,19 @@
   const prios = [...document.querySelectorAll('.nk-prio')];
   const syncPrio = () => {
     const obj = (document.querySelector('input[name=objective]:checked') || {}).value || '';
-    const first = { min_bins: 'bins', min_volume: 'volume', max_fill: 'volume', min_width: 'width', min_changes: 'changes', min_moves: 'changes' }[obj];
+    const first = { min_bins: 'bins', min_volume: 'volume', max_fill: 'volume', min_width: 'width', min_changes: 'changes', min_moves: 'changes', min_loose: 'changes' }[obj];
     const used = new Set([first]);
     prios.forEach(sel => { [...sel.options].forEach(o => { o.disabled = !!o.value && used.has(o.value) && o.value !== sel.value; });
       if (sel.value && used.has(sel.value)) sel.value = ''; if (sel.value) used.add(sel.value); });
   };
   prios.forEach(s => s.addEventListener('change', syncPrio));
   document.querySelectorAll('input[name=objective]').forEach(r => r.addEventListener('change', syncPrio)); syncPrio();
+  // "Reduzir excedente": ao escolher, liga o que o sistema pode fazer por quem não cabe (dá para desligar depois)
+  const loose = document.getElementById('obj_min_loose');
+  if (loose) loose.addEventListener('change', () => ['short_fill', 'short_reuse', 'short_add', 'short_rearrange'].forEach(n => {
+    const el = document.querySelector(`#optForm input[type=checkbox][name="${n}"]`);
+    if (el && !el.checked) { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); }
+  }));
   const syncSrc = () => {
     const ex = (document.querySelector('input[name=bins_mode]:checked') || {}).value !== 'unlimited';
     document.getElementById('srcBox').style.display = ex ? '' : 'none';

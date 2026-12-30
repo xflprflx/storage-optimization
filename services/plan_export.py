@@ -136,6 +136,19 @@ def to_xlsx(plan: ActionPlan) -> bytes:
     widths(ws)
     ws.column_dimensions["G"].width = 70
 
+    # ---- O que mudou por SKU ----
+    if plan.changes:
+        from services.plan_summary import columns, table_rows
+
+        ws = wb.create_sheet(_("O que mudou por SKU"))
+        ws.append(columns())
+        header(ws, 0, None)
+        for row in table_rows(plan.changes):
+            ws.append(row)
+        ws.freeze_panes = "B2"
+        ws.auto_filter.ref = ws.dimensions
+        widths(ws)
+
     # ---- De-para ----
     ws = wb.create_sheet("De-para")
     ws.append(plan.depara_cols)
@@ -310,6 +323,20 @@ def to_pdf(plan: ActionPlan) -> bytes:
         story.append(Paragraph(_("Avisos"), h2))
         for w in plan.warnings:
             story.append(Paragraph("• " + _t(w), small))
+
+    if plan.changes:
+        story.append(PageBreak())
+        story.append(Paragraph(_("O que mudou por SKU"), h2))
+        for key, title, _cls, rows in plan.changes_by_group:
+            story.append(Paragraph(_t(f"{title} ({len(rows)})"), ParagraphStyle("h3", parent=small, fontName=FONT_B, spaceBefore=6, spaceAfter=3)))
+            loose, gave = key.startswith("loose"), key == "gave"
+            cols = ["SKU"] + ([_("Fora de bin")] if loose else [_("Deu lugar a")] if gave else [])
+            cols += [_("Endereço"), _("Espaço em bins"), _("Detalhe")]
+            cd = [cols] + [[P(v) for v in [c.sku, *([c.loose_text] if loose else [c.gave_text] if gave else []),
+                                           c.addr_text, c.bins_text, c.why_text or "—"]] for c in rows]
+            first = [30 * mm] + ([32 * mm] if loose else [65 * mm] if gave else [])
+            rest = width - sum(first) - 50 * mm
+            story.append(table(cd, first + [rest / 2, 50 * mm, rest / 2]))
 
     # passo a passo (checklist)
     story.append(PageBreak())

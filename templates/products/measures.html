@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, pack_select, search_help %}
+{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, pack_select, search_help, measure_filter, measure_link, measure_hidden %}
 {% block title %}{{ _("Medidas e peso em lote") }}{% endblock %}
 {% block head %}
 <style>
@@ -28,7 +28,7 @@
     <strong><i class="bi bi-funnel"></i> {{ _("Filtrar SKUs") }}</strong>
     <button class="btn btn-sm btn-outline-secondary ms-auto d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#msFilter">{{ _("Filtros") }}</button>
   </div>
-  <div class="collapse d-md-block{% if q or material or pack or missing %} show{% endif %}" id="msFilter">
+  <div class="collapse d-md-block{% if q or material or pack or missing or current.mh or current.mw or current.ml %} show{% endif %}" id="msFilter">
     <form class="card-body row g-2" method="get" id="msFilterForm">
       <div class="col-12 col-md-6 col-xl-4"><div class="input-group"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _('Buscar por SKU, nome, tipo de material ou endereço') if not field else _('Buscar {campo}', campo=tr(search_fields[field])|lower) }}">
         {{ search_help() }}</div></div>
@@ -38,6 +38,7 @@
         {% for k, v in search_modes.items() %}<option value="{{ k }}" {% if mode == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
       <div class="col-12 col-md-6 col-xl-2">{{ material_select(material) }}</div>
       <div class="col-12 col-md-6 col-xl-2">{{ pack_select(pack) }}</div>
+      {{ measure_filter(current, 'col-12 col-lg-8 col-xl-6') }}
       <div class="col-8 col-md-4 col-xl-2"><select class="form-select" name="missing" title="{{ _("Situação das medidas") }}">
         {% for k, v in missing_filters.items() %}<option value="{{ k }}" {% if missing == k %}selected{% endif %}>{{ _('Medidas: {v}', v=_(v)) }}</option>{% endfor %}</select></div>
       <div class="col-4 col-md-2 col-xl-auto"><select class="form-select" name="per_page" title="{{ _("Linhas por página") }}">
@@ -54,7 +55,7 @@
       <input type="hidden" name="back" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
       <input type="hidden" name="f_q" value="{{ q }}"><input type="hidden" name="f_material" value="{{ material }}"><input type="hidden" name="f_pack" value="{{ pack }}">
       <input type="hidden" name="f_field" value="{{ field }}"><input type="hidden" name="f_mode" value="{{ mode }}">
-      <input type="hidden" name="f_missing" value="{{ missing }}">
+      <input type="hidden" name="f_missing" value="{{ missing }}">{{ measure_hidden(current) }}
       <div class="card-header bg-white"><strong><i class="bi bi-box"></i> {{ _("Medidas a aplicar") }}</strong></div>
       <div class="card-body">
         {% if measures %}
@@ -81,6 +82,10 @@
       <div class="card-footer bg-white d-none d-lg-block">
         <button type="button" class="btn btn-accent w-100" id="msApply"><i class="bi bi-check2-all"></i> {{ _("Aplicar nos itens selecionados") }} (<span class="ms-count">0</span>)</button>
       </div>
+      <div class="card-footer bg-white d-flex flex-wrap gap-2">
+        <button class="btn btn-sm btn-outline-primary" id="msPack" formaction="/packagings/apply" formnovalidate title="{{ _("Acrescentar um modelo de embalagem nos SKUs marcados (ou em todos do filtro)") }}"><i class="bi bi-box2"></i> {{ _("Aplicar embalagem") }}</button>
+        <a class="btn btn-sm btn-outline-primary" href="/packagings?{{ {'q': q, 'material': material, 'model': pack if pack|string|int(0) else '', 'mh': current.mh, 'mw': current.mw, 'ml': current.ml, 'mperm': current.mperm}|urlencode }}" title="{{ _("Trocar o modelo ou a quantidade das embalagens que os SKUs deste filtro já têm") }}"><i class="bi bi-wrench-adjustable"></i> {{ _("Corrigir embalagens") }}</a>
+      </div>
     </form>
   </div>
 
@@ -101,10 +106,11 @@
           </tr></thead>
           <tbody>
           {% for p in page.items %}
-            <tr class="nk-ms-row" data-sku="{{ p.sku }}" data-h="{{ p.height or '' }}" data-w="{{ p.width or '' }}" data-l="{{ p.length or '' }}">
+            <tr class="nk-ms-row" data-sku="{{ p.sku }}" data-h="{{ p.height or '' }}" data-w="{{ p.width or '' }}" data-l="{{ p.length or '' }}" data-kg="{{ p.weight or '' }}">
               <td><input type="checkbox" class="form-check-input ms-check" name="ids" value="{{ p.id }}" form="msForm" aria-label="{{ p.sku }}"></td>
-              {% set dims = (p.height|dec if p.height else '—') ~ ' × ' ~ (p.width|dec if p.width else '—') ~ ' × ' ~ (p.length|dec if p.length else '—') %}
+              {% set dims = measure_link(request, p) %}
               <td><div class="mono fw-semibold text-truncate nk-ms-sku">{{ p.sku }}</div><div class="small text-muted text-truncate nk-ms-sku">{{ p.name }}</div>
+                {% if p.packagings %}<div class="small">{% for k in p.packagings %}<span class="badge text-bg-light border fw-normal mono">{{ k.model.code if k.model else k.name }}</span> {% endfor %}</div>{% endif %}
                 <div class="small d-sm-none"><i class="bi bi-box text-muted"></i> {{ dims }} cm · {{ p.weight|dec if p.weight else '—' }} kg</div></td>
               <td class="text-end text-nowrap d-none d-sm-table-cell">{{ dims }}</td>
               <td class="text-end d-none d-sm-table-cell">{{ p.weight|dec if p.weight else '—' }}</td>
@@ -160,6 +166,7 @@
   const form = document.getElementById('msForm');
   const all = document.getElementById('msAll');
   const total = {{ page.total }};
+  const TODAY = {{ today|tojson }};
   const checks = () => [...document.querySelectorAll('.ms-check')];
   const picked = () => checks().filter(c => c.checked);
   const count = () => all.checked ? total : picked().length;
@@ -187,6 +194,13 @@
       nkU.set(document.getElementById('ms_' + k), isNaN(v) ? null : v);
     }
   });
+  document.getElementById('msPack').addEventListener('click', e => {
+    if (!count()) { e.preventDefault(); alert(_t('Marque ao menos um SKU na tabela (ou "todos do filtro").')); }
+  });
+  // Enter num campo abre a confirmação (sem isto, enviaria pelo botão Aplicar embalagem)
+  form.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); document.getElementById('msApply').click(); }
+  });
   document.getElementById('msApply2').addEventListener('click', () => document.getElementById('msApply').click());
   document.getElementById('msApply').addEventListener('click', () => {
     const vals = {};
@@ -200,8 +214,20 @@
     if (!Object.keys(vals).length) { alert(_t('Informe ao menos uma medida (altura, largura, comprimento ou peso).')); document.getElementById('ms_height').focus(); return; }
     const n = count();
     if (!n) { alert(_t('Marque ao menos um SKU na tabela (ou "todos do filtro").')); return; }
-    document.getElementById('msValues').innerHTML = KEYS.map(([k, label, u]) =>
-      `<tr><th class="fw-normal text-muted">${esc(label)}</th><td class="text-end ${k in vals ? 'fw-semibold' : 'text-muted'}">${k in vals ? esc(fmt(vals[k], u)) : esc(_t('não muda'))}</td></tr>`).join('');
+    // hoje: a medida atual dos SKUs escolhidos (a menor e a maior, se não for uma só)
+    const today = (k, u) => {
+      let lo, hi, none;
+      if (all.checked) [lo, hi, none] = TODAY[k];
+      else {
+        const vs = picked().map(c => parseFloat(c.closest('tr').dataset[{ height: 'h', width: 'w', length: 'l', weight: 'kg' }[k]]) || null);
+        const has = vs.filter(Boolean);
+        [lo, hi, none] = [has.length ? Math.min(...has) : null, has.length ? Math.max(...has) : null, has.length < vs.length];
+      }
+      if (lo == null) return _t('sem medida');
+      return (fmt(lo, u) === fmt(hi, u) ? fmt(lo, u) : _t('{a} a {b}', { a: fmt(lo, u), b: fmt(hi, u) })) + (none ? ' ' + _t('ou sem medida') : '');
+    };
+    document.getElementById('msValues').innerHTML = `<tr class="small text-muted"><th></th><th class="text-end fw-normal">${esc(_t('Hoje'))}</th><th class="text-end fw-normal">${esc(_t('Medida nova'))}</th></tr>` + KEYS.map(([k, label, u]) =>
+      `<tr><th class="fw-normal text-muted">${esc(label)}</th><td class="text-end text-muted">${esc(today(k, u))}</td><td class="text-end ${k in vals ? 'fw-semibold' : 'text-muted'}">${k in vals ? esc(fmt(vals[k], u)) : esc(_t('não muda'))}</td></tr>`).join('');
     document.getElementById('msWho').textContent = _t('Aplicar em {n} SKU(s)', { n });
     const skus = all.checked ? [] : picked().map(c => c.closest('tr').dataset.sku);
     document.getElementById('msSkus').textContent = all.checked ? _t('Todos os SKUs do filtro') :

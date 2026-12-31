@@ -11,7 +11,9 @@ from starlette.datastructures import FormData
 from database import get_db
 from models import BinType, Branch, PackagingModel, Product, ProductPackaging
 from routers.common import FormErrors, f_dec, f_int, f_str, form_data, paginate, redirect, render, to_int
+from services import measure_filter
 from services.i18n import N_, _
+from services.material_service import product_conditions
 
 router = APIRouter(prefix="/packagings", tags=[N_("Embalagens dos produtos")])
 
@@ -23,28 +25,38 @@ def _ids(form: FormData, key: str) -> list[int]:
     return list(dict.fromkeys(out))
 
 
-def _list_stmt(q: str, model: int | None, branch: str, noqty: str = ""):
+FILTERS = ("q", "model", "branch", "noqty", "material", "qty") + measure_filter.PARAMS
+
+
+def _filters(params, prefix: str = "") -> dict:
+    """Os filtros da lista, da URL ou dos campos ocultos f_* do formulário."""
+    return {k: str(params.get(prefix + k) or "").strip() for k in FILTERS}
+
+
+def _list_stmt(f: dict):
     stmt = select(ProductPackaging).join(Product, Product.id == ProductPackaging.product_id)
-    if noqty:  # sem a quantidade de dentro: não entram na otimização
+    if f["noqty"]:  # sem a quantidade de dentro: não entram na otimização
         stmt = stmt.where(ProductPackaging.inner_qty.is_(None))
-    if q:
-        like = f"%{q.strip()}%"
+    if f["q"]:
+        like = f"%{f['q']}%"
         stmt = stmt.where(or_(Product.sku.ilike(like), Product.name.ilike(like)))
-    if model:
-        stmt = stmt.where(ProductPackaging.model_id == model)
-    if branch == "none":
+    if to_int(f["model"]):
+        stmt = stmt.where(ProductPackaging.model_id == to_int(f["model"]))
+    if f["branch"] == "none":
         stmt = stmt.where(~ProductPackaging.branches.any())
-    elif str(branch).isdigit():
-        stmt = stmt.where(ProductPackaging.branches.any(Branch.id == int(branch)))
+    elif f["branch"].isdigit():
+        stmt = stmt.where(ProductPackaging.branches.any(Branch.id == int(f["branch"])))
+    if f["qty"]:  # quantidade atual (número inválido não acha nada)
+        stmt = stmt.where(ProductPackaging.inner_qty == (to_int(f["qty"]) or 0))
+    stmt = stmt.where(*product_conditions(f["material"]), *measure_filter.conditions(f))
     return stmt.order_by(Product.sku, ProductPackaging.sort, ProductPackaging.id)
 
 
 @router.get("")
-def list_packagings(request: Request, q: str = "", model: str = "", branch: str = "", page: int = 1, noqty: str = "",
-                    db: Session = Depends(get_db)):
-    """Todas as embalagens dos produtos: marcar e aplicar um nível acima, ou remover."""
-    mid = to_int(model)
-    stmt = _list_stmt(q, mid, branch, noqty).options(
+def list_packagings(request: Request, page: int = 1, db: Session = Depends(get_db)):
+    """Todas as embalagens dos produtos: marcar e corrigir, aplicar um nível acima ou remover."""
+    f = _filters(request.query_params)
+    stmt = _list_stmt(f).options(
         selectinload(ProductPackaging.product), selectinload(ProductPackaging.model),
         selectinload(ProductPackaging.inner).selectinload(ProductPackaging.model),
         selectinload(ProductPackaging.branches), selectinload(ProductPackaging.pallets))
@@ -52,7 +64,8 @@ def list_packagings(request: Request, q: str = "", model: str = "", branch: str 
 
     pg = paginate(db, stmt, page)
     missing = select(func.count()).select_from(ProductPackaging).where(ProductPackaging.inner_qty.is_(None))
-    return render(request, "packagings/list.html", page=pg, q=q, model=mid, branch=branch, noqty=bool(noqty),
+    return render(request, "packagings/list.html", page=pg, f=f, q=f["q"], model=to_int(f["model"]), branch=f["branch"],
+                  noqty=bool(f["noqty"]), current=f,
                   why={k.id: qty_problem(k, k.product) for k in pg.items if not k.inner_qty},
                   missing=db.scalar(missing) or 0,
                   models=list(db.scalars(select(PackagingModel).order_by(PackagingModel.code))),
@@ -65,9 +78,7 @@ def _targets(db: Session, form: FormData, load: tuple = ()):
     mode = "level" if f_str(form, "mode") == "level" else "skus"
     if mode == "level":
         if f_str(form, "scope") == "filtered":
-            ids = list(db.scalars(_list_stmt(f_str(form, "f_q"), to_int(form.get("f_model")), f_str(form, "f_branch"),
-                                             f_str(form, "f_noqty"))
-                                  .with_only_columns(ProductPackaging.id)))
+            ids = list(db.scalars(_list_stmt(_filters(form, "f_")).with_only_columns(ProductPackaging.id)))
         else:
             ids = _ids(form, "ids")
         ks = []
@@ -75,15 +86,15 @@ def _targets(db: Session, form: FormData, load: tuple = ()):
             ks += list(db.scalars(select(ProductPackaging).where(ProductPackaging.id.in_(ids[i:i + 900])).options(*load)))
         return mode, [(k.product, k) for k in ks], ids
     if f_str(form, "scope") == "filtered":
-        from routers.products import _filtered
+        from routers.products import form_filter_ids
 
-        ids = list(db.scalars(_filtered(f_str(form, "f_q"), f_str(form, "f_material"), f_str(form, "f_field"),
-                                        f_str(form, "f_mode") or "contains")))
+        ids = form_filter_ids(db, form)
     else:
         ids = _ids(form, "ids")
     prods = []
     for i in range(0, len(ids), 900):
         prods += list(db.scalars(select(Product).where(Product.id.in_(ids[i:i + 900]))))
+    prods.sort(key=lambda p: p.sku)
     return mode, [(p, None) for p in prods], ids
 
 
@@ -163,6 +174,63 @@ def apply_confirm(request: Request, form: FormData = Depends(form_data), db: Ses
     if warns:
         msg += " " + _("Avisos:") + " " + " · ".join(warns[:5]) + (" …" if len(warns) > 5 else "")
     return redirect(f"/packagings?model={model.id}", msg, "warning" if warns else "success")
+
+
+@router.post("/fix")
+def fix_packagings(request: Request, form: FormData = Depends(form_data), db: Session = Depends(get_db)):
+    """Corrigir embalagens em massa: 1º o formulário (modelo e quantidade novos), depois a prévia (nada é gravado) e, com
+    a confirmação, a gravação."""
+    from services import packaging_fix as pf
+    from services.bin_content_service import refresh_products
+
+    back = f_str(form, "back") or "/packagings"
+    if not back.startswith("/packagings"):
+        back = "/packagings"
+    step = f_str(form, "step")
+    ids = _ids(form, "ids") if step else _targets(db, form)[2]
+    packs = pf.load(db, ids)
+    if not packs:
+        return redirect(back, _("Nenhuma embalagem selecionada."), "warning")
+    errors = FormErrors()
+    model = db.get(PackagingModel, f_int(form, "model_id") or 0)
+    mode = f_str(form, "qty_mode")
+    mode = mode if mode in (pf.KEEP, pf.CALC, pf.SET) else pf.KEEP
+    raw = f_str(form, "inner_qty", 12)
+    qty = to_int(raw)
+    if step:
+        if mode == pf.SET and (qty is None or qty <= 0):
+            errors.add("inner_qty", _("{label}: número inteiro maior que zero.", label=_("Quantidade")))
+        if model is None and mode == pf.KEEP:
+            errors.add("model_id", _("Escolha o modelo novo ou o que fazer com a quantidade."))
+    if step == "apply" and not errors:
+        res = pf.fix(db, packs, model, mode, qty)
+        refresh_products(db, {r.product_id for r in res.rows})
+        db.commit()
+        msg = [_("{n} embalagem(ns) corrigida(s).", n=sum(not r.outer for r in res.rows))]
+        outer = sum(r.outer for r in res.rows)
+        if outer:
+            msg.append(_("{n} que as contêm recalculada(s).", n=outer))
+        if res.same:
+            msg.append(_("{n} já estava(m) assim.", n=res.same))
+        if res.skipped:
+            msg.append(_("{n} não alterada(s): {why}.", n=len(res.skipped),
+                         why=" · ".join(f"{s} ({w})" for _p, s, _k, w in res.skipped[:3]) + (" …" if len(res.skipped) > 3 else "")))
+        return redirect(back, " ".join(msg), "warning" if res.skipped else "success")
+    current: dict = {}
+    for k in packs:
+        key = (k.model.code if k.model else k.name, k.inner_qty)
+        current[key] = current.get(key, 0) + 1
+    data = {"model_id": model.id if model else None, "qty_mode": mode, "inner_qty": raw}
+    n, sample = len(packs), list(dict.fromkeys(k.product.sku for k in packs))[:12]
+    id_list = ",".join(str(k.id) for k in packs)
+    res = None
+    if step and not errors:
+        res = pf.fix(db, packs, model, mode, qty)
+        db.rollback()  # prévia: nada fica gravado
+    return render(request, "packagings/fix.html", status_code=422 if errors else 200, n=n, sample=sample, ids=id_list,
+                  back=back, data=data, errors=errors, res=res, shown=300,
+                  current=sorted(current.items(), key=lambda x: (-x[1], x[0][0], x[0][1] or 0)),
+                  models=list(db.scalars(select(PackagingModel).order_by(PackagingModel.code))))
 
 
 @router.post("/branches")

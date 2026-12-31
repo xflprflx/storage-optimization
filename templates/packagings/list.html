@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination, keep_params, filter_buttons %}
+{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, measure_filter, measure_link, measure_hidden %}
 {% block title %}{{ _("Embalagens dos produtos") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -10,7 +10,7 @@
     <a href="/packagings/walk" class="btn btn-accent"><i class="bi bi-signpost-split"></i> {{ _("Coleta de embalagens") }}</a>
   </div>
 </div>
-<div class="small text-muted mb-3">{{ _h("Todas as embalagens dos produtos (SKU × modelo). Para cadastrar em lote: na lista de <b>Produtos</b>, marque os SKUs e use <b>Aplicar embalagem</b> (1º nível: unidades no modelo). Aqui, marque as embalagens e use <b>Aplicar nível acima</b> (ex.: master com N caixas) — quantidade vazia = calculada pelo que cabe em cada SKU.") }}</div>
+<div class="small text-muted mb-3">{{ _h("Todas as embalagens dos produtos (SKU × modelo). Para cadastrar em lote: na lista de <b>Produtos</b>, marque os SKUs e use <b>Aplicar embalagem</b> (1º nível: unidades no modelo). Aqui, marque as embalagens e use <b>Corrigir</b> (trocar o modelo ou a quantidade) ou <b>Aplicar nível acima</b> (ex.: master com N caixas) — quantidade vazia = calculada pelo que cabe em cada SKU.") }}</div>
 <div class="card">
   <div class="card-body border-bottom">
     <form class="row g-2" method="get" data-autofilter>
@@ -21,6 +21,9 @@
       <div class="col-md-3"><select class="form-select" name="branch"><option value="">{{ _("Todas as filiais") }}</option>
         <option value="none" {% if branch == 'none' %}selected{% endif %}>{{ _("Sem filial habilitada") }}</option>
         {% for b in branches %}<option value="{{ b.id }}" {% if branch == b.id|string %}selected{% endif %}>{{ _("Habilitada em {code}", code=b.code) }}</option>{% endfor %}</select></div>
+      {{ measure_filter(current, 'col-12 col-lg-8 col-xl-6', _('Medidas do produto')) }}
+      <div class="col-6 col-md-3 col-xl-3">{{ material_select(f.material) }}</div>
+      <div class="col-6 col-md-2"><input class="form-control" type="search" name="qty" value="{{ f.qty }}" inputmode="numeric" placeholder="{{ _("Quantidade atual") }}" title="{{ _("Só as embalagens com esta quantidade dentro") }}"></div>
       <div class="col-md-2 d-flex align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" name="noqty" value="1" id="pkNoQty" {% if noqty %}checked{% endif %}>
         <label class="form-check-label small" for="pkNoQty">{{ _("Só sem quantidade") }}{% if missing %} <span class="badge text-bg-warning">{{ missing }}</span>{% endif %}</label></div></div>
       {{ filter_buttons(request) }}
@@ -29,10 +32,11 @@
   <form method="post" id="pkSel">
     <input type="hidden" name="mode" value="level"><input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}">
     <input type="hidden" name="f_q" value="{{ q }}"><input type="hidden" name="f_model" value="{{ model or '' }}"><input type="hidden" name="f_branch" value="{{ branch }}"><input type="hidden" name="f_noqty" value="{{ '1' if noqty else '' }}">
+    <input type="hidden" name="f_material" value="{{ f.material }}"><input type="hidden" name="f_qty" value="{{ f.qty }}">{{ measure_hidden(current) }}
   <div class="table-responsive">
     <table class="table table-hover table-sm mb-0 align-middle">
       <thead><tr><th style="width:32px"><input type="checkbox" class="form-check-input" data-check-all=".pk-check" title="{{ _("Selecionar todos da página") }}"></th>
-        <th>SKU</th><th>{{ _("Produto") }}</th><th>{{ _("Modelo de embalagem") }}</th><th>{{ _("Contém") }}</th><th class="text-end">{{ _("Unidades") }}</th>
+        <th>SKU</th><th>{{ _("Produto") }}</th><th>{{ _("Alt. × Larg. × Comp.") }} <small class="text-muted">(cm)</small></th><th>{{ _("Modelo de embalagem") }}</th><th>{{ _("Contém") }}</th><th class="text-end">{{ _("Unidades") }}</th>
         <th>{{ _("Habilitada nas filiais") }}</th><th>{{ _("Paletes") }}</th><th></th></tr></thead>
       <tbody>
       {% for k in page.items %}
@@ -40,6 +44,7 @@
           <td><input type="checkbox" class="form-check-input pk-check" name="ids" value="{{ k.id }}"></td>
           <td class="mono">{{ k.product.sku }}</td>
           <td class="small">{{ k.product.name }}</td>
+          <td class="small text-nowrap">{{ measure_link(request, k.product) }}</td>
           <td><span class="mono fw-semibold">{{ k.model.code if k.model else k.name }}</span></td>
           <td class="small">{% if k.inner_qty %}{{ k.inner_qty }}{% else %}<span class="badge text-bg-warning" title="{{ _("Sem quantidade: a embalagem não entra na otimização nem no arranjo.") }}">?</span>{% endif %} × {{ k.inner.model.code if k.inner and k.inner.model else _("unidades") }}
             {% if why.get(k.id) %}<div class="text-warning-emphasis"><i class="bi bi-exclamation-triangle"></i> {{ _("Quantidade não calculada: {why}.", why=why[k.id]) }}</div>{% endif %}</td>
@@ -49,7 +54,7 @@
           <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="/products/{{ k.product_id }}/packagings/{{ k.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a></td>
         </tr>
       {% else %}
-        <tr><td colspan="9" class="text-center text-muted py-4">{{ _("Nenhuma embalagem. Na lista de Produtos, marque os SKUs e use Aplicar embalagem.") }}</td></tr>
+        <tr><td colspan="10" class="text-center text-muted py-4">{{ _("Nenhuma embalagem. Na lista de Produtos, marque os SKUs e use Aplicar embalagem.") }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -60,6 +65,7 @@
       <option value="selected">{{ _("nas embalagens marcadas") }}</option>
       <option value="filtered">{{ _h("em TODAS as {total} embalagem(ns) filtradas", total=page.total) }}</option>
     </select>
+    <button class="btn btn-sm btn-accent" formaction="/packagings/fix" id="pkFix" title="{{ _("Trocar o modelo ou a quantidade, com prévia") }}"><i class="bi bi-wrench-adjustable"></i> {{ _("Corrigir") }}</button>
     <button class="btn btn-sm btn-accent" formaction="/packagings/apply" id="pkLevel"><i class="bi bi-layers"></i> {{ _("Aplicar nível acima") }}</button>
     <button type="button" class="btn btn-sm btn-accent" id="pkBranches" title="{{ _("Habilitar as embalagens em outras filiais, sem mudar as filiais em que já estão") }}"><i class="bi bi-building-check"></i> {{ _("Aplicar Embalagem nas Filiais") }}</button>
     <button class="btn btn-sm btn-outline-danger" formaction="/packagings/delete" id="pkDel"><i class="bi bi-trash"></i> {{ _("Remover marcadas") }}</button>
@@ -93,7 +99,7 @@
 <script>
 (function () {
   const n = () => document.getElementById('pkScope').value === 'filtered' ? {{ page.total }} : document.querySelectorAll('.pk-check:checked').length;
-  document.getElementById('pkLevel')?.addEventListener('click', e => { if (!n()) { e.preventDefault(); alert(_t('Marque ao menos uma embalagem.')); } });
+  ['pkFix', 'pkLevel'].forEach(id => document.getElementById(id)?.addEventListener('click', e => { if (!n()) { e.preventDefault(); alert(_t('Marque ao menos uma embalagem.')); } }));
   const brs = [...document.querySelectorAll('.pk-branch')], brOk = document.getElementById('pkBrOk');
   const brSync = () => { brOk.disabled = !brs.some(c => c.checked); };
   document.getElementById('pkBranches')?.addEventListener('click', () => {
@@ -104,7 +110,7 @@
   });
   brs.forEach(c => {
     c.addEventListener('change', brSync);
-    // Enter na caixa enviaria o formulário pelo 1º botão da página (Aplicar nível acima)
+    // Enter na caixa enviaria o formulário pelo 1º botão da página (Corrigir)
     c.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!brOk.disabled) brOk.click(); } });
   });
   document.getElementById('pkDel')?.addEventListener('click', e => {

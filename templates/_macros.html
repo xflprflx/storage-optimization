@@ -149,6 +149,26 @@
 {%- endmacro %}
 
 
+{# Filtro pelas medidas atuais do produto: A × L × C (services/measure_filter.py) #}
+{% macro measure_filter(f, cls='col-12 col-md-6 col-xl-4', label=_('Medidas atuais')) -%}
+<div class="{{ cls }}"><div class="input-group">
+  <span class="input-group-text small">{{ label }}</span>
+  {% for k, ph in [('mh', _('Alt.')), ('mw', _('Larg.')), ('ml', _('Comp.'))] %}<input class="form-control text-end px-2" type="text" name="{{ k }}" value="{{ f[k] }}" data-u="cm" inputmode="decimal" autocomplete="off" placeholder="{{ ph }}" aria-label="{{ ph }}">{% endfor %}
+  <span class="input-group-text"><input class="form-check-input mt-0" type="checkbox" name="mperm" value="1" id="mfPerm" {% if f.mperm %}checked{% endif %}><label class="small ms-1" for="mfPerm">{{ _("em qualquer ordem") }}</label></span>
+</div></div>
+{%- endmacro %}
+
+{# As medidas do produto numa tabela: clicar filtra os que têm as mesmas #}
+{% macro measure_link(request, p) -%}
+{% if p.height and p.width and p.length %}<a class="text-reset" href="{{ url_with(request, mh=p.height|dec_input, mw=p.width|dec_input, ml=p.length|dec_input, page=None) }}" title="{{ _("Mostrar só os SKUs com estas medidas") }}">{{ p.height|dec }} × {{ p.width|dec }} × {{ p.length|dec }}</a>
+{%- else %}{{ p.height|dec if p.height else '—' }} × {{ p.width|dec if p.width else '—' }} × {{ p.length|dec if p.length else '—' }}{% endif %}
+{%- endmacro %}
+
+{# Os campos ocultos do filtro de medidas no formulário de aplicar ("todos do filtro") #}
+{% macro measure_hidden(f) -%}
+{% for k in ('mh', 'mw', 'ml', 'mperm') %}<input type="hidden" name="f_{{ k }}" value="{{ f[k] }}">{% endfor %}
+{%- endmacro %}
+
 {# Filtro de saldo das coletas (medidas, embalagens e arranjo) #}
 {% macro balance_select(value, cls='form-select') -%}
 <select class="{{ cls }}" name="balance" title="{{ _("Saldo") }}">

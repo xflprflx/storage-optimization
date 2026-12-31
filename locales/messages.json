@@ -341,14 +341,14 @@
  },
  "% acum.": {
   "src": [
-   "templates/demand/index.html:120",
    "templates/demand/index.html:121",
+   "templates/demand/index.html:122",
    "templates/slotting/skus.html:40"
   ]
  },
  "% das linhas": {
   "src": [
-   "templates/demand/index.html:121"
+   "templates/demand/index.html:122"
   ]
  },
  "% das posições usadas": {
@@ -365,7 +365,7 @@
  },
  "% das unidades": {
   "src": [
-   "templates/demand/index.html:120"
+   "templates/demand/index.html:121"
   ]
  },
  "% dos SKUs, do que mais sai para o que menos sai": {
@@ -694,13 +694,13 @@
  },
  "({v} emprest.)": {
   "src": [
-   "templates/levels/index.html:205"
+   "templates/levels/index.html:206"
   ],
   "html": true
  },
  "({width} cm larg.)": {
   "src": [
-   "templates/levels/index.html:88"
+   "templates/levels/index.html:89"
   ],
   "html": true
  },
@@ -949,7 +949,7 @@
  "1º nível": {
   "src": [
    "services/site_import.py:889",
-   "templates/levels/index.html:111",
+   "templates/levels/index.html:112",
    "static/field_help.js:76"
   ],
   "js": true
@@ -2677,7 +2677,7 @@
  },
  "A tabela está vazia.": {
   "src": [
-   "routers/export.py:29"
+   "routers/export.py:31"
   ]
  },
  "A umidade relativa máxima garantida dentro da cerca. Vazio = não garante umidade.": {
@@ -3184,13 +3184,13 @@
  },
  "Ajuda nos campos: desligada (clique para ligar)": {
   "src": [
-   "static/field_help.js:517"
+   "static/field_help.js:519"
   ],
   "js": true
  },
  "Ajuda nos campos: ligada (clique para desligar)": {
   "src": [
-   "static/field_help.js:517"
+   "static/field_help.js:519"
   ],
   "js": true
  },
@@ -3483,7 +3483,7 @@
  },
  "Altura do 1º nível nessas estantes (cm), quando foram montadas diferente da estrutura — vazio = a da estrutura": {
   "src": [
-   "templates/levels/index.html:112"
+   "templates/levels/index.html:113"
   ]
  },
  "Altura do 1º nível não pode ser negativa.": {
@@ -3751,7 +3751,7 @@
  },
  "Anterior": {
   "src": [
-   "templates/base.html:618",
+   "templates/base.html:638",
    "templates/locations/arrange_walk.html:91",
    "templates/packagings/walk.html:133",
    "templates/products/measures_walk.html:138",
@@ -3825,7 +3825,7 @@
  },
  "Análise do item: gráficos, tendência e sazonalidade": {
   "src": [
-   "templates/demand/index.html:127",
+   "templates/demand/index.html:128",
    "templates/occupancy/plan.html:156"
   ]
  },
@@ -3903,7 +3903,7 @@
  },
  "Apaga os limites manuais dessas estantes: vale só a capacidade calculada": {
   "src": [
-   "templates/levels/index.html:115"
+   "templates/levels/index.html:116"
   ]
  },
  "Apagar": {
@@ -3972,10 +3972,12 @@
   "src": [
    "services/field_help.py:739",
    "services/field_help.py:748",
+   "services/table_export.py:285",
    "templates/products/measures_walk.html:72",
    "templates/standard_measures/list.html:16"
   ],
-  "help": true
+  "help": true,
+  "lazy": true
  },
  "Apelido *": {
   "src": [
@@ -4010,7 +4012,7 @@
    "services/onboarding.py:210",
    "templates/demand/index.html:30",
    "templates/layout/combined.html:62",
-   "templates/levels/index.html:94",
+   "templates/levels/index.html:95",
    "templates/locations/list.html:127"
   ],
   "help": true,
@@ -4036,7 +4038,7 @@
  },
  "Aplicar a todos os níveis que atendem às condições?": {
   "src": [
-   "templates/levels/index.html:94"
+   "templates/levels/index.html:95"
   ],
   "js": true
  },
@@ -4129,14 +4131,14 @@
  "Aplicar modelo": {
   "src": [
    "templates/layout/index.html:889",
-   "templates/levels/index.html:118",
+   "templates/levels/index.html:119",
    "templates/locations/list.html:144"
   ],
   "js": true
  },
  "Aplicar modelo de estrutura às estantes <span class=\"text-muted fw-normal\">— define o vão de cada nível e calcula quantas bins de cada tipo cabem pela frente × profundidade do módulo; o cálculo se atualiza sozinho quando o modelo, o vão ou os tipos de bin mudam (<a href=\"/structures\">modelos de estrutura</a>)</span>": {
   "src": [
-   "templates/levels/index.html:100"
+   "templates/levels/index.html:101"
   ],
   "html": true
  },
@@ -4171,7 +4173,7 @@
  },
  "Aplicar o modelo às estantes que atendem às condições?": {
   "src": [
-   "templates/levels/index.html:118"
+   "templates/levels/index.html:119"
   ],
   "js": true
  },
@@ -4687,7 +4689,7 @@
  },
  "Arraste para ajustar a largura · duplo clique: automático": {
   "src": [
-   "templates/base.html:558"
+   "templates/base.html:578"
   ],
   "js": true
  },
@@ -4849,7 +4851,7 @@
  },
  "As estantes filtradas têm travas diferentes: Salvar travas grava o que estiver marcado em todas elas.": {
   "src": [
-   "templates/levels/index.html:143"
+   "templates/levels/index.html:144"
   ]
  },
  "As estantes {list} não têm modelo de estrutura.": {
@@ -4879,7 +4881,7 @@
    "templates/_macros.html:174"
   ]
  },
- "As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma já filtra a lista.": {
+ "As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma preenche os três campos; clique em Filtrar para ver a lista.": {
   "src": [
    "services/field_help.py:152",
    "services/field_help.py:755"
@@ -4897,7 +4899,7 @@
   ],
   "help": true
  },
- "As medidas que existem hoje, com quantos itens: escolha uma para filtrar": {
+ "As medidas que existem hoje, com quantos itens: escolha uma para preencher o filtro": {
   "src": [
    "templates/_macros.html:155"
   ]
@@ -5387,8 +5389,10 @@
  "Bin": {
   "src": [
    "services/site_report.py:172",
+   "services/table_export.py:289",
    "templates/locations/form.html:144"
-  ]
+  ],
+  "lazy": true
  },
  "Bin (inteira, para compartimentos)": {
   "src": [
@@ -5697,7 +5701,7 @@
  },
  "Bins no nível": {
   "src": [
-   "templates/levels/index.html:174"
+   "templates/levels/index.html:175"
   ]
  },
  "Bins no pool": {
@@ -6089,7 +6093,7 @@
  },
  "Cabem de {code}": {
   "src": [
-   "templates/levels/index.html:88"
+   "templates/levels/index.html:89"
   ],
   "html": true
  },
@@ -6101,7 +6105,7 @@
  },
  "Cabem<br><span class=\"mono\">{code}</span>": {
   "src": [
-   "templates/levels/index.html:171"
+   "templates/levels/index.html:172"
   ],
   "html": true
  },
@@ -6257,7 +6261,7 @@
  },
  "Cadastrar": {
   "src": [
-   "templates/levels/index.html:156",
+   "templates/levels/index.html:157",
    "templates/site/project.html:280"
   ]
  },
@@ -6471,7 +6475,7 @@
  },
  "Calculado pela estrutura": {
   "src": [
-   "templates/levels/index.html:193"
+   "templates/levels/index.html:194"
   ]
  },
  "Calculado pelas dimensões": {
@@ -6908,7 +6912,7 @@
  },
  "Capacidade informada (sem cálculo)": {
   "src": [
-   "templates/levels/index.html:192"
+   "templates/levels/index.html:193"
   ]
  },
  "Capacidade inválida: {v}": {
@@ -7343,6 +7347,12 @@
    "templates/_look.html:24"
   ]
  },
+ "Clique em Filtrar para atualizar a lista": {
+  "src": [
+   "templates/base.html:437"
+  ],
+  "js": true
+ },
  "Clique na planta para marcar o ponto de referência (expedição)": {
   "src": [
    "templates/layout/plan.html:66"
@@ -7360,7 +7370,7 @@
  },
  "Clique neste ícone, ao lado do SKU, para ver os gráficos, a tendência, a sazonalidade e a memória de cálculo do item.": {
   "src": [
-   "templates/demand/index.html:115"
+   "templates/demand/index.html:116"
   ]
  },
  "Clique no primeiro ponto.": {
@@ -7416,7 +7426,7 @@
  },
  "Cobertura = saldo ÷ unidades por dia. Reposições por mês = unidades por dia × 30 ÷ (max − min level); sem max level cadastrado, fica vazio.": {
   "src": [
-   "templates/demand/index.html:139"
+   "templates/demand/index.html:140"
   ]
  },
  "Cobertura atual (dias)": {
@@ -7426,7 +7436,7 @@
  },
  "Cobertura do saldo (dias)": {
   "src": [
-   "templates/demand/index.html:123"
+   "templates/demand/index.html:124"
   ]
  },
  "Cobertura máxima (dias)": {
@@ -8167,7 +8177,7 @@
  },
  "Completas": {
   "src": [
-   "templates/base.html:653"
+   "templates/base.html:673"
   ],
   "js": true
  },
@@ -9122,7 +9132,7 @@
  },
  "Cotas ao longo de toda a planta: zonas, obstáculos, faixas e corredores": {
   "src": [
-   "templates/base.html:664"
+   "templates/base.html:684"
   ],
   "js": true
  },
@@ -9134,13 +9144,13 @@
  },
  "Cotas dentro da planta: tamanho de cada zona e obstáculo e distância até as paredes (ideal para criar e posicionar zonas e obstáculos)": {
   "src": [
-   "templates/base.html:665"
+   "templates/base.html:685"
   ],
   "js": true
  },
  "Cotas encadeadas em volta da planta (bordas de cima e da esquerda)": {
   "src": [
-   "templates/base.html:664"
+   "templates/base.html:684"
   ],
   "js": true
  },
@@ -9169,7 +9179,7 @@
  },
  "Cria os níveis 1..N que a estante ainda não tem (como níveis reservados)": {
   "src": [
-   "templates/levels/index.html:116"
+   "templates/levels/index.html:117"
   ]
  },
  "Cria os níveis 1..N que a estante ainda não tem, como níveis reservados.": {
@@ -10070,7 +10080,7 @@
  },
  "Definir em lote <span class=\"text-muted fw-normal\">(condições: vazio = todos · <span class=\"mono\">01-04</span> · <span class=\"mono\">A,C</span>) — capacidade e/ou altura do vão</span>": {
   "src": [
-   "templates/levels/index.html:81"
+   "templates/levels/index.html:82"
   ],
   "html": true
  },
@@ -10295,9 +10305,10 @@
    "services/plan_export.py:345",
    "services/site_report.py:323",
    "services/site_report.py:579",
-   "templates/optimization/plan.html:96",
-   "templates/site/plan.html:96"
-  ]
+   "services/table_export.py:285",
+   "templates/optimization/plan.html:96"
+  ],
+  "lazy": true
  },
  "Descrição da caixa (ex.: Caixa padrão 40 × 30 × 20).": {
   "src": [
@@ -10693,8 +10704,10 @@
   "src": [
    "services/plan_export.py:125",
    "services/plan_export.py:345",
+   "services/table_export.py:288",
    "templates/optimization/plan.html:96"
-  ]
+  ],
+  "lazy": true
  },
  "Destino no momento": {
   "src": [
@@ -10710,7 +10723,7 @@
  },
  "Destravar": {
   "src": [
-   "templates/levels/index.html:141"
+   "templates/levels/index.html:142"
   ]
  },
  "Detalhe": {
@@ -10998,7 +11011,7 @@
  },
  "Direto na<br>estrutura": {
   "src": [
-   "templates/levels/index.html:173"
+   "templates/levels/index.html:174"
   ],
   "html": true
  },
@@ -11046,7 +11059,7 @@
  },
  "Distância até o nível de cima (cm). Nunca fica menor que a bin mais alta do nível: a estrutura acompanha a bin.": {
   "src": [
-   "templates/levels/index.html:196"
+   "templates/levels/index.html:197"
   ]
  },
  "Distância até o nível de cima. Nunca fica menor que a bin mais alta do nível.": {
@@ -11105,12 +11118,12 @@
  },
  "Distância entre este nível e o de cima (cm)": {
   "src": [
-   "templates/levels/index.html:172"
+   "templates/levels/index.html:173"
   ]
  },
  "Distância entre este nível e o de cima (cm). Ex.: porta-paletes: 150": {
   "src": [
-   "templates/levels/index.html:92"
+   "templates/levels/index.html:93"
   ]
  },
  "Distância entre este nível e o de cima.": {
@@ -11871,10 +11884,12 @@
  },
  "Empresa": {
   "src": [
+   "services/table_export.py:288",
    "templates/base.html:190",
    "templates/companies/form.html:2",
    "templates/companies/list.html:19"
-  ]
+  ],
+  "lazy": true
  },
  "Empresa ativa: {n}.": {
   "src": [
@@ -12119,8 +12134,10 @@
  },
  "Endereço antigo": {
   "src": [
+   "services/table_export.py:286",
    "templates/stock/pending.html:20"
-  ]
+  ],
+  "lazy": true
  },
  "Endereço com saldo não pode ter filial/armazém/coordenadas alterados. Transfira o saldo antes.": {
   "src": [
@@ -12251,9 +12268,9 @@
    "services/field_help.py:585",
    "services/field_help.py:778",
    "services/product_importer.py:53",
+   "services/table_export.py:286",
    "templates/products/detail.html:39",
-   "templates/products/form.html:118",
-   "templates/products/list.html:33"
+   "templates/products/form.html:118"
   ],
   "help": true,
   "lazy": true
@@ -12284,8 +12301,10 @@
  },
  "Endereço padrão hoje": {
   "src": [
+   "services/table_export.py:286",
    "templates/optimization/page.html:677"
-  ]
+  ],
+  "lazy": true
  },
  "Endereço sem saldo e sem produto atrelado.": {
   "src": [
@@ -13025,7 +13044,7 @@
  },
  "Espaço dos endereços do nível direto: fixo (nichos/vagas do mesmo tamanho) ou livre (cada SKU ocupa a faixa da frente de que precisa)": {
   "src": [
-   "templates/levels/index.html:200"
+   "templates/levels/index.html:201"
   ]
  },
  "Espaço em bins": {
@@ -13926,7 +13945,7 @@
  },
  "Etapa {i}": {
   "src": [
-   "templates/base.html:605"
+   "templates/base.html:625"
   ],
   "js": true
  },
@@ -14317,7 +14336,7 @@
  },
  "Excluir nível reservado": {
   "src": [
-   "templates/levels/index.html:221"
+   "templates/levels/index.html:222"
   ]
  },
  "Excluir o armazém ": {
@@ -14360,7 +14379,7 @@
  },
  "Excluir o nível reservado {code}?": {
   "src": [
-   "templates/levels/index.html:239"
+   "templates/levels/index.html:240"
   ]
  },
  "Excluir o nível {n}? Dá para desfazer.": {
@@ -14603,7 +14622,7 @@
  "Exportar": {
   "src": [
    "routers/export.py:10",
-   "templates/base.html:521",
+   "templates/base.html:541",
    "templates/layout/workplan.html:28",
    "templates/occupancy/plan.html:131"
   ],
@@ -14612,7 +14631,7 @@
  },
  "Exportar esta tabela": {
   "src": [
-   "templates/base.html:521"
+   "templates/base.html:541"
   ],
   "js": true
  },
@@ -15556,10 +15575,10 @@
   "src": [
    "templates/_macros.html:23",
    "templates/applies/detail.html:58",
-   "templates/locations/arrange_walk.html:50",
-   "templates/packagings/walk.html:45",
-   "templates/products/measures_walk.html:46",
-   "templates/runs/detail.html:50"
+   "templates/demand/index.html:113",
+   "templates/insights/cases.html:24",
+   "templates/levels/index.html:72",
+   "templates/locations/arrange_walk.html:50"
   ]
  },
  "Filtrar SKU, produto ou curva": {
@@ -15685,7 +15704,7 @@
  },
  "Fixo": {
   "src": [
-   "templates/levels/index.html:201",
+   "templates/levels/index.html:202",
    "templates/locations/batch.html:42"
   ]
  },
@@ -15729,7 +15748,7 @@
  },
  "Folga acima da bin (cm) para tirá-la do nível": {
   "src": [
-   "templates/levels/index.html:110"
+   "templates/levels/index.html:111"
   ]
  },
  "Folga acima da bin inválida.": {
@@ -16363,7 +16382,7 @@
  },
  "Grava nas estantes exatamente o que está marcado (desmarcado = sem essa trava)": {
   "src": [
-   "templates/levels/index.html:140"
+   "templates/levels/index.html:141"
   ]
  },
  "Grava o max level sugerido na política de estoque da filial: nos SKUs marcados ou em todos do plano.": {
@@ -17460,9 +17479,11 @@
   "src": [
    "services/site_report.py:316",
    "services/site_report.py:565",
+   "services/table_export.py:285",
    "templates/bulk/confirm.html:40",
    "templates/site/plan.html:67"
-  ]
+  ],
+  "lazy": true
  },
  "Item novo: conta desde a primeira saída, {n} dias.": {
   "src": [
@@ -18377,7 +18398,7 @@
  },
  "Limite manual (calculado: {c})": {
   "src": [
-   "templates/levels/index.html:191"
+   "templates/levels/index.html:192"
   ]
  },
  "Limite manual de bins do tipo por nível. Nas estantes com estrutura, vale o menor entre ele e a capacidade calculada; sem estrutura, ele é a capacidade. Vazio ou 0 remove o limite.": {
@@ -18388,7 +18409,7 @@
  },
  "Limite manual de bins do tipo. Nas estantes com estrutura vale o menor entre ele e o calculado; vazio ou 0 remove o limite.": {
   "src": [
-   "templates/levels/index.html:91"
+   "templates/levels/index.html:92"
   ]
  },
  "Limite por pedido de pico (un.)": {
@@ -18426,7 +18447,7 @@
  "Limpar filtros": {
   "src": [
    "templates/_macros.html:26",
-   "templates/demand/index.html:113"
+   "templates/demand/index.html:114"
   ]
  },
  "Limpar vão": {
@@ -18473,7 +18494,7 @@
  },
  "Linhas": {
   "src": [
-   "templates/demand/index.html:121",
+   "templates/demand/index.html:122",
    "templates/optimization/page.html:592",
    "templates/optimization/page.html:606",
    "templates/slotting/routes.html:159",
@@ -18597,7 +18618,7 @@
    "templates/layout/index.html:526",
    "templates/layout/index.html:572",
    "templates/layout/index.html:741",
-   "templates/levels/index.html:202"
+   "templates/levels/index.html:203"
   ],
   "js": true
  },
@@ -18855,8 +18876,10 @@
  },
  "Manter em": {
   "src": [
+   "services/table_export.py:287",
    "templates/conformity/index.html:58"
-  ]
+  ],
+  "lazy": true
  },
  "Mapa": {
   "src": [
@@ -19351,9 +19374,11 @@
   "src": [
    "services/site_import.py:1446",
    "services/site_report.py:350",
+   "services/table_export.py:290",
    "templates/site/project.html:50",
    "templates/site/project.html:711"
-  ]
+  ],
+  "lazy": true
  },
  "Matriz ABC × PQR": {
   "src": [
@@ -19663,7 +19688,7 @@
  },
  "Medidas:": {
   "src": [
-   "templates/base.html:663"
+   "templates/base.html:683"
   ],
   "js": true
  },
@@ -19986,10 +20011,12 @@
  "Modelo": {
   "src": [
    "services/field_help.py:157",
-   "templates/levels/index.html:170",
+   "services/table_export.py:289",
+   "templates/levels/index.html:171",
    "templates/packaging_models/recalc.html:19"
   ],
-  "help": true
+  "help": true,
+  "lazy": true
  },
  "Modelo 3D": {
   "src": [
@@ -20028,9 +20055,11 @@
  },
  "Modelo de dentro": {
   "src": [
+   "services/table_export.py:289",
    "templates/packaging_models/form.html:49",
    "templates/packaging_models/recalc.html:19"
-  ]
+  ],
+  "lazy": true
  },
  "Modelo de dentro inválido.": {
   "src": [
@@ -20123,7 +20152,7 @@
  },
  "Modelo de estrutura da estante": {
   "src": [
-   "templates/levels/index.html:170"
+   "templates/levels/index.html:171"
   ]
  },
  "Modelo de estrutura das estantes": {
@@ -20145,8 +20174,10 @@
  },
  "Modelo de fora": {
   "src": [
+   "services/table_export.py:290",
    "templates/packaging_models/form.html:77"
-  ]
+  ],
+  "lazy": true
  },
  "Modelo de importação — Projeto de filial nova": {
   "src": [
@@ -20936,7 +20967,7 @@
  },
  "Mudar os parâmetros da filial": {
   "src": [
-   "templates/demand/index.html:139"
+   "templates/demand/index.html:140"
   ]
  },
  "Mudar outros SKUs de endereço para abrir espaço": {
@@ -21409,7 +21440,7 @@
  },
  "Nas estantes com estrutura, a capacidade de cada tipo é <b>calculada</b> (frente × profundidade × vão do nível) e se atualiza sozinha. Um número digitado vira <span class=\"badge text-bg-warning\">limite manual</span> e vale quando é menor que o calculado; apagar o número volta ao calculado. Sem estrutura, o número digitado é a capacidade.": {
   "src": [
-   "templates/levels/index.html:165"
+   "templates/levels/index.html:166"
   ],
   "html": true
  },
@@ -21488,7 +21519,7 @@
  },
  "Nenhum SKU com estes filtros.": {
   "src": [
-   "templates/demand/index.html:133"
+   "templates/demand/index.html:134"
   ]
  },
  "Nenhum SKU com saldo nas bins do escopo.": {
@@ -21678,7 +21709,7 @@
  },
  "Nenhum motivo cadastrado. <a href=\"/lock-reasons/new?back=/levels\">Cadastrar</a>": {
   "src": [
-   "templates/levels/index.html:144"
+   "templates/levels/index.html:145"
   ],
   "html": true
  },
@@ -21694,7 +21725,7 @@
  },
  "Nenhum nível encontrado.": {
   "src": [
-   "templates/levels/index.html:225"
+   "templates/levels/index.html:226"
   ]
  },
  "Nenhum nível tem a altura de pega dentro da faixa.": {
@@ -22004,7 +22035,7 @@
  },
  "Nenhuma estrutura cadastrada. <a href=\"/structures/new\">Cadastrar</a>": {
   "src": [
-   "templates/levels/index.html:119"
+   "templates/levels/index.html:120"
   ],
   "html": true
  },
@@ -22572,15 +22603,19 @@
  },
  "Novo endereço": {
   "src": [
+   "services/table_export.py:286",
    "templates/locations/batch.html:207",
    "templates/locations/form.html:6",
    "templates/locations/list.html:15"
-  ]
+  ],
+  "lazy": true
  },
  "Novo endereço padrão": {
   "src": [
+   "services/table_export.py:287",
    "templates/optimization/page.html:677"
-  ]
+  ],
+  "lazy": true
  },
  "Novo endereço padrão (sem saldo)": {
   "src": [
@@ -22751,7 +22786,7 @@
  },
  "Não cabe neste nível (pela estrutura e pelo vão)": {
   "src": [
-   "templates/levels/index.html:190"
+   "templates/levels/index.html:191"
   ]
  },
  "Não cabe no espaço do endereço (frente × profundidade × vão): o que não cabe fica de fora.": {
@@ -22851,8 +22886,8 @@
  },
  "Não foi possível exportar.": {
   "src": [
-   "templates/base.html:503",
-   "templates/base.html:508"
+   "templates/base.html:523",
+   "templates/base.html:528"
   ],
   "js": true
  },
@@ -22962,7 +22997,7 @@
  "Não recompor": {
   "src": [
    "services/field_help.py:602",
-   "templates/levels/index.html:184"
+   "templates/levels/index.html:185"
   ],
   "help": true
  },
@@ -23280,7 +23315,7 @@
  },
  "Nível reservado <span class=\"text-muted fw-normal\">(sem endereço, só recebe bins de outros níveis da estante)</span>": {
   "src": [
-   "templates/levels/index.html:152"
+   "templates/levels/index.html:153"
   ],
   "html": true
  },
@@ -23291,7 +23326,7 @@
  },
  "Nível sem bins: os produtos ficam direto na estrutura, lado a lado": {
   "src": [
-   "templates/levels/index.html:173"
+   "templates/levels/index.html:174"
   ]
  },
  "Nível sem bins: os produtos ficam soltos na prateleira, um endereço do nível por SKU, lado a lado. Na otimização, o espaço do endereço (largura × profundidade da estrutura × vão) faz o papel da bin e o SKU empilha até o vão; a largura depende do espaço escolhido logo abaixo (fixo ou livre). Recebe os produtos com acondicionamento \"Só direto na estrutura\" e mantém os \"Em bin ou direto\" que já estão nele.": {
@@ -23313,7 +23348,7 @@
  },
  "Nível sem endereços: só recebe bins de outros níveis": {
   "src": [
-   "templates/levels/index.html:182"
+   "templates/levels/index.html:183"
   ]
  },
  "Nível {aisle}-{bay}-{level} cadastrado.": {
@@ -23722,7 +23757,7 @@
  },
  "O histórico não tem datas: informe os dias do histórico, no alto da tela, para ver a saída por dia, a cobertura e as reposições.": {
   "src": [
-   "templates/demand/index.html:139"
+   "templates/demand/index.html:140"
   ]
  },
  "O histórico salvo não tem as saídas de cada dia deste SKU. Para os gráficos, a tendência e a sazonalidade, reenvie o arquivo de pedidos com a data e escolha substituir.": {
@@ -24459,7 +24494,7 @@
    "services/site_report.py:352",
    "services/site_report.py:606",
    "services/structure_importer.py:65",
-   "templates/layout/index.html:812"
+   "services/table_export.py:290"
   ],
   "lazy": true,
   "js": true
@@ -24574,7 +24609,7 @@
  },
  "Ocultar": {
   "src": [
-   "templates/base.html:653"
+   "templates/base.html:673"
   ],
   "js": true
  },
@@ -24794,9 +24829,11 @@
   "src": [
    "services/site_report.py:323",
    "services/site_report.py:579",
+   "services/table_export.py:287",
    "templates/site/plan.html:96",
    "templates/site/project.html:197"
-  ]
+  ],
+  "lazy": true
  },
  "Onde (automático, docas, fundo, lateral, fixa)": {
   "src": [
@@ -24859,9 +24896,11 @@
  },
  "Onde está": {
   "src": [
+   "services/table_export.py:287",
    "templates/insights/branch.html:160",
    "templates/slotting/skus.html:40"
-  ]
+  ],
+  "lazy": true
  },
  "Onde está hoje (saldo)": {
   "src": [
@@ -25499,7 +25538,7 @@
  },
  "Paletes lado a lado na estante: a frente é a do modelo × {n}": {
   "src": [
-   "templates/levels/index.html:183"
+   "templates/levels/index.html:184"
   ]
  },
  "Paletes no piso": {
@@ -25884,12 +25923,13 @@
   "src": [
    "services/field_help.py:86",
    "services/site_import.py:1471",
+   "services/table_export.py:285",
    "templates/optimization/page.html:606",
    "templates/site/suggest.html:48",
-   "templates/slotting/routes.html:201",
-   "static/field_help.js:193"
+   "templates/slotting/routes.html:201"
   ],
   "help": true,
+  "lazy": true,
   "js": true
  },
  "Pedido (identificador)": {
@@ -25913,7 +25953,7 @@
  },
  "Pedido de pico: acima de (× o típico)": {
   "src": [
-   "templates/demand/index.html:139",
+   "templates/demand/index.html:140",
    "templates/occupancy/plan.html:59"
   ]
  },
@@ -26427,10 +26467,12 @@
  "Peça": {
   "src": [
    "services/field_help.py:688",
+   "services/table_export.py:290",
    "templates/levels/recompose.html:52",
    "templates/structure_kinds/form.html:72"
   ],
-  "help": true
+  "help": true,
+  "lazy": true
  },
  "Peça (código)": {
   "src": [
@@ -27039,7 +27081,7 @@
  },
  "Por dentro": {
   "src": [
-   "templates/base.html:665"
+   "templates/base.html:685"
   ],
   "js": true
  },
@@ -27102,7 +27144,7 @@
  },
  "Por fora": {
   "src": [
-   "templates/base.html:664"
+   "templates/base.html:684"
   ],
   "js": true
  },
@@ -27346,7 +27388,7 @@
  "Posição fixa": {
   "src": [
    "services/field_help.py:601",
-   "templates/levels/index.html:184"
+   "templates/levels/index.html:185"
   ],
   "help": true
  },
@@ -28166,7 +28208,7 @@
  },
  "Próximo: {steps}": {
   "src": [
-   "templates/base.html:625"
+   "templates/base.html:645"
   ],
   "js": true
  },
@@ -29401,7 +29443,7 @@
  },
  "Remover as capacidades do nível {code}?": {
   "src": [
-   "templates/levels/index.html:239"
+   "templates/levels/index.html:240"
   ]
  },
  "Remover bins de endereços vazios": {
@@ -29412,7 +29454,7 @@
  },
  "Remover capacidades": {
   "src": [
-   "templates/levels/index.html:221"
+   "templates/levels/index.html:222"
   ]
  },
  "Remover este tipo dos endereços": {
@@ -29530,7 +29572,7 @@
  },
  "Reposições por mês": {
   "src": [
-   "templates/demand/index.html:123",
+   "templates/demand/index.html:124",
    "templates/occupancy/plan.html:78"
   ]
  },
@@ -29674,7 +29716,7 @@
    "services/plan_export.py:54",
    "services/site_report.py:294",
    "services/slotting.py:688",
-   "templates/base.html:653"
+   "templates/base.html:673"
   ],
   "js": true
  },
@@ -29873,7 +29915,8 @@
   "src": [
    "services/field_help.py:770",
    "services/master_importer.py:754",
-   "services/occupancy_plan.py:374"
+   "services/occupancy_plan.py:374",
+   "services/table_export.py:285"
   ],
   "help": true,
   "lazy": true
@@ -30132,8 +30175,10 @@
  },
  "Sai de": {
   "src": [
+   "services/table_export.py:287",
    "templates/imports/preview_stock.html:84"
-  ]
+  ],
+  "lazy": true
  },
  "Sai junto com": {
   "src": [
@@ -30389,7 +30434,7 @@
  },
  "Salvar alterações": {
   "src": [
-   "templates/levels/index.html:234"
+   "templates/levels/index.html:235"
   ]
  },
  "Salvar como novo modelo": {
@@ -30449,7 +30494,7 @@
  "Salvar travas": {
   "src": [
    "templates/layout/index.html:895",
-   "templates/levels/index.html:140"
+   "templates/levels/index.html:141"
   ],
   "js": true
  },
@@ -30519,7 +30564,7 @@
  "Saída vale metade após (dias)": {
   "src": [
    "services/field_help.py:413",
-   "templates/demand/index.html:139",
+   "templates/demand/index.html:140",
    "templates/occupancy/plan.html:57"
   ],
   "help": true
@@ -30690,7 +30735,7 @@
   "src": [
    "templates/bin_types/list.html:22",
    "templates/branches/list.html:22",
-   "templates/levels/index.html:169",
+   "templates/levels/index.html:170",
    "templates/packagings/list.html:39",
    "templates/products/list.html:32",
    "templates/products/measures.html:103"
@@ -30985,7 +31030,7 @@
  },
  "Sem medidas": {
   "src": [
-   "templates/base.html:664"
+   "templates/base.html:684"
   ],
   "js": true
  },
@@ -32231,7 +32276,7 @@
  },
  "Só o tamanho do imóvel (ex.: 40 × 25 m)": {
   "src": [
-   "templates/base.html:664"
+   "templates/base.html:684"
   ],
   "js": true
  },
@@ -32412,7 +32457,7 @@
  },
  "Tabela inválida para exportar.": {
   "src": [
-   "routers/export.py:26"
+   "routers/export.py:28"
   ]
  },
  "Tabelas de apoio": {
@@ -33354,7 +33399,7 @@
  },
  "Tira as duas travas das estantes": {
   "src": [
-   "templates/levels/index.html:141"
+   "templates/levels/index.html:142"
   ]
  },
  "Tirar 1 bin": {
@@ -33728,7 +33773,7 @@
  },
  "Travar estantes <span class=\"text-muted fw-normal\">— posição fixa: não sai do lugar no rearranjo, no editor da planta nem na planta gerada; não recompor: a recomposição das estruturas não mexe nela (<a href=\"/lock-reasons\">motivos</a>)</span>": {
   "src": [
-   "templates/levels/index.html:125"
+   "templates/levels/index.html:126"
   ],
   "html": true
  },
@@ -34275,7 +34320,7 @@
  },
  "Unidades por dia": {
   "src": [
-   "templates/demand/index.html:122",
+   "templates/demand/index.html:123",
    "templates/demand/item.html:111",
    "templates/demand/item.html:131"
   ]
@@ -34292,17 +34337,17 @@
  },
  "Unidades por dia, por SKU: média ajustada (demanda recente com mais peso, picos isolados limitados e itens novos contados desde a primeira saída). Por isso pode diferir de unidades ÷ dias.": {
   "src": [
-   "templates/demand/index.html:138"
+   "templates/demand/index.html:139"
   ]
  },
  "Unidades por dia, por SKU: média simples, unidades ÷ dias.": {
   "src": [
-   "templates/demand/index.html:138"
+   "templates/demand/index.html:139"
   ]
  },
  "Unidades por linha": {
   "src": [
-   "templates/demand/index.html:121"
+   "templates/demand/index.html:122"
   ]
  },
  "Unidades por semana": {
@@ -34547,7 +34592,7 @@
  },
  "Uso": {
   "src": [
-   "templates/levels/index.html:174",
+   "templates/levels/index.html:175",
    "templates/site/plan.html:143"
   ]
  },
@@ -34612,12 +34657,13 @@
   "src": [
    "services/field_help.py:37",
    "services/field_help.py:53",
+   "services/table_export.py:288",
    "templates/account.html:10",
    "templates/companies/form.html:21",
-   "templates/login.html:28",
-   "templates/users/list.html:13"
+   "templates/login.html:28"
   ],
   "help": true,
+  "lazy": true,
   "js": true
  },
  "Usuário (login)": {
@@ -34675,8 +34721,10 @@
  },
  "Vai para": {
   "src": [
+   "services/table_export.py:287",
    "templates/imports/preview_stock.html:84"
-  ]
+  ],
+  "lazy": true
  },
  "Vale com \"Foco nos SKUs filtrados\" e filtro de SKU / tipo de material. <b>Só bins livres</b>: o item só usa bins sem saldo. <b>Qualquer bin</b>: pode usar bins com saldo de outros itens (ex.: 2 bins G em vez de 14 P livres) — esses itens são <b>realocados</b> (": {
   "src": [
@@ -34970,7 +35018,7 @@
  },
  "Ver no mapa": {
   "src": [
-   "templates/levels/index.html:72",
+   "templates/levels/index.html:73",
    "templates/optimization/index.html:178",
    "templates/optimization/page.html:703"
   ]
@@ -35504,7 +35552,7 @@
  },
  "Vão<br>(cm)": {
   "src": [
-   "templates/levels/index.html:172"
+   "templates/levels/index.html:173"
   ],
   "html": true
  },
@@ -36454,7 +36502,7 @@
  },
  "bin {tallest}": {
   "src": [
-   "templates/levels/index.html:197"
+   "templates/levels/index.html:198"
   ],
   "html": true
  },
@@ -36576,7 +36624,7 @@
  },
  "calc. {c}": {
   "src": [
-   "templates/levels/index.html:194"
+   "templates/levels/index.html:195"
   ],
   "html": true
  },
@@ -36831,7 +36879,7 @@
  },
  "criar níveis que faltam": {
   "src": [
-   "templates/levels/index.html:116"
+   "templates/levels/index.html:117"
   ]
  },
  "câmara refrigerada": {
@@ -36874,7 +36922,7 @@
  },
  "de endereços de outros níveis": {
   "src": [
-   "templates/levels/index.html:205"
+   "templates/levels/index.html:206"
   ]
  },
  "de frente para {get}": {
@@ -37562,8 +37610,8 @@
  },
  "fixa": {
   "src": [
-   "templates/levels/index.html:146",
-   "templates/levels/index.html:184"
+   "templates/levels/index.html:147",
+   "templates/levels/index.html:185"
   ]
  },
  "folga lateral": {
@@ -37609,7 +37657,7 @@
  },
  "fora do cadastro": {
   "src": [
-   "templates/demand/index.html:127",
+   "templates/demand/index.html:128",
    "templates/demand/item.html:47"
   ]
  },
@@ -38006,7 +38054,7 @@
  },
  "limpar vão": {
   "src": [
-   "templates/levels/index.html:93"
+   "templates/levels/index.html:94"
   ]
  },
  "linha {i}: estrutura(s) {v} não cadastrada(s)": {
@@ -38664,9 +38712,9 @@
  "não recompor": {
   "src": [
    "templates/layout/index.html:920",
-   "templates/levels/index.html:131",
-   "templates/levels/index.html:146",
-   "templates/levels/index.html:184"
+   "templates/levels/index.html:132",
+   "templates/levels/index.html:147",
+   "templates/levels/index.html:185"
   ],
   "js": true
  },
@@ -38687,7 +38735,7 @@
  },
  "não tratar": {
   "src": [
-   "templates/demand/index.html:139",
+   "templates/demand/index.html:140",
    "templates/occupancy/plan.html:60"
   ]
  },
@@ -39470,7 +39518,7 @@
  "posição fixa": {
   "src": [
    "templates/layout/index.html:920",
-   "templates/levels/index.html:130"
+   "templates/levels/index.html:131"
   ],
   "js": true
  },
@@ -39538,7 +39586,7 @@
  },
  "qtd": {
   "src": [
-   "templates/levels/index.html:91",
+   "templates/levels/index.html:92",
    "templates/site/project.html:275"
   ]
  },
@@ -39689,12 +39737,12 @@
  },
  "remover os limites manuais": {
   "src": [
-   "templates/levels/index.html:115"
+   "templates/levels/index.html:116"
   ]
  },
  "reservado": {
   "src": [
-   "templates/levels/index.html:182"
+   "templates/levels/index.html:183"
   ]
  },
  "reservado (sem endereços)": {
@@ -39858,7 +39906,7 @@
  },
  "sem capacidade": {
   "src": [
-   "templates/levels/index.html:211"
+   "templates/levels/index.html:212"
   ]
  },
  "sem capacidade cadastrada": {
@@ -40358,7 +40406,7 @@
  },
  "tipo sem capacidade": {
   "src": [
-   "templates/levels/index.html:211"
+   "templates/levels/index.html:212"
   ]
  },
  "tipo(s)": {
@@ -40427,7 +40475,7 @@
  },
  "todos os dias iguais": {
   "src": [
-   "templates/demand/index.html:139",
+   "templates/demand/index.html:140",
    "templates/occupancy/plan.html:58"
   ]
  },
@@ -40796,7 +40844,7 @@
  "vão (cm)": {
   "src": [
    "templates/layout/index.html:927",
-   "templates/levels/index.html:92"
+   "templates/levels/index.html:93"
   ],
   "js": true
  },
@@ -40807,7 +40855,7 @@
  },
  "vão dos níveis": {
   "src": [
-   "templates/levels/index.html:114"
+   "templates/levels/index.html:115"
   ]
  },
  "vãos variáveis": {
@@ -41087,7 +41135,7 @@
  },
  "{code} — {levels} níveis × {level_height} cm, frente {width} × prof. {depth}": {
   "src": [
-   "templates/levels/index.html:106"
+   "templates/levels/index.html:107"
   ],
   "html": true
  },
@@ -41537,7 +41585,7 @@
  },
  "{lent} bin(s) deste nível estão em outro nível": {
   "src": [
-   "templates/levels/index.html:207"
+   "templates/levels/index.html:208"
   ],
   "html": true
  },
@@ -41754,7 +41802,7 @@
  },
  "{name} — frente {width} cm, prof. {depth} cm, {levels} níveis × {level_height} cm": {
   "src": [
-   "templates/levels/index.html:183"
+   "templates/levels/index.html:184"
   ]
  },
  "{name}: comprimento": {
@@ -42323,7 +42371,7 @@
  },
  "{n} estante(s) travada(s) neste depósito": {
   "src": [
-   "templates/levels/index.html:145"
+   "templates/levels/index.html:146"
   ],
   "html": true
  },
@@ -42887,7 +42935,7 @@
  "{p}% das linhas": {
   "src": [
    "templates/demand/index.html:63",
-   "templates/demand/index.html:157"
+   "templates/demand/index.html:158"
   ],
   "js": true
  },
@@ -42899,7 +42947,7 @@
  "{p}% das unidades": {
   "src": [
    "templates/demand/index.html:63",
-   "templates/demand/index.html:156"
+   "templates/demand/index.html:157"
   ],
   "js": true
  },
@@ -42910,7 +42958,7 @@
  },
  "{p}% dos SKUs": {
   "src": [
-   "templates/demand/index.html:156"
+   "templates/demand/index.html:157"
   ],
   "js": true
  },
@@ -43155,7 +43203,7 @@
  },
  "{total} nível(is)": {
   "src": [
-   "templates/levels/index.html:232"
+   "templates/levels/index.html:233"
   ],
   "html": true
  },
@@ -43488,7 +43536,7 @@
  },
  "· página {page_no}/{pages}": {
   "src": [
-   "templates/levels/index.html:232",
+   "templates/levels/index.html:233",
    "templates/optimization/index.html:200",
    "templates/optimization/page.html:728"
   ],
@@ -43885,7 +43933,7 @@
  },
  "— capacidade: não alterar —": {
   "src": [
-   "templates/levels/index.html:87"
+   "templates/levels/index.html:88"
   ]
  },
  "— códigos que o Excel costuma converter em número (ex.: <span class=\"mono\">01</span> → <span class=\"mono\">1</span>) foram ligados aos cadastros existentes:": {
@@ -43921,14 +43969,14 @@
  },
  "— modelo —": {
   "src": [
-   "templates/levels/index.html:105",
+   "templates/levels/index.html:106",
    "templates/locations/list.html:132"
   ]
  },
  "— motivo —": {
   "src": [
    "templates/layout/index.html:894",
-   "templates/levels/index.html:135"
+   "templates/levels/index.html:136"
   ],
   "js": true
  },
@@ -43999,7 +44047,7 @@
  },
  "— remover o modelo das estantes —": {
   "src": [
-   "templates/levels/index.html:107",
+   "templates/levels/index.html:108",
    "templates/locations/list.html:134"
   ]
  },

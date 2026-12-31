@@ -15,16 +15,16 @@
   <li class="nav-item"><a class="nav-link active" href="/optimization/runs"><i class="bi bi-clock-history"></i> {{ _("Resultados salvos") }}</a></li>
   <li class="nav-item"><a class="nav-link" href="/optimization/applies"><i class="bi bi-arrow-counterclockwise"></i> {{ _("Aplicações") }}</a></li>
 </ul>
-<form class="row g-2 align-items-end mb-3" method="get">
+<form class="row g-2 align-items-end mb-3" method="get" data-autofilter>
   <div class="col-auto"><label class="form-label small mb-0">{{ _("Modo") }}</label>
-    <select class="form-select form-select-sm" name="kind" onchange="this.form.submit()"><option value="">{{ _("Todos") }}</option>
+    <select class="form-select form-select-sm" name="kind"><option value="">{{ _("Todos") }}</option>
       {% for k, v in kinds.items() %}<option value="{{ k }}" {% if kind == k %}selected{% endif %}>{{ v }} ({{ counts.get(k, 0) }})</option>{% endfor %}</select></div>
   <div class="col-auto"><label class="form-label small mb-0">{{ _("Filial") }}</label>
-    <select class="form-select form-select-sm" name="branch_id" onchange="this.form.submit()"><option value="">{{ _("Todas") }}</option>
+    <select class="form-select form-select-sm" name="branch_id"><option value="">{{ _("Todas") }}</option>
       {% for b in branches %}<option value="{{ b.id }}" {% if branch_id == b.id|string %}selected{% endif %}>{{ b.code }} - {{ b.name }}</option>{% endfor %}</select></div>
   <div class="col-auto"><label class="form-label small mb-0">{{ _("Busca") }}</label>
     <input class="form-control form-control-sm" name="q" value="{{ q }}" placeholder="{{ _("título ou observação") }}"></div>
-  <div class="col-auto"><button class="btn btn-sm btn-outline-secondary">{{ _("Filtrar") }}</button></div>
+  <div class="col-auto d-flex gap-2"><button class="btn btn-sm btn-outline-secondary">{{ _("Filtrar") }}</button></div>
 </form>
 <form method="get" action="/optimization/runs/compare" id="cmpForm">
 <div class="card" data-tour="runs-list">

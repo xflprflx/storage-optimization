@@ -149,7 +149,7 @@ R(PPKB, r"pal_layer_.*|pal_layers_.*", "Caixas por camada × camadas", "Vazios =
 R(PPKB, r"pal_del_.*", "Remover", "Marque para não aplicar esta paletização.", "rack:pallet")
 R(r"/packagings/fix", "qty_mode", "Quantidade dentro", "Manter a quantidade de cada embalagem, calcular quantas cabem pelas medidas de cada SKU ou informar uma quantidade igual para todas.", "bin:h")
 R(PPKB, "mh|mw|ml", "Medidas atuais (cm)", "Mostra só os SKUs cuja altura, largura ou comprimento cadastrado hoje é este. Campo vazio = qualquer medida. Use para achar os SKUs com a mesma medida errada e corrigir todos de uma vez. Clicar nas medidas de uma linha preenche os três campos.", "prod:h")
-R(PPKB, "#mfPick", "Escolher a medida", "As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma já filtra a lista.", "prod:h")
+R(PPKB, "#mfPick", "Escolher a medida", "As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma preenche os três campos; clique em Filtrar para ver a lista.", "prod:h")
 R(PPKB, "mperm", "Em qualquer ordem", "Marcado, acha também os SKUs com as mesmas medidas trocadas de lugar (ex.: 10 × 20 × 30 acha 30 × 10 × 20).", "prod:h")
 R(PPKB, "material", "Tipo de material", "Só as embalagens dos SKUs deste tipo de material.", "prod:material")
 R(PPKB, "qty", "Quantidade atual", "Só as embalagens que têm hoje esta quantidade dentro (ex.: 12, para corrigir para 10).", "bin:h")
@@ -752,7 +752,7 @@ R(PMW, "#wknKeep", "Guardar como medida padrão", "A nova medida também vira um
 R(PMW, "#wkAll", "Mostrar também os que já têm medidas", "Inclui na lista os SKUs que já têm medidas.", "prod:h")
 PMS = r"/products/measures"
 R(PMS, "mh|mw|ml", "Medidas atuais (cm)", "Mostra só os SKUs cuja altura, largura ou comprimento cadastrado hoje é este. Campo vazio = qualquer medida. Use para achar os SKUs com a mesma medida errada e corrigir todos de uma vez. Clicar nas medidas de uma linha preenche os três campos.", "prod:h")
-R(PMS, "#mfPick", "Escolher a medida", "As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma já filtra a lista.", "prod:h")
+R(PMS, "#mfPick", "Escolher a medida", "As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma preenche os três campos; clique em Filtrar para ver a lista.", "prod:h")
 R(PMS, "mperm", "Em qualquer ordem", "Marcado, acha também os SKUs com as mesmas medidas trocadas de lugar (ex.: 10 × 20 × 30 acha 30 × 10 × 20).", "prod:h")
 R(PMS, "missing", "Situação das medidas", "Mostra só os SKUs sem alguma medida ou peso, sem nenhuma medida, ou com todas preenchidas.", "prod:h")
 R(PMS, "per_page", "Linhas por página", "Quantos SKUs aparecem na tabela de cada vez.", "find:select")

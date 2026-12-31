@@ -69,6 +69,7 @@
           <option value="noheight" {% if status == 'noheight' %}selected{% endif %}>{{ _("Sem altura do vão") }}</option>
         </select>
       </div>
+      <div class="col-auto d-flex gap-2"><button class="btn btn-sm btn-outline-secondary"><i class="bi bi-search"></i> {{ _("Filtrar") }}</button></div>
       <div class="col-auto"><a class="btn btn-sm btn-outline-secondary" href="/layout?branch_id={{ branch_id }}&warehouse_id={{ warehouse_id }}"><i class="bi bi-bricks"></i> {{ _("Ver no mapa") }}</a></div>
     </form>
   </div>

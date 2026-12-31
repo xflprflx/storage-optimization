@@ -405,36 +405,47 @@ function nkCheckAll() {
     });
   });
 }
-/* ---------- Filtros automáticos ----------
-   <form data-autofilter>: selects aplicam ao mudar; campos de texto aplicam
-   ao parar de digitar (600 ms) ou ao pressionar Enter. O foco volta ao campo. */
+/* ---------- Filtros das listas ----------
+   <form data-autofilter>: com campo de digitar, a consulta só sai no botão Filtrar ou no Enter, para dar tempo de
+   preencher todos os campos; o botão fica em destaque enquanto a lista não reflete o que está no filtro.
+   Só com selects, aplica ao escolher. */
 function nkAutoFilter() {
+  const typed = 'input:not([type=hidden]):not([type=checkbox]):not([type=radio])';
+  // diferente do que veio do servidor (no sistema imperial, units.js guarda o valor original em nkM)
+  const changed = el => {
+    if (!el.name || el.type === 'hidden') return false;
+    if (el.tagName === 'SELECT') return el.selectedIndex !== Math.max(0, [...el.options].findIndex(o => o.defaultSelected));
+    if (el.type === 'checkbox' || el.type === 'radio') return el.checked !== el.defaultChecked;
+    if (el.tagName !== 'INPUT') return false;
+    return el.dataset.nkU ? el.value !== el.dataset.nkD || el.dataset.nkM !== el.defaultValue : el.value !== el.defaultValue;
+  };
   document.querySelectorAll('form[data-autofilter]').forEach(form => {
-    let timer = null;
-    const submit = (field) => {
-      try { if (field && field.name) sessionStorage.setItem('nk-focus', field.name); } catch (e) {}
-      // Remove parâmetros vazios para deixar a URL limpa
-      [...form.elements].forEach(el => { if (el.name && el.value === '' && el.tagName !== 'BUTTON') el.disabled = true; });
-      form.submit();
+    // Remove parâmetros vazios para deixar a URL limpa
+    form.addEventListener('formdata', e => { [...new Set(e.formData.keys())].forEach(k => { if (e.formData.getAll(k).every(v => v === '')) e.formData.delete(k); }); });
+    if (!form.querySelector(typed)) {
+      form.querySelectorAll('select').forEach(s => s.addEventListener('change', () => form.submit()));
+      return;
+    }
+    const btn = form.querySelector('button:not([type=button])');
+    if (!btn) return;
+    const note = document.createElement('span');
+    note.className = 'small text-muted align-self-center'; note.setAttribute('role', 'status');
+    btn.classList.add('text-nowrap'); btn.after(note);
+    const sync = () => {
+      const on = [...form.elements].some(changed);
+      btn.classList.toggle('btn-accent', on); btn.classList.toggle('btn-outline-secondary', !on);
+      note.textContent = on ? _t('Clique em Filtrar para atualizar a lista') : '';
     };
-    form.querySelectorAll('select').forEach(s => s.addEventListener('change', () => submit(s)));
-    form.querySelectorAll('input[type=text], input[type=search], input:not([type])').forEach(i => {
-      i.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => submit(i), 600); });
-    });
-    form.addEventListener('submit', () => {
-      clearTimeout(timer);
-      [...form.elements].forEach(el => { if (el.name && el.value === '' && el.tagName !== 'BUTTON') el.disabled = true; });
-    });
-    try {
-      const name = sessionStorage.getItem('nk-focus');
-      if (name && form.elements[name]) {
-        sessionStorage.removeItem('nk-focus');
-        const el = form.elements[name];
-        el.focus();
-        if (el.setSelectionRange && typeof el.value === 'string') el.setSelectionRange(el.value.length, el.value.length);
-      }
-    } catch (e) {}
+    form.addEventListener('input', sync); form.addEventListener('change', sync);
+    window.addEventListener('pageshow', sync);  // ao voltar, o navegador pode trazer campos preenchidos e não aplicados
   });
+}
+/* Lista de medidas que existem (measure_filter): preenche altura, largura e comprimento do filtro */
+function nkPickMeasure(sel) {
+  const p = new URL(sel.value, location.href).searchParams, f = sel.form;
+  ['mh', 'mw', 'ml'].forEach(k => { const el = f.elements[k]; delete el.dataset.nkU; el.value = p.get(k) || ''; });
+  if (!p.get('mh') && !p.get('mw') && !p.get('ml')) f.elements.mperm.checked = false;
+  nkU.scan(f);  // no sistema imperial, mostra em polegadas e guarda o valor exato
 }
 /* ---------- Editor de bins (linhas tipo × quantidade) ---------- */
 function nkBinEditors() {

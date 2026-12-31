@@ -152,7 +152,7 @@
 {# Filtro pelas medidas atuais do produto: A × L × C (services/measure_filter.py) #}
 {% macro measure_filter(request, f, picks, cls='col-12 col-md-6 col-xl-4', label=_('Medidas atuais')) -%}
 {% set here = (f.mh, f.mw, f.ml) %}
-<div class="col-12 col-md-6 col-xl-3"><select class="form-select" id="mfPick" title="{{ _("As medidas que existem hoje, com quantos itens: escolha uma para filtrar") }}" onchange="event.stopImmediatePropagation(); location.href = this.value">
+<div class="col-12 col-md-6 col-xl-3"><select class="form-select" id="mfPick" title="{{ _("As medidas que existem hoje, com quantos itens: escolha uma para preencher o filtro") }}" onchange="nkPickMeasure(this)">
   <option value="{{ url_with(request, mh=None, mw=None, ml=None, mperm=None, page=None) }}">{{ _("{label}: todas", label=label) }}</option>
   {% if (f.mh or f.mw or f.ml) and here not in picks|map('pick_key')|list %}<option value="" selected>{{ f.mh or '…' }} × {{ f.mw or '…' }} × {{ f.ml or '…' }} cm</option>{% endif %}
   {% for h, w, l, n in picks %}<option value="{{ url_with(request, mh=h|dec_input, mw=w|dec_input, ml=l|dec_input, page=None) }}" {% if here == (h, w, l, n)|pick_key %}selected{% endif %}>{{ h|dec }} × {{ w|dec }} × {{ l|dec }} cm ({{ n }})</option>{% endfor %}

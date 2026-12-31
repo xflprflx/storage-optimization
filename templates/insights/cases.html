@@ -21,6 +21,7 @@
       <input type="hidden" name="branch_id" value="{{ bid }}">
       {% if wid %}<input type="hidden" name="warehouse_id" value="{{ wid }}">{% endif %}
       <div class="col-md-5"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _("Buscar nos casos") }}"></div>
+      <div class="col-auto d-flex gap-2"><button class="btn btn-outline-secondary"><i class="bi bi-search"></i> {{ _("Filtrar") }}</button></div>
     </form>
   </div>
   {{ cases_table(cols, page.items) }}

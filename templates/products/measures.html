@@ -29,7 +29,7 @@
     <button class="btn btn-sm btn-outline-secondary ms-auto d-md-none" type="button" data-bs-toggle="collapse" data-bs-target="#msFilter">{{ _("Filtros") }}</button>
   </div>
   <div class="collapse d-md-block{% if q or material or pack or missing or current.mh or current.mw or current.ml %} show{% endif %}" id="msFilter">
-    <form class="card-body row g-2" method="get" id="msFilterForm">
+    <form class="card-body row g-2" method="get" id="msFilterForm" data-autofilter>
       <div class="col-12 col-md-6 col-xl-4"><div class="input-group"><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="{{ _('Buscar por SKU, nome, tipo de material ou endereço') if not field else _('Buscar {campo}', campo=tr(search_fields[field])|lower) }}">
         {{ search_help() }}</div></div>
       <div class="col-6 col-md-3 col-xl-2"><select class="form-select" name="field" title="{{ _("Em qual campo buscar") }}">

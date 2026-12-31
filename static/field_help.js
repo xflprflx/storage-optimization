@@ -507,6 +507,8 @@
   document.addEventListener('focusin', e => { if (enabled && e.target.matches && e.target.matches(FIELD)) { clearTimeout(timer); timer = setTimeout(() => show(e.target, e.target), 250); } });
   document.addEventListener('focusout', hide);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+  // ao digitar num filtro de lista, a dica sai da frente do botão Filtrar
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('form[data-autofilter]')) hide(); });
   window.addEventListener('scroll', hide, true);
   window.addEventListener('pointerdown', () => { clearTimeout(timer); }, true);
 

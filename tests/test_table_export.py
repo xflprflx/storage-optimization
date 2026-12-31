@@ -71,3 +71,52 @@ def test_export_table_from_browser(client):
     assert r.content.decode("utf-8-sig").splitlines()[0] == "Linha;Mensagem"
     assert client.post("/export/table", json={"fmt": "pdf", "rows": []}).status_code == 422
     assert client.post("/export/table", json={"fmt": "csv", "rows": [["", ""]]}).status_code == 422
+
+
+def _xlsx(r):
+    return list(load_workbook(io.BytesIO(r.content)).active.iter_rows(values_only=True))
+
+
+def test_code_that_looks_like_number_stays_text(client, db):
+    """184.182 é o SKU, não 184182; as quantidades da mesma tabela continuam números."""
+    from models import Product
+
+    db.add_all([Product(sku="184.182", name="10.500", height=Decimal("1.5"), weight=Decimal(2)),
+                Product(sku="184183", name="Produto 184.18", height=Decimal(1234), weight=Decimal(2))])
+    db.commit()
+    rows = _xlsx(client.get("/products?q=184&_export=xlsx"))
+    head = list(rows[0])
+    got = {r[0]: r for r in rows[1:]}
+    assert set(got) == {"184.182", "184183"}  # o SKU só de algarismos também é texto
+    assert got["184.182"][1] == "10.500" and got["184.182"][head.index("Alt.")] == 1.5
+    assert got["184183"][head.index("Alt.")] == 1234  # 1.234 na tela, alinhado à direita: número
+
+
+def test_cell_kinds():
+    from services.table_export import Cell, cell_number
+
+    def n(text, kind="", code=False, dec=",", th="."):
+        v = cell_number(Cell(text, kind), code, dec, th)
+        return v and v[0]
+
+    assert n("184.182") is None and n("184.182", "code") is None and n("184.182", code=True) is None
+    assert n("184.182", "num") == 184182 and n("184.182", "num", True) == 184182
+    assert n("184182", code=True) is None and n("12", "code") == 12 and n("12,5") == 12.5 and n("12,50", "code") is None
+    assert n("12,5%", "code") == 0.125
+    assert n("184.180", "code", dec=".", th=",") is None  # em inglês o ponto é decimal: viraria 184,18
+    for sp in (" ", "\u202f"):  # francês
+        assert n(f"184{sp}182", th="\u202f") is None and n(f"184{sp}182", "num", th="\u202f") == 184182
+    # a marca vem da classe da célula ou de um elemento dentro dela; à direita é sempre número
+    t = tables('<table><tr><td class="mono">1</td><td><a class="mono x">2</a></td><td class="text-end mono">3</td>'
+               '<td class="text-end"><b class="mono">4</b></td><td>5</td></tr></table>')
+    assert [c.kind for c in clean(t[0]["rows"], 0)[0]] == ["code", "code", "num", "num", ""]
+
+
+def test_browser_table_kinds(client):
+    body = {"fmt": "xlsx", "head": 1, "title": "t", "kinds": {"1,2": "num", "2,1": "code"},
+            "rows": [["", "Ref.", "Qtd.", "SKU"], ["", "184.182", "184.182", "184182"], ["", "7,10", "3", "184.182"]]}
+    rows = _xlsx(client.post("/export/table", json=body))
+    assert rows[1:] == [("184.182", 184182, "184182"), ("7,10", 3, "184.182")]  # a coluna vazia saiu e as marcas acompanham
+    assert client.post("/export/table", json={**body, "kinds": "x"}).status_code == 422
+    r = client.post("/export/table", json={**body, "fmt": "csv"})
+    assert "184.182;184.182;184182" in r.content.decode("utf-8-sig")

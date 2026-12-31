@@ -21,7 +21,9 @@ async def export_table(request: Request):
         title = str(body.get("title") or "")[:120]
         if fmt not in tx.FORMATS or not isinstance(rows, list) or len(rows) > MAX_ROWS:
             raise ValueError
-        rows = [[str(c)[:MAX_CELL] for c in r[:MAX_COLS]] for r in rows if isinstance(r, list)]
+        kinds = body.get("kinds") or {}  # {"linha,coluna": "num" | "code"}: o que a tela diz da célula
+        rows = [[tx.Cell(str(c)[:MAX_CELL], str(kinds.get(f"{i},{j}") or "")) for j, c in enumerate(r[:MAX_COLS])]
+                for i, r in enumerate(rows) if isinstance(r, list)]
     except (ValueError, TypeError, AttributeError):
         return JSONResponse({"error": _("Tabela inválida para exportar.")}, status_code=422)
     rows = tx.clean(rows, head)

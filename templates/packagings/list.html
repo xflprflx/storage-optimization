@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, measure_filter, measure_link, measure_hidden %}
+{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, measure_filter, measure_status, measure_link, measure_hidden %}
 {% block title %}{{ _("Embalagens dos produtos") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -21,19 +21,20 @@
       <div class="col-md-3"><select class="form-select" name="branch"><option value="">{{ _("Todas as filiais") }}</option>
         <option value="none" {% if branch == 'none' %}selected{% endif %}>{{ _("Sem filial habilitada") }}</option>
         {% for b in branches %}<option value="{{ b.id }}" {% if branch == b.id|string %}selected{% endif %}>{{ _("Habilitada em {code}", code=b.code) }}</option>{% endfor %}</select></div>
-      {{ measure_filter(current, 'col-12 col-lg-8 col-xl-6', _('Medidas do produto')) }}
+      {{ measure_filter(request, current, picks, 'col-12 col-md-6 col-xl-4', _('Medidas do produto')) }}
       <div class="col-6 col-md-3 col-xl-3">{{ material_select(f.material) }}</div>
       <div class="col-6 col-md-2"><input class="form-control" type="search" name="qty" value="{{ f.qty }}" inputmode="numeric" placeholder="{{ _("Quantidade atual") }}" title="{{ _("Só as embalagens com esta quantidade dentro") }}"></div>
       <div class="col-md-2 d-flex align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" name="noqty" value="1" id="pkNoQty" {% if noqty %}checked{% endif %}>
         <label class="form-check-label small" for="pkNoQty">{{ _("Só sem quantidade") }}{% if missing %} <span class="badge text-bg-warning">{{ missing }}</span>{% endif %}</label></div></div>
       {{ filter_buttons(request) }}
+      {{ measure_status(request, found, "pkList") }}
     </form>
   </div>
   <form method="post" id="pkSel">
     <input type="hidden" name="mode" value="level"><input type="hidden" name="back" value="{{ request.url.path }}?{{ request.url.query }}">
     <input type="hidden" name="f_q" value="{{ q }}"><input type="hidden" name="f_model" value="{{ model or '' }}"><input type="hidden" name="f_branch" value="{{ branch }}"><input type="hidden" name="f_noqty" value="{{ '1' if noqty else '' }}">
     <input type="hidden" name="f_material" value="{{ f.material }}"><input type="hidden" name="f_qty" value="{{ f.qty }}">{{ measure_hidden(current) }}
-  <div class="table-responsive">
+  <div class="table-responsive" id="pkList" style="scroll-margin-top: 5rem">
     <table class="table table-hover table-sm mb-0 align-middle">
       <thead><tr><th style="width:32px"><input type="checkbox" class="form-check-input" data-check-all=".pk-check" title="{{ _("Selecionar todos da página") }}"></th>
         <th>SKU</th><th>{{ _("Produto") }}</th><th>{{ _("Alt. × Larg. × Comp.") }} <small class="text-muted">(cm)</small></th><th>{{ _("Modelo de embalagem") }}</th><th>{{ _("Contém") }}</th><th class="text-end">{{ _("Unidades") }}</th>
@@ -54,7 +55,7 @@
           <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="/products/{{ k.product_id }}/packagings/{{ k.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a></td>
         </tr>
       {% else %}
-        <tr><td colspan="10" class="text-center text-muted py-4">{{ _("Nenhuma embalagem. Na lista de Produtos, marque os SKUs e use Aplicar embalagem.") }}</td></tr>
+        <tr><td colspan="10" class="text-center text-muted py-4">{{ _("Nenhuma embalagem. Na lista de Produtos, marque os SKUs e use Aplicar embalagem.") if not (current.mh or current.mw or current.ml) else _("Nenhuma embalagem encontrada com esse filtro.") }}</td></tr>
       {% endfor %}
       </tbody>
     </table>

@@ -150,12 +150,29 @@
 
 
 {# Filtro pelas medidas atuais do produto: A × L × C (services/measure_filter.py) #}
-{% macro measure_filter(f, cls='col-12 col-md-6 col-xl-4', label=_('Medidas atuais')) -%}
+{% macro measure_filter(request, f, picks, cls='col-12 col-md-6 col-xl-4', label=_('Medidas atuais')) -%}
+{% set here = (f.mh, f.mw, f.ml) %}
+<div class="col-12 col-md-6 col-xl-3"><select class="form-select" id="mfPick" title="{{ _("As medidas que existem hoje, com quantos itens: escolha uma para filtrar") }}" onchange="event.stopImmediatePropagation(); location.href = this.value">
+  <option value="{{ url_with(request, mh=None, mw=None, ml=None, mperm=None, page=None) }}">{{ _("{label}: todas", label=label) }}</option>
+  {% if (f.mh or f.mw or f.ml) and here not in picks|map('pick_key')|list %}<option value="" selected>{{ f.mh or '…' }} × {{ f.mw or '…' }} × {{ f.ml or '…' }} cm</option>{% endif %}
+  {% for h, w, l, n in picks %}<option value="{{ url_with(request, mh=h|dec_input, mw=w|dec_input, ml=l|dec_input, page=None) }}" {% if here == (h, w, l, n)|pick_key %}selected{% endif %}>{{ h|dec }} × {{ w|dec }} × {{ l|dec }} cm ({{ n }})</option>{% endfor %}
+</select></div>
 <div class="{{ cls }}"><div class="input-group">
-  <span class="input-group-text small">{{ label }}</span>
+  <span class="input-group-text small">{{ _("ou digite") }}</span>
   {% for k, ph in [('mh', _('Alt.')), ('mw', _('Larg.')), ('ml', _('Comp.'))] %}<input class="form-control text-end px-2" type="text" name="{{ k }}" value="{{ f[k] }}" data-u="cm" inputmode="decimal" autocomplete="off" placeholder="{{ ph }}" aria-label="{{ ph }}">{% endfor %}
-  <span class="input-group-text"><input class="form-check-input mt-0" type="checkbox" name="mperm" value="1" id="mfPerm" {% if f.mperm %}checked{% endif %}><label class="small ms-1" for="mfPerm">{{ _("em qualquer ordem") }}</label></span>
 </div></div>
+<div class="col-12 col-md-auto d-flex align-items-center"><div class="form-check mb-0"><input class="form-check-input" type="checkbox" name="mperm" value="1" id="mfPerm" {% if f.mperm %}checked{% endif %}><label class="form-check-label small" for="mfPerm">{{ _("em qualquer ordem") }}</label></div></div>
+{%- endmacro %}
+
+{# Resultado do filtro de medidas, junto dele: no celular, a lista fica abaixo do que a tela mostra #}
+{% macro measure_status(request, found, list_id) -%}
+{% if found %}<div class="col-12"><div class="alert alert-{{ 'success' if found.total else 'warning' }} small py-2 mb-0" id="mfStatus">
+  {% if found.total %}{{ _("{n} encontrado(s) com estas medidas.", n=found.total) }} <a href="#{{ list_id }}">{{ _("Ver a lista") }}</a>
+  {% elif found.other %}{{ _("Nenhum item tem estas medidas nesta ordem (altura × largura × comprimento), mas {n} têm as mesmas em outra ordem.", n=found.other) }}
+    <a href="{{ url_with(request, mperm='1', page=None) }}">{{ _("Mostrar em qualquer ordem") }}</a>
+  {% else %}{{ _("Nenhum item tem estas medidas hoje, com os outros filtros.") }}
+    {% if found.near %}{{ _("As mais próximas:") }}{% for r in found.near %} <a class="badge text-bg-light border text-decoration-none" href="{{ url_with(request, mh=r[0]|dec_input, mw=r[1]|dec_input, ml=r[2]|dec_input, mperm=None, page=None) }}">{% for v, lbl in [(r[0], _('Alt.')), (r[1], _('Larg.')), (r[2], _('Comp.'))] if v is not none %}{{ lbl }} {{ v|dec }}{% if not loop.last %} × {% endif %}{% endfor %} cm ({{ r[3] }})</a>{% endfor %}{% endif %}{% endif %}
+</div></div>{% endif %}
 {%- endmacro %}
 
 {# As medidas do produto numa tabela: clicar filtra os que têm as mesmas #}

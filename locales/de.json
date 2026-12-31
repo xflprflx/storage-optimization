@@ -7680,5 +7680,17 @@
 "{n} não alterada(s): {why}.": "{n} nicht geändert: {why}.",
 "{n} que as contêm recalculada(s).": "{n}, die sie enthalten, neu berechnet.",
 "— não muda —": "— keine Änderung —",
-"Todas as embalagens dos produtos (SKU × modelo). Para cadastrar em lote: na lista de <b>Produtos</b>, marque os SKUs e use <b>Aplicar embalagem</b> (1º nível: unidades no modelo). Aqui, marque as embalagens e use <b>Corrigir</b> (trocar o modelo ou a quantidade) ou <b>Aplicar nível acima</b> (ex.: master com N caixas) — quantidade vazia = calculada pelo que cabe em cada SKU.": "Alle Verpackungen der Produkte (SKU × Modell). Zum Erfassen in Masse: in der <b>Produkt</b>liste die SKUs markieren und <b>Verpackung anwenden</b> nutzen (1. Ebene: Einheiten im Modell). Hier die Verpackungen markieren und <b>Korrigieren</b> (Modell oder Menge ändern) oder <b>Ebene darüber anwenden</b> nutzen (z. B.: Master mit N Kartons) — leere Menge = berechnet aus dem, was bei jedem SKU passt."
+"Todas as embalagens dos produtos (SKU × modelo). Para cadastrar em lote: na lista de <b>Produtos</b>, marque os SKUs e use <b>Aplicar embalagem</b> (1º nível: unidades no modelo). Aqui, marque as embalagens e use <b>Corrigir</b> (trocar o modelo ou a quantidade) ou <b>Aplicar nível acima</b> (ex.: master com N caixas) — quantidade vazia = calculada pelo que cabe em cada SKU.": "Alle Verpackungen der Produkte (SKU × Modell). Zum Erfassen in Masse: in der <b>Produkt</b>liste die SKUs markieren und <b>Verpackung anwenden</b> nutzen (1. Ebene: Einheiten im Modell). Hier die Verpackungen markieren und <b>Korrigieren</b> (Modell oder Menge ändern) oder <b>Ebene darüber anwenden</b> nutzen (z. B.: Master mit N Kartons) — leere Menge = berechnet aus dem, was bei jedem SKU passt.",
+"As medidas que existem hoje, com quantos itens: escolha uma para filtrar": "Die heute vorhandenen Maße mit der Anzahl der Artikel: eines zum Filtern wählen",
+"As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma já filtra a lista.": "Die Maße (Höhe × Breite × Länge), die heute in den Artikeln der anderen Filter vorkommen, mit Anzahl, von den häufigsten zu den seltensten. Die Auswahl filtert die Liste sofort.",
+"Escolher a medida": "Maß auswählen",
+"Mostrar em qualquer ordem": "In beliebiger Reihenfolge anzeigen",
+"Nenhum item tem estas medidas nesta ordem (altura × largura × comprimento), mas {n} têm as mesmas em outra ordem.": "Kein Artikel hat diese Maße in dieser Reihenfolge (Höhe × Breite × Länge), aber {n} haben dieselben in anderer Reihenfolge.",
+"Nenhuma embalagem encontrada com esse filtro.": "Keine Verpackung mit diesem Filter gefunden.",
+"ou digite": "oder eingeben",
+"{label}: todas": "{label}: alle",
+"As mais próximas:": "Die nächstliegenden:",
+"Nenhum item tem estas medidas hoje, com os outros filtros.": "Kein Artikel hat heute diese Maße, mit den anderen Filtern.",
+"Ver a lista": "Liste ansehen",
+"{n} encontrado(s) com estas medidas.": "{n} mit diesen Maßen gefunden."
 }

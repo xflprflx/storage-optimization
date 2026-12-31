@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, pack_select, search_help, measure_filter, measure_link, measure_hidden %}
+{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, pack_select, search_help, measure_filter, measure_status, measure_link, measure_hidden %}
 {% block title %}{{ _("Medidas e peso em lote") }}{% endblock %}
 {% block head %}
 <style>
@@ -38,12 +38,13 @@
         {% for k, v in search_modes.items() %}<option value="{{ k }}" {% if mode == k %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></div>
       <div class="col-12 col-md-6 col-xl-2">{{ material_select(material) }}</div>
       <div class="col-12 col-md-6 col-xl-2">{{ pack_select(pack) }}</div>
-      {{ measure_filter(current, 'col-12 col-lg-8 col-xl-6') }}
+      {{ measure_filter(request, current, picks, 'col-12 col-md-6 col-xl-4') }}
       <div class="col-8 col-md-4 col-xl-2"><select class="form-select" name="missing" title="{{ _("Situação das medidas") }}">
         {% for k, v in missing_filters.items() %}<option value="{{ k }}" {% if missing == k %}selected{% endif %}>{{ _('Medidas: {v}', v=_(v)) }}</option>{% endfor %}</select></div>
       <div class="col-4 col-md-2 col-xl-auto"><select class="form-select" name="per_page" title="{{ _("Linhas por página") }}">
         {% for n in per_pages %}<option value="{{ n }}" {% if per_page == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
       {{ filter_buttons(request) }}
+      {{ measure_status(request, found, "msList") }}
     </form>
   </div>
 </div>
@@ -90,7 +91,7 @@
   </div>
 
   {# 3. SKUs filtrados #}
-  <div class="col-lg-8 order-lg-1">
+  <div class="col-lg-8 order-lg-1" id="msList" style="scroll-margin-top: 5rem">
     <div class="card">
       <div class="card-header bg-white d-flex align-items-center gap-2">
         <strong><i class="bi bi-list-check"></i> {{ _h("{total} SKU(s)", total=(page.total)) }}</strong>

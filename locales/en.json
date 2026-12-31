@@ -7680,5 +7680,17 @@
 "{n} não alterada(s): {why}.": "{n} not changed: {why}.",
 "{n} que as contêm recalculada(s).": "{n} that contain them recalculated.",
 "— não muda —": "— no change —",
-"Todas as embalagens dos produtos (SKU × modelo). Para cadastrar em lote: na lista de <b>Produtos</b>, marque os SKUs e use <b>Aplicar embalagem</b> (1º nível: unidades no modelo). Aqui, marque as embalagens e use <b>Corrigir</b> (trocar o modelo ou a quantidade) ou <b>Aplicar nível acima</b> (ex.: master com N caixas) — quantidade vazia = calculada pelo que cabe em cada SKU.": "All product packaging (SKU × model). To register in bulk: in the <b>Products</b> list, check the SKUs and use <b>Apply packaging</b> (1st level: units in the model). Here, check the packaging and use <b>Correct</b> (change the model or quantity) or <b>Apply level above</b> (e.g.: master with N cases) — empty quantity = calculated from what fits for each SKU."
+"Todas as embalagens dos produtos (SKU × modelo). Para cadastrar em lote: na lista de <b>Produtos</b>, marque os SKUs e use <b>Aplicar embalagem</b> (1º nível: unidades no modelo). Aqui, marque as embalagens e use <b>Corrigir</b> (trocar o modelo ou a quantidade) ou <b>Aplicar nível acima</b> (ex.: master com N caixas) — quantidade vazia = calculada pelo que cabe em cada SKU.": "All product packaging (SKU × model). To register in bulk: in the <b>Products</b> list, check the SKUs and use <b>Apply packaging</b> (1st level: units in the model). Here, check the packaging and use <b>Correct</b> (change the model or quantity) or <b>Apply level above</b> (e.g.: master with N cases) — empty quantity = calculated from what fits for each SKU.",
+"As medidas que existem hoje, com quantos itens: escolha uma para filtrar": "The measurements that exist today, with how many items: choose one to filter",
+"As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma já filtra a lista.": "The measurements (height × width × length) that exist today in the items of the other filters, with how many have each one, from most to least common. Choosing one filters the list right away.",
+"Escolher a medida": "Choose the measurement",
+"Mostrar em qualquer ordem": "Show in any order",
+"Nenhum item tem estas medidas nesta ordem (altura × largura × comprimento), mas {n} têm as mesmas em outra ordem.": "No item has these measurements in this order (height × width × length), but {n} have the same ones in another order.",
+"Nenhuma embalagem encontrada com esse filtro.": "No packaging found with this filter.",
+"ou digite": "or type",
+"{label}: todas": "{label}: all",
+"As mais próximas:": "The closest ones:",
+"Nenhum item tem estas medidas hoje, com os outros filtros.": "No item has these measurements today, with the other filters.",
+"Ver a lista": "See the list",
+"{n} encontrado(s) com estas medidas.": "{n} found with these measurements."
 }

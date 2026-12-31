@@ -358,7 +358,8 @@ def measures_page(request: Request, q: str = "", material: str = "", field: str 
     from services.standard_measures import ordered
 
     current = measure_filter.from_params(request.query_params)
-    stmt = measures_stmt(q, material, field, mode, missing, pack, current)
+    base = measures_stmt(q, material, field, mode, missing, pack)  # sem o filtro de medidas: as que dá para escolher
+    stmt = base.where(*measure_filter.conditions(current))
     pg = paginate(db, stmt.options(selectinload(Product.packagings).selectinload(ProductPackaging.model)), page, per_page)
     # menor e maior medida do filtro inteiro, para a confirmação de "todos do filtro" mostrar o que vai mudar
     cols = [getattr(Product, k) for k, _l in DIM_FIELDS]
@@ -368,7 +369,8 @@ def measures_page(request: Request, q: str = "", material: str = "", field: str 
              for n, (k, _l) in enumerate(DIM_FIELDS)}
 
     return render(request, "products/measures.html", page=pg, measures=ordered(db), q=q, material=material, pack=pack, field=field, mode=mode,
-                  current=current, today=today, missing=missing, per_page=per_page, per_pages=PER_PAGE, missing_filters=MISSING_FILTERS,
+                  current=current, today=today, picks=measure_filter.options(db, base),
+                  found=measure_filter.status(db, base, current, pg.total), missing=missing, per_page=per_page, per_pages=PER_PAGE, missing_filters=MISSING_FILTERS,
                   search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES, dim_fields=DIM_FIELDS)
 
 

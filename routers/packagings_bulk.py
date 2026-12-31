@@ -33,7 +33,8 @@ def _filters(params, prefix: str = "") -> dict:
     return {k: str(params.get(prefix + k) or "").strip() for k in FILTERS}
 
 
-def _list_stmt(f: dict):
+def _list_stmt(f: dict, measures: bool = True):
+    """`measures` False: sem o filtro das medidas do produto."""
     stmt = select(ProductPackaging).join(Product, Product.id == ProductPackaging.product_id)
     if f["noqty"]:  # sem a quantidade de dentro: não entram na otimização
         stmt = stmt.where(ProductPackaging.inner_qty.is_(None))
@@ -48,7 +49,7 @@ def _list_stmt(f: dict):
         stmt = stmt.where(ProductPackaging.branches.any(Branch.id == int(f["branch"])))
     if f["qty"]:  # quantidade atual (número inválido não acha nada)
         stmt = stmt.where(ProductPackaging.inner_qty == (to_int(f["qty"]) or 0))
-    stmt = stmt.where(*product_conditions(f["material"]), *measure_filter.conditions(f))
+    stmt = stmt.where(*product_conditions(f["material"]), *(measure_filter.conditions(f) if measures else ()))
     return stmt.order_by(Product.sku, ProductPackaging.sort, ProductPackaging.id)
 
 
@@ -65,7 +66,8 @@ def list_packagings(request: Request, page: int = 1, db: Session = Depends(get_d
     pg = paginate(db, stmt, page)
     missing = select(func.count()).select_from(ProductPackaging).where(ProductPackaging.inner_qty.is_(None))
     return render(request, "packagings/list.html", page=pg, f=f, q=f["q"], model=to_int(f["model"]), branch=f["branch"],
-                  noqty=bool(f["noqty"]), current=f,
+                  noqty=bool(f["noqty"]), current=f, picks=measure_filter.options(db, _list_stmt(f, False)),
+                  found=measure_filter.status(db, _list_stmt(f, False), f, pg.total),
                   why={k.id: qty_problem(k, k.product) for k in pg.items if not k.inner_qty},
                   missing=db.scalar(missing) or 0,
                   models=list(db.scalars(select(PackagingModel).order_by(PackagingModel.code))),

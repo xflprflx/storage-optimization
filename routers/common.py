@@ -123,6 +123,7 @@ def to_date(value: Any):
 
 templates.env.filters["todate"] = to_date
 templates.env.filters["dec_input"] = dec_input
+templates.env.filters["pick_key"] = lambda r: tuple(dec_input(v) for v in r[:3])  # medidas como o filtro as escreve
 
 
 def _kind_base(kind) -> float:

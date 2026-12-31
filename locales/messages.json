@@ -1849,7 +1849,7 @@
  },
  "<div class='small'><b>10*</b> começa com 10<br><b>*10</b> termina com 10<br><b>14*87</b> começa com 14 e termina com 87<br><b>1?3</b> ? = um caractere qualquer<br><b>=10</b> igual a 10<br><b>\"duas palavras\"</b> frase inteira<br><b>sku:10*</b> só no SKU (também <b>nome:</b>, <b>tipo:</b>, <b>end:</b>)<br>Várias palavras: todas precisam aparecer.</div>": {
   "src": [
-   "templates/_macros.html:240"
+   "templates/_macros.html:244"
   ]
  },
  "<kbd>↑</kbd><kbd>↓</kbd> andam · <kbd>←</kbd><kbd>→</kbd> viram · <kbd>A</kbd><kbd>D</kbd> de lado · arraste o mouse para olhar · roda avança · <kbd>Shift</kbd> corre · <kbd>Esc</kbd> sai": {
@@ -2714,7 +2714,7 @@
  },
  "ABC: unidades que saíram": {
   "src": [
-   "templates/_macros.html:217"
+   "templates/_macros.html:221"
   ]
  },
  "ATENÇÃO: {n} SKU(s) com exigência de armazenagem em lugar que não atende ou que não dá para confirmar": {
@@ -2998,7 +2998,7 @@
  },
  "Acrescentar um modelo de embalagem nos SKUs marcados (ou em todos do filtro)": {
   "src": [
-   "templates/products/measures.html:86"
+   "templates/products/measures.html:87"
   ]
  },
  "Adicionar": {
@@ -3313,8 +3313,9 @@
  "Alt.": {
   "src": [
    "templates/_macros.html:162",
+   "templates/_macros.html:174",
    "templates/products/list.html:34",
-   "templates/products/measures.html:247"
+   "templates/products/measures.html:248"
   ],
   "js": true
  },
@@ -3331,8 +3332,8 @@
  },
  "Alt. × Larg. × Comp.": {
   "src": [
-   "templates/packagings/list.html:39",
-   "templates/products/measures.html:104"
+   "templates/packagings/list.html:40",
+   "templates/products/measures.html:105"
   ]
  },
  "Alterações não salvas": {
@@ -4017,8 +4018,8 @@
  },
  "Aplicar Embalagem nas Filiais": {
   "src": [
-   "templates/packagings/list.html:70",
-   "templates/packagings/list.html:80"
+   "templates/packagings/list.html:71",
+   "templates/packagings/list.html:81"
   ]
  },
  "Aplicar TODAS as sugestões do escopo analisado (recalculadas com os mesmos parâmetros)?": {
@@ -4062,7 +4063,7 @@
  },
  "Aplicar em <b>todos os {total}</b> SKU(s) do filtro (todas as páginas)": {
   "src": [
-   "templates/products/measures.html:79"
+   "templates/products/measures.html:80"
   ],
   "html": true
  },
@@ -4079,7 +4080,7 @@
  },
  "Aplicar em {n} SKU(s)": {
   "src": [
-   "templates/products/measures.html:231"
+   "templates/products/measures.html:232"
   ],
   "js": true
  },
@@ -4088,7 +4089,7 @@
    "templates/packagings/apply.html:3",
    "templates/packagings/apply.html:6",
    "templates/products/list.html:93",
-   "templates/products/measures.html:86"
+   "templates/products/measures.html:87"
   ]
  },
  "Aplicar esta opção: a planta da variação e a recomposição das estruturas calculada nela?": {
@@ -4146,14 +4147,14 @@
  },
  "Aplicar nos itens selecionados": {
   "src": [
-   "templates/products/measures.html:83",
-   "templates/products/measures.html:131"
+   "templates/products/measures.html:84",
+   "templates/products/measures.html:132"
   ]
  },
  "Aplicar nível acima": {
   "src": [
    "templates/packagings/apply.html:6",
-   "templates/packagings/list.html:69"
+   "templates/packagings/list.html:70"
   ]
  },
  "Aplicar o modelo {code} em {n} estante(s)? Vão e capacidade dos níveis são recalculados. Dá para desfazer.": {
@@ -4817,7 +4818,7 @@
  },
  "As classes da tela Demanda, calculadas com o histórico da filial inteira. Nada marcado: não filtra. ABC e PQR juntas: só os SKUs que estão nas duas.": {
   "src": [
-   "templates/_macros.html:215"
+   "templates/_macros.html:219"
   ]
  },
  "As colunas marcadas são somadas em cada linha (ex.: disponível + reservado).": {
@@ -4843,7 +4844,7 @@
  },
  "As embalagens passam a valer também nas filiais marcadas. As filiais em que já estão habilitadas continuam, e a quantidade, o peso e os paletes não mudam.": {
   "src": [
-   "templates/packagings/list.html:88"
+   "templates/packagings/list.html:89"
   ]
  },
  "As estantes filtradas têm travas diferentes: Salvar travas grava o que estiver marcado em todas elas.": {
@@ -4872,6 +4873,11 @@
    "services/field_help.py:145"
   ],
   "help": true
+ },
+ "As mais próximas:": {
+  "src": [
+   "templates/_macros.html:174"
+  ]
  },
  "As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma já filtra a lista.": {
   "src": [
@@ -6737,7 +6743,7 @@
  },
  "Campo vazio não muda. A distribuição presumida nas bins é recalculada.": {
   "src": [
-   "templates/products/measures.html:76"
+   "templates/products/measures.html:77"
   ]
  },
  "Campo vazio não muda. Com \"copiar do SKU\", os campos vazios vêm do produto modelo (os preenchidos valem). A distribuição presumida nas bins é recalculada.": {
@@ -7790,7 +7796,7 @@
  },
  "Com saldo": {
   "src": [
-   "templates/_macros.html:188",
+   "templates/_macros.html:192",
    "templates/insights/branch.html:93"
   ]
  },
@@ -7947,8 +7953,8 @@
  },
  "Como buscar": {
   "src": [
-   "templates/_macros.html:240",
-   "templates/_macros.html:241"
+   "templates/_macros.html:244",
+   "templates/_macros.html:245"
   ]
  },
  "Como comparar": {
@@ -8036,8 +8042,9 @@
  "Comp.": {
   "src": [
    "templates/_macros.html:162",
+   "templates/_macros.html:174",
    "templates/products/list.html:35",
-   "templates/products/measures.html:247"
+   "templates/products/measures.html:248"
   ],
   "js": true
  },
@@ -8499,12 +8506,12 @@
  },
  "Confirmar as medidas": {
   "src": [
-   "templates/products/measures.html:139"
+   "templates/products/measures.html:140"
   ]
  },
  "Confirmar e aplicar": {
   "src": [
-   "templates/products/measures.html:157"
+   "templates/products/measures.html:158"
   ]
  },
  "Confirmar e corrigir": {
@@ -8715,7 +8722,7 @@
  "Contém": {
   "src": [
    "templates/packaging_models/form.html:77",
-   "templates/packagings/list.html:39",
+   "templates/packagings/list.html:40",
    "templates/product_packagings/list.html:17"
   ]
  },
@@ -9098,14 +9105,14 @@
  },
  "Corrigir": {
   "src": [
-   "templates/packagings/list.html:68"
+   "templates/packagings/list.html:69"
   ]
  },
  "Corrigir embalagens": {
   "src": [
    "templates/packagings/fix.html:3",
    "templates/packagings/fix.html:8",
-   "templates/products/measures.html:87"
+   "templates/products/measures.html:88"
   ]
  },
  "Corrija os campos destacados.": {
@@ -9405,7 +9412,7 @@
  "Curvas ABC e PQR": {
   "src": [
    "services/onboarding.py:293",
-   "templates/_macros.html:215"
+   "templates/_macros.html:219"
   ],
   "lazy": true
  },
@@ -14421,14 +14428,14 @@
  },
  "Excluir selecionados": {
   "src": [
-   "templates/_macros.html:251",
+   "templates/_macros.html:255",
    "templates/locations/list.html:148",
    "templates/runs/list.html:36"
   ]
  },
  "Excluir selecionados{ck}": {
   "src": [
-   "templates/_macros.html:267"
+   "templates/_macros.html:271"
   ],
   "js": true
  },
@@ -14469,7 +14476,7 @@
  },
  "Excluir todos do filtro ({total})": {
   "src": [
-   "templates/_macros.html:257",
+   "templates/_macros.html:261",
    "templates/runs/list.html:38"
   ],
   "html": true
@@ -14915,7 +14922,7 @@
    "templates/base.html:216",
    "templates/layout/index.html:115",
    "templates/layout/plan.html:100",
-   "templates/products/measures.html:140",
+   "templates/products/measures.html:141",
    "templates/site/view3d.html:147",
    "templates/site/view3d.html:167"
   ],
@@ -16283,7 +16290,7 @@
  },
  "Gerenciar": {
   "src": [
-   "templates/products/measures.html:65"
+   "templates/products/measures.html:66"
   ]
  },
  "Gerenciar as medidas padrão": {
@@ -16547,7 +16554,7 @@
    "services/field_help.py:124",
    "services/field_help.py:145",
    "templates/packagings/apply.html:40",
-   "templates/packagings/list.html:40",
+   "templates/packagings/list.html:41",
    "templates/product_packagings/form.html:45",
    "templates/product_packagings/list.html:18"
   ],
@@ -16555,7 +16562,7 @@
  },
  "Habilitar as embalagens em outras filiais, sem mudar as filiais em que já estão": {
   "src": [
-   "templates/packagings/list.html:70"
+   "templates/packagings/list.html:71"
   ]
  },
  "Habilitar nas filiais": {
@@ -16691,7 +16698,7 @@
    "templates/optimization/page.html:642",
    "templates/optimization/page.html:706",
    "templates/optimization/page.html:841",
-   "templates/products/measures.html:229"
+   "templates/products/measures.html:230"
   ],
   "js": true
  },
@@ -17266,7 +17273,7 @@
  "Informe ao menos uma medida (altura, largura, comprimento ou peso).": {
   "src": [
    "routers/products.py:393",
-   "templates/products/measures.html:214"
+   "templates/products/measures.html:215"
   ],
   "js": true
  },
@@ -17750,8 +17757,9 @@
  "Larg.": {
   "src": [
    "templates/_macros.html:162",
+   "templates/_macros.html:174",
    "templates/products/list.html:34",
-   "templates/products/measures.html:247"
+   "templates/products/measures.html:248"
   ],
   "js": true
  },
@@ -19162,16 +19170,16 @@
  },
  "Marque ao menos um SKU na tabela (ou \"todos do filtro\").": {
   "src": [
-   "templates/products/measures.html:198",
-   "templates/products/measures.html:216"
+   "templates/products/measures.html:199",
+   "templates/products/measures.html:217"
   ],
   "js": true
  },
  "Marque ao menos uma embalagem.": {
   "src": [
-   "templates/packagings/list.html:102",
-   "templates/packagings/list.html:106",
-   "templates/packagings/list.html:118"
+   "templates/packagings/list.html:103",
+   "templates/packagings/list.html:107",
+   "templates/packagings/list.html:119"
   ],
   "js": true
  },
@@ -19476,7 +19484,7 @@
  },
  "Medida nova": {
   "src": [
-   "templates/products/measures.html:229"
+   "templates/products/measures.html:230"
   ],
   "js": true
  },
@@ -19505,7 +19513,7 @@
  },
  "Medida vazia (não muda): o desenho usa a medida atual do 1º SKU.": {
   "src": [
-   "templates/products/measures.html:245"
+   "templates/products/measures.html:246"
   ],
   "js": true
  },
@@ -19522,7 +19530,7 @@
  },
  "Medidas a aplicar": {
   "src": [
-   "templates/products/measures.html:59"
+   "templates/products/measures.html:60"
   ]
  },
  "Medidas ao longo da planta": {
@@ -19639,7 +19647,7 @@
  },
  "Medidas padrão (toque para preencher):": {
   "src": [
-   "templates/products/measures.html:62"
+   "templates/products/measures.html:63"
   ]
  },
  "Medidas que faltam": {
@@ -20065,7 +20073,7 @@
  },
  "Modelo de embalagem que o produto usa": {
   "src": [
-   "templates/_macros.html:195"
+   "templates/_macros.html:199"
   ]
  },
  "Modelo de embalagem {code} atualizado.": {
@@ -20671,7 +20679,7 @@
  },
  "Mostrar em qualquer ordem": {
   "src": [
-   "templates/_macros.html:170"
+   "templates/_macros.html:172"
   ]
  },
  "Mostrar estruturas": {
@@ -20717,7 +20725,7 @@
  },
  "Mostrar só os SKUs com estas medidas": {
   "src": [
-   "templates/_macros.html:176"
+   "templates/_macros.html:180"
   ]
  },
  "Mostrar também os que já têm embalagem": {
@@ -21266,7 +21274,7 @@
  },
  "Na próxima tela aparecem os registros relacionados e a opção de excluí-los junto.": {
   "src": [
-   "templates/_macros.html:260"
+   "templates/_macros.html:264"
   ]
  },
  "Na próxima tela você liga cada coluna ao campo certo e vê uma prévia com os erros linha a linha antes de gravar. Nada é gravado antes de você confirmar.": {
@@ -21495,7 +21503,7 @@
  },
  "Nenhum SKU encontrado com esse filtro.": {
   "src": [
-   "templates/products/measures.html:119"
+   "templates/products/measures.html:120"
   ]
  },
  "Nenhum SKU individual ficou sem lugar.": {
@@ -21625,14 +21633,14 @@
    "templates/conformity/index.html:80"
   ]
  },
- "Nenhum item tem estas medidas hoje. Escolha uma da lista de medidas do filtro.": {
+ "Nenhum item tem estas medidas hoje, com os outros filtros.": {
   "src": [
-   "templates/_macros.html:171"
+   "templates/_macros.html:173"
   ]
  },
  "Nenhum item tem estas medidas nesta ordem (altura × largura × comprimento), mas {n} têm as mesmas em outra ordem.": {
   "src": [
-   "templates/_macros.html:169"
+   "templates/_macros.html:171"
   ]
  },
  "Nenhum modelo cadastrado.": {
@@ -21937,7 +21945,7 @@
  },
  "Nenhuma embalagem encontrada com esse filtro.": {
   "src": [
-   "templates/packagings/list.html:57"
+   "templates/packagings/list.html:58"
   ]
  },
  "Nenhuma embalagem muda com essa correção.": {
@@ -21952,7 +21960,7 @@
  },
  "Nenhuma embalagem. Na lista de Produtos, marque os SKUs e use Aplicar embalagem.": {
   "src": [
-   "templates/packagings/list.html:57"
+   "templates/packagings/list.html:58"
   ]
  },
  "Nenhuma estante com caminho até a referência.": {
@@ -22016,7 +22024,7 @@
    "templates/branches/list.html:41",
    "templates/imports/history.html:53",
    "templates/packagings/apply.html:45",
-   "templates/packagings/list.html:87",
+   "templates/packagings/list.html:88",
    "templates/product_packagings/form.html:50",
    "templates/users/form.html:43"
   ]
@@ -25319,7 +25327,7 @@
  },
  "PQR: linhas de pedido (frequência)": {
   "src": [
-   "templates/_macros.html:217"
+   "templates/_macros.html:221"
   ]
  },
  "PQR: todas": {
@@ -25472,7 +25480,7 @@
  },
  "Paletes": {
   "src": [
-   "templates/packagings/list.html:40",
+   "templates/packagings/list.html:41",
    "templates/product_packagings/list.html:18"
   ]
  },
@@ -25640,7 +25648,7 @@
  },
  "Para remover, marque as embalagens.": {
   "src": [
-   "templates/packagings/list.html:117"
+   "templates/packagings/list.html:118"
   ],
   "js": true
  },
@@ -28737,7 +28745,7 @@
  },
  "Quantidade não calculada: {why}.": {
   "src": [
-   "templates/packagings/list.html:50"
+   "templates/packagings/list.html:51"
   ]
  },
  "Quantidade planejada": {
@@ -29431,7 +29439,7 @@
  },
  "Remover marcadas": {
   "src": [
-   "templates/packagings/list.html:71"
+   "templates/packagings/list.html:72"
   ]
  },
  "Remover medida": {
@@ -29501,7 +29509,7 @@
  },
  "Remover {n} embalagem(ns)?": {
   "src": [
-   "templates/packagings/list.html:119"
+   "templates/packagings/list.html:120"
   ],
   "js": true
  },
@@ -30280,7 +30288,7 @@
  },
  "Saldo: todos": {
   "src": [
-   "templates/_macros.html:190"
+   "templates/_macros.html:194"
   ]
  },
  "Saldos": {
@@ -30683,9 +30691,9 @@
    "templates/bin_types/list.html:22",
    "templates/branches/list.html:22",
    "templates/levels/index.html:169",
-   "templates/packagings/list.html:38",
+   "templates/packagings/list.html:39",
    "templates/products/list.html:32",
-   "templates/products/measures.html:102"
+   "templates/products/measures.html:103"
   ]
  },
  "Selecionar/mover": {
@@ -30971,7 +30979,7 @@
  },
  "Sem medida cadastrada: desenho aproximado.": {
   "src": [
-   "templates/products/measures.html:245"
+   "templates/products/measures.html:246"
   ],
   "js": true
  },
@@ -31126,7 +31134,7 @@
  },
  "Sem quantidade: a embalagem não entra na otimização nem no arranjo.": {
   "src": [
-   "templates/packagings/list.html:49",
+   "templates/packagings/list.html:50",
    "templates/product_packagings/list.html:23",
    "templates/product_packagings/list.html:45"
   ]
@@ -31134,7 +31142,7 @@
  "Sem saldo": {
   "src": [
    "services/bin_optimizer.py:50",
-   "templates/_macros.html:189"
+   "templates/_macros.html:193"
   ],
   "lazy": true
  },
@@ -31183,7 +31191,7 @@
    "routers/optimization.py:1344",
    "services/field_help.py:423",
    "services/field_help.py:434",
-   "templates/_macros.html:227"
+   "templates/_macros.html:231"
   ],
   "help": true
  },
@@ -33130,7 +33138,7 @@
  },
  "Tipo de embalagem: todos": {
   "src": [
-   "templates/_macros.html:194"
+   "templates/_macros.html:198"
   ]
  },
  "Tipo de estrutura": {
@@ -33533,7 +33541,7 @@
  },
  "Todos os SKUs do filtro": {
   "src": [
-   "templates/products/measures.html:233"
+   "templates/products/measures.html:234"
   ],
   "js": true
  },
@@ -33564,7 +33572,7 @@
  },
  "Todos os itens do filtro atual (não só os da página)": {
   "src": [
-   "templates/_macros.html:257"
+   "templates/_macros.html:261"
   ]
  },
  "Todos os modelos": {
@@ -33601,7 +33609,7 @@
  },
  "Toque na linha para marcar": {
   "src": [
-   "templates/products/measures.html:97"
+   "templates/products/measures.html:98"
   ]
  },
  "Total": {
@@ -33821,12 +33829,12 @@
  },
  "Trocar o modelo ou a quantidade das embalagens que os SKUs deste filtro já têm": {
   "src": [
-   "templates/products/measures.html:87"
+   "templates/products/measures.html:88"
   ]
  },
  "Trocar o modelo ou a quantidade, com prévia": {
   "src": [
-   "templates/packagings/list.html:68"
+   "templates/packagings/list.html:69"
   ]
  },
  "Trocas de endereço sugeridas (mais procurados primeiro)": {
@@ -34927,6 +34935,11 @@
  "Ver a demanda: ABC por unidades e PQR por frequência": {
   "src": [
    "templates/insights/branch.html:168"
+  ]
+ },
+ "Ver a lista": {
+  "src": [
+   "templates/_macros.html:170"
   ]
  },
  "Ver caminhada em 3D / gravar vídeo": {
@@ -37033,7 +37046,7 @@
  },
  "em TODAS as {total} embalagem(ns) filtradas": {
   "src": [
-   "templates/packagings/list.html:66"
+   "templates/packagings/list.html:67"
   ],
   "html": true
  },
@@ -38375,7 +38388,7 @@
  },
  "nas embalagens marcadas": {
   "src": [
-   "templates/packagings/list.html:65"
+   "templates/packagings/list.html:66"
   ]
  },
  "nas estantes de TODOS os {total_filtered} endereço(s) filtrados": {
@@ -38418,7 +38431,7 @@
  },
  "nenhuma": {
   "src": [
-   "templates/packagings/list.html:52"
+   "templates/packagings/list.html:53"
   ]
  },
  "nenhuma (não entra na otimização)": {
@@ -38644,7 +38657,7 @@
  },
  "não muda": {
   "src": [
-   "templates/products/measures.html:230"
+   "templates/products/measures.html:231"
   ],
   "js": true
  },
@@ -39101,7 +39114,7 @@
  },
  "ou sem medida": {
   "src": [
-   "templates/products/measures.html:227"
+   "templates/products/measures.html:228"
   ],
   "js": true
  },
@@ -39952,7 +39965,7 @@
  },
  "sem medida": {
   "src": [
-   "templates/products/measures.html:226"
+   "templates/products/measures.html:227"
   ],
   "js": true
  },
@@ -40559,7 +40572,7 @@
    "templates/packaging_models/recalc.html:34",
    "templates/packagings/apply.html:30",
    "templates/packagings/fix.html:61",
-   "templates/packagings/list.html:49"
+   "templates/packagings/list.html:50"
   ],
   "js": true
  },
@@ -40586,7 +40599,7 @@
  "unitização desligada": {
   "src": [
    "templates/packagings/apply.html:44",
-   "templates/packagings/list.html:86",
+   "templates/packagings/list.html:87",
    "templates/packagings/walk.html:95",
    "templates/product_packagings/form.html:49"
   ]
@@ -40901,7 +40914,7 @@
    "services/slotting.py:600",
    "templates/demand/index.html:23",
    "templates/demand/item.html:48",
-   "templates/products/measures.html:227"
+   "templates/products/measures.html:228"
   ],
   "js": true
  },
@@ -41436,7 +41449,7 @@
    "routers/products.py:278",
    "routers/products.py:390",
    "routers/products.py:610",
-   "templates/products/measures.html:211",
+   "templates/products/measures.html:212",
    "templates/products/measures_walk.html:204"
   ],
   "js": true
@@ -42206,9 +42219,14 @@
  },
  "{n} embalagem(ns): em quais filiais aplicar?": {
   "src": [
-   "templates/packagings/list.html:107"
+   "templates/packagings/list.html:108"
   ],
   "js": true
+ },
+ "{n} encontrado(s) com estas medidas.": {
+  "src": [
+   "templates/_macros.html:170"
+  ]
  },
  "{n} endereço(s)": {
   "src": [
@@ -43125,7 +43143,7 @@
  },
  "{total} SKU(s)": {
   "src": [
-   "templates/products/measures.html:96"
+   "templates/products/measures.html:97"
   ],
   "html": true
  },
@@ -43830,7 +43848,7 @@
  },
  "— Com alguma embalagem —": {
   "src": [
-   "templates/_macros.html:197"
+   "templates/_macros.html:201"
   ]
  },
  "— Sem armazém —": {
@@ -43845,7 +43863,7 @@
  },
  "— Sem embalagem — ({n})": {
   "src": [
-   "templates/_macros.html:200"
+   "templates/_macros.html:204"
   ],
   "html": true
  },

@@ -370,7 +370,7 @@ def measures_page(request: Request, q: str = "", material: str = "", field: str 
 
     return render(request, "products/measures.html", page=pg, measures=ordered(db), q=q, material=material, pack=pack, field=field, mode=mode,
                   current=current, today=today, picks=measure_filter.options(db, base),
-                  other_order=0 if pg.total else measure_filter.in_other_order(db, base, current), missing=missing, per_page=per_page, per_pages=PER_PAGE, missing_filters=MISSING_FILTERS,
+                  found=measure_filter.status(db, base, current, pg.total), missing=missing, per_page=per_page, per_pages=PER_PAGE, missing_filters=MISSING_FILTERS,
                   search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES, dim_fields=DIM_FIELDS)
 
 

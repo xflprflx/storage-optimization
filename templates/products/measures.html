@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, pack_select, search_help, measure_filter, measure_empty, measure_link, measure_hidden %}
+{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, pack_select, search_help, measure_filter, measure_status, measure_link, measure_hidden %}
 {% block title %}{{ _("Medidas e peso em lote") }}{% endblock %}
 {% block head %}
 <style>
@@ -44,6 +44,7 @@
       <div class="col-4 col-md-2 col-xl-auto"><select class="form-select" name="per_page" title="{{ _("Linhas por página") }}">
         {% for n in per_pages %}<option value="{{ n }}" {% if per_page == n %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></div>
       {{ filter_buttons(request) }}
+      {{ measure_status(request, found, "msList") }}
     </form>
   </div>
 </div>
@@ -90,7 +91,7 @@
   </div>
 
   {# 3. SKUs filtrados #}
-  <div class="col-lg-8 order-lg-1">
+  <div class="col-lg-8 order-lg-1" id="msList" style="scroll-margin-top: 5rem">
     <div class="card">
       <div class="card-header bg-white d-flex align-items-center gap-2">
         <strong><i class="bi bi-list-check"></i> {{ _h("{total} SKU(s)", total=(page.total)) }}</strong>
@@ -116,7 +117,7 @@
               <td class="text-end d-none d-sm-table-cell">{{ p.weight|dec if p.weight else '—' }}</td>
             </tr>
           {% else %}
-            <tr><td colspan="4" class="text-center text-muted py-4">{{ _("Nenhum SKU encontrado com esse filtro.") }}{{ measure_empty(request, current, other_order) }}</td></tr>
+            <tr><td colspan="4" class="text-center text-muted py-4">{{ _("Nenhum SKU encontrado com esse filtro.") }}</td></tr>
           {% endfor %}
           </tbody>
         </table>

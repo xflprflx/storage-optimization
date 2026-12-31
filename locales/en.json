@@ -7685,9 +7685,12 @@
 "As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma já filtra a lista.": "The measurements (height × width × length) that exist today in the items of the other filters, with how many have each one, from most to least common. Choosing one filters the list right away.",
 "Escolher a medida": "Choose the measurement",
 "Mostrar em qualquer ordem": "Show in any order",
-"Nenhum item tem estas medidas hoje. Escolha uma da lista de medidas do filtro.": "No item has these measurements today. Choose one from the filter's list of measurements.",
 "Nenhum item tem estas medidas nesta ordem (altura × largura × comprimento), mas {n} têm as mesmas em outra ordem.": "No item has these measurements in this order (height × width × length), but {n} have the same ones in another order.",
 "Nenhuma embalagem encontrada com esse filtro.": "No packaging found with this filter.",
 "ou digite": "or type",
-"{label}: todas": "{label}: all"
+"{label}: todas": "{label}: all",
+"As mais próximas:": "The closest ones:",
+"Nenhum item tem estas medidas hoje, com os outros filtros.": "No item has these measurements today, with the other filters.",
+"Ver a lista": "See the list",
+"{n} encontrado(s) com estas medidas.": "{n} found with these measurements."
 }

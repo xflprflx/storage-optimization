@@ -7685,9 +7685,12 @@
 "As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma já filtra a lista.": "Les mesures (hauteur × largeur × longueur) existantes aujourd'hui dans les articles des autres filtres, avec le nombre pour chacune, des plus courantes aux moins courantes. En choisir une filtre aussitôt la liste.",
 "Escolher a medida": "Choisir la mesure",
 "Mostrar em qualquer ordem": "Afficher dans n'importe quel ordre",
-"Nenhum item tem estas medidas hoje. Escolha uma da lista de medidas do filtro.": "Aucun article n'a ces mesures aujourd'hui. Choisissez-en une dans la liste des mesures du filtre.",
 "Nenhum item tem estas medidas nesta ordem (altura × largura × comprimento), mas {n} têm as mesmas em outra ordem.": "Aucun article n'a ces mesures dans cet ordre (hauteur × largeur × longueur), mais {n} ont les mêmes dans un autre ordre.",
 "Nenhuma embalagem encontrada com esse filtro.": "Aucun emballage trouvé avec ce filtre.",
 "ou digite": "ou saisissez",
-"{label}: todas": "{label} : toutes"
+"{label}: todas": "{label} : toutes",
+"As mais próximas:": "Les plus proches :",
+"Nenhum item tem estas medidas hoje, com os outros filtros.": "Aucun article n'a ces mesures aujourd'hui, avec les autres filtres.",
+"Ver a lista": "Voir la liste",
+"{n} encontrado(s) com estas medidas.": "{n} trouvé(s) avec ces mesures."
 }

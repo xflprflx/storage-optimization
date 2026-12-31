@@ -164,11 +164,15 @@
 <div class="col-12 col-md-auto d-flex align-items-center"><div class="form-check mb-0"><input class="form-check-input" type="checkbox" name="mperm" value="1" id="mfPerm" {% if f.mperm %}checked{% endif %}><label class="form-check-label small" for="mfPerm">{{ _("em qualquer ordem") }}</label></div></div>
 {%- endmacro %}
 
-{# Nada com estas medidas: as mesmas em outra ordem #}
-{% macro measure_empty(request, f, other_order) -%}
-{% if other_order %}<div class="mt-2">{{ _("Nenhum item tem estas medidas nesta ordem (altura × largura × comprimento), mas {n} têm as mesmas em outra ordem.", n=other_order) }}
-  <a href="{{ url_with(request, mperm='1', page=None) }}">{{ _("Mostrar em qualquer ordem") }}</a></div>
-{% elif f.mh or f.mw or f.ml %}<div class="mt-2">{{ _("Nenhum item tem estas medidas hoje. Escolha uma da lista de medidas do filtro.") }}</div>{% endif %}
+{# Resultado do filtro de medidas, junto dele: no celular, a lista fica abaixo do que a tela mostra #}
+{% macro measure_status(request, found, list_id) -%}
+{% if found %}<div class="col-12"><div class="alert alert-{{ 'success' if found.total else 'warning' }} small py-2 mb-0" id="mfStatus">
+  {% if found.total %}{{ _("{n} encontrado(s) com estas medidas.", n=found.total) }} <a href="#{{ list_id }}">{{ _("Ver a lista") }}</a>
+  {% elif found.other %}{{ _("Nenhum item tem estas medidas nesta ordem (altura × largura × comprimento), mas {n} têm as mesmas em outra ordem.", n=found.other) }}
+    <a href="{{ url_with(request, mperm='1', page=None) }}">{{ _("Mostrar em qualquer ordem") }}</a>
+  {% else %}{{ _("Nenhum item tem estas medidas hoje, com os outros filtros.") }}
+    {% if found.near %}{{ _("As mais próximas:") }}{% for r in found.near %} <a class="badge text-bg-light border text-decoration-none" href="{{ url_with(request, mh=r[0]|dec_input, mw=r[1]|dec_input, ml=r[2]|dec_input, mperm=None, page=None) }}">{% for v, lbl in [(r[0], _('Alt.')), (r[1], _('Larg.')), (r[2], _('Comp.'))] if v is not none %}{{ lbl }} {{ v|dec }}{% if not loop.last %} × {% endif %}{% endfor %} cm ({{ r[3] }})</a>{% endfor %}{% endif %}{% endif %}
+</div></div>{% endif %}
 {%- endmacro %}
 
 {# As medidas do produto numa tabela: clicar filtra os que têm as mesmas #}

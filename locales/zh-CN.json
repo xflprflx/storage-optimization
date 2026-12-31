@@ -7685,9 +7685,12 @@
 "As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma já filtra a lista.": "其他筛选条件下的项目当前具有的尺寸（高 × 宽 × 长）及各自数量，从最常见到最少见。选择一个即可筛选列表。",
 "Escolher a medida": "选择尺寸",
 "Mostrar em qualquer ordem": "按任意顺序显示",
-"Nenhum item tem estas medidas hoje. Escolha uma da lista de medidas do filtro.": "当前没有项目具有这些尺寸。请从筛选的尺寸列表中选择。",
 "Nenhum item tem estas medidas nesta ordem (altura × largura × comprimento), mas {n} têm as mesmas em outra ordem.": "没有项目按此顺序（高 × 宽 × 长）具有这些尺寸，但有 {n} 个以其他顺序具有相同尺寸。",
 "Nenhuma embalagem encontrada com esse filtro.": "未找到符合此筛选的包装。",
 "ou digite": "或输入",
-"{label}: todas": "{label}：全部"
+"{label}: todas": "{label}：全部",
+"As mais próximas:": "最接近的：",
+"Nenhum item tem estas medidas hoje, com os outros filtros.": "在其他筛选条件下，当前没有项目具有这些尺寸。",
+"Ver a lista": "查看列表",
+"{n} encontrado(s) com estas medidas.": "找到 {n} 个具有这些尺寸的项目。"
 }

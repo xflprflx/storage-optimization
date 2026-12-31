@@ -6,7 +6,7 @@ from decimal import Decimal
 from itertools import permutations
 from typing import Mapping
 
-from sqlalchemy import and_, false, func, or_, select
+from sqlalchemy import and_, case, false, func, literal, or_, select
 
 from models import Product
 
@@ -67,3 +67,35 @@ def in_other_order(db, stmt, f: Mapping) -> int:
         return 0
     found = stmt.where(*conditions({**f, "mperm": "1"})).order_by(None).subquery()
     return db.scalar(select(func.count()).select_from(found)) or 0
+
+
+def nearest(db, stmt, f: Mapping, limit: int = 5) -> list[tuple]:
+    """Nada tem as medidas do filtro: as mais próximas que existem, só nos campos preenchidos (vazio = None):
+    [(altura, largura, comprimento, quantos)]."""
+    try:
+        vals = values(f)
+    except ValueError:
+        return []
+    used = [(c, v) for c, v in zip((Product.height, Product.width, Product.length), vals) if v is not None]
+    if not used:
+        return []
+    n, cols = func.count(), [c for c, _v in used]
+    # a diferença é somada no banco, na escala em que as medidas são gravadas (inteiro)
+    far = sum(case((c >= v, c - literal(v, c.type)), else_=literal(v, c.type) - c) for c, v in used)
+    out = []
+    for r in db.execute(stmt.where(*[c > 0 for c in cols]).with_only_columns(*cols, n).order_by(None).group_by(*cols)
+                        .order_by(func.min(far), n.desc(), *cols).limit(limit)):
+        got = iter(r)
+        out.append((*[next(got) if v is not None else None for v in vals], r[-1]))
+    return out
+
+
+def status(db, stmt, f: Mapping, total: int) -> dict:
+    """O que a tela diz ao lado do filtro de medidas: quantos achou ou, sem nenhum, onde procurar. `stmt` = os outros
+    filtros, sem o de medidas."""
+    if not any(f.get(k) for k in KEYS):
+        return {}
+    if total:
+        return {"total": total}
+    other = in_other_order(db, stmt, f)
+    return {"total": 0, "other": other, "near": [] if other else nearest(db, stmt, f)}

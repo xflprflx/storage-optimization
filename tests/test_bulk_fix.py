@@ -164,3 +164,20 @@ def test_measure_filter_offers_what_exists(client, db):
     page = client.get("/products/measures?q=BFG-&mh=10&mw=5&ml=20").text
     assert "mas 2 têm as mesmas em outra ordem" in page and "mperm=1" in page
     assert "Nenhum item tem estas medidas hoje" in client.get("/packagings?q=BFG-&mh=77").text
+
+
+def test_only_the_height(client, db):
+    """Só a altura: diz quantos achou junto do filtro ou, sem nenhum, as alturas mais próximas que existem."""
+    from services.measure_filter import nearest
+    from routers.products import measures_stmt
+
+    _setup(db, "BFH")
+    page = client.get("/products/measures?q=BFH-&mh=10").text
+    assert "3 encontrado(s) com estas medidas" in page and 'href="#msList"' in page and 'id="msList"' in page
+    base = measures_stmt("BFH-", "", "", "contains", "")
+    assert nearest(db, base, {"mh": "11"}) == [(10, None, None, 3), (20, None, None, 1)]
+    assert nearest(db, base, {"mh": "16", "ml": "9"})[0] == (20, None, 10, 1)
+    assert nearest(db, base, {"mh": "x-"}) == []
+    page = client.get("/products/measures?q=BFH-&mh=11").text
+    assert "As mais próximas" in page and "mh=10&amp;mw=&amp;ml=" in page and "Alt. 10 cm (3)" in page
+    assert "Alt. 10 cm (4)" in client.get("/packagings?q=BFH-&mh=11").text  # aqui conta embalagens

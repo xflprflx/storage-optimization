@@ -114,8 +114,28 @@ def _chain(prod, mid: int) -> list:
     return out
 
 
+def pallet_layers(k, case: tuple, weight, memo: dict) -> list[tuple]:
+    """[(paletização, por camada, camadas)] da embalagem, recalculadas pelas medidas (`case`) e pelo peso."""
+    from services.packaging import suggest_pallet
+
+    out = []
+    kinds = [pp.pallet_type_id for pp in k.pallets]
+    for pp in k.pallets:
+        key = ("pal", case, weight, pp.pallet_type_id)
+        if key not in memo:
+            memo[key] = suggest_pallet(case, float(weight) if weight is not None else None,
+                                       pp.pallet_type) if all(case) else (0, 0)
+        a, b = memo[key]
+        if not (a and b):  # não cabe no palete: fica a gravada
+            a, b = pp.layer, pp.layers
+        elif kinds.count(pp.pallet_type_id) > 1 and pp.layers:
+            b = min(b, pp.layers)  # palete baixo e alto: as camadas escolhidas ficam, até o que cabe
+        out.append((pp, a, b))
+    return out
+
+
 def _row(prod, mid: int, memo: dict) -> Row:
-    from services.packaging import _K, dims_of, fit_in_case, inner_dims, qty_problem, space_of, suggest_pallet, weight_of
+    from services.packaging import _K, dims_of, fit_in_case, inner_dims, qty_problem, space_of, weight_of
 
     new: dict[int, _K] = {}
     lines = []
@@ -131,19 +151,7 @@ def _row(prod, mid: int, memo: dict) -> Row:
             c.inner_qty = memo[key]
         w = weight_of(c, prod)
         c.weight = Decimal(str(round(w, 3))) if w is not None else k.weight
-        case, pallets = dims_of(c), []
-        kinds = [pp.pallet_type_id for pp in k.pallets]
-        for pp in k.pallets:
-            key = ("pal", case, c.weight, pp.pallet_type_id)
-            if key not in memo:
-                memo[key] = suggest_pallet(case, float(c.weight) if c.weight is not None else None,
-                                           pp.pallet_type) if all(case) else (0, 0)
-            a, b = memo[key]
-            if not (a and b):  # não cabe no palete: fica a gravada
-                a, b = pp.layer, pp.layers
-            elif kinds.count(pp.pallet_type_id) > 1 and pp.layers:
-                b = min(b, pp.layers)  # palete baixo e alto: as camadas escolhidas ficam, até o que cabe
-            pallets.append((pp, a, b))
+        pallets = pallet_layers(k, dims_of(c), c.weight, memo)
         new[k.id] = c
         lines.append(Line(k, c.inner_qty, c.weight, pallets, why or ""))
     return Row(prod, lines)

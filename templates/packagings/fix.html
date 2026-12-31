@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% from "_macros.html" import field_error, invalid, form_alert %}
+{% block title %}{{ _("Corrigir embalagens") }}{% endblock %}
+{% macro diff(old, new) %}{% if old != new %}<span class="text-muted">{{ old }}</span> <i class="bi bi-arrow-right small"></i> <strong>{{ new }}</strong>{% else %}{{ old }}{% endif %}{% endmacro %}
+{% macro kg(v) %}{{ v|dec(3) if v is not none else '?' }}{% endmacro %}
+{% block content %}
+<div class="page-header">
+  <h1><i class="bi bi-wrench-adjustable"></i> {{ _("Corrigir embalagens") }}</h1>
+  <a href="{{ back }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar") }}</a>
+</div>
+<form method="post" action="/packagings/fix" autocomplete="off">
+  <input type="hidden" name="ids" value="{{ ids }}"><input type="hidden" name="back" value="{{ back }}">
+  <div class="card mb-3" style="max-width: 980px"><div class="card-body">
+    {{ form_alert(errors) }}
+    <div class="alert alert-info small py-2">
+      {{ _h("<b>{n} embalagem(ns)</b> escolhida(s). Hoje:", n=n) }}
+      {% for (code, qty), c in current[:12] %}<span class="badge text-bg-light border fw-normal"><span class="mono">{{ code }}</span> · {{ _("{n} dentro", n=qty or '?') }} ({{ c }})</span> {% endfor %}{% if current|length > 12 %}…{% endif %}
+      <div class="mono small text-muted mt-1">{{ sample|join(', ') }}{% if sample|length >= 12 %} …{% endif %}</div>
+    </div>
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label" for="fxModel">{{ _("Modelo de embalagem novo") }}</label>
+        <select class="form-select {{ invalid(errors, 'model_id') }}" name="model_id" id="fxModel">
+          <option value="">{{ _("— não muda —") }}</option>
+          {% for m in models %}<option value="{{ m.id }}" {% if data.model_id == m.id %}selected{% endif %}>{{ m.code }} — {{ m.name }} ({{ m.height|dec }} × {{ m.width|dec }} × {{ m.length|dec }} cm)</option>{% endfor %}
+        </select>
+        {{ field_error(errors, 'model_id') }}
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="fxMode">{{ _("Quantidade dentro") }}</label>
+        <select class="form-select" name="qty_mode" id="fxMode">
+          <option value="keep" {% if data.qty_mode == 'keep' %}selected{% endif %}>{{ _("Manter a atual") }}</option>
+          <option value="calc" {% if data.qty_mode == 'calc' %}selected{% endif %}>{{ _("Calcular pelas medidas") }}</option>
+          <option value="set" {% if data.qty_mode == 'set' %}selected{% endif %}>{{ _("Informar") }}</option>
+        </select>
+      </div>
+      <div class="col-md-3">
+        <label class="form-label" for="fxQty">{{ _("Quantidade nova") }}</label>
+        <input class="form-control text-end {{ invalid(errors, 'inner_qty') }}" name="inner_qty" id="fxQty" inputmode="numeric" value="{{ data.inner_qty }}">
+        {{ field_error(errors, 'inner_qty') }}
+      </div>
+    </div>
+    <div class="form-text">{{ _("O peso cheia e as caixas por palete das embalagens corrigidas, e das que as contêm, são refeitos pelas medidas. As filiais habilitadas não mudam.") }}</div>
+  </div>
+  <div class="card-footer bg-white"><button class="btn {{ 'btn-outline-secondary' if res and res.rows else 'btn-accent' }}" name="step" value="preview"><i class="bi bi-eye"></i> {{ _("Ver prévia") }}</button></div></div>
+</form>
+{% if res %}
+<h2 class="h5">{{ _("Prévia") }} <small class="text-muted">{{ _("nada foi gravado ainda") }}</small></h2>
+{% if res.skipped %}
+<div class="alert alert-warning small"><strong>{{ _h("{n} embalagem(ns) não serão alteradas", n=res.skipped|length) }}</strong>
+  <ul class="mb-0 mt-1" style="max-height: 200px; overflow: auto">{% for pid, sku, code, why in res.skipped[:shown] %}<li><a class="mono" href="/products/{{ pid }}/packagings">{{ sku }}</a> · <span class="mono">{{ code }}</span>: {{ why }}</li>{% endfor %}</ul></div>
+{% endif %}
+{% if res.same %}<p class="small text-muted">{{ _("{n} embalagem(ns) já está(ão) assim.", n=res.same) }}</p>{% endif %}
+{% if res.rows %}
+<div class="card mb-3"><div class="table-responsive"><table class="table table-sm align-middle mb-0">
+  <thead class="small"><tr><th>SKU</th><th>{{ _("Medidas do produto") }} <small class="text-muted">(cm)</small></th><th>{{ _("Modelo de embalagem") }}</th><th>{{ _("Quantidade") }}</th><th>{{ _("Peso cheia (kg)") }}</th><th>{{ _("Palete: por camada × camadas") }}</th></tr></thead>
+  <tbody>{% for r in res.rows[:shown] %}
+    <tr><td><a class="mono fw-semibold" href="/products/{{ r.product_id }}/packagings">{{ r.sku }}</a><div class="small text-muted">{{ r.name }}</div>{% if r.outer %}<span class="badge text-bg-light border">{{ _("contém uma das corrigidas") }}</span>{% endif %}</td>
+      <td class="text-nowrap small">{% for v in r.dims %}{{ v|dec if v else '—' }}{% if not loop.last %} × {% endif %}{% endfor %}</td>
+      <td class="mono">{{ diff(r.before.model, r.after.model) }}</td>
+      <td>{{ diff(r.before.qty or '?', r.after.qty or '?') }} <span class="small text-muted">× {{ r.inner or _("unidades") }}</span>
+        {% for w in r.warnings %}<div class="small text-danger">{{ w }}</div>{% endfor %}</td>
+      <td>{{ diff(kg(r.before.weight), kg(r.after.weight)) }}</td>
+      <td>{% for code, a, b in r.after.pallets %}{% set old = r.before.pallets[loop.index0] %}<div><span class="mono small">{{ code }}</span> {{ diff((old[1] or '?') ~ ' × ' ~ (old[2] or '?'), (a or '?') ~ ' × ' ~ (b or '?')) }}</div>{% endfor %}</td></tr>
+  {% endfor %}</tbody></table></div>
+  {% if res.rows|length > shown %}<div class="card-footer bg-white small text-muted">{{ _("Mostrando as {shown} primeiras de {n}.", shown=shown, n=res.rows|length) }}</div>{% endif %}
+</div>
+<form method="post" action="/packagings/fix">
+  <input type="hidden" name="ids" value="{{ ids }}"><input type="hidden" name="back" value="{{ back }}">
+  <input type="hidden" name="model_id" value="{{ data.model_id or '' }}"><input type="hidden" name="qty_mode" value="{{ data.qty_mode }}"><input type="hidden" name="inner_qty" value="{{ data.inner_qty }}">
+  <button class="btn btn-accent" name="step" value="apply"><i class="bi bi-check2-all"></i> {{ _("Confirmar e corrigir") }}</button>
+  <a href="{{ back }}" class="btn btn-link">{{ _("Cancelar") }}</a>
+</form>
+{% else %}<div class="alert alert-secondary">{{ _("Nenhuma embalagem muda com essa correção.") }}</div>{% endif %}
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const mode = document.getElementById('fxMode'), qty = document.getElementById('fxQty');
+  const sync = () => { qty.disabled = mode.value !== 'set'; };
+  mode.addEventListener('change', () => { sync(); if (!qty.disabled) qty.focus(); });
+  sync();
+})();
+</script>
+{% endblock %}

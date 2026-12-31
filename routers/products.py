@@ -6,7 +6,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, aliased, joinedload
+from sqlalchemy.orm import Session, aliased, joinedload, selectinload
 from starlette.datastructures import FormData
 
 from database import get_db
@@ -327,10 +327,13 @@ MISSING_FILTERS = {"": N_("Todos"), "missing": N_("Falta alguma medida ou o peso
 PER_PAGE = (50, 100, 200)
 
 
-def _measures_stmt(q: str, material: str, field: str, mode: str, missing: str, pack: str = ""):
+def measures_stmt(q: str, material: str, field: str, mode: str, missing: str, pack: str = "", current: Optional[dict] = None):
+    """Produtos do filtro das medidas em lote. `current`: as medidas atuais procuradas (services/measure_filter.py)."""
     from sqlalchemy import and_, or_
 
-    stmt = filtered_products(q, material, field, mode, pack=pack)
+    from services.measure_filter import conditions
+
+    stmt = filtered_products(q, material, field, mode, pack=pack).where(*conditions(current or {}))
     cols = [getattr(Product, k) for k, _l in DIM_FIELDS]
     empty = [or_(c.is_(None), c == 0) for c in cols]
     if missing == "missing":
@@ -350,11 +353,22 @@ def measures_page(request: Request, q: str = "", material: str = "", field: str 
     mode = mode if mode in SEARCH_MODES else "contains"
     missing = missing if missing in MISSING_FILTERS else ""
     per_page = per_page if per_page in PER_PAGE else 50
-    pg = paginate(db, _measures_stmt(q, material, field, mode, missing, pack), page, per_page)
+    from models import ProductPackaging
+    from services import measure_filter
     from services.standard_measures import ordered
 
+    current = measure_filter.from_params(request.query_params)
+    stmt = measures_stmt(q, material, field, mode, missing, pack, current)
+    pg = paginate(db, stmt.options(selectinload(Product.packagings).selectinload(ProductPackaging.model)), page, per_page)
+    # menor e maior medida do filtro inteiro, para a confirmação de "todos do filtro" mostrar o que vai mudar
+    cols = [getattr(Product, k) for k, _l in DIM_FIELDS]
+    span = db.execute(stmt.with_only_columns(*[x for c in cols for x in (func.min(c), func.max(c), func.count(c))])
+                      .order_by(None)).one()
+    today = {k: [float(v) if v is not None else None for v in span[n * 3:n * 3 + 2]] + [span[n * 3 + 2] < pg.total]
+             for n, (k, _l) in enumerate(DIM_FIELDS)}
+
     return render(request, "products/measures.html", page=pg, measures=ordered(db), q=q, material=material, pack=pack, field=field, mode=mode,
-                  missing=missing, per_page=per_page, per_pages=PER_PAGE, missing_filters=MISSING_FILTERS,
+                  current=current, today=today, missing=missing, per_page=per_page, per_pages=PER_PAGE, missing_filters=MISSING_FILTERS,
                   search_fields=SEARCH_FIELDS, search_modes=SEARCH_MODES, dim_fields=DIM_FIELDS)
 
 
@@ -376,17 +390,28 @@ def measures_apply(form: FormData = Depends(form_data), db: Session = Depends(ge
     if not vals:
         return redirect(back, _("Informe ao menos uma medida (altura, largura, comprimento ou peso)."), "warning")
     if f_str(form, "scope") == "filtered":
-        ids = list(db.scalars(_measures_stmt(f_str(form, "f_q"), f_str(form, "f_material"), f_str(form, "f_field"),
-                                             f_str(form, "f_mode") or "contains", f_str(form, "f_missing"),
-                                             f_str(form, "f_pack"))
-                              .with_only_columns(Product.id)))
+        ids = form_filter_ids(db, form)
     else:
         ids = sorted({i for i in (to_int(v) for v in form.getlist("ids")) if i})
     if not ids:
         return redirect(back, _("Nenhum produto selecionado."), "warning")
     n = _apply_dims(db, ids, vals)
-    return redirect(back, _dims_message(n, len(ids), vals))
+    from services.packaging_fix import too_many
 
+    msg, bad = _dims_message(n, len(ids), vals), too_many(db, ids) if n and set(vals) != {"weight"} else 0
+    if bad:
+        msg += " " + _("{n} SKU(s) têm embalagem com mais conteúdo do que cabe pelas medidas: confira em Corrigir embalagens.",
+                       n=bad)
+    return redirect(back, msg, "warning" if bad else "success")
+
+
+def form_filter_ids(db: Session, form: FormData) -> list[int]:
+    """Ids dos produtos do filtro que o formulário de aplicar leva nos campos f_* ("todos do filtro")."""
+    from services.measure_filter import from_params
+
+    return list(db.scalars(measures_stmt(
+        f_str(form, "f_q"), f_str(form, "f_material"), f_str(form, "f_field"), f_str(form, "f_mode") or "contains",
+        f_str(form, "f_missing"), f_str(form, "f_pack"), from_params(form, "f_")).with_only_columns(Product.id)))
 
 
 # --------------------------------------------------------------------------- #

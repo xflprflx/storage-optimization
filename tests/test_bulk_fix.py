@@ -147,3 +147,20 @@ def test_filter_in_inches_finds_what_the_screen_shows(db, monkeypatch):
     monkeypatch.setattr(i18n, "is_imperial", lambda: True)
     stmt = select(Product.sku).where(Product.sku.like("BFF-%"), *conditions({"mh": "9.906", "mw": "9.906"}))
     assert sorted(db.scalars(stmt)) == ["BFF-1", "BFF-2"]
+
+
+def test_measure_filter_offers_what_exists(client, db):
+    """O filtro traz as medidas que existem, com quantos têm cada uma, e, sem resultado, diz se é só a ordem."""
+    _setup(db, "BFG")
+    opts = lambda url: re.findall(r"<option value=\"([^\"]*)\" (?:selected)?>([\d ×]+ cm \(\d+\))", client.get(url).text)  # noqa: E731
+    got = opts("/products/measures?q=BFG-")
+    assert [t for _u, t in got] == ["10 × 10 × 10 cm (2)", "10 × 20 × 5 cm (1)", "20 × 5 × 10 cm (1)"]
+    assert _skus(client.get(got[0][0].replace("&amp;", "&")).text, "BFG") == ["BFG-1", "BFG-2"]
+    # com uma escolhida, as outras continuam na lista; os outros filtros valem
+    assert len(opts("/products/measures?q=BFG-&mh=10&mw=20&ml=5")) == 3
+    assert [t for _u, t in opts("/products/measures?q=BFG-&material=BFGTB")] == ["10 × 10 × 10 cm (1)"]
+    assert [t for _u, t in opts("/packagings?q=BFG-")] == ["10 × 10 × 10 cm (3)", "10 × 20 × 5 cm (1)"]
+    # altura × comprimento × largura, trocados: nada nesta ordem, e o aviso leva aos dois
+    page = client.get("/products/measures?q=BFG-&mh=10&mw=5&ml=20").text
+    assert "mas 2 têm as mesmas em outra ordem" in page and "mperm=1" in page
+    assert "Nenhum item tem estas medidas hoje" in client.get("/packagings?q=BFG-&mh=77").text

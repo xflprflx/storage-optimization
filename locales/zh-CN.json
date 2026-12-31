@@ -7680,5 +7680,14 @@
 "{n} não alterada(s): {why}.": "{n} 个未更改：{why}。",
 "{n} que as contêm recalculada(s).": "已重新计算包含它们的 {n} 个包装。",
 "— não muda —": "— 不变 —",
-"Todas as embalagens dos produtos (SKU × modelo). Para cadastrar em lote: na lista de <b>Produtos</b>, marque os SKUs e use <b>Aplicar embalagem</b> (1º nível: unidades no modelo). Aqui, marque as embalagens e use <b>Corrigir</b> (trocar o modelo ou a quantidade) ou <b>Aplicar nível acima</b> (ex.: master com N caixas) — quantidade vazia = calculada pelo que cabe em cada SKU.": "所有产品包装（SKU × 型号）。批量登记：在<b>产品</b>列表中勾选 SKU 并使用<b>应用包装</b>（第 1 层：型号中装单件）。在这里勾选包装并使用<b>更正</b>（更改型号或数量）或<b>应用上一层</b>（例如：装 N 箱的外箱）——数量为空 = 按每个 SKU 能放下的数量计算。"
+"Todas as embalagens dos produtos (SKU × modelo). Para cadastrar em lote: na lista de <b>Produtos</b>, marque os SKUs e use <b>Aplicar embalagem</b> (1º nível: unidades no modelo). Aqui, marque as embalagens e use <b>Corrigir</b> (trocar o modelo ou a quantidade) ou <b>Aplicar nível acima</b> (ex.: master com N caixas) — quantidade vazia = calculada pelo que cabe em cada SKU.": "所有产品包装（SKU × 型号）。批量登记：在<b>产品</b>列表中勾选 SKU 并使用<b>应用包装</b>（第 1 层：型号中装单件）。在这里勾选包装并使用<b>更正</b>（更改型号或数量）或<b>应用上一层</b>（例如：装 N 箱的外箱）——数量为空 = 按每个 SKU 能放下的数量计算。",
+"As medidas que existem hoje, com quantos itens: escolha uma para filtrar": "当前存在的尺寸及其项目数：选择一个进行筛选",
+"As medidas (altura × largura × comprimento) que existem hoje nos itens dos outros filtros, com quantos têm cada uma, das mais comuns para as menos. Escolher uma já filtra a lista.": "其他筛选条件下的项目当前具有的尺寸（高 × 宽 × 长）及各自数量，从最常见到最少见。选择一个即可筛选列表。",
+"Escolher a medida": "选择尺寸",
+"Mostrar em qualquer ordem": "按任意顺序显示",
+"Nenhum item tem estas medidas hoje. Escolha uma da lista de medidas do filtro.": "当前没有项目具有这些尺寸。请从筛选的尺寸列表中选择。",
+"Nenhum item tem estas medidas nesta ordem (altura × largura × comprimento), mas {n} têm as mesmas em outra ordem.": "没有项目按此顺序（高 × 宽 × 长）具有这些尺寸，但有 {n} 个以其他顺序具有相同尺寸。",
+"Nenhuma embalagem encontrada com esse filtro.": "未找到符合此筛选的包装。",
+"ou digite": "或输入",
+"{label}: todas": "{label}：全部"
 }

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, measure_filter, measure_link, measure_hidden %}
+{% from "_macros.html" import pagination, keep_params, filter_buttons, material_select, measure_filter, measure_empty, measure_link, measure_hidden %}
 {% block title %}{{ _("Embalagens dos produtos") }}{% endblock %}
 {% block content %}
 <div class="page-header">
@@ -21,7 +21,7 @@
       <div class="col-md-3"><select class="form-select" name="branch"><option value="">{{ _("Todas as filiais") }}</option>
         <option value="none" {% if branch == 'none' %}selected{% endif %}>{{ _("Sem filial habilitada") }}</option>
         {% for b in branches %}<option value="{{ b.id }}" {% if branch == b.id|string %}selected{% endif %}>{{ _("Habilitada em {code}", code=b.code) }}</option>{% endfor %}</select></div>
-      {{ measure_filter(current, 'col-12 col-lg-8 col-xl-6', _('Medidas do produto')) }}
+      {{ measure_filter(request, current, picks, 'col-12 col-md-6 col-xl-4', _('Medidas do produto')) }}
       <div class="col-6 col-md-3 col-xl-3">{{ material_select(f.material) }}</div>
       <div class="col-6 col-md-2"><input class="form-control" type="search" name="qty" value="{{ f.qty }}" inputmode="numeric" placeholder="{{ _("Quantidade atual") }}" title="{{ _("Só as embalagens com esta quantidade dentro") }}"></div>
       <div class="col-md-2 d-flex align-items-center"><div class="form-check"><input class="form-check-input" type="checkbox" name="noqty" value="1" id="pkNoQty" {% if noqty %}checked{% endif %}>
@@ -54,7 +54,7 @@
           <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="/products/{{ k.product_id }}/packagings/{{ k.id }}/edit" title="{{ _("Editar") }}"><i class="bi bi-pencil"></i></a></td>
         </tr>
       {% else %}
-        <tr><td colspan="10" class="text-center text-muted py-4">{{ _("Nenhuma embalagem. Na lista de Produtos, marque os SKUs e use Aplicar embalagem.") }}</td></tr>
+        <tr><td colspan="10" class="text-center text-muted py-4">{{ _("Nenhuma embalagem. Na lista de Produtos, marque os SKUs e use Aplicar embalagem.") if not (current.mh or current.mw or current.ml) else _("Nenhuma embalagem encontrada com esse filtro.") }}{{ measure_empty(request, current, other_order) }}</td></tr>
       {% endfor %}
       </tbody>
     </table>

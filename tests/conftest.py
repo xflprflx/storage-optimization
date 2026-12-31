@@ -21,6 +21,17 @@ if os.getenv("SLOTTA_TEST_DB_URL"):
     with _engine.begin() as _conn:
         _conn.execute(_text("DROP SCHEMA public CASCADE"))
         _conn.execute(_text("CREATE SCHEMA public"))
+else:
+    # consulta sem ORDER BY não tem ordem garantida: no SQLite elas voltam ao contrário nos testes, e no PostgreSQL na ordem
+    # que ele escolher. Um resultado que dependa dessa ordem falha aqui, e não só de vez em quando no PostgreSQL
+    from sqlalchemy import event as _event  # noqa: E402
+    from sqlalchemy.engine import Engine as _Engine  # noqa: E402
+
+    @_event.listens_for(_Engine, "connect")
+    def _reverse_unordered(dbapi_connection, _record) -> None:
+        if type(dbapi_connection).__module__.startswith("sqlite3"):
+            dbapi_connection.execute("PRAGMA reverse_unordered_selects=ON")
+
 os.environ["SLOTTA_ADMIN_PASSWORD"] = ADMIN_PASSWORD = "senha-de-teste-123"  # administrador criado no 1º uso
 
 import pytest  # noqa: E402

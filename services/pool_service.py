@@ -39,7 +39,8 @@ def load_pool(db: Session, location_ids: list[int], basis: str = "stock", focus:
     locs: dict[int, tuple] = {}
     for ch in _chunks(location_ids):
         for lid, addr, b, w in db.execute(select(StorageLocation.id, StorageLocation.address, StorageLocation.branch_id,
-                                                 StorageLocation.warehouse_id).where(StorageLocation.id.in_(ch))):
+                                                 StorageLocation.warehouse_id).where(StorageLocation.id.in_(ch))
+                                          .order_by(StorageLocation.id)):
             locs[lid] = (addr, b, w)
     groups: dict[tuple, dict] = {}
 
@@ -64,21 +65,23 @@ def load_pool(db: Session, location_ids: list[int], basis: str = "stock", focus:
         for bc_loc, bc_t, bc_seq, sku, q in db.execute(
             select(BinContent.location_id, BinContent.bin_type_id, BinContent.seq, Product.sku, BinContent.quantity)
             .join(Product, Product.id == BinContent.product_id).where(BinContent.location_id.in_(ch))
+            .order_by(BinContent.id)
         ):
             b = by_key.get((bc_loc, bc_t, bc_seq))
             if b is not None and q > 0:
                 b.orig[sku] = b.orig.get(sku, 0) + float(q)
 
     # SKUs: saldo nos endereços do escopo + produtos cujo endereço padrão está no escopo
+    # (em ordem fixa: na disputa por uma bin ou um endereço direto, a ordem dos SKUs muda o plano)
     prods: dict[int, Product] = {}
     stock: dict[tuple, dict[int, float]] = {}  # (grupo, produto) -> {endereço: saldo}
     for ch in _chunks(locs):
-        for si in db.scalars(select(StockItem).where(StockItem.location_id.in_(ch), StockItem.quantity > 0)):
+        for si in db.scalars(select(StockItem).where(StockItem.location_id.in_(ch), StockItem.quantity > 0).order_by(StockItem.id)):
             gk = (locs[si.location_id][1], locs[si.location_id][2])
             stock.setdefault((gk, si.product_id), {})[si.location_id] = float(si.quantity)
             prods[si.product_id] = None
         # produtos cujo endereço padrão (política de estoque da filial) está no escopo
-        for pol in db.scalars(select(StockPolicy).where(StockPolicy.default_location_id.in_(ch))):
+        for pol in db.scalars(select(StockPolicy).where(StockPolicy.default_location_id.in_(ch)).order_by(StockPolicy.id)):
             prods.setdefault(pol.product_id, None)
             gk = (locs[pol.default_location_id][1], locs[pol.default_location_id][2])
             stock.setdefault((gk, pol.product_id), {})

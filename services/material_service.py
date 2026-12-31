@@ -27,7 +27,7 @@ class MaterialResolver:
     def __init__(self, db: Session):
         self.known: dict[str, str] = {}
         for col in (Product.material_type, StockPolicy.material_type):
-            for v in db.scalars(select(col).distinct().where(col != "")):
+            for v in db.scalars(select(col).distinct().where(col != "").order_by(col)):
                 self.known.setdefault(v.casefold(), v)
 
     def __call__(self, raw) -> str:
@@ -67,7 +67,7 @@ def material_types(db: Session) -> list[tuple[str, int]]:
     pairs = union(select(Product.id.label("pid"), Product.material_type.label("mat")),
                   select(StockPolicy.product_id, StockPolicy.material_type).where(StockPolicy.material_type != "")).subquery()
     rows = [tuple(r) for r in db.execute(select(pairs.c.mat, func.count()).group_by(pairs.c.mat))]
-    return sorted(rows, key=lambda r: (r[0] == "", r[0].casefold()))
+    return sorted(rows, key=lambda r: (r[0] == "", r[0].casefold(), r[0]))
 
 
 def blocked_materials(db: Session) -> set[str]:
@@ -82,7 +82,8 @@ def material_rules(db: Session) -> list[dict]:
     for name, n in material_types(db):
         counts.setdefault(name.casefold(), [name, 0])[1] += n
     blocked = blocked_materials(db)
-    for name in db.scalars(select(MaterialTypeRule.name).where(MaterialTypeRule.allow_increase.is_(False))):
+    for name in db.scalars(select(MaterialTypeRule.name).where(MaterialTypeRule.allow_increase.is_(False))
+                           .order_by(MaterialTypeRule.id)):
         counts.setdefault(name.casefold(), [name, 0])
     return [{"name": name, "products": n, "allow": key not in blocked}
             for key, (name, n) in sorted(counts.items(), key=lambda kv: (kv[0] == "", kv[0]))]

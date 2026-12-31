@@ -477,18 +477,27 @@ function nkCellText(c) {
   walk(c);
   return parts.join('').replace(/\s+/g, ' ').trim();
 }
+// número ("num") ou código ("code")? Só para textos que parecem número; as regras são as de services/table_export.py
+function nkCellKind(c, text) {
+  if (!/^-?\d[\d\s.,]*%?$/.test(text)) return '';
+  return c.matches('.text-end') ? 'num' : (c.matches('.mono') || c.querySelector('.mono') ? 'code' : '');
+}
 function nkTableRows(t) {
-  const rows = []; let head = 0;
+  const rows = [], kinds = {}; let head = 0;
   for (const tr of t.rows) {
     if (tr.closest('table') !== t || tr.matches('.nk-noexport')) continue;
     const st = getComputedStyle(tr);
     if (st.display === 'none' && !tr.closest('thead')) continue;  // linha escondida pelo filtro da tela
     const row = [];
-    for (const c of tr.cells) { row.push(nkCellText(c)); for (let k = 1; k < Math.min(c.colSpan || 1, 50); k++) row.push(''); }
+    for (const c of tr.cells) {
+      const text = nkCellText(c), kind = nkCellKind(c, text);
+      if (kind) kinds[rows.length + ',' + row.length] = kind;
+      row.push(text); for (let k = 1; k < Math.min(c.colSpan || 1, 50); k++) row.push('');
+    }
     if (tr.parentElement.tagName === 'THEAD' && rows.length === head) head++;
     rows.push(row);
   }
-  return { rows, head };
+  return { rows, head, kinds };
 }
 async function nkExportTable(t, fmt) {
   const title = (document.title || 'tabela').replace(/\s*[-–|·]\s*Slotta\s*$/, '');
@@ -497,9 +506,9 @@ async function nkExportTable(t, fmt) {
     location.href = u.toString();  // o arquivo baixa e a tela fica
     return;
   }
-  const { rows, head } = nkTableRows(t);
+  const { rows, head, kinds } = nkTableRows(t);
   try {
-    const r = await fetch('/export/table', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fmt, rows, head, title }) });
+    const r = await fetch('/export/table', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fmt, rows, head, kinds, title }) });
     if (!r.ok) { const j = await r.json().catch(() => ({})); alert(j.error || _t('Não foi possível exportar.')); return; }
     const blob = await r.blob();
     const name = ((r.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/) || [])[1] || ('tabela.' + fmt);

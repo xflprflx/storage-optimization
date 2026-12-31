@@ -10,6 +10,10 @@ Exportar as tabelas das telas para Excel (.xlsx) ou CSV, de forma genérica:
 Regras da leitura: a coluna sem nenhum texto no corpo (caixas de marcar, botões de ações) sai; o que só aparece no
 celular (`d-*-none`), `d-none` sem outra classe de exibição, `.nk-noexport`, `<script>`, `<style>` e `<template>` não
 entram; campos de formulário valem o valor (select: a opção escolhida).
+
+Número ou código: "184.182" pode ser a quantidade 184182 ou o SKU 184.182, e só o texto não diz qual. Quem diz é a tela:
+célula à direita (`text-end`) é número; com `.mono`, ou em coluna de código (SKU, Endereço, Nome…), é texto. Sem
+nenhuma dessas marcas, o que tem separador de milhar fica como texto (`cell_number`).
 """
 from __future__ import annotations
 
@@ -20,6 +24,8 @@ from contextvars import ContextVar
 from datetime import date
 from html.parser import HTMLParser
 from typing import Optional
+
+from services.i18n import N_, _
 
 EXPORT_MAX = 50000
 FORMATS = ("xlsx", "csv")
@@ -82,6 +88,21 @@ def _hidden(attrs: dict) -> bool:
     return "d-none" in cls and not any(_SHOW.match(c) for c in cls)
 
 
+class Cell(str):
+    """Texto de uma célula + o que a tela diz dela: "num" (número), "code" (código) ou "" (não diz)."""
+    kind = ""
+
+    def __new__(cls, text: str, kind: str = ""):
+        self = super().__new__(cls, text)
+        self.kind = kind
+        return self
+
+
+def _kind(cls: str, now: str = "") -> str:
+    """O tipo da célula depois de ver as classes dela ou de um elemento dentro dela (`text-end` só vale na célula)."""
+    return "code" if not now and "mono" in cls.split() else now
+
+
 class _Tables(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -124,8 +145,10 @@ class _Tables(HTMLParser):
             t["row"] = []
             t["row_head"] = t["in_head"]
         elif tag in ("td", "th") and t["row"] is not None:
-            t["cell"] = {"text": [], "span": max(1, min(int(attrs.get("colspan") or 1) if str(attrs.get("colspan") or "1").isdigit() else 1, 50))}
+            cls = attrs.get("class") or ""
+            t["cell"] = {"text": [], "kind": "num" if "text-end" in cls.split() else _kind(cls), "span": max(1, min(int(attrs.get("colspan") or 1) if str(attrs.get("colspan") or "1").isdigit() else 1, 50))}
         elif t["cell"] is not None:
+            t["cell"]["kind"] = _kind(attrs.get("class") or "", t["cell"]["kind"])
             if tag == "br":
                 t["cell"]["text"].append(" ")
             elif tag == "input" and (attrs.get("type") or "text") in ("text", "number", "search", "date", "email", "tel", "url"):
@@ -168,7 +191,7 @@ class _Tables(HTMLParser):
             self.select = None
         elif tag in ("td", "th") and t["cell"] is not None and t["row"] is not None:
             c = t["cell"]
-            t["row"].append(" ".join("".join(c["text"]).split()))
+            t["row"].append(Cell(" ".join("".join(c["text"]).split()), c["kind"]))
             t["row"].extend([""] * (c["span"] - 1))
             t["cell"] = None
         elif tag == "tr" and t["row"] is not None:
@@ -208,7 +231,7 @@ def tables(html: str) -> list[dict]:
 
 def clean(rows: list[list], head: int) -> list[list[str]]:
     """Linhas do mesmo tamanho, sem as colunas vazias no corpo (caixas de marcar, ações) nem linhas vazias."""
-    rows = [[str(c if c is not None else "").strip() for c in r] for r in rows if r]
+    rows = [[Cell(str(c if c is not None else "").strip(), getattr(c, "kind", "")) for c in r] for r in rows if r]
     if not rows:
         return []
     width = max(len(r) for r in rows)
@@ -230,6 +253,7 @@ def _number(text: str, dec: str, th: str):
     m = re.fullmatch(r"(-?)([\d .,]+?)(\s?%)?", t)
     if not m or not any(ch.isdigit() for ch in t):
         return None
+    th = " " if th.isspace() else th  # em francês o milhar é um espaço estreito, igualado acima
     sign, digits, pct = m.group(1), m.group(2).strip(), m.group(3)
     if th == " ":
         digits = digits.replace(" ", "")
@@ -257,6 +281,36 @@ def _number(text: str, dec: str, th: str):
     return (int(v) if v.is_integer() and dec not in digits else v), False
 
 
+# Colunas que identificam alguma coisa: o valor é texto mesmo quando só tem algarismos
+_CODE_HEADS = (N_("SKU"), N_("Código"), N_("Produto"), N_("Item"), N_("Nome"), N_("Descrição"), N_("Apelido"), N_("Pedido"),
+               N_("Endereço"), N_("Endereço antigo"), N_("Endereço padrão"), N_("Endereço padrão hoje"), N_("Novo endereço"),
+               N_("Novo endereço padrão"), N_("Onde"), N_("Onde está"), N_("Sai de"), N_("Vai para"), N_("Manter em"),
+               N_("Destino"), N_("Filial"), N_("Armazém"), N_("Empresa"), N_("Usuário"), N_("Estante"), N_("Estrutura"),
+               N_("Corredor"), N_("Bin"), N_("Tipo de bin"), N_("Modelo"), N_("Modelo de embalagem"), N_("Modelo de dentro"),
+               N_("Modelo de fora"), N_("Material"), N_("Tipo de material"), N_("Peça"), N_("Observação"))
+
+
+def code_columns(rows: list[list[str]], head: int) -> set[int]:
+    """Posições das colunas com título de código (no idioma atual ou em português)."""
+    names = {n.casefold() for h in _CODE_HEADS for n in (h, _(h))}
+    return {i for r in rows[:head] for i, v in enumerate(r) if v.casefold() in names}
+
+
+def cell_number(val: str, in_code_column: bool, dec: str, th: str):
+    """O número da célula (como em `_number`) ou None, se ela é texto ou código."""
+    kind = getattr(val, "kind", "")
+    if kind != "num" and in_code_column:
+        return None
+    num = _number(val, dec, th)
+    if num is None or kind == "num" or num[1]:
+        return num
+    digits = val.lstrip("-")
+    if kind == "code":  # nº de linha (12) continua número; 184.182 e 12,50 são código
+        return num if digits.isdigit() else None
+    grouped = th in digits or any(ch.isspace() for ch in digits)  # (em francês o milhar é um espaço)
+    return None if grouped else num
+
+
 def xlsx_bytes(rows: list[list[str]], head: int, title: str) -> bytes:
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill
@@ -265,6 +319,7 @@ def xlsx_bytes(rows: list[list[str]], head: int, title: str) -> bytes:
     from services.i18n import seps
 
     dec, th = seps()
+    codes = code_columns(rows, head)
     wb = Workbook()
     ws = wb.active
     ws.title = re.sub(r"[\[\]:*?/\\]", " ", title)[:31] or "Planilha"
@@ -273,13 +328,15 @@ def xlsx_bytes(rows: list[list[str]], head: int, title: str) -> bytes:
     for r_i, row in enumerate(rows, start=1):
         for c_i, val in enumerate(row, start=1):
             cell = ws.cell(row=r_i, column=c_i)
-            num = None if r_i <= head else _number(val, dec, th)
+            num = None if r_i <= head else cell_number(val, c_i - 1 in codes, dec, th)
             if num is not None:
                 cell.value = num[0]
                 if num[1]:
                     cell.number_format = "0.0%"
             else:
                 cell.value = val if val == "" or val[0] not in "=+-@" else "'" + val  # sem fórmulas vindas do texto
+                if r_i > head and val[:1].isdigit():
+                    cell.number_format = "@"  # texto também depois de editar a célula no Excel
             if r_i <= head:
                 cell.font, cell.fill = bold, fill
             widths[c_i] = max(widths.get(c_i, 0), min(len(val), 60))

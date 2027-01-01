@@ -185,26 +185,16 @@
         <div data-tour="opt-objective">
         <div class="small fw-semibold mb-1">{{ _("Objetivo") }}</div>
         {% for key, label in objectives.items() %}
+        {% if key == 'min_walk' %}<div class="small text-muted mt-2 mb-1">{{ _("Separação (usa o histórico de saídas)") }}</div>{% endif %}
         <div class="form-check mb-1">
           <input class="form-check-input" type="radio" name="objective" id="obj_{{ key }}" value="{{ key }}" {% if params.objective == key %}checked{% endif %}>
-          <label class="form-check-label small" for="obj_{{ key }}">{{ label }}{% if key in ('min_moves', 'min_loose') %} <span class="text-muted">{{ _("(só com bins existentes)") }}</span>{% endif %}{% if key in ('min_walk', 'max_pick', 'min_time') %} <span class="text-muted">{{ _("(usa o histórico de saídas; motor heurístico)") }}</span>{% endif %}</label>
+          <label class="form-check-label small" for="obj_{{ key }}">{{ label }}{% if key in ('min_moves', 'min_loose') %} <span class="text-muted">{{ _("(só com bins existentes)") }}</span>{% endif %}</label>
         </div>
         {% endfor %}
         {% if POOL %}<div class="form-text mb-2">{{ _("Reduzir excedente: ao escolher, as opções de \"Quando faltar bin\" são ligadas, menos dividir o SKU e deixar fora de bin. Você pode desligar qualquer uma.") }}</div>{% endif %}
         {% if not POOL %}<div class="form-text mb-2"><i class="bi bi-signpost-split"></i> {{ _h("Trajeto e pega: neste modo os produtos ficam nos endereços — use as <b>trocas sugeridas</b> da posição pela saída (no resultado) ou o modo <a href=\"/optimization/pool\">Pool</a>, que tem os objetivos de menor caminhada e de zona de ouro da pega.") }}</div>{% endif %}
         </div>
-        <div data-tour="opt-prio">
-        <div class="small fw-semibold mt-2 mb-1">{{ _h("Depois, desempatar por <span class=\"fw-normal text-muted\">(ordem de prioridade)</span>") }}</div>
-        <div class="d-flex gap-1 mb-1">
-          {% for i in (2, 3, 4) %}{% set cur = params['prio' ~ i] %}
-          <select class="form-select form-select-sm nk-prio" name="prio{{ i }}" title="{{ _("{i}º critério", i=(i)) }}">
-            <option value="">{{ _h("{i}º: padrão", i=(i)) }}</option>
-            {% for k, lbl in criteria.items() %}<option value="{{ k }}" {% if cur == k %}selected{% endif %}>{{ i }}º: {{ lbl }}</option>{% endfor %}
-          </select>{% endfor %}
-        </div>
-        <div class="form-text mb-2">{{ _h("Padrão: o objetivo escolhido, depois mínimo de {v} e os demais (bins, volume, largura).", v=(_('movimentações') if POOL else _('mudanças'))) }} {% if POOL %}{{ _("Na heurística do pool, cada desempate entra logo depois do objetivo na escolha do endereço e da bin. Caminhada, zona de ouro e tempo usam o histórico de saídas (etapa Posição pela saída) e levam ao motor heurístico.") }}{% else %}{{ _("Com \"padrão\", a heurística mantém o desempate atual.") }}{% endif %}</div>
-        </div>
-        <div data-tour="opt-engine">
+        <div data-tour="opt-engine" class="border rounded bg-body-tertiary p-2 mt-2 mb-2">
         <div class="small fw-semibold mb-1">{{ _("Motor") }}</div>
         <div class="btn-group btn-group-sm w-100 mb-1" role="group">
           <input type="radio" class="btn-check" name="engine" id="eng_or" value="or" {% if params.engine == 'or' %}checked{% endif %}>
@@ -224,7 +214,20 @@
             <label class="form-check-label" for="tl_unlimited"><b>{{ _("Sem limite de tempo") }}</b></label></div>
         </div>
         <div class="alert alert-warning py-1 px-2 small mb-1" id="tlWarn"><i class="bi bi-exclamation-triangle"></i> {{ _h("Com tempo limite, o resultado pode vir da <b>heurística</b> (se o solver não achar solução melhor a tempo) ou ser só a melhor solução encontrada, sem prova de que é a ótima. Para a solução do solver a qualquer custo, marque <b>Sem limite de tempo</b> (escopos grandes podem levar muitos minutos).") }}</div>
-        <div class="form-text">{{ _("O Exato resolve um modelo matemático do escopo todo, critério a critério na ordem acima, partindo da solução da heurística (nunca fica pior). O resultado mostra de onde veio: ótimo comprovado, melhor no tempo ou heurística.") }}</div>
+        {% if POOL %}<div class="alert alert-warning py-1 px-2 small mb-1" id="sepWarn" style="display:none"><i class="bi bi-exclamation-triangle"></i> {{ _h("<b>Separação no Exato:</b> em filiais grandes, pode não chegar à melhor solução no tempo limite. Nesse caso, o resultado é o melhor encontrado até ali ou o da heurística. Sem limite de tempo, a busca para em 5 minutos.") }}</div>
+        <div class="alert alert-secondary py-1 px-2 small mb-1" id="affWarn" style="display:none"><i class="bi bi-info-circle"></i> {{ _h("<b>Deixar perto os itens que saem juntos</b> não entra no cálculo do Exato, só no da Heurística.") }}</div>{% endif %}
+        <div class="form-text" id="engMore">{{ _("O Exato resolve um modelo matemático do escopo todo, critério a critério (o objetivo e depois os desempates), partindo da solução da heurística (nunca fica pior). O resultado mostra de onde veio: ótimo comprovado, melhor no tempo ou heurística.") }}</div>
+        </div>
+        <div data-tour="opt-prio">
+        <div class="small fw-semibold mt-2 mb-1">{{ _h("Depois, desempatar por <span class=\"fw-normal text-muted\">(ordem de prioridade)</span>") }}</div>
+        <div class="d-flex gap-1 mb-1">
+          {% for i in (2, 3, 4) %}{% set cur = params['prio' ~ i] %}
+          <select class="form-select form-select-sm nk-prio" name="prio{{ i }}" title="{{ _("{i}º critério", i=(i)) }}">
+            <option value="">{{ _h("{i}º: padrão", i=(i)) }}</option>
+            {% for k, lbl in criteria.items() %}<option value="{{ k }}" {% if cur == k %}selected{% endif %}>{{ i }}º: {{ lbl }}</option>{% endfor %}
+          </select>{% endfor %}
+        </div>
+        <div class="form-text mb-2">{{ _h("Padrão: o objetivo escolhido, depois mínimo de {v} e os demais (bins, volume, largura).", v=(_('movimentações') if POOL else _('mudanças'))) }} {% if POOL %}{{ _("Na heurística do pool, cada desempate entra logo depois do objetivo na escolha do endereço e da bin. Caminhada, zona de ouro e tempo usam o histórico de saídas (etapa Posição pela saída).") }}{% else %}{{ _("Com \"padrão\", a heurística mantém o desempate atual.") }}{% endif %}</div>
         </div>
       </div>
     </div>
@@ -234,7 +237,7 @@
       <div class="card-header bg-white"><strong>{{ _("Posição dos SKUs pela saída") }}</strong></div>
       <div class="card-body small">
         {{ switch('slot', _('Considerar a saída dos SKUs'), _('(curva PQR, zona de ouro e itens que saem juntos)')) }}
-        <div class="text-muted mb-2">{% if POOL %}{{ _("Os SKUs mais procurados (por bin) escolhem primeiro e ficam nos endereços mais fáceis; os que saem juntos ficam perto. Usa o motor heurístico.") }}{% else %}{{ _h("Os produtos continuam nos endereços: o resultado mostra a caminhada e a zona de ouro de hoje e sugere <b>trocas de endereço</b> entre SKUs que usam exatamente as mesmas bins (sempre viáveis).") }}{% endif %}</div>
+        <div class="text-muted mb-2">{% if POOL %}{{ _("Os SKUs mais procurados (por bin) escolhem primeiro e ficam nos endereços mais fáceis; os que saem juntos ficam perto (só na Heurística). O Exato escolhe o lugar de todos juntos, pela procura de cada um.") }}{% else %}{{ _h("Os produtos continuam nos endereços: o resultado mostra a caminhada e a zona de ouro de hoje e sugere <b>trocas de endereço</b> entre SKUs que usam exatamente as mesmas bins (sempre viáveis).") }}{% endif %}</div>
         <div class="border rounded p-2 mb-2">
           <div class="fw-semibold mb-1">{{ _("Histórico de saídas da filial") }}</div>
           {% if slot_info.history %}
@@ -878,7 +881,8 @@
   const prios = [...document.querySelectorAll('.nk-prio')];
   const syncPrio = () => {
     const obj = (document.querySelector('input[name=objective]:checked') || {}).value || '';
-    const first = { min_bins: 'bins', min_volume: 'volume', max_fill: 'volume', min_width: 'width', min_changes: 'changes', min_moves: 'changes', min_loose: 'changes' }[obj];
+    const first = { min_bins: 'bins', min_volume: 'volume', max_fill: 'volume', min_width: 'width', min_changes: 'changes', min_moves: 'changes', min_loose: 'changes', min_cost: 'cost',
+      min_walk: 'walk', max_pick: 'pick', min_time: 'time' }[obj];
     const used = new Set([first]);
     prios.forEach(sel => { [...sel.options].forEach(o => { o.disabled = !!o.value && used.has(o.value) && o.value !== sel.value; });
       if (sel.value && used.has(sel.value)) sel.value = ''; if (sel.value) used.add(sel.value); });
@@ -907,10 +911,33 @@
   cond.addEventListener('change', syncCond);
   document.querySelectorAll('input[name=basis]').forEach(r => r.addEventListener('change', syncCond)); syncCond();
   const tl = document.getElementById('time_limit'), tlu = document.getElementById('tl_unlimited'), tlw = document.getElementById('tlWarn');
+  // separação (caminhada, zona de ouro, tempo) no objetivo ou no desempate: ao escolher, marca a Heurística; ao sair,
+  // volta ao motor de antes. No Exato aparecem os avisos, também com a posição pela saída ligada (se há histórico)
+  const sepw = document.getElementById('sepWarn'), affw = document.getElementById('affWarn');
+  const slotSw = document.getElementById('sw_slot'), aff = document.getElementById('sw_slot_aff');
+  const sepPicked = () => !!sepw && (document.querySelector('input[name=bins_mode]:checked') || {}).value !== 'unlimited'
+    && (['min_walk', 'max_pick', 'min_time'].includes((document.querySelector('input[name=objective]:checked') || {}).value)
+        || prios.some(s => ['walk', 'pick', 'time'].includes(s.value)));
+  const sepOn = () => sepPicked() || (!!sepw && {{ 'true' if slot_info.history else 'false' }} && !!slotSw && slotSw.checked
+    && (document.querySelector('input[name=bins_mode]:checked') || {}).value !== 'unlimited');
+  let wasSep = sepPicked(), engBefore = null;
+  const syncSep = () => {
+    const on = sepPicked();
+    if (on !== wasSep) {
+      const cur = document.getElementById('eng_or').checked ? 'eng_or' : 'eng_h';
+      if (on) { engBefore = cur; document.getElementById('eng_h').checked = true; }
+      else if (engBefore) { document.getElementById(engBefore).checked = true; engBefore = null; }
+      wasSep = on;
+    }
+    syncEng();
+  };
   const syncEng = () => { const orOn = document.getElementById('eng_or').checked; tl.disabled = !orOn || tlu.checked; tlu.disabled = !orOn;
-    tlw.style.display = orOn && !tlu.checked ? '' : 'none'; };
+    document.getElementById('engMore').style.display = orOn ? '' : 'none';
+    tlw.style.display = orOn && !tlu.checked && !sepOn() ? '' : 'none';
+    if (sepw) { sepw.style.display = orOn && sepOn() ? '' : 'none'; affw.style.display = orOn && sepOn() && aff && aff.checked ? '' : 'none'; } };
   tlu.addEventListener('change', syncEng);
   document.querySelectorAll('input[name=engine]').forEach(r => r.addEventListener('change', syncEng)); syncEng();
+  document.querySelectorAll('input[name=objective], input[name=bins_mode], .nk-prio, #sw_slot, #sw_slot_aff').forEach(el => el.addEventListener('change', syncSep));
   const geo = document.getElementById('sw_geometry'), rot = document.querySelector('select[name=rotation]');
   if (geo && rot) { const sync = () => { rot.disabled = !geo.checked; }; geo.addEventListener('change', sync); sync(); }
   const f = document.getElementById('applyForm');

@@ -458,7 +458,7 @@ R(POPT, "slot_release", "Considerar o horário de liberação", "Na simulação 
 R(POPT, "#rcBc", "Lote hoje", "Ligado, a situação de hoje é simulada em lote (vários pedidos por trajeto); desligado, um pedido por trajeto.", "route:batch")
 R(POPT, "#rcBn", "Lote na proposta", "Ligado, a proposta é simulada em lote. Dá para comparar hoje sem lote × proposta com lote, ou os dois iguais.", "route:batch")
 R(POPT, r"prio\d", "Critério de desempate", "Entre planos iguais no objetivo, qual critério decide em seguida.", "swap:prio")
-R(POPT, "engine", "Motor do cálculo", "Exato (OR-Tools): busca a melhor solução possível e pode demorar mais. Heurística: chega rápido a uma boa solução, sem garantia de ser a melhor.", "solver:engine")
+R(POPT, "engine", "Motor do cálculo", "Exato (OR-Tools): busca a melhor solução possível e pode demorar mais. Heurística: chega rápido a uma boa solução, sem garantia de ser a melhor. Nos objetivos de separação, só a Heurística aproxima os itens que saem juntos.", "solver:engine")
 R(POPT, "time_limit", "Tempo limite (s)", "Tempo máximo do motor exato. Ao esgotar, fica a melhor solução achada.", "solver:time")
 R(POPT, "tl_unlimited", "Sem limite de tempo", "Roda até comprovar a melhor solução. Pode demorar.", "solver:unlimited")
 R(POPT, "file", "Arquivo do histórico de pedidos", "Planilha com pedido, SKU e quantidade (ou SKU e Saída). Na próxima etapa você confere as colunas.", "sheet:file")

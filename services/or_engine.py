@@ -18,14 +18,19 @@ tempo acabar, vale a melhor solução encontrada (com o limite inferior, para mo
 from __future__ import annotations
 
 import copy
+import itertools
 import math
 import time
 from typing import Optional
 
 from services.bin_optimizer import BinSpec, CRITERIA, capacity, priority_list
 from services.i18n import N_, _
+from services.pool_parts import SLOT_KEYS, SlotCost, improve_by_parts, slot_priority
 
 SCALE = 720720  # divisível por 1..16, 18, 20…: frações de bin exatas para as capacidades comuns
+HEAVY_SHARE = 0.7  # parte do tempo que resta para o critério de separação (o mais difícil do modelo do pool)
+FULL_MODEL_MAX = 3_000  # separação: pares SKU × grupo até onde o modelo completo vale o tempo (acima, só por partes)
+LOCAL_SHARE = 0.5  # parte do tempo limite para melhorar o plano por partes antes do modelo completo
 CAND_PER_SKU = 30  # grupos de bins candidatos por SKU no modelo do pool (os mais promissores por critério)
 
 STATUS_TXT = {"optimal": N_("solver: ótimo comprovado"),
@@ -62,7 +67,8 @@ class _Lex:
         self.values: Optional[dict] = None
         self.all_optimal = True
 
-    def run(self, objectives: list[tuple[str, object]], hint_vars: list) -> bool:
+    def run(self, objectives: list[tuple[str, object]], hint_vars: list, heavy: Optional[str] = None) -> bool:
+        """`heavy`: critério que fica com a maior parte do tempo que resta (os outros dividem o resto por igual)."""
         n = len(objectives)
         for i, (name, expr) in enumerate(objectives):
             left = self.deadline - time.monotonic()
@@ -70,6 +76,8 @@ class _Lex:
                 self.all_optimal = False
                 break
             share = left * (0.5 if i == 0 and n > 1 else 1.0 / (n - i))
+            if name == heavy and i < n - 1:
+                share = left * HEAVY_SHARE
             self.model.Minimize(expr)
             solver = self.cp.CpSolver()
             if share != math.inf:
@@ -143,6 +151,14 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
     g_bins = copy.deepcopy(bins)
     greedy = greedy_pool(g_bins, demands, types, prm, reserved_locations, no_dims)
     heur = _pool_metrics(greedy, types)
+    slot = None
+    if prm.slotting and prm.slotting.get("pop") and not prm.unlimited:
+        slot = SlotCost(prm.slotting, [d.sku for d in demands])
+        if slot.total > 0:
+            prio = slot_priority(prm, prio)
+            heur.update(slot.metrics(greedy))
+        else:  # nenhum SKU do pool tem saída: sobra o resto dos critérios
+            slot = None
     if not available():
         greedy.solver = _info("fallback", t0, [], heur, heur, _("OR-Tools não está instalado (pip install ortools)."))
         return _rebind(greedy, bins)
@@ -251,6 +267,19 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
     def merged(streams):
         return _Lazy(heapq.merge(*streams))
 
+    # separação: os grupos na ordem da nota do endereço (os candidatos vêm de perto de onde a heurística pôs o SKU)
+    by_ease = sorted(gkeys, key=lambda g: (slot.at("ease", g[0]), pos[g])) if slot else []
+    ease_pos = {g: i for i, g in enumerate(by_ease)}
+
+    def near_ease(c_, used, n: int) -> set:
+        """Até n grupos que servem ao SKU: metade dos mais fáceis que o lugar da heurística (os vizinhos dele e os
+        mais fáceis de todos) e o resto logo depois dele, para os SKUs poderem trocar de lugar."""
+        at = min((ease_pos[g] for g in used), default=0)
+        ok = lambda it, k: list(itertools.islice((g for g in it if c_.get(g[1])), k))  # noqa: E731
+        up = ok((by_ease[i] for i in range(at - 1, -1, -1)), n // 2)
+        top = ok(iter(by_ease), n // 6)
+        return set(up) | set(top) | set(ok((by_ease[i] for i in range(at, len(by_ease))), n - len(set(up) | set(top))))
+
     for d in S:
         c_ = caps[d.sku]
         tys = [t for t in by_type if c_.get(t)]
@@ -261,6 +290,10 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
             keep = ({g for l in here for g in loc_groups.get(l, ()) if c_.get(g[1])}
                     | {g for g in sku_orig_groups.get(d.sku, ()) if c_.get(g[1])} | (used_g.get(d.sku) or set()))
             need_ = needs[d.sku]
+            if slot and slot.pop[d.sku]:
+                keep |= near_ease(c_, used_g.get(d.sku) or (), limit_k)
+                cand[d.sku] = sorted((g for g in keep if c_.get(g[1])), key=pos.__getitem__)
+                continue
 
             def per_unit(val, t):
                 return (((val[t] / c_[t], g), g) for g in by_type[t])
@@ -287,6 +320,32 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
             cand[d.sku] = sorted((g for g in keep if c_.get(g[1])), key=pos.__getitem__)
         else:
             cand[d.sku] = sorted((g for t in tys for g in by_type[t]), key=pos.__getitem__)
+    scale = SCALE * prm.parts  # saldo fracionado: a capacidade vem multiplicada por `parts`
+    unit_w = {"bins": lambda g: 1, "volume": lambda g: int(round(vol[g[1]] / 100.0)),  # decilitros
+              "width": lambda g: int(round(wid[g[1]] * 10)),  # milímetros
+              "cost": lambda g: int(round(cst[g[1]] * 100))}  # centavos
+    # 2b) separação: melhora o plano da heurística por partes (grupos de SKUs, cada um resolvido pelo solver); o modelo
+    #     completo parte daí e prova o ótimo quando o escopo permite
+    start: dict[tuple, list] = {}  # (sku, g) -> [unidades, bins]
+    improved = False
+    for p in greedy.plans:
+        seen = set()
+        for b, n in p.allocations:
+            x = start.setdefault((p.sku, gkey(b)), [0, 0])
+            x[0] += n
+            x[1] += b.id not in seen
+            seen.add(b.id)
+    small = sum(map(len, cand.values())) <= FULL_MODEL_MAX
+    if slot:
+        left = prm.time_limit - (time.monotonic() - t0) if prm.time_limit else None
+        budget = None if left is None else max(0.5, left * (LOCAL_SHARE if small else 0.95))
+        improved = improve_by_parts(S, needs, caps, cap_of, groups, start, orig, ["short", *prio], slot, unit_w, prm, scale, budget)
+        for s_, g in start:
+            if s_ in cand and g not in cand[s_]:
+                cand[s_] = sorted([*cand[s_], g], key=pos.__getitem__)
+    full = not slot or small or not prm.time_limit
+    if not full:  # escopo grande demais para o modelo completo no tempo: ele só confere o plano feito por partes
+        cand = {s_: [g for g in gl if (s_, g) in start] for s_, gl in cand.items()}
     members_of: dict = {}  # grupo -> SKUs candidatos (na ordem dos SKUs)
     for s_, gl in cand.items():
         for g in gl:
@@ -294,7 +353,6 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
 
     m = cp_model.CpModel()
     mix = prm.mix_skus
-    scale = SCALE * prm.parts  # saldo fracionado: a capacidade vem multiplicada por `parts`
     q, k, kept, short = {}, {}, {}, {}
     u = {}
     hint_vars = []
@@ -338,11 +396,13 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
         else:
             m.Add(sum(k[(s_, g)] for s_ in members) <= n_g)
     # um endereço por SKU (sem dividir), um tipo por SKU, máximo de bins por SKU
+    in_loc: dict[tuple, object] = {}  # (SKU, endereço) -> o SKU fica nele?
     for d in S:
         s_, need = d.sku, needs[d.sku]
         if not prm.allow_split and not prm.unlimited:
             locs = sorted({g[0] for g in cand[s_]})
             a = {l: m.NewBoolVar("") for l in locs}
+            in_loc.update({(s_, l): v for l, v in a.items()})
             m.Add(sum(a.values()) <= 1)
             for g in cand[s_]:
                 m.Add(q[(s_, g)] <= need * a[g[0]])
@@ -375,29 +435,33 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
         "changes": -sum(kept.values()) if kept else 0,  # máximo de unidades que ficam onde estão
     }
 
+    if slot:
+        for c in SLOT_KEYS:
+            exprs[c] = sum(slot.coef(c, s_, g[0], needs[s_]) * v for (s_, g), v in q.items() if slot.pop[s_])
+
     # 3) dica inicial = solução da heurística
-    g_index = {b.id: gkey(b) for p in greedy.plans for b, _x in p.allocations}
-    hq, hk, hu = {}, {}, {}
-    for p in greedy.plans:
-        seen = set()
-        for b, n in p.allocations:
-            g = g_index[b.id]
-            hq[(p.sku, g)] = hq.get((p.sku, g), 0) + n
-            if b.id not in seen:
-                hk[(p.sku, g)] = hk.get((p.sku, g), 0) + 1
-                seen.add(b.id)
+    hu: dict = {}  # bins ocupadas de cada grupo
     for p in greedy.plans:
         for b, _x in p.allocations:
-            hu.setdefault(g_index[b.id], set()).add(b.id)
+            hu.setdefault(gkey(b), set()).add(b.id)
+    hu = {g: len(ids) for g, ids in hu.items()}
+    if improved:
+        load: dict = {}
+        for (s_, g), (n, _k) in start.items():
+            if s_ in cand:
+                load[g] = load.get(g, 0) + n * (scale // cap_of(s_, g))
+        hu = {g: -(-v // scale) for g, v in load.items()}
+    hq = {key: x[0] for key, x in start.items()}
+    hk = {key: x[1] for key, x in start.items()}
     for key, v in q.items():
         m.AddHint(v, int(hq.get(key, 0)))
     for key, v in k.items():
         m.AddHint(v, int(hk.get(key, 0)))
     for g, v in u.items():
-        m.AddHint(v, len(hu.get(g, ())))
-    g_short = {}
-    for p in greedy.plans:
-        g_short.setdefault(p.sku, p.shortage)
+        m.AddHint(v, hu.get(g, 0))
+    g_short = dict(needs)  # sku -> unidades sem bin no plano de partida
+    for (s_, _g), n in hq.items():
+        g_short[s_] = g_short.get(s_, 0) - n
     for s_, v in short.items():
         m.AddHint(v, g_short.get(s_, 0))
     for key, v in kept.items():
@@ -410,9 +474,32 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
         def foreign_units(g):
             return sum(q for b in groups[g] for sk, q in b.orig.items() if sk not in dem_skus) / max(len(groups[g]), 1)
         stages.insert(2, ("displaced", sum(int(round(foreign_units(g))) * nb[g] for g in occ_groups)))
+    if slot:
+        used_l = {(s_, g[0]) for (s_, g), n in hq.items() if n}
+        for key, v in in_loc.items():
+            m.AddHint(v, int(key in used_l))
+            hint_vars.append(v)
+        if not any(g_short[s_] for s_ in short):
+            # o plano de partida já guarda tudo: a falta mínima é 0, sem gastar uma etapa do solver para provar isso
+            for v in short.values():
+                m.Add(v == 0)
+            stages.pop(0)
     # a heurística e a montagem do modelo também gastam o tempo da rodada
     lex = _Lex(m, max(1.0, prm.time_limit - (time.monotonic() - t0)) if prm.time_limit else None)
-    ok = lex.run(stages, hint_vars)
+    ok = lex.run(stages, hint_vars, "ease" if slot else None)
+    if slot and not full:
+        lex.all_optimal = False
+        for st in lex.stages:
+            st["optimal"] = False
+    partial_only = not ok and improved
+    if partial_only:  # o modelo completo não terminou a 1ª etapa: vale o plano feito por partes
+        lex.values = {v.Index(): int(h.get(key, 0)) for vs, h in ((q, hq), (k, hk), (u, hu), (short, g_short))
+                      for key, v in vs.items()}
+        lex.all_optimal, ok = False, True
+    if slot:  # valores das etapas na unidade do critério (por saída)
+        for st in lex.stages:
+            if st["criterion"] in SLOT_KEYS:
+                st["value"], st["bound"] = (round(st[k_] / slot.SCALE, 3) for k_ in ("value", "bound"))
     if not ok:
         greedy.solver = _info("heuristic", t0, lex.stages, heur, heur, _("O solver não achou solução no tempo limite."))
         return _rebind(greedy, bins)
@@ -542,6 +629,10 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
     res = finish_pool_result(res, bins, pool, [] if prm.unlimited else pool, virtual, plans, prm, vol, wid, known,
                              occupied_before, reserved_locations)
     final = _pool_metrics(res, types)
+    if slot:
+        final.update(slot.metrics(res))
+        if partial_only:
+            lex.stages = [{"criterion": c, "value": final[c], "bound": 0, "optimal": False} for c in prio]
     import os
     if os.environ.get("NK_OR_DEBUG"):
         print("DEBUG stages", lex.stages, "heur", heur, "final", final)
@@ -551,7 +642,12 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
                               _("A heurística ficou melhor que a solução do solver no tempo limite — aumente o tempo."))
         return _rebind(greedy, bins)
     note = ""
-    if reduced:
+    if slot and not lex.all_optimal:
+        note = _("O plano foi melhorado por partes (alguns SKUs de cada vez). Mais tempo pode melhorar.")
+    elif slot and reduced:
+        note = _("Cada SKU considerou até {limit_k} grupos de bins (endereço × tipo): os de onde ele está, os da "
+                 "heurística e os próximos deles.", limit_k=limit_k)
+    elif reduced:
         note = (_("Para caber no tempo, cada SKU considerou até {limit_k} grupos de bins (endereço × tipo): os de onde ele está, os usados pela heurística e os melhores por volume, largura e capacidade.", limit_k=limit_k))
     res.solver = _info("optimal" if lex.all_optimal else "feasible", t0, lex.stages, heur, final, note)
     return res

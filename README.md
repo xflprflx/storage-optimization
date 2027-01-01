@@ -624,11 +624,11 @@ flowchart TD
   - **Trajeto no solver:** cada módulo "custa" a distância do início do trecho de fileira até a expedição. Com sobra de espaço, as estruturas ficam nos trechos mais perto.
   - **Trajeto e pega na posição:** os tipos de bin mais procurados (por bin) ficam com os níveis da zona de ouro e/ou mais perto da expedição. Os SKUs mais procurados ficam nos melhores endereços. A ordem entre os dois decide quem manda.
   - **Resultado:** os valores alcançados aparecem na lista de etapas do solver, marcados "posição dos SKUs".
-- **Pool:** caminhada, zona de ouro da pega e tempo também aparecem como **desempate** (além de objetivo), junto com bins, volume, largura, movimentações e custo. Na heurística do pool, cada desempate escolhido entra logo depois do objetivo na escolha do endereço e da bin de cada SKU (antes, a heurística só seguia o objetivo). Caminhada/pega/tempo no desempate ligam a posição pela saída (usam o histórico de saídas) e o motor heurístico. Como a heurística decide SKU a SKU, o total do objetivo pode variar um pouco com o desempate (no exemplo do galpão médio, "menos bins": 536 bins sem desempate, 537 com caminhada — que caiu de 59,6 para 49,6 km no mês — e 526 com zona de ouro, que subiu de 79% para 95% das saídas).
+- **Pool:** caminhada, zona de ouro da pega e tempo também aparecem como **desempate** (além de objetivo), junto com bins, volume, largura, movimentações e custo. Na heurística do pool, cada desempate escolhido entra logo depois do objetivo na escolha do endereço e da bin de cada SKU (antes, a heurística só seguia o objetivo). Caminhada/pega/tempo no desempate ligam a posição pela saída (usam o histórico de saídas), nos dois motores. Como a heurística decide SKU a SKU, o total do objetivo pode variar um pouco com o desempate (no exemplo do galpão médio, "menos bins": 536 bins sem desempate, 537 com caminhada — que caiu de 59,6 para 49,6 km no mês — e 526 com zona de ouro, que subiu de 79% para 95% das saídas).
 - **Por endereço:** os produtos ficam nos endereços, então caminhada/pega não entram no desempate; "Maior ocupação" é o mesmo cálculo de "Menos volume" e por isso não se repete na lista.
 
   No exemplo do CD, com o mesmo número de módulos, a caminhada média caiu de 31,7 m para cerca de 21,5 m e as saídas na zona de ouro da pega subiram de 62% para cerca de 68%.
-- **Pool:** objetivos **Menor caminhada na separação**, **Mais saídas na zona de ouro da pega** e **Menor tempo de separação**. Exigem o histórico de saídas da filial e usam o motor heurístico. No exemplo do CD, com pega, 93% das saídas ficam na zona de ouro.
+- **Pool:** objetivos **Menor caminhada na separação**, **Mais saídas na zona de ouro da pega** e **Menor tempo de separação**. Exigem o histórico de saídas da filial e aceitam os dois motores (ver [Separação no motor exato](#502-separação-no-motor-exato-pool)). No exemplo do CD, com pega, 93% das saídas ficam na zona de ouro.
 - **Por endereço:** os produtos ficam nos endereços. Para trajeto e pega valem as trocas sugeridas da posição pela saída, ou o Pool.
 
 ## 5.0.1 Objetivos de maximizar: ocupação, capacidade e tempo
@@ -641,6 +641,18 @@ Alguns objetivos são melhor pensados como "o maior possível". Todos entram com
 - **Menor tempo de separação** (Pool `min_time` e projeto `time`): como a caminhada, mas um item fora da zona de ouro da pega "custa" o tempo extra informado (**Fora do ouro, s por item**), convertido em metros pela **velocidade de caminhada**: metros equivalentes = s × m/s. A caminhada pura (`min_walk`) usa o valor fixo "Pega fora vale (m)". O resultado traz o **Tempo estimado por saída** (s) = caminhada média ÷ velocidade + parcela fora da zona de ouro × s por item, antes → depois (Pool e Por endereço) e na lista de etapas do projeto ("s por saída").
 
 Já existem, sem precisar de objetivo novo: **ponderar pela saída** (medida *Unidades* em vez de *Linhas de pedido* na posição pela saída) e **níveis livres** (o critério "menos níveis ocupados").
+
+## 5.0.2 Separação no motor exato (Pool)
+
+Os objetivos de caminhada, zona de ouro e tempo, esses critérios no desempate e a **posição pela saída** ligada com qualquer objetivo aceitam o motor **Exato** (`services/pool_parts.py` e `services/or_engine.solve_pool`).
+
+- **O que ele minimiza:** a soma, por SKU, de *procura × nota do endereço de cada unidade*. A nota é a mesma da heurística (caminhada + o que vale a pega fora do ouro). Endereço sem posição conhecida recebe a pior nota do escopo.
+- **Ordem dos critérios:** guardar tudo → objetivo → desempates escolhidos → posição pela saída → movimentações, bins, volume, largura e custo.
+- **Como calcula:** parte da heurística e melhora o plano **por partes**: 5 a 24 SKUs de cada vez, com as bins deles e algumas livres, resolvidos juntos pelo CP-SAT. Assim acha as trocas que a heurística, SKU a SKU, não vê. Em escopos pequenos (até 3.000 combinações SKU × grupo de bins), metade do tempo vai para o modelo completo, que pode provar o ótimo. Nos maiores, o resultado é "melhor no tempo limite". O plano nunca fica pior que o da heurística nos critérios escolhidos.
+- **Sem limite de tempo:** com a posição pela saída, a busca para em 5 minutos, porque provar o ótimo pode não terminar.
+- **Não entra no Exato:** *Deixar perto os itens que saem juntos* (a distância depende do lugar dos dois SKUs ao mesmo tempo). O resultado avisa.
+- **Na tela:** o motor fica logo abaixo do objetivo. Ao escolher um objetivo ou desempate de separação, a Heurística vem marcada; ao trocar para o Exato, aparecem os avisos. Com a posição pela saída ligada e um objetivo de bins, o motor marcado continua valendo.
+- **Ganho medido** (filiais simuladas, 15 s, sem pares): caminhada média de 10,6 para 8,6 m com 500 endereços e 350 SKUs, e de 14,8 para 13,5 m com 1.500 endereços e 1.000 SKUs.
 
 ## 5.1 Tempo limite × solução do solver a qualquer custo
 
@@ -1756,7 +1768,7 @@ A posição dos SKUs pela saída também vale para as filiais existentes: é a e
   - Para corrigir um período já importado, use *Substituir* com o arquivo completo: somar mantém os dias como estavam.
 - **Caminhada estimada pelo endereço:** o sistema não tem a planta de uma filial existente, então a conta é: corredores de distância até o *corredor mais perto da expedição* × *distância entre corredores* + posição da estante no corredor × *frente da estante*. As estantes 01/02 ficam na ponta da expedição; ímpares de um lado e pares do outro.
 - **Zona de ouro:** vem da estrutura cadastrada na estante (início/fim em cm). Sem estrutura, vale o campo *Níveis de ouro* (ex.: 2,3). Um nível fora dela "custa" os metros informados.
-- **Pool:** os SKUs mais procurados por bin escolhem primeiro e, entre bins equivalentes, ficam nos endereços mais fáceis. Os itens C não disputam esses endereços, e quem sai junto fica perto do parceiro já posicionado. O objetivo do pool (menos bins, volume…) continua mandando: a posição pela saída entra como desempate antes da proximidade de hoje. Com a posição pela saída ligada, o pool usa o motor heurístico.
+- **Pool:** os SKUs mais procurados por bin escolhem primeiro e, entre bins equivalentes, ficam nos endereços mais fáceis. Os itens C não disputam esses endereços, e quem sai junto fica perto do parceiro já posicionado. O objetivo do pool (menos bins, volume…) continua mandando: a posição pela saída entra como desempate antes da proximidade de hoje. No motor exato, todos os SKUs com saída disputam os endereços, com o peso da procura de cada um, e os pares que saem juntos não entram no cálculo.
 - **Por endereço:** os produtos ficam nos endereços, então o resultado sugere **trocas de endereço aos pares**. As trocas são entre endereços com um único SKU e exatamente as mesmas bins (sempre viáveis), e só quando o mais procurado ganha pelo menos 2 m. As trocas não são aplicadas automaticamente.
 - **Indicadores hoje → plano/trocas:** caminhada média por saída (ponderada pela popularidade; também a de uma posição ao acaso), saídas na zona de ouro e distância entre os pares que mais saem juntos.
 

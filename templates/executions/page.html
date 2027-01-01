@@ -125,7 +125,7 @@
     <div class="mt-3" id="exFoundBox" hidden>
       <label class="form-label mb-1" for="exFound">{{ _("Quantas unidades você encontrou?") }}</label>
       <div class="input-group"><input class="form-control form-control-lg text-end" id="exFound" inputmode="decimal" autocomplete="off"><span class="input-group-text" id="exFoundOf"></span></div>
-      <div class="form-text">{{ _("O sistema move as encontradas. O resto fica no saldo do endereço de origem, fora de bin, para você conferir.") }}</div>
+      <div class="form-text">{{ _("O sistema move as encontradas. O resto fica no saldo do endereço de origem, fora de bin, para você conferir.") }}{% if source %} {{ _("O que faltar vira um passo novo: a volta só termina quando tudo for devolvido.") }}{% endif %}</div>
     </div>
     <div class="mt-3" id="exNoteBox" hidden><label class="form-label mb-1" for="exNote">{{ _("Observação (opcional)") }}</label>
       <input class="form-control" id="exNote" maxlength="300" autocomplete="off">

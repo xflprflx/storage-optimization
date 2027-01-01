@@ -829,10 +829,17 @@ endereço padrão, níveis, estrutura, planta). Fica em *Otimização de bins �
 - **Duas pessoas ao mesmo tempo:** abrir um passo o reserva para aquele aparelho; o outro recebe o próximo passo livre.
   A reserva se renova com a tela aberta e cai sozinha depois de 10 minutos sem uso, ou no **Parar**.
 - **Cadastro mudou no meio** (importação, edição): o passo confere o saldo, as bins e o endereço padrão antes de gravar;
-  se mudaram, avisa e não grava nada. A tela de importação de saldo avisa que há execução em andamento.
+  se mudaram, avisa e não grava nada. Também confere:
+  - **a bin de destino:** sem mistura de SKUs, um item que o plano não previa nela recusa o passo; com ou sem mistura, o
+    conteúdo mais as unidades do passo precisam caber (100% da bin, com as medidas, as embalagens e o peso de agora);
+  - **a estante a recompor:** as bins dos níveis, com as medidas e as folgas da estante de agora, precisam caber nos vãos
+    novos.
+  A tela de importação de saldo avisa que há execução em andamento.
 - **Sem rede:** a tela só avança depois da confirmação do servidor. Apontar duas vezes o mesmo passo não grava duas vezes.
 - **Desfazer último** devolve o cadastro ao que era antes do passo. **Encerrar com pendências** mantém os feitos e
   desiste dos outros. **Voltar passo a passo**, numa execução encerrada, cria a lista de passos da volta.
+- **Volta em parte:** devolver menos que o passo pede cria um passo novo com o que falta. A aplicação de origem só fica
+  desfeita quando tudo voltar; encerrar a volta com pendências a mantém valendo.
 - **Apontar todos como feitos** (*Outras opções*): para quem executou pelo papel ou pela planilha.
 - **Execuções sobre os mesmos endereços:** uma execução começada bloqueia outro Aplicar e os desfazeres nos mesmos
   lugares até ser encerrada; uma que não começou é substituída pela nova.
@@ -1310,7 +1317,7 @@ R.03). Com N preenchido, o 3D trata as seções como partes de um equipamento s�
 estrutura, o otimizador (CP-SAT) compara:
 - **manter**;
 - **reespaçar os níveis** da própria estrutura. Cada nível com bins fica com o menor vão que ainda as guarda (bin
-  mais alta + 5 cm de folga). Com a altura que sobra entram níveis novos no vão da bin mais comum da estante. A base
+  mais alta + a folga gravada na estante, 5 cm por padrão). Com a altura que sobra entram níveis novos no vão da bin mais comum da estante. A base
   de cada nível respeita a espessura do nível e o passo da furação;
 - **trocar a estrutura** por outra cadastrada de mesma frente, profundidade até a atual e altura até a maior do
   depósito, com os níveis dela ou reespaçada.

@@ -26,9 +26,9 @@ from database import Base, SessionLocal, _sqlite_pragmas, use_engine
 TTL = 1800
 MAX = 6
 CHUNK = 2000
-# não fazem parte da filial: usuários, históricos de rodadas e aplicações, projetos de filial nova
+# não fazem parte da filial: usuários, históricos de rodadas, aplicações e execuções, projetos de filial nova
 SKIP = {"users", "user_sessions", "user_companies", "optimization_runs", "optimization_applies", "recomposition_logs",
-        "site_projects"}
+        "plan_executions", "plan_steps", "site_projects"}
 
 
 @dataclass

@@ -9,6 +9,7 @@
   <h1><i class="bi bi-upload"></i> {{ title }}</h1>
   <a href="/imports/stock" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Outro arquivo") }}</a>
 </div>
+{% include "imports/_executions.html" %}
 <div class="mb-3">
   <span class="badge rounded-pill text-bg-success">{{ _("1. Arquivo enviado") }}</span>
   <span class="badge rounded-pill text-bg-primary">{{ _("2. Mapear colunas") }}</span>

@@ -55,8 +55,16 @@ SAMPLE_STOCK = (
 )
 
 
+def _open_executions(db: Session) -> list:
+    """Execuções de plano em andamento: a importação de saldo pode deixar os passos que faltam sem poder ser gravados."""
+    from services.plan_exec import running
+
+    return [(e.id, e.branch.code if e.branch is not None else "") for e in running(db)]
+
+
 def _lookups(db: Session) -> dict:
     return {
+        "executions": _open_executions(db),
         "branches": list(db.scalars(select(Branch).order_by(Branch.code))),
         "warehouses": list(db.scalars(select(Warehouse).order_by(Warehouse.code))),
     }
@@ -261,8 +269,12 @@ async def history_confirm(request: Request, form: FormData = Depends(form_data))
 def upload_form(kind: str, request: Request):
     if kind not in KINDS:
         return render(request, "imports/index.html", status_code=404)
+    executions = []
+    if kind == "stock":
+        with SessionLocal() as db:
+            executions = _open_executions(db)
     return render(request, "imports/upload.html", kind=kind, title=KINDS[kind]["title"], error=None,
-                  master=MASTER_KINDS.get(kind))
+                  master=MASTER_KINDS.get(kind), executions=executions)
 
 
 @router.post("/{kind}/upload")

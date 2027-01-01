@@ -444,12 +444,11 @@ endereços de cada grupo ficam em baldes por facilidade, e só os que podem venc
 pedido já posicionados, o grupo é varrido sem ordenar). Tela do Pool com posição pela saída, 8.000 SKUs: 70 s → 4,6 s
 (11,6 s com ~950 pares de afinidade); planos idênticos aos de antes.
 
-**Aplicar grava o plano da tela, sem rodar de novo** (`services/run_store.py`): cada rodada (Por endereço e Pool) fica
+**Aplicar usa o plano da tela, sem rodar de novo** (`services/run_store.py`): cada rodada (Por endereço e Pool) fica
 guardada no servidor, com um token no formulário e o carimbo dos dados (saldos, bins, conteúdo, níveis, cadastros).
-O **Aplicar** grava exatamente esse plano — inclusive no Pool com a posição pela saída, que muda o motor — em alguns
-segundos. Se os dados mudaram depois da rodada, se o escopo é outro ou se a rodada expirou (o servidor guarda as
-últimas 8 por 1 hora), nada é gravado e a tela pede para otimizar de novo. Depois de aplicar, a tela volta com os
-mesmos filtros e parâmetros, **sem rodar a otimização**: clique em **Otimizar** para ver a análise com os dados novos.
+O **Aplicar** cria a lista de passos exatamente desse plano — inclusive no Pool com a posição pela saída, que muda o
+motor — e o cadastro muda a cada passo feito (ver [Execuções](#60199-execuções-o-plano-passo-a-passo)). Se os dados mudaram depois da rodada, se o escopo é outro ou se a rodada expirou (o servidor guarda as
+últimas 8 por 1 hora), nada é criado e a tela pede para otimizar de novo. Depois de aplicar, abre a tela da execução.
 
 ---
 
@@ -778,13 +777,44 @@ Cada execução de otimização fica guardada (tabela `optimization_runs`): Por 
 - **Comparar:** marque dois ou mais resultados. A tela mostra os indicadores lado a lado, com a diferença em relação ao 1º (verde = melhor, vermelho = pior), e a tabela dos parâmetros que mudaram.
 - **Após rodar:** a própria tela do resultado mostra "Resultado salvo como nº …" com o link para comparar.
 
+## 6.0.1.99 Execuções: o plano passo a passo
+
+O **Aplicar** do Pool, da Otimização por endereço, da recomposição, do rearranjo e da proposta combinada **não muda o
+cadastro**: cria uma **execução**, a lista dos passos do que foi aplicado (só os SKUs, endereços ou estantes escolhidos).
+Cada passo é feito no depósito e apontado na tela, no celular, e **só então** o cadastro muda (saldo, bins, conteúdo,
+endereço padrão, níveis, estrutura, planta). Fica em *Otimização de bins → Execuções* (`/optimization/executions`).
+
+- **Um passo por vez:** de onde tirar, quanto, onde guardar e em qual bin. **Feito** grava e mostra o próximo.
+  Tocar num passo da lista abre aquele passo.
+- **Ordem:** cada passo guarda de quais depende (a bin de destino precisa estar livre, a bin precisa ter chegado…).
+  O que depende de um passo pulado ou com problema fica **em espera** e não pode ser apontado antes dele.
+- **Problema:** *Quantidade diferente* move as unidades encontradas e deixa o resto no saldo da origem, fora de bin, a
+  conferir. *Destino ocupado*, *Item não encontrado*, *Não cabe* e *Outro motivo* não mudam o cadastro. No fim,
+  **Retomar os que faltam** volta aos pulados e aos com problema.
+- **Duas pessoas ao mesmo tempo:** abrir um passo o reserva para aquele aparelho; o outro recebe o próximo passo livre.
+  A reserva se renova com a tela aberta e cai sozinha depois de 10 minutos sem uso, ou no **Parar**.
+- **Cadastro mudou no meio** (importação, edição): o passo confere o saldo, as bins e o endereço padrão antes de gravar;
+  se mudaram, avisa e não grava nada. A tela de importação de saldo avisa que há execução em andamento.
+- **Sem rede:** a tela só avança depois da confirmação do servidor. Apontar duas vezes o mesmo passo não grava duas vezes.
+- **Desfazer último** devolve o cadastro ao que era antes do passo. **Encerrar com pendências** mantém os feitos e
+  desiste dos outros. **Voltar passo a passo**, numa execução encerrada, cria a lista de passos da volta.
+- **Apontar todos como feitos** (*Outras opções*): para quem executou pelo papel ou pela planilha.
+- **Execuções sobre os mesmos endereços:** uma execução começada bloqueia outro Aplicar e os desfazeres nos mesmos
+  lugares até ser encerrada; uma que não começou é substituída pela nova.
+- **Planta:** muda quando todas as estantes de um corredor estão feitas (meio corredor não é um desenho possível).
+- **Continuam imediatos:** o *Plano de ocupação* (só grava o max level) e o *Aplicar em Filial Fictícia* (é uma cópia).
+
+Código: `services/plan_steps.py` monta os passos (simula o Aplicar completo e desfaz, para saber o estado final),
+`services/plan_exec.py` confere, grava e desfaz cada passo, `routers/executions.py` é a tela. Tabelas `plan_executions`
+e `plan_steps`.
+
 ## 6.0.2.0 Aplicações: antes e depois, Desfazer e plano de volta
 
-Cada **Aplicar** da Otimização por endereço e do Pool fica registrado (tabela `optimization_applies`,
+Cada execução encerrada da Otimização por endereço e do Pool fica registrada (tabela `optimization_applies`,
 `services/apply_log.py`, rotas `/optimization/applies`).
 
-- **Como grava:** logo antes e logo depois de gravar, o Aplicar lê da filial as bins de cada endereço, o conteúdo de
-  cada bin, os saldos, o endereço padrão dos produtos, o vão dos níveis e o "ocupado" dos endereços. Guarda só o que
+- **Como grava:** antes do primeiro passo e no encerramento da execução, o sistema lê da filial as bins de cada endereço, o conteúdo de
+  cada bin, os saldos, o endereço padrão dos produtos, o vão dos níveis e o "ocupado" dos endereços tocados. Guarda só o que
   mudou (o antes e o gravado de cada endereço, produto e nível alterado). Se nada mudou, não há registro.
 - **Antes e depois (medido no cadastro):** nos endereços do escopo da rodada — endereços com saldo, endereços com
   bins, bins cadastradas, bins com conteúdo, volume de bins, volume das bins com conteúdo, largura de frente e
@@ -792,7 +822,7 @@ Cada **Aplicar** da Otimização por endereço e do Pool fica registrado (tabela
   Bins, volume e largura seguem as definições da otimização. Ao lado, os cartões **previstos** pela rodada (os da
   tela no momento de aplicar; num Aplicar parcial, o previsto é o do plano inteiro). A tela mostra também quanto
   tempo a cópia e a medição somaram ao Aplicar.
-- **Onde ver:** a mensagem do Aplicar dá o nº da aplicação; a tela da otimização mostra a **última aplicação da
+- **Onde ver:** a execução encerrada traz o link da aplicação; a tela da otimização mostra a **última aplicação da
   filial** com o link; a aba **Aplicações** lista todas (filtro por filial).
 - **Desfazer aplicação:** volta os endereços alterados às bins, conteúdo e saldos de antes, o endereço padrão (a
   política criada pela aplicação só para o endereço padrão é excluída), o vão dos níveis (a capacidade calculada
@@ -1088,7 +1118,7 @@ pelo **trajeto dos pedidos** do histórico (`services/rearrange.py`). Nada muda 
   separação, transpaleteira, empilhadeira retrátil, empilhadeira contrabalançada) — vale para o corredor todo; sem
   escolha, o padrão. A largura mínima de cada equipamento e o padrão ficam em **Configurações → Largura mínima dos
   corredores** (padrões: 0,9 / 1,2 / 1,8 / 2,8 / 3,5 m; de 40 a 600 cm).
-  **Aplicar à planta** grava a variação como a planta da filial e guarda a anterior: **Desfazer rearranjo** (na
+  **Aplicar à planta** cria a lista de passos (Execuções); feitas as estantes, a variação vira a planta e a anterior fica guardada: **Desfazer rearranjo** (na
   planta) volta a ela. Salvar a planta pelo editor descarta a anterior guardada.
 - **Sem saldo nos endereços** (filial nova no sistema, com os produtos atribuídos mas sem estoque lançado): o resultado
   da otimização não tem situação atual para comparar, mas os botões de rearranjo continuam lá, usando só a proposta
@@ -1264,7 +1294,7 @@ Escolha lexicográfica:
 O **ganho mínimo por estante** filtra mudanças pequenas. A proposta mostra o saldo das peças (hoje, na proposta,
 liberadas, a comprar e o custo) e, por estante, os níveis e os vãos antes e depois, o ganho e as peças.
 
-**Aplicar** (todas ou as marcadas) grava:
+**Aplicar** (todas ou as marcadas) cria um passo por estante (Execuções). Cada estante apontada como feita grava:
 - a estrutura da estante;
 - o vão de cada nível (a capacidade é recalculada por ele; os limites manuais ficam);
 - os níveis novos (reservados, sem endereço);
@@ -1282,7 +1312,7 @@ trajeto por pedido, a diferença para a atual, as estantes a recompor, as bins a
 não cabem nas peças existentes ficam marcadas e sem botão. Embaixo, a planta **antes** (atual) e **depois** (a opção
 selecionada: começa pela de melhor trajeto; clicar numa linha ou no olho troca o desenho), com as estantes pintadas:
 laranja = a recompor, azul = muda de lugar, lilás = as duas coisas (passe o mouse para ver a estante). Um único
-**Aplicar** grava a planta da variação e a recomposição; para voltar, **Desfazer rearranjo** (na planta) e
+**Aplicar** cria a lista de passos das duas (Execuções); para voltar, **Desfazer rearranjo** (na planta) e
 **Desfazer a última recomposição**.
 
 **Estantes travadas** (`services/bay_locks.py`, cadastro de motivos em `/lock-reasons`): em **Capacidade dos níveis →

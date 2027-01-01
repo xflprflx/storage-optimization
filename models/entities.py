@@ -1090,6 +1090,57 @@ class OptimizationApply(TenantMixin, TimestampMixin, Base):
     branch: Mapped[Branch] = relationship()
 
 
+class PlanExecution(TenantMixin, TimestampMixin, Base):
+    """Execução de um plano, passo a passo (services/plan_exec): o Aplicar das otimizações só cria a lista de passos, e cada
+    passo apontado como feito grava a parte dele no cadastro. Ao terminar, vira uma aplicação (OptimizationApply) ou
+    uma recomposição (RecompositionLog), que é o que se desfaz de uma vez."""
+
+    __tablename__ = "plan_executions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, index=True)  # plan_exec.KINDS
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="open", server_default="open", index=True)
+    branch_id: Mapped[int] = mapped_column(ForeignKey("branches.id", ondelete="CASCADE"), nullable=False, index=True)
+    warehouse_id: Mapped[Optional[int]] = mapped_column(ForeignKey("warehouses.id", ondelete="CASCADE"), nullable=True)
+    run_id: Mapped[Optional[int]] = mapped_column(ForeignKey("optimization_runs.id", ondelete="SET NULL"), nullable=True)
+    apply_id: Mapped[Optional[int]] = mapped_column(ForeignKey("optimization_applies.id", ondelete="SET NULL"), nullable=True)
+    title: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    user_name: Mapped[str] = mapped_column(String(150), nullable=False, default="", server_default="")
+    touches: Mapped[list] = mapped_column(JSON, nullable=False, default=list)  # o que ela pode mudar: "L<endereço>"…
+    bins: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)  # bins de cada endereço agora (plan_exec)
+    data: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    closed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+    branch: Mapped[Branch] = relationship()
+
+
+class PlanStep(TenantMixin, TimestampMixin, Base):
+    """Um passo da execução de um plano: o que mostrar, o que ele grava (`ops`), de quais passos depende (`after`), quem está
+    com ele agora e, depois de feito, o que mudou no cadastro (`changes`), para desfazer."""
+
+    __tablename__ = "plan_steps"
+    __table_args__ = (UniqueConstraint("execution_id", "n", name="uq_plan_steps_execution_n"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    execution_id: Mapped[int] = mapped_column(ForeignKey("plan_executions.id", ondelete="CASCADE"), nullable=False, index=True)
+    n: Mapped[int] = mapped_column(Integer, nullable=False)
+    view: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)  # ação, origem, destino, SKU, quantidade, textos
+    ops: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    after: Mapped[list] = mapped_column(JSON, nullable=False, default=list)  # nº dos passos que precisam vir antes
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="pending", server_default="pending")
+    reason: Mapped[str] = mapped_column(String(20), nullable=False, default="", server_default="")
+    note: Mapped[str] = mapped_column(String(300), nullable=False, default="", server_default="")
+    found_qty: Mapped[Optional[Decimal]] = mapped_column(DecimalType(4), nullable=True)
+    claim_key: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")  # aparelho
+    claim_name: Mapped[str] = mapped_column(String(150), nullable=False, default="", server_default="")
+    claim_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    done_key: Mapped[str] = mapped_column(String(40), nullable=False, default="", server_default="")
+    done_by: Mapped[str] = mapped_column(String(150), nullable=False, default="", server_default="")
+    done_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    order_no: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")  # ordem em que foi feito
+    changes: Mapped[Optional[dict]] = mapped_column(JSON(none_as_null=True), nullable=True)
+
+
 class AppSetting(TenantMixin, TimestampMixin, Base):
     """Configuração do sistema (chave -> valor em JSON), ex.: ordenação dos códigos de endereço."""
 

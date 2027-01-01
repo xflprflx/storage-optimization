@@ -196,7 +196,7 @@
             <a class="btn btn-outline-success" href="/optimization/pool/plan.xlsx?{{ request.url.query }}" title="{{ _("Exportar para Excel") }}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
             <a class="btn btn-outline-danger" href="/optimization/pool/plan.pdf?{{ request.url.query }}" title="{{ _("Exportar para PDF") }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
           </div>
-          <form method="post" action="/optimization/pool/apply" onsubmit="return confirm(_t('Mover os saldos conforme o plano?'));">
+          <form method="post" action="/optimization/pool/apply" onsubmit="return confirm(_t('Criar a lista de passos do plano? O cadastro muda a cada passo feito.'));">
         {{ hidden_all() }}
         <button class="btn btn-sm btn-accent" {% if shortage or not tot.moves or unlimited %}disabled title="{{ _('Recurso infinito é só dimensionamento') if unlimited }}"{% endif %}><i class="bi bi-check2-all"></i> {{ _("Aplicar plano") }}</button>
       </form>

@@ -533,7 +533,8 @@ def recompose_workplan(token: str, request: Request, db: Session = Depends(get_d
 
 @router.post("/recompose/apply")
 def recompose_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db)):
-    from services.recompose import LockedBays, apply
+    from services.plan_steps import start_shelves
+    from services.recompose import LockedBays, check_locks
 
     bid, wid, j = _recomp_job(db, str(form.get("token") or ""))
     back = f"/levels?branch_id={bid}&warehouse_id={wid or 'none'}" if bid else "/levels"
@@ -544,11 +545,17 @@ def recompose_apply(form: FormData = Depends(form_data), db: Session = Depends(g
     if idx is not None and not idx:
         return redirect(back, _("Marque as estantes a recompor."), "warning")
     try:
-        st = apply(db, j["res"], idx)
-    except LockedBays as exc:
+        check_locks(db, j["res"], idx)
+        chosen = [c for i, c in enumerate(j["res"]["changes"]) if idx is None or i in idx]
+        ex = start_shelves(db, "recompose", bid, wid, chosen, pieces=j["res"].get("pieces"))
+    except (LockedBays, ValueError) as exc:
+        db.rollback()
         return redirect(back, str(exc), "warning")
+    if ex is None:
+        return redirect(back, _("Nada a executar: o cadastro já está como o plano."), "info")
     j["res"] = {**j["res"], "applied": True}
-    return redirect(back, _("Recomposição aplicada em {bays} estante(s): {created} nível(is) criado(s), {removed} removido(s). Use Desfazer a última recomposição para voltar.", bays=st["bays"], created=st["levels_created"], removed=st["levels_removed"]))
+    return redirect(f"/optimization/executions/{ex.id}", _("Lista de passos criada: {n} estante(s) a recompor. Nada mudou ainda: o "
+                                                           "cadastro de cada uma é atualizado quando ela for apontada como feita.", n=len(chosen)))
 
 
 @router.post("/recompose/undo")
@@ -561,5 +568,10 @@ def recompose_undo(form: FormData = Depends(form_data), db: Session = Depends(ge
     log = last_log(db, br.id, wid) if br else None
     if log is None:
         return redirect(back, _("Não há recomposição para desfazer."), "warning")
+    from services.plan_exec import bay_touches, running_over
+
+    why = running_over(db, br.id, bay_touches(db, br.id, wid, {(x["aisle"], x["bay"]) for x in log.data["before"]}))
+    if why:
+        return redirect(back, why, "warning")
     n = undo(db, log)
     return redirect(back, _("Recomposição desfeita: {n} estante(s) voltaram à estrutura, aos vãos e às capacidades de antes.", n=n), "secondary")

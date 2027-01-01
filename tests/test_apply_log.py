@@ -8,6 +8,8 @@ from urllib.parse import unquote_plus
 
 import pytest
 
+from tests.plan_helper import finish
+
 ADDR_Q = {"warehouse_id": "", "run": "1", "bins_mode": "unlimited", "objective": "min_volume", "engine": "heuristic",
           "geometry": "1", "rotation": "upright", "weight": "1", "fill_limit": "85", "growth": "0", "basis": "stock",
           "levels": ""}
@@ -91,6 +93,8 @@ def _apply(client, url: str, action: str, q: dict) -> str:
     r = client.post(action, data=data, follow_redirects=False)
     loc = unquote_plus(r.headers["location"])
     assert r.status_code == 303 and "level=danger" not in loc and "level=warning" not in loc, loc
+    if "/optimization/executions/" in loc:
+        finish(client, r)
     return loc
 
 
@@ -107,9 +111,8 @@ def test_address_apply_measures_and_undo_restores_everything(client, db, addr):
     page = client.get("/optimization", params={**ADDR_Q, "branch_id": addr["b"]}).text
     assert 'name="run_id" value="' in page
     before = capture(db, addr["b"])  # a tela não grava nada
-    loc = _apply(client, "/optimization", "/optimization/apply", {**ADDR_Q, "branch_id": addr["b"]})
+    _apply(client, "/optimization", "/optimization/apply", {**ADDR_Q, "branch_id": addr["b"]})
     log = _last(db, addr["b"])
-    assert f"aplicação nº {log.id}" in loc
     assert log.kind == "address" and log.n_scope == 2 and log.n_locations == 2 and log.n_products == 0
     assert log.run_id is not None and log.planned and log.changes is not None and not log.undone
     mb, ma = log.measured["before"], log.measured["after"]
@@ -250,7 +253,7 @@ def test_apply_without_changes_is_not_recorded(client, db, addr):
     _apply(client, "/optimization", "/optimization/apply", {**ADDR_Q, "branch_id": addr["b"]})
     n = _last(db, addr["b"]).id
     loc = _apply(client, "/optimization", "/optimization/apply", {**ADDR_Q, "branch_id": addr["b"]})
-    assert _last(db, addr["b"]).id == n and "aplicação nº" not in loc
+    assert _last(db, addr["b"]).id == n and "Nada a executar" in loc
 
 
 def test_undo_restores_level_heights_and_drops_created_levels(client, db, addr):

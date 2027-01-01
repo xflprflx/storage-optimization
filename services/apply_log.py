@@ -30,7 +30,7 @@ from models import (BinContent, BinType, LocationBin, OptimizationApply, Product
 from services.i18n import N_, _
 
 KEEP = 20  # aplicações por filial com o estado anterior guardado (as mais antigas ficam só com os indicadores)
-KINDS = {"address": N_("Por endereço"), "pool": N_("Pool de bins")}
+KINDS = {"address": N_("Por endereço"), "pool": N_("Pool de bins"), "rollback": N_("Volta passo a passo")}
 
 
 # --------------------------------------------------------------------------- #
@@ -42,13 +42,16 @@ def _q(v) -> str:
     return format(d, "f")
 
 
-def capture(db: Session, branch_id: int) -> dict:
+def capture(db: Session, branch_id: int, only: Optional[tuple] = None) -> dict:
     """Estado da filial que o Aplicar pode mudar, em listas ordenadas (comparáveis com ==):
     {"lb": {endereço: [[tipo, qtd, nível extra]]}, "bc": {endereço: [[tipo, nº, produto, qtd, presumida]]},
      "si": {endereço: [[produto, qtd]]}, "pol": {produto: endereço padrão}, "lv": {nível: vão},
      "occ": {endereço: ocupado}}.
-    As chaves são texto (como ficam no JSON)."""
+    As chaves são texto (como ficam no JSON). `only` = (endereços, produtos, níveis): lê só esses (um passo da execução do
+    plano, services/plan_exec)."""
     locs = select(StorageLocation.id).where(StorageLocation.branch_id == branch_id)
+    pick = lambda q, col, i: q if only is None else q.where(col.in_(list(only[i])))  # noqa: E731
+    locs = pick(locs, StorageLocation.id, 0)
     lb: dict[str, list] = {}
     for lid, t, n, sl in db.execute(select(LocationBin.location_id, LocationBin.bin_type_id, LocationBin.quantity,
                                            LocationBin.shelf_level_id).where(LocationBin.location_id.in_(locs))):
@@ -62,12 +65,13 @@ def capture(db: Session, branch_id: int) -> dict:
     for lid, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
                                   .where(StockItem.location_id.in_(locs))):
         si.setdefault(str(lid), []).append([pid, _q(q)])
-    pol = {str(pid): dl for pid, dl in db.execute(select(StockPolicy.product_id, StockPolicy.default_location_id)
-                                                  .where(StockPolicy.branch_id == branch_id))}
+    pol = {str(pid): dl for pid, dl in db.execute(pick(select(StockPolicy.product_id, StockPolicy.default_location_id)
+                                                       .where(StockPolicy.branch_id == branch_id), StockPolicy.product_id, 1))}
     lv = {str(i): (_q(h) if h is not None else None)
-          for i, h in db.execute(select(ShelfLevel.id, ShelfLevel.height_cm).where(ShelfLevel.branch_id == branch_id))}
+          for i, h in db.execute(pick(select(ShelfLevel.id, ShelfLevel.height_cm).where(ShelfLevel.branch_id == branch_id),
+                                      ShelfLevel.id, 2))}
     occ = {str(i): bool(o) for i, o in db.execute(select(StorageLocation.id, StorageLocation.is_occupied)
-                                                    .where(StorageLocation.branch_id == branch_id))}
+                                                    .where(StorageLocation.id.in_(locs)))}
     key = lambda r: [(x is None, x) for x in r]  # noqa: E731  (None no fim, sem comparar None com número)
     for d in (lb, bc, si):
         for k in d:
@@ -210,37 +214,9 @@ class Recorder:
             ch = diff(self.before, after)
             if not any(ch.values()):
                 return None  # nada mudou: não há o que mostrar nem desfazer
-            from services.optimization_service import load_types
-
-            types = load_types(db)
-            pids = {r[0] for st in (self.before, after) for i in self.scope_ids for r in st["si"].get(str(i), [])}
-            pvol = product_volumes(db, pids)
-            measured = {"before": measure(db, self.before, self.scope_ids, types, pvol),
-                        "after": measure(db, after, self.scope_ids, types, pvol)}
-            planned = []
-            run = None
-            if run_id:
-                from models import OptimizationRun
-
-                run = db.get(OptimizationRun, run_id)
-                planned = list((run.summary or {}).get("kpis", [])) if run else []
-            from services.auth import current_user
-
-            u = current_user() or {}
-            pids_changed = set()
-            for c in ch["locs"].values():
-                b, a = dict(map(tuple, c["before"]["si"])), dict(map(tuple, c["after"]["si"]))
-                pids_changed |= {p for p in b.keys() | a.keys() if b.get(p) != a.get(p)}
-            pids_changed |= {int(p) for p in ch["pol"]}
             self.ms += (time.perf_counter() - t) * 1000
-            log = OptimizationApply(kind=self.kind, branch_id=self.branch_id, run_id=run.id if run else None,
-                                    title=(self.title or (run.title if run else ""))[:300],
-                                    user_name=str(u.get("name") or "")[:150], n_scope=len(self.scope_ids),
-                                    n_locations=len(ch["locs"]), n_products=len(pids_changed),
-                                    snap_ms=int(round(self.ms)), planned=planned, measured=measured, changes=ch)
-            db.add(log)
-            db.flush()
-            _prune(db, self.branch_id)
+            log = create_log(db, self.kind, self.branch_id, self.scope_ids, self.before, after, ch, run_id, self.title,
+                             int(round(self.ms)))
             db.commit()
             return log
         except Exception:  # noqa: BLE001  (o registro nunca desfaz uma aplicação já gravada)
@@ -249,6 +225,38 @@ class Recorder:
             db.rollback()
             logging.getLogger("slotta").exception("apply_log.finish")
             return None
+
+
+def create_log(db: Session, kind: str, branch_id: int, scope_ids, before: Optional[dict], after: dict, ch: Optional[dict],
+               run_id: Optional[int] = None, title: str = "", ms: int = 0, measured_before: Optional[dict] = None,
+               changed: Optional[dict] = None) -> OptimizationApply:
+    """Registra uma aplicação (sem commit). `before` = o estado de antes ou, na execução passo a passo, os indicadores
+    dele já medidos (`measured_before`). `ch` None = não dá para desfazer; `changed` = as mudanças só para as contagens."""
+    from models import OptimizationRun
+    from services.auth import current_user
+    from services.optimization_service import load_types
+
+    types = load_types(db)
+    pids = {r[0] for st in (before, after) if st is not None for i in scope_ids for r in st["si"].get(str(i), [])}
+    pvol = product_volumes(db, pids)
+    measured = {"before": measured_before if before is None else measure(db, before, scope_ids, types, pvol),
+                "after": measure(db, after, scope_ids, types, pvol)}
+    run = db.get(OptimizationRun, run_id) if run_id else None
+    planned = list((run.summary or {}).get("kpis", [])) if run else []
+    cnt = ch or changed or {"locs": {}, "pol": {}}
+    pids_changed = {int(p) for p in cnt["pol"]}
+    for c in cnt["locs"].values():
+        b, a = dict(map(tuple, c["before"]["si"])), dict(map(tuple, c["after"]["si"]))
+        pids_changed |= {p for p in b.keys() | a.keys() if b.get(p) != a.get(p)}
+    log = OptimizationApply(kind=kind, branch_id=branch_id, run_id=run.id if run else None,
+                            title=(title or (run.title if run else ""))[:300],
+                            user_name=str((current_user() or {}).get("name") or "")[:150], n_scope=len(scope_ids),
+                            n_locations=len(cnt["locs"]), n_products=len(pids_changed),
+                            snap_ms=ms, planned=planned, measured=measured, changes=ch)
+    db.add(log)
+    db.flush()
+    _prune(db, branch_id)
+    return log
 
 
 def _prune(db: Session, branch_id: int) -> None:
@@ -283,8 +291,11 @@ def blocker(db: Session, log: OptimizationApply) -> str:
 
 def conflicts(db: Session, log: OptimizationApply, now: Optional[dict] = None) -> list[str]:
     """Endereços, produtos e níveis que mudaram depois da aplicação (o que ela gravou não está mais lá)."""
-    ch = log.changes or {}
-    now = now if now is not None else capture(db, log.branch_id)
+    return state_conflicts(db, log.changes or {}, now if now is not None else capture(db, log.branch_id))
+
+
+def state_conflicts(db: Session, ch: dict, now: dict) -> list[str]:
+    """O que não está mais como `ch` (formato de `diff`) deixou, no estado `now`."""
     bad_locs = [lid for lid, c in (ch.get("locs") or {}).items()
                 if {k: now[k].get(lid, []) for k in ("lb", "bc", "si")} != c["after"]]
     addr = _addresses(db, bad_locs)
@@ -302,17 +313,30 @@ def conflicts(db: Session, log: OptimizationApply, now: Optional[dict] = None) -
 def undo(db: Session, log: OptimizationApply) -> dict:
     """Volta ao estado anterior. ValueError com o motivo se não puder (nada é alterado).
     Retorna {"locations", "products", "levels"}."""
-    from services.level_service import drop_unused_levels
-    from services.stock_service import refresh_occupancy
+    from services.plan_exec import running_over
 
-    why = blocker(db, log)
+    why = blocker(db, log) or running_over(db, log.branch_id, ["L" + i for i in (log.changes or {}).get("locs") or {}])
     if why:
         raise ValueError(why)
     bad = conflicts(db, log)
     if bad:
         raise ValueError(_("Não dá para desfazer: {n} item(ns) mudaram depois desta aplicação ({list}). Nada foi "
                            "alterado.", n=len(bad), list=", ".join(bad[:12]) + ("…" if len(bad) > 12 else "")))
-    ch = log.changes
+    out = restore(db, log.branch_id, log.changes)
+    from services.auth import current_user
+
+    log.undone = True
+    log.undone_at = datetime.now()
+    log.undone_by = str((current_user() or {}).get("name") or "")[:150]
+    db.commit()
+    return out
+
+
+def restore(db: Session, branch_id: int, ch: dict) -> dict:
+    """Volta o cadastro ao "antes" de `ch` (formato de `diff`), sem commit. Não confere nada: ver `state_conflicts`."""
+    from services.level_service import drop_unused_levels
+    from services.stock_service import refresh_occupancy
+
     lids = [int(i) for i in ch["locs"]]
     for i in range(0, len(lids), 900):  # em blocos: apagar o que está lá e gravar o de antes
         chunk = lids[i:i + 900]
@@ -330,7 +354,7 @@ def undo(db: Session, log: OptimizationApply) -> dict:
         for i in range(0, len(rows), 5000):
             db.execute(insert(model), rows[i:i + 5000])
     pols = {pol.product_id: pol for pol in db.scalars(select(StockPolicy).where(
-        StockPolicy.branch_id == log.branch_id, StockPolicy.product_id.in_([int(p) for p in ch["pol"]])))} if ch["pol"] else {}
+        StockPolicy.branch_id == branch_id, StockPolicy.product_id.in_([int(p) for p in ch["pol"]])))} if ch["pol"] else {}
     created = set(ch.get("pol_new") or [])
     for p, (before, _after) in ch["pol"].items():
         pol = pols.get(int(p))
@@ -360,12 +384,8 @@ def undo(db: Session, log: OptimizationApply) -> dict:
             db.execute(update(StorageLocation).where(StorageLocation.id.in_(ids[i:i + 900])).values(is_occupied=flag))
     if "occ" not in ch:
         refresh_occupancy(db, lids)
-    from services.auth import current_user
-
-    log.undone = True
-    log.undone_at = datetime.now()
-    log.undone_by = str((current_user() or {}).get("name") or "")[:150]
-    db.commit()
+    db.flush()
+    db.expire_all()  # gravado direto nas tabelas: o que a sessão já tinha lido não vale mais
     return {"locations": len(lids), "products": len(ch["pol"]), "levels": len(ch["lv"]) + len(new_lv)}
 
 

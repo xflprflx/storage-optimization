@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 
+from tests.plan_helper import finish
 from tests.test_apply_stored import _bins, _form
 
 BASE = "/optimization/fictitious"
@@ -90,6 +91,7 @@ def test_pool_plan_shows_in_the_copy_and_not_in_the_database(client, db, fb):
     client.post(f"{url}/close")
     r = client.post("/optimization/pool/apply", data=form, follow_redirects=False)
     assert "level=warning" not in r.headers["location"] and "level=danger" not in r.headers["location"]
+    finish(client, r)
     assert _stock(db, fb["p"]) == {fb["ids"][1]: Decimal(3)}
     from models import StockItem
 

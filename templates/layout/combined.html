@@ -57,7 +57,7 @@
         </tbody></table></details>{% endif %}
       {% if o.feasible and (not v.current or rc.changes) %}
       <div class="mt-auto pt-1 d-flex flex-wrap gap-1">
-        <form method="post" action="/layout/plan/combined/apply" class="m-0" onsubmit="return confirm(_t('Aplicar esta opção: a planta da variação e a recomposição das estruturas calculada nela?'))">
+        <form method="post" action="/layout/plan/combined/apply" class="m-0" onsubmit="return confirm(_t('Criar a lista de passos desta opção? O cadastro e a planta mudam a cada passo feito.'))">
           <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="idx" value="{{ vi }}">
           <button class="btn btn-sm {{ 'btn-success' if (o.best_walk or o.best_gain) else 'btn-outline-primary' }}"><i class="bi bi-check-lg"></i> {{ _("Aplicar as duas") if not v.current and rc.changes else _("Aplicar") }}</button>
         </form>

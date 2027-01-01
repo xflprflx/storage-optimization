@@ -1,4 +1,5 @@
 """Propostas de rearranjo e recomposição: aviso de proposta desatualizada e proposta combinada (planta + estruturas)."""
+from tests.plan_helper import finish_db
 
 WIDTHS = {"PST": 771, "PCB": 774, "PWP": 768}
 
@@ -38,7 +39,7 @@ def test_stale_reason_follows_layout_and_recomposition(db):
 def test_combined_proposal_applies_plan_and_recomposition(db):
     from models import BayStructure, RecompositionLog, StructureType
     from services.branch_layout import get_layout
-    from services.proposals import apply_combined, propose_combined, stale_reason
+    from services.proposals import propose_combined, stale_reason, start_combined
 
     bid = _with_plan(db, "PCB")
     from models import StorageLocation
@@ -58,15 +59,16 @@ def test_combined_proposal_applies_plan_and_recomposition(db):
     assert len(svgs) == len(res["options"]) and cur_svg.startswith("<svg") and MARK_RECOMP not in cur_svg
     assert svgs[res["options"].index(cur)]["recomp"] == 6 and MARK_RECOMP in svgs[res["options"].index(cur)]["svg"]
     assert 0 <= sel < len(svgs)
-    msg, level = apply_combined(db, res, idx)
+    ex, msg, level = start_combined(db, res, idx)
     assert level == "success", msg
+    finish_db(db, ex)
     assert db.query(RecompositionLog).filter_by(branch_id=bid).count() == 1
     sb = db.query(StructureType).filter_by(code="PCB-SB").one().id
     assert all(s.structure_type_id == sb for s in db.query(BayStructure).filter_by(branch_id=bid))
     if not res["options"][idx]["variant"].get("current"):
         assert "_prev" in get_layout(db, bid, None).data
     assert stale_reason(db, bid, None, res["stamp"], "combined")  # aplicada: as duas partes mudaram
-    assert apply_combined(db, res, 99)[1] == "warning"
+    assert start_combined(db, res, 99)[2] == "warning"
 
 
 def test_combined_work_plan_joins_moves_recomposition_and_sku_moves(db):

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pagination %}
+{% block title %}{{ _("Execuções do plano") }}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-signpost-split"></i> {{ _("Execuções do plano") }}</h1>
+    <div class="small text-muted">{{ _("O Aplicar das otimizações, da recomposição e do rearranjo cria aqui a lista de passos. O cadastro muda a cada passo apontado como feito.") }}</div>
+  </div>
+</div>
+<form class="row g-2 align-items-end mb-3" method="get">
+  <div class="col-auto"><label class="form-label small mb-0">{{ _("Filial") }}</label>
+    <select class="form-select form-select-sm" name="branch_id" onchange="this.form.submit()"><option value="">{{ _("Todas") }}</option>
+      {% for b in branches %}<option value="{{ b.id }}" {% if branch_id == b.id|string %}selected{% endif %}>{{ b.code }} - {{ b.name }}</option>{% endfor %}</select></div>
+</form>
+<div class="card">
+  <div class="card-header bg-white"><strong>{{ _h("{total} execução(ões)", total=page.total) }}</strong></div>
+  <div class="table-responsive"><table class="table table-sm table-hover mb-0 align-middle" id="execList">
+    <thead class="small"><tr><th>Nº</th><th>{{ _("Quando") }}</th><th>{{ _("Filial") }}</th><th>{{ _("Modo") }}</th><th class="text-end">{{ _("Passos feitos") }}</th>
+      <th>{{ _("Situação") }}</th><th class="text-end">{{ _("Ações") }}</th></tr></thead>
+    <tbody>
+    {% for e in page.items %}{% set m = made[e.id] %}
+      <tr>
+        <td class="mono"><a href="/optimization/executions/{{ e.id }}">{{ e.id }}</a></td>
+        <td class="small text-nowrap">{{ fmt_datetime(e.created_at) if e.created_at else '' }}{% if e.user_name %}<div class="text-muted">{{ e.user_name }}</div>{% endif %}</td>
+        <td class="small">{{ e.branch.code if e.branch else '' }}</td>
+        <td class="small"><span class="badge text-bg-light border">{{ _(kinds.get(e.kind, e.kind)) }}</span>{% if e.title %}<div class="text-muted">{{ e.title }}</div>{% endif %}</td>
+        <td class="text-end text-nowrap">{{ _h("{a} de {b}", a=m[0]|dec, b=m[1]|dec) }}</td>
+        <td class="small"><span class="badge {{ {'open': 'text-bg-primary', 'done': 'text-bg-success', 'closed': 'text-bg-warning'}.get(e.status, 'text-bg-secondary') }}">{{ _(statuses[e.status]) }}</span></td>
+        <td class="text-end text-nowrap">{% if e.status == 'open' %}<a class="btn btn-sm btn-accent" href="/optimization/executions/{{ e.id }}"><i class="bi bi-play-fill"></i> {{ _("Executar") }}</a>
+          {% else %}<a class="btn btn-sm btn-outline-secondary" href="/optimization/executions/{{ e.id }}" title="{{ _("Ver") }}"><i class="bi bi-eye"></i></a>{% endif %}</td>
+      </tr>
+    {% else %}<tr><td colspan="7" class="text-muted text-center py-4">{{ _("Nenhuma execução ainda: aplique uma otimização, uma recomposição ou um rearranjo.") }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</div>
+{{ pagination(request, page) }}
+{% endblock %}

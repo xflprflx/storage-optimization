@@ -63,6 +63,10 @@ Resultado esperado: telas completas, regras coerentes com o cadastro e nada que 
 - Embalagens: `services/packaging.py` (`check`, `qty_problem`) e `routers/packaging_models.py` (`_validate`, `_save`, `_model_data`). Telas: `templates/packaging_models/form.html` e `templates/_look.html` (macros `look_section`/`look_scripts`).
 - Medidas: `services/standard_measures.py` + `routers/standard_measures.py` (medidas padrão, com apelido e coluna Usos); `routers/bulk.py` para medidas em lote e coletas.
 - `scripts/i18n_extract.py`: gera `locales/messages.json`; com `--check` falha se faltar tradução.
+- Execução do plano passo a passo (o Aplicar não grava mais direto):
+  - `services/plan_steps.py`: monta os passos simulando o Aplicar completo (`_simulate`, com rollback).
+  - `services/plan_exec.py`: confere, grava, desfaz, reserva e encerra. `routers/executions.py` + `templates/executions/`.
+  - `tests/plan_helper.py`: `finish(client, r)` aponta todos os passos; use depois de um Aplicar nos testes.
 - `tests/`: 67 arquivos e 381 testes. Os mais recentes são `test_pack_look.py`, `test_position_order.py` e `test_floor_pallet.py`.
 - `.github/workflows/deploy.yml`: merge/push na `develop` → testes + i18n `--check` → imagem GHCR → `deploy/deploy.sh` na VPS.
 
@@ -132,6 +136,9 @@ Nenhuma. O #80 foi mergeado e confirmado. Antes de um trabalho novo, siga o flux
   - Palete fechado vai até o vão.
   - Nada de folga escondida: o usuário rejeitou "números mágicos". Conta só o vão do nível menos a espessura da base da bin.
 - **Cercas:** o otimizador respeita a faixa só se a planta tem cerca; sem cerca, aparece o aviso (#77). As cercas ficam na planta, não no tipo de estrutura.
+- **Execuções:** o Aplicar só cria a lista de passos; o cadastro muda a cada passo apontado (pedido do usuário).
+  - O resultado de todos os passos feitos é igual ao do Aplicar direto (`tests/test_plan_exec.py` compara os dois).
+  - A planta muda por corredor completo. Filial fictícia e Plano de ocupação continuam imediatos.
 - **Pool:** não muda a quantidade de bins por endereço; quem faz isso é a Otimização por endereço.
 
 ## 8. Armadilhas

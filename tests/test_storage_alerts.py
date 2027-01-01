@@ -189,7 +189,7 @@ def test_pool_page_plan_exports_fictitious_and_apply_warn(client, db):
     assert 'id="storageAlerts"' in fic and "SAG-G" in fic
     r = client.post("/optimization/pool/apply", data=form, follow_redirects=False)
     where = unquote_plus(r.headers["location"])
-    assert "msg_level=danger" in where and "ATENÇÃO: 2 SKU(s)" in where and "Plano aplicado" in where
+    assert "msg_level=danger" in where and "ATENÇÃO: 2 SKU(s)" in where and "Lista de passos criada" in where
 
 
 def test_address_page_and_plan_warn(client, db):

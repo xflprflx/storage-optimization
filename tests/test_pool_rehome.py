@@ -4,6 +4,8 @@ from urllib.parse import unquote_plus
 
 import pytest
 
+from tests.plan_helper import finish
+
 Q = {"run": "1", "bins_mode": "existing", "objective": "min_bins", "engine": "heuristic", "geometry": "1",
      "rotation": "upright", "weight": "1", "fill_limit": "100", "growth": "0", "basis": "stock", "focus": "", "split": ""}
 
@@ -116,7 +118,8 @@ def test_page_apply_and_undo(client, db, shop):
         assert client.get(f"/optimization/pool/plan.{ext}", params=q).status_code == 200
     r = client.post("/optimization/pool/apply", data={**_form(page, "/optimization/pool/apply"), "scope": ["all"]},
                     follow_redirects=False)
-    assert "1 item(ns) sem saldo mudaram de endereço padrão: RH-Z → R-01-4-1." in unquote_plus(r.headers["location"])
+    finish(client, r)
+    assert "1 item(ns) sem saldo mudam de endereço padrão: RH-Z → R-01-4-1." in unquote_plus(r.headers["location"])
     l1, l2, l3, l4 = shop["locs"]
     assert (_default(db, shop, shop["a"]), _default(db, shop, shop["z"])) == (l3, l4)
     assert (_rows(db, shop["a"]), _rows(db, shop["z"])) == ([(l3, 120.0)], [(l4, 0.0)])

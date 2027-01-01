@@ -254,6 +254,14 @@ flowchart LR
 - **Níveis e Capacidade**: Níveis têm restrição de quantidade de Bins e vão livre. Nas estantes com estrutura, a capacidade é calculada pelas medidas (ver 7.1). Excesso de Bins em um endereço aloca os itens no "nível dedicado" acima.
 - **Mapa (Layout)**: O sistema traça uma elevação frontal visual, em escala, dos corredores, com destaque por ocupação e links em 3D.
 - **Compartimentos**: Bins que são divisões de uma Bin maior (ex: 1/6 de uma caixa).
+- **Um compartimento por endereço** (`services/bin_repeats.py`): cada compartimento é uma posição própria, então um
+  endereço tem no máximo **uma** bin que é compartimento de outra, de qualquer tipo de compartimento. Bins inteiras podem repetir.
+  - O cadastro do endereço, a atribuição em massa, a geração em lote, o mapa e a importação de endereços recusam a segunda.
+  - O endereço que já tem mais de uma continua editável, sem aumentar. O filtro *Com compartimento repetido*, em Endereços,
+    lista todos, e o resultado do Pool e da Otimização por endereço avisa quais são os do escopo.
+  - No Pool, só um compartimento do endereço recebe SKU (o que já guarda algo). O que está nos outros sai para outra bin; sem
+    lugar, continua onde está e o SKU aparece com falta de bin. A Otimização por endereço só sugere até um por endereço.
+  - O projeto de filial nova ainda não segue esta regra: pode criar endereços com vários compartimentos.
 - **Fracionar e juntar a bin pai na otimização** (`services/bin_family.py`, `services/pool_family.py`): no cadastro do
   compartimento (onde se escolhe a bin pai) e na importação de tipos de bin (coluna *Permite fracionar a bin pai*,
   sim/não), a opção **Permitir fracionar a bin pai na otimização**. Com bins **Existentes**, a bin pai e esses
@@ -271,10 +279,10 @@ flowchart LR
     plano, o Pool **consolida**: tenta esvaziar as bins pai divididas menos usadas, levando o conteúdo para compartimentos
     vazios de outras já usadas — só se a caminhada não piora mais que 1 m, não sai da zona de ouro da pega e o SKU
     continua num endereço só (quando não pode dividir). Cada bin pai dividida que fica vazia é **juntada** (volta a
-    ser a bin pai inteira). Quando falta bin para algum SKU, **fraciona** bins pai que guardam pouco (o conteúdo cabe
-    num compartimento) ou junta compartimentos vazios para quem só cabe na bin pai, e roda de novo. Aplicar grava as
-    bins de cada endereço (LocationBin), renumera e grava o conteúdo; o plano de ação tem **Fracionar** antes das
-    movimentações e **Juntar** depois.
+    ser a bin pai inteira). Quando falta bin para algum SKU, junta compartimentos vazios para quem só cabe na bin pai e
+    roda de novo. O Pool não fraciona bins pai: os compartimentos ficariam todos no mesmo endereço. Aplicar grava as
+    bins de cada endereço (LocationBin), renumera e grava o conteúdo; o plano de ação tem **Juntar** depois das
+    movimentações.
   - No Recurso infinito, não se aplica (os compartimentos já podem ser usados à vontade).
 
 ---

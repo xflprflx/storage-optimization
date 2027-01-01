@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from models import BinType, LocationBin, Product, StockItem, StockPolicy, StorageLocation
 from services.bin_optimizer import AddressIn, BinSpec, LevelLedger, LevelSlot, Params, ProductUnit, optimize
+from services.bin_repeats import fraction_ids
 from services.bin_service import set_location_bins
 from services.layout_service import natural_key
 from services.level_service import bay_levels, ensure_level, fit_structure, usage_for
@@ -231,6 +232,7 @@ def run(db: Session, location_ids: list[int], prm: Params, donors: Optional[list
 
     donors = donors if (donors and prm.limit_inventory) else None
     prm.splits = load_splits(db) if prm.limit_inventory else None
+    prm.fractions = fraction_ids(db)
     return cached(db, "address", location_ids, prm, tuple(donors or ()),
                   lambda: _run(db, location_ids, prm, donors))
 

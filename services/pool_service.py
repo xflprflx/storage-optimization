@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from models import Product, ShelfLevel, StockItem, StockPolicy, StorageLocation
 from services.bin_optimizer import ProductUnit
+from services.bin_repeats import fraction_ids, lock_extra
 from services.optimization_service import MAX_SCOPE, load_types
 from services.pool_optimizer import PoolBin, PoolParams, PoolResult, SkuDemand, optimize_pool
 from services.stock_service import refresh_occupancy, sync_default_locations
@@ -208,6 +209,7 @@ def run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str =
     from services.optimization_service import load_splits
 
     prm.splits = load_splits(db) if not prm.unlimited else None  # bin pai <-> compartimentos (pool_family)
+    prm.fractions = fraction_ids(db) if not prm.unlimited else None  # um compartimento por endereço (bin_repeats)
     key = (basis, tuple(sorted(focus)) if focus is not None else None)
     out = cached(db, "pool", location_ids, prm, key, lambda: _run_pool(db, location_ids, prm, basis, focus))
     from services.pool_rehome import plan_rehome
@@ -225,6 +227,9 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
     from services.packaging import pallet_notes
 
     notes.extend(pallet_notes([d.unit for grp in groups.values() for d in grp["demands"].values()], types.values()))
+    if prm.fractions:
+        for grp in groups.values():
+            lock_extra(grp["bins"], prm.fractions)
     results: list[PoolResult] = []
     _no_fence_notes(db, groups, notes)
     if (prm.short_add or prm.short_reuse or prm.short_rearrange or prm.splits) and not prm.unlimited:
@@ -261,16 +266,18 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
                 notes.append(n_)
         if focus is not None:
             avail = [b for b in grp["bins"] if b.location_id not in grp["reserved"]]
-            r.focus = {"skus": len(grp["demands"]), "locked_bins": sum(1 for b in avail if b.locked),
+            r.focus = {"skus": len(grp["demands"]), "locked_bins": sum(1 for b in avail if b.locked and not b.extra),
                        "free_bins": sum(1 for b in avail if not b.locked and not b.orig),
                        "fixed_skus": len(grp.get("fixed", {}))}
         _own_ids(r, ids)
         results.append(r)
         by_group[gk] = r
     _attach_misplaced(by_group, elsewhere, types)
+    _count_extra(results, {b.id for lst in elsewhere.values() for _s, b, _g in lst}, types)
     for r in results:
+        gone = {b.id for op in r.reshape or [] for b in op["removed"]}  # compartimento a mais que voltou a ser bin pai
         for p in r.plans:
-            p.held = {b.id for b, _q in p.orig_bins if b.locked or b.location_id in r.reserved_locations}
+            p.held = {b.id for b, _q in p.orig_bins if b.id not in gone and (b.locked or b.location_id in r.reserved_locations)}
             p.reset()
     if direct:
         if not results:
@@ -533,20 +540,39 @@ def _attach_misplaced(by_group: dict, elsewhere: dict, types: dict) -> None:
                 b.contents[sku] = b.orig[sku]
     for b, bgk in seen.values():
         r = by_group.get(bgk)
-        if r is None or b.location_id in r.reserved_locations:
-            continue
-        t = types.get(b.type_id)
-        vol, wid = ((t.unit_volume_cm3 or 0.0) / 1000.0, t.fw or 0.0) if t is not None else (0.0, 0.0)
-        cnt = r.by_type.setdefault(b.type_id, {"existing": 0, "needed": 0})
-        cnt["existing"] += 1
+        if r is not None and b.location_id not in r.reserved_locations:
+            _count_locked(r, b, types)
+
+
+def _count_locked(r: PoolResult, b: PoolBin, types: dict) -> None:
+    """Soma nos indicadores uma bin travada (o motor só conta as que podem receber SKU)."""
+    t = types.get(b.type_id)
+    vol, wid = ((t.unit_volume_cm3 or 0.0) / 1000.0, t.fw or 0.0) if t is not None else (0.0, 0.0)
+    cnt = r.by_type.setdefault(b.type_id, {"existing": 0, "needed": 0})
+    cnt["existing"] += 1
+    if b.orig:
         r.bins_used_before += 1
         r.volume_before += vol
         r.width_before += wid
-        if b.contents:
-            cnt["needed"] += 1
-            r.bins_used_after += 1
-            r.volume_after += vol
-            r.width_after += wid
+    if b.contents:
+        cnt["needed"] += 1
+        r.bins_used_after += 1
+        r.volume_after += vol
+        r.width_after += wid
+
+
+def _count_extra(results: list, counted: set, types: dict) -> None:
+    """Compartimentos a mais do endereço (bin_repeats.lock_extra): o que não achou lugar continua neles, e eles entram nos
+    indicadores. `counted` = os que `_attach_misplaced` já contou."""
+    for r in results:
+        extra = {b.id: b for b in r.bins if b.extra and b.id not in counted and b.location_id not in r.reserved_locations}
+        for p in r.plans if extra else ():
+            for _l, b, q in p.left:
+                if b is not None and b.id in extra:
+                    extra[b.id].contents[p.sku] = q
+        for b in extra.values():
+            _count_locked(r, b, types)
+
 
 
 def _bare_addresses(db: Session, gk: tuple, location_ids: list[int]) -> list[int]:

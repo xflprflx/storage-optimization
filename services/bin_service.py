@@ -123,6 +123,25 @@ class BulkResult:
     rows_removed: int = 0
 
 
+def _check_compartments(db: Session, ids: list[int], mode: str, bin_type_id: int, qty: int) -> None:
+    """Um compartimento por endereço (services/bin_repeats): recusa a mudança em massa que deixaria mais."""
+    from models import StorageLocation
+    from services.bin_repeats import current, fraction_ids, refused
+
+    fr = fraction_ids(db)
+    if bin_type_id not in fr:
+        return
+    now = current(db, ids, fr)
+    same = current(db, ids, {bin_type_id}) if mode == "set" else {}
+    after = {i: qty + (now.get(i, 0) if mode == "add" else now.get(i, 0) - same.get(i, 0) if mode == "set" else 0) for i in ids}
+    bad = [i for i in ids if refused(now.get(i, 0), after[i])]
+    if bad:
+        names = sorted(db.scalars(select(StorageLocation.address).where(StorageLocation.id.in_(bad[:10]))))
+        raise ValueError(_("Cada endereço pode ter só uma bin que é compartimento de outra. Nada foi alterado: {n} "
+                           "endereço(s) ficariam com mais de uma: {v}", n=len(bad), v=", ".join(names)
+                           + ("…" if len(bad) > 10 else "")) + ".")
+
+
 def bulk_assign(db: Session, location_ids: list[int], mode: str, bin_type_id: Optional[int], qty: int) -> BulkResult:
     """Atribui bins a vários endereços de uma vez (sem commit)."""
     if mode not in BULK_MODES:
@@ -133,6 +152,8 @@ def bulk_assign(db: Session, location_ids: list[int], mode: str, bin_type_id: Op
         raise ValueError(_("Quantidade de bins deve estar entre 1 e {MAX_BINS_PER_TYPE}.", MAX_BINS_PER_TYPE=f"{MAX_BINS_PER_TYPE:,}"))
     res = BulkResult(locations=len(location_ids))
     ids = sorted(set(location_ids))
+    if mode in ("add", "set", "replace"):
+        _check_compartments(db, ids, mode, bin_type_id, qty)
     for i in range(0, len(ids), CHUNK):
         chunk = ids[i : i + CHUNK]
         if mode == "clear":

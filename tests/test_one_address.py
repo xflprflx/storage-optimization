@@ -112,6 +112,9 @@ def test_random_branches_never_gain_an_address(db, world, name):  # noqa: F811
             assert len(ids_) == len(set(ids_)), (name, seed)
             for b in r.bins:
                 held = {p.sku: sum(m for x, m in p.allocations if x is b) for p in r.plans if any(x is b for x, _m in p.allocations)}
+                if b.extra:  # compartimento a mais: só o que já está nele e não achou outro lugar continua
+                    assert set(held) <= set(b.orig)
+                    held |= {p.sku: q for p in r.plans for _l, x, q in p.stays if x is b}
                 assert held == b.contents, (name, seed, b.label)
                 assert prm.mix_skus or len(held) <= 1, (name, seed, b.label)
         plan = build_pool_plan(results, locs, specs, [], [], False)

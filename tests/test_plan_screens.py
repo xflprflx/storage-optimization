@@ -223,7 +223,8 @@ def test_stock_stays_in_bins_instead_of_making_room_for_the_reserve(db, branch):
             for r in run_pool(db, ids, PoolParams(fill_limit=1.0, allowed_types=types, **kw), "max")[0]:
                 short += sum(1 for p in r.plans if p.shortage)
                 for p in r.plans:
-                    assert p.unplaced < 1e-6, (seed, kw, p.sku, p.unplaced)
+                    # o que está num compartimento a mais do endereço e não tem outro lugar continua nele
+                    assert p.outside < 1e-6, (seed, kw, p.sku, p.outside)
                     assert sum(m for _b, m in p.allocations) + p.shortage == p.needed, (seed, kw, p.sku)
                 assert all(len(b.contents) <= 1 and b.used <= 1.0001 for b in r.bins), (seed, kw)
     assert short

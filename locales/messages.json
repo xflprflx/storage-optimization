@@ -11,8 +11,8 @@
  },
  " (nível {level})": {
   "src": [
-   "routers/optimization.py:624",
-   "routers/optimization.py:652",
+   "routers/optimization.py:631",
+   "routers/optimization.py:659",
    "services/action_plan.py:488",
    "services/pool_optimizer.py:71"
   ]
@@ -60,22 +60,22 @@
  },
  " Desenhe a planta da filial para medir pelos corredores reais e ver as rotas.": {
   "src": [
-   "routers/optimization.py:1623"
+   "routers/optimization.py:1634"
   ]
  },
  " Ficaram de fora {n} SKU(s) sem bin ({skus})": {
   "src": [
-   "routers/optimization.py:1335"
+   "routers/optimization.py:1346"
   ]
  },
  " Foram junto {len} SKU(s) que precisavam sair das bins de destino: ": {
   "src": [
-   "routers/optimization.py:1330"
+   "routers/optimization.py:1341"
   ]
  },
  " a mais (veja Bins por tipo).": {
   "src": [
-   "routers/optimization.py:574"
+   "routers/optimization.py:581"
   ]
  },
  " com os registros relacionados.": {
@@ -112,7 +112,7 @@
  },
  " e {n} que dependem deles — iriam para bins de onde eles teriam de sair ({skus})": {
   "src": [
-   "routers/optimization.py:1337"
+   "routers/optimization.py:1348"
   ]
  },
  " e é rearranjado com o que sobra.": {
@@ -122,7 +122,7 @@
  },
  " em serpentina": {
   "src": [
-   "routers/optimization.py:1654"
+   "routers/optimization.py:1665"
   ]
  },
  " linhas por pedido": {
@@ -132,7 +132,7 @@
  },
  " m da referência": {
   "src": [
-   "templates/optimization/page.html:499"
+   "templates/optimization/page.html:502"
   ]
  },
  " m² do imóvel": {
@@ -157,7 +157,7 @@
  },
  " s por item fora da zona de ouro": {
   "src": [
-   "templates/optimization/page.html:497"
+   "templates/optimization/page.html:500"
   ]
  },
  " {hard} não pode(m) ser excluído(s) (o motivo aparece na prévia).": {
@@ -172,12 +172,12 @@
  },
  " {n} item(ns) sem saldo ficam com um endereço padrão que vai guardar outro SKU (defina à mão): {v}.": {
   "src": [
-   "routers/optimization.py:1276"
+   "routers/optimization.py:1287"
   ]
  },
  " {n} item(ns) sem saldo mudam de endereço padrão: {v}.": {
   "src": [
-   "routers/optimization.py:1272"
+   "routers/optimization.py:1283"
   ]
  },
  " {skipped} ignorado(s) por terem registros relacionados (marque \"excluir também os relacionados\").": {
@@ -187,7 +187,7 @@
  },
  " {v} endereço(s) foram junto por liberarem as bins recebidas (bins existentes).": {
   "src": [
-   "routers/optimization.py:731"
+   "routers/optimization.py:738"
   ]
  },
  " {v} já tinham essas medidas.": {
@@ -204,7 +204,7 @@
  },
  " · acima da quantidade considerada, fora de bin: {n} un.": {
   "src": [
-   "routers/optimization.py:952"
+   "routers/optimization.py:959"
   ]
  },
  " · avenidas de {fmt} m": {
@@ -229,17 +229,17 @@
  },
  " · nas duas: ": {
   "src": [
-   "templates/optimization/page.html:499"
+   "templates/optimization/page.html:502"
   ]
  },
  " · o planejado é maior que o saldo: o saldo é dividido entre as bins planejadas e o restante fica reservado (tracejado)": {
   "src": [
-   "routers/optimization.py:947"
+   "routers/optimization.py:954"
   ]
  },
  " · o planejado é maior que o saldo: o saldo é dividido entre as bins sugeridas e o restante fica reservado (tracejado)": {
   "src": [
-   "routers/optimization.py:994"
+   "routers/optimization.py:1001"
   ]
  },
  " · palete no chão": {
@@ -254,7 +254,7 @@
  },
  " · sem bin: {shortage} un.": {
   "src": [
-   "routers/optimization.py:950"
+   "routers/optimization.py:957"
   ]
  },
  " · sem custo (R$ 0): ": {
@@ -269,7 +269,7 @@
  },
  " · sem limite de tempo": {
   "src": [
-   "routers/optimization.py:689",
+   "routers/optimization.py:696",
    "routers/site.py:200"
   ]
  },
@@ -294,7 +294,7 @@
  },
  " — espaço do nível não cadastrado: confira": {
   "src": [
-   "routers/optimization.py:664"
+   "routers/optimization.py:671"
   ]
  },
  " — na posição dos SKUs": {
@@ -348,7 +348,7 @@
  },
  "% das posições usadas": {
   "src": [
-   "templates/optimization/page.html:498"
+   "templates/optimization/page.html:501"
   ]
  },
  "% das saídas": {
@@ -436,7 +436,7 @@
  },
  "(a obter)": {
   "src": [
-   "templates/optimization/page.html:716"
+   "templates/optimization/page.html:719"
   ]
  },
  "(ajustável)": {
@@ -458,7 +458,7 @@
  },
  "(com letras por rua: B-01 fica de frente para o fim da A)": {
   "src": [
-   "templates/optimization/page.html:307"
+   "templates/optimization/page.html:310"
   ]
  },
  "(conforme a foto)": {
@@ -469,7 +469,7 @@
  },
  "(curva PQR, zona de ouro e itens que saem juntos)": {
   "src": [
-   "templates/optimization/page.html:236"
+   "templates/optimization/page.html:239"
   ]
  },
  "(cópia)": {
@@ -529,7 +529,7 @@
  },
  "(mais precisa; também habilita o 3D e as rotas desenhadas)": {
   "src": [
-   "templates/optimization/page.html:264"
+   "templates/optimization/page.html:267"
   ]
  },
  "(medida não informada: use as proporções da foto)": {
@@ -561,12 +561,12 @@
  },
  "(nível sem capacidade cadastrada)": {
   "src": [
-   "templates/optimization/page.html:366"
+   "templates/optimization/page.html:369"
   ]
  },
  "(o histórico não tem a coluna Liberação)": {
   "src": [
-   "templates/optimization/page.html:302",
+   "templates/optimization/page.html:305",
    "templates/site/view3d.html:1496"
   ],
   "js": true
@@ -578,7 +578,7 @@
  },
  "(passagens e troca de corredores na planta desenhada)": {
   "src": [
-   "templates/optimization/page.html:312"
+   "templates/optimization/page.html:315"
   ]
  },
  "(posição dos SKUs)": {
@@ -588,7 +588,7 @@
  },
  "(precisa da planta desenhada)": {
   "src": [
-   "templates/optimization/page.html:312"
+   "templates/optimization/page.html:315"
   ]
  },
  "(primeiros {shown} de {ids})": {
@@ -605,7 +605,7 @@
  },
  "(reespaçar níveis, trocar estruturas)": {
   "src": [
-   "templates/optimization/page.html:369"
+   "templates/optimization/page.html:372"
   ]
  },
  "(reservado)": {
@@ -616,7 +616,7 @@
  },
  "(ruas de frente com letras diferentes: A|B, C|D…; estantes 01, 02… em sequência)": {
   "src": [
-   "templates/optimization/page.html:306"
+   "templates/optimization/page.html:309"
   ]
  },
  "(sem nível)": {
@@ -643,23 +643,18 @@
  },
  "(só com bins existentes)": {
   "src": [
-   "templates/optimization/page.html:190",
+   "templates/optimization/page.html:191",
    "templates/optimization/pool.html:90"
   ]
  },
  "(só reserva: o saldo fica todo em bin)": {
   "src": [
-   "templates/optimization/page.html:779"
+   "templates/optimization/page.html:782"
   ]
  },
  "(só simulação: bins novas não têm endereço, não se aplica)": {
   "src": [
    "templates/optimization/page.html:138"
-  ]
- },
- "(usa o histórico de saídas; motor heurístico)": {
-  "src": [
-   "templates/optimization/page.html:190"
   ]
  },
  "(volume dos produtos ÷ volume da bin)": {
@@ -670,7 +665,7 @@
  },
  "({ns} un.)": {
   "src": [
-   "templates/optimization/page.html:786",
+   "templates/optimization/page.html:789",
    "templates/optimization/pool.html:220"
   ],
   "html": true
@@ -737,7 +732,7 @@
  },
  ", \"Cede bins e é rearranjado\", \"Cede bins: itens ficam fora de bin\"": {
   "src": [
-   "templates/optimization/page.html:683"
+   "templates/optimization/page.html:686"
   ]
  },
  ", 1º nível a {fl} cm do piso nessas estantes": {
@@ -830,7 +825,7 @@
  },
  ". O plano foi refeito com o que dá para liberar.": {
   "src": [
-   "routers/optimization.py:586"
+   "routers/optimization.py:593"
   ]
  },
  ". Para a solução do solver a qualquer custo, marque \"Sem limite de tempo\" na etapa Objetivo.": {
@@ -845,7 +840,7 @@
  },
  ". {used} deles cedem bins (situações \"Sem saldo: liberar bins\"": {
   "src": [
-   "templates/optimization/page.html:683"
+   "templates/optimization/page.html:686"
   ],
   "html": true
  },
@@ -1063,7 +1058,7 @@
  "20% mais perto": {
   "src": [
    "templates/layout/plan.html:92",
-   "templates/optimization/page.html:280"
+   "templates/optimization/page.html:283"
   ]
  },
  "3. Exceções": {
@@ -1306,7 +1301,7 @@
  },
  "<b>Alternativas para falta de bin</b> — o que o sistema fez pelos {n} SKU(s) que ficariam sem bin:": {
   "src": [
-   "templates/optimization/page.html:691"
+   "templates/optimization/page.html:694"
   ],
   "html": true
  },
@@ -1324,7 +1319,7 @@
  },
  "<b>Bins pai fracionadas e juntadas</b> — a bin pai e os compartimentos dela são a mesma caixa, com ou sem a divisória:": {
   "src": [
-   "templates/optimization/page.html:660"
+   "templates/optimization/page.html:663"
   ],
   "html": true
  },
@@ -1336,7 +1331,7 @@
  },
  "<b>Capacidade</b> de uma bin para um SKU = menor entre encaixe geométrico, volume × enchimento máx. e peso máx. A <b>margem</b> reserva espaço para crescer. Produtos sem dimensões ficam de fora.": {
   "src": [
-   "templates/optimization/page.html:413"
+   "templates/optimization/page.html:416"
   ],
   "html": true
  },
@@ -1376,6 +1371,12 @@
   ],
   "html": true
  },
+ "<b>Deixar perto os itens que saem juntos</b> não entra no cálculo do Exato, só no da Heurística.": {
+  "src": [
+   "templates/optimization/page.html:218"
+  ],
+  "html": true
+ },
  "<b>Deixar sem endereço</b>: o saldo vai para Saldos sem endereço (para endereçar depois) e os produtos ficam sem endereço padrão": {
   "src": [
    "templates/locations/delete.html:41"
@@ -1408,7 +1409,7 @@
  },
  "<b>Exato:</b> busca a melhor solução possível e pode demorar mais.": {
   "src": [
-   "templates/optimization/page.html:216"
+   "templates/optimization/page.html:206"
   ],
   "html": true
  },
@@ -1451,13 +1452,13 @@
  },
  "<b>Foco nos SKUs filtrados:</b> {focus} endereço(s) filtrado(s) podem usar as bins dos outros endereços do escopo — {free} sem saldo ({free_bins} bin(s))": {
   "src": [
-   "templates/optimization/page.html:683"
+   "templates/optimization/page.html:686"
   ],
   "html": true
  },
  "<b>Foco nos SKUs filtrados:</b> {skus} SKU(s) otimizado(s) usando as bins do escopo inteiro — {free_bins} bin(s) vazia(s) disponível(is). {fixed_skus} outro(s) produto(s) ficam onde estão; as {locked_bins} bin(s) deles não entram no plano.": {
   "src": [
-   "templates/optimization/page.html:682"
+   "templates/optimization/page.html:685"
   ],
   "html": true
  },
@@ -1469,7 +1470,7 @@
  },
  "<b>Heurística:</b> chega rápido a uma boa solução, sem garantia de ser a melhor.": {
   "src": [
-   "templates/optimization/page.html:217"
+   "templates/optimization/page.html:207"
   ],
   "html": true
  },
@@ -1625,7 +1626,7 @@
  },
  "<b>Recurso infinito:</b> a quantidade de bins não é restrição — resultado de dimensionamento (quantas bins de cada tipo seriam necessárias). Bins novas não têm endereço: não pode ser aplicado.": {
   "src": [
-   "templates/optimization/page.html:688"
+   "templates/optimization/page.html:691"
   ],
   "html": true
  },
@@ -1650,6 +1651,12 @@
  "<b>Sem limite de tempo</b> (solução do solver a qualquer custo)": {
   "src": [
    "templates/site/project.html:485"
+  ],
+  "html": true
+ },
+ "<b>Separação no Exato:</b> em filiais grandes, pode não chegar à melhor solução no tempo limite. Nesse caso, o resultado é o melhor encontrado até ali ou o da heurística. Sem limite de tempo, a busca para em 5 minutos.": {
+  "src": [
+   "templates/optimization/page.html:217"
   ],
   "html": true
  },
@@ -1757,7 +1764,7 @@
  },
  "<b>{freed_addr} endereço(s) ficam vazios</b> (todas as bins livres): <span class=\"mono\">{v}</span>": {
   "src": [
-   "templates/optimization/page.html:857",
+   "templates/optimization/page.html:860",
    "templates/optimization/pool.html:243"
   ],
   "html": true
@@ -1770,7 +1777,7 @@
  },
  "<b>{no_dims} SKU(s) sem dimensões</b> ficam onde estão e as bins dos seus endereços não entram no pool: {v}": {
   "src": [
-   "templates/optimization/page.html:690",
+   "templates/optimization/page.html:693",
    "templates/optimization/pool.html:180"
   ],
   "html": true
@@ -1795,7 +1802,7 @@
  },
  "<b>{n} endereço(s) com mais de um compartimento cadastrado</b> — cada compartimento precisa do próprio endereço. O plano usa um por endereço; corrija o cadastro para usar os outros:": {
   "src": [
-   "templates/optimization/page.html:684"
+   "templates/optimization/page.html:687"
   ],
   "html": true
  },
@@ -1807,7 +1814,7 @@
  },
  "<b>{n} item(ns) sem saldo precisam de outro endereço padrão</b> — o plano usa o endereço deles para outros SKUs ou reserva espaço para eles em outro. A realocação está no plano de ação e é gravada ao aplicar:": {
   "src": [
-   "templates/optimization/page.html:675"
+   "templates/optimization/page.html:678"
   ],
   "html": true
  },
@@ -1825,7 +1832,7 @@
  },
  "<b>{orphans} item(ns) órfão(s)</b> — perdem a bin para os itens filtrados e ficam fora de bin no mesmo endereço (trate à mão ou use \"Realocar os itens desalojados\"):": {
   "src": [
-   "templates/optimization/page.html:670"
+   "templates/optimization/page.html:673"
   ],
   "html": true
  },
@@ -1861,7 +1868,7 @@
  },
  "<span class=\"badge text-bg-success\">Planta desenhada</span> a caminhada é medida na planta, pelos corredores, desde o ponto de referência dela (os campos de corredor e distâncias abaixo valem só para estantes fora da planta).": {
   "src": [
-   "templates/optimization/page.html:260"
+   "templates/optimization/page.html:263"
   ],
   "html": true
  },
@@ -1904,7 +1911,7 @@
  },
  "<span class=\"mono\">{sku}</span> · {q} un. · <span class=\"mono\">{addr}</span> {tag}": {
   "src": [
-   "templates/optimization/page.html:671"
+   "templates/optimization/page.html:674"
   ],
   "html": true
  },
@@ -2108,7 +2115,7 @@
  },
  "A caminhada é estimada pelo endereço: corredores de distância até o de referência × distância entre corredores + soma das frentes das estantes até a posição dela no corredor (01/02 na ponta da expedição; frente da estrutura cadastrada ou, sem ela, o campo Frente). A zona de ouro vem da estrutura da estante (Cadastros → Modelos de estrutura) ou dos níveis informados.": {
   "src": [
-   "templates/optimization/page.html:313"
+   "templates/optimization/page.html:316"
   ]
  },
  "A capacidade do nível é uma restrição: a otimização por endereço nunca propõe mais bins do que o nível comporta. Sem estrutura nem capacidade cadastrada, ela é estimada pela largura do nível.": {
@@ -2131,7 +2138,7 @@
  },
  "A capacidade dos níveis é sempre respeitada (<a href=\"/levels\" target=\"_blank\">cadastro</a>; sem capacidade cadastrada, é estimada pela largura do nível).": {
   "src": [
-   "templates/optimization/page.html:363"
+   "templates/optimization/page.html:366"
   ],
   "html": true
  },
@@ -2378,7 +2385,7 @@
  "A filial não tem planta desenhada.": {
   "src": [
    "services/proposals.py:124",
-   "templates/optimization/page.html:527"
+   "templates/optimization/page.html:530"
   ]
  },
  "A filial onde você vai percorrer os endereços. A lista traz só os SKUs com saldo ou endereço padrão nela, na ordem dos endereços.": {
@@ -2395,14 +2402,14 @@
  },
  "A heurística decide um item por vez com uma regra simples (rápida, mas pode deixar ganho na mesa). O motor exato (OR-Tools CP-SAT) monta um modelo matemático e prova quando achou o ótimo. Ele parte da solução da heurística, então nunca fica pior.": {
   "src": [
-   "services/onboarding.py:192"
+   "services/onboarding.py:189"
   ],
   "lazy": true
  },
  "A heurística ficou melhor que a solução do solver no tempo limite — aumente o tempo.": {
   "src": [
-   "services/or_engine.py:551",
-   "services/or_engine.py:819"
+   "services/or_engine.py:642",
+   "services/or_engine.py:915"
   ]
  },
  "A largura informada ({w} m) é menor que o espaço das zonas, obstáculos e setores com posição ({m} m).": {
@@ -2698,7 +2705,7 @@
  },
  "A simulação de separação (hoje × proposta) usa a amostra de pedidos do histórico: envie a aba Pedidos (pedido, SKU, quantidade e data).": {
   "src": [
-   "templates/optimization/page.html:637"
+   "templates/optimization/page.html:640"
   ]
  },
  "A soma de cada SKU nas bins precisa ser igual ao saldo do endereço.": {
@@ -2714,7 +2721,7 @@
  },
  "A sugestão precisa caber no nível (descontadas as bins dos vizinhos) — ou em outros níveis da estante, se permitido.": {
   "src": [
-   "templates/optimization/page.html:410"
+   "templates/optimization/page.html:413"
   ]
  },
  "A tabela compara, critério a critério, a heurística com o motor exato. Valores em verde são o ganho do modelo matemático.": {
@@ -2786,7 +2793,7 @@
  },
  "Aba <b>Pedidos</b> (pedido, SKU, quantidade, data opcional) ou uma lista de SKUs com a coluna <b>Saída</b>. Na próxima etapa você confere a aba e as colunas. Fica salvo para a filial (só o resumo).": {
   "src": [
-   "templates/optimization/page.html:254"
+   "templates/optimization/page.html:257"
   ],
   "html": true
  },
@@ -2893,7 +2900,7 @@
  },
  "Abre em outra aba uma cópia da filial, só na memória, com o plano aplicado. Nada é gravado, e a cópia some ao sair da tela.": {
   "src": [
-   "templates/optimization/page.html:742"
+   "templates/optimization/page.html:745"
   ]
  },
  "Abre o seletor de cor do navegador e preenche a cor da peça ao lado.": {
@@ -2949,7 +2956,7 @@
    "services/field_help.py:198",
    "services/field_help.py:431",
    "templates/layout/plan.html:217",
-   "templates/optimization/page.html:512"
+   "templates/optimization/page.html:515"
   ],
   "help": true
  },
@@ -3045,7 +3052,7 @@
  },
  "Acrescentar bins novas no endereço (no espaço livre do nível)": {
   "src": [
-   "routers/optimization.py:788"
+   "routers/optimization.py:795"
   ],
   "lazy": true
  },
@@ -3332,7 +3339,7 @@
  },
  "Alguns SKUs não cabem em nenhum tipo de bin permitido (situação \"Sem bin\").": {
   "src": [
-   "templates/optimization/page.html:696"
+   "templates/optimization/page.html:699"
   ]
  },
  "Alguns SKUs não cabem em nenhum tipo de bin permitido (veja \"Sem bin\") — revise os tipos permitidos ou as restrições.": {
@@ -3386,7 +3393,7 @@
  "Alt. máx. (cm)": {
   "src": [
    "templates/optimization/index.html:147",
-   "templates/optimization/page.html:358"
+   "templates/optimization/page.html:361"
   ]
  },
  "Alt. × Larg. × Comp.": {
@@ -3645,7 +3652,7 @@
  },
  "Altura máxima": {
   "src": [
-   "routers/optimization.py:100"
+   "routers/optimization.py:101"
   ]
  },
  "Altura máxima (cm)": {
@@ -3791,7 +3798,7 @@
   "src": [
    "services/onboarding.py:201",
    "templates/optimization/index.html:152",
-   "templates/optimization/page.html:382",
+   "templates/optimization/page.html:385",
    "templates/optimization/pool.html:131"
   ],
   "lazy": true
@@ -3830,8 +3837,8 @@
  },
  "Antes (hoje)": {
   "src": [
-   "routers/optimization.py:930",
-   "routers/optimization.py:983",
+   "routers/optimization.py:937",
+   "routers/optimization.py:990",
    "routers/packing.py:521"
   ]
  },
@@ -4056,7 +4063,7 @@
  },
  "Aplica os SKUs que têm bin e não dependem de um SKU sem bin; deixa de fora os {n} restantes": {
   "src": [
-   "templates/optimization/page.html:739"
+   "templates/optimization/page.html:742"
   ]
  },
  "Aplica um modelo de estrutura às estantes geradas: preenche o vão e a capacidade dos níveis.": {
@@ -4130,7 +4137,7 @@
  },
  "Aplicar em Filial Fictícia": {
   "src": [
-   "templates/optimization/page.html:742"
+   "templates/optimization/page.html:745"
   ]
  },
  "Aplicar em {n}": {
@@ -4260,12 +4267,12 @@
  },
  "Aplicar selecionados": {
   "src": [
-   "templates/optimization/page.html:738"
+   "templates/optimization/page.html:741"
   ]
  },
  "Aplicar só os completos ({n})": {
   "src": [
-   "templates/optimization/page.html:739"
+   "templates/optimization/page.html:742"
   ],
   "html": true
  },
@@ -4282,7 +4289,7 @@
  },
  "Aplicar todos ({n_applicable})": {
   "src": [
-   "templates/optimization/page.html:740"
+   "templates/optimization/page.html:743"
   ],
   "html": true
  },
@@ -4407,7 +4414,7 @@
  },
  "Armazém": {
   "src": [
-   "routers/optimization.py:1363",
+   "routers/optimization.py:1374",
    "services/field_help.py:138",
    "services/field_help.py:254",
    "services/field_help.py:259",
@@ -4820,7 +4827,7 @@
  },
  "As bins a mais ficam no endereço do SKU, no mesmo nível e junto às bins dele, só se couberem no espaço livre do nível (<a href=\"/levels\" target=\"_blank\">capacidade dos níveis</a>).": {
   "src": [
-   "templates/optimization/page.html:352"
+   "templates/optimization/page.html:355"
   ],
   "html": true
  },
@@ -4996,7 +5003,7 @@
  },
  "As trocas não são aplicadas automaticamente: a troca de endereço move o saldo dos dois SKUs (e o endereço padrão).": {
   "src": [
-   "templates/optimization/page.html:647"
+   "templates/optimization/page.html:650"
   ]
  },
  "As unidades no espaço do endereço; abre em outra aba.": {
@@ -5556,9 +5563,9 @@
  },
  "Bins": {
   "src": [
-   "routers/optimization.py:204",
-   "routers/optimization.py:1404",
-   "routers/optimization.py:1420",
+   "routers/optimization.py:205",
+   "routers/optimization.py:1415",
+   "routers/optimization.py:1431",
    "routers/runs.py:97",
    "routers/site.py:194",
    "services/action_plan.py:139"
@@ -5622,7 +5629,7 @@
  },
  "Bins atuais": {
   "src": [
-   "routers/optimization.py:1379",
+   "routers/optimization.py:1390",
    "services/field_help.py:440",
    "templates/optimization/index.html:77",
    "templates/optimization/index.html:216",
@@ -5652,7 +5659,7 @@
  },
  "Bins como recurso infinito": {
   "src": [
-   "routers/optimization.py:780"
+   "routers/optimization.py:787"
   ],
   "lazy": true
  },
@@ -5713,7 +5720,7 @@
  },
  "Bins existentes no escopo": {
   "src": [
-   "routers/optimization.py:780",
+   "routers/optimization.py:787",
    "services/action_plan.py:452",
    "templates/optimization/pool.html:141"
   ],
@@ -5727,14 +5734,14 @@
  },
  "Bins fora do próprio nível": {
   "src": [
-   "routers/optimization.py:205"
+   "routers/optimization.py:206"
   ],
   "lazy": true
  },
  "Bins hoje": {
   "src": [
-   "routers/optimization.py:605",
-   "routers/optimization.py:1259"
+   "routers/optimization.py:612",
+   "routers/optimization.py:1270"
   ],
   "lazy": true
  },
@@ -5792,19 +5799,19 @@
  },
  "Bins novas a providenciar: <b>{v}</b>.": {
   "src": [
-   "templates/optimization/page.html:692"
+   "templates/optimization/page.html:695"
   ],
   "html": true
  },
  "Bins ocupadas": {
   "src": [
-   "routers/optimization.py:554",
-   "routers/optimization.py:1205"
+   "routers/optimization.py:561",
+   "routers/optimization.py:1216"
   ]
  },
  "Bins plano": {
   "src": [
-   "routers/optimization.py:1259"
+   "routers/optimization.py:1270"
   ],
   "lazy": true
  },
@@ -5820,7 +5827,7 @@
  },
  "Bins que podem ser usadas": {
   "src": [
-   "routers/optimization.py:1429",
+   "routers/optimization.py:1440",
    "services/field_help.py:443"
   ],
   "help": true
@@ -5849,7 +5856,7 @@
  },
  "Bins sugeridas": {
   "src": [
-   "routers/optimization.py:606"
+   "routers/optimization.py:613"
   ],
   "lazy": true
  },
@@ -5875,7 +5882,7 @@
  },
  "Bins vazias trazidas de outros endereços: <b>{n}</b>.": {
   "src": [
-   "templates/optimization/page.html:692"
+   "templates/optimization/page.html:695"
   ],
   "html": true
  },
@@ -6195,6 +6202,11 @@
    "services/field_help.py:489"
   ],
   "help": true
+ },
+ "Cada SKU considerou até {limit_k} grupos de bins (endereço × tipo): os de onde ele está, os da heurística e os próximos deles.": {
+  "src": [
+   "services/or_engine.py:648"
+  ]
  },
  "Cada SKU usa bins de um único tipo.": {
   "src": [
@@ -6727,7 +6739,7 @@
   "src": [
    "services/onboarding.py:170",
    "templates/insights/branch.html:160",
-   "templates/optimization/page.html:642"
+   "templates/optimization/page.html:645"
   ],
   "lazy": true
  },
@@ -6736,11 +6748,17 @@
    "templates/site/project.html:731"
   ]
  },
+ "Caminhada (m por saída)": {
+  "src": [
+   "routers/optimization.py:208"
+  ],
+  "lazy": true
+ },
  "Caminhada (m/s)": {
   "src": [
    "services/field_help.py:93",
    "services/field_help.py:101",
-   "templates/optimization/page.html:293",
+   "templates/optimization/page.html:296",
    "templates/site/view3d.html:198",
    "templates/slotting/routes.html:47"
   ],
@@ -6748,7 +6766,7 @@
  },
  "Caminhada até (m)": {
   "src": [
-   "templates/optimization/page.html:279"
+   "templates/optimization/page.html:282"
   ]
  },
  "Caminhada e tempo médio por pedido numa amostra do histórico, com os produtos onde estão hoje.": {
@@ -6786,15 +6804,15 @@
  },
  "Caminhada média por pedido": {
   "src": [
-   "templates/optimization/page.html:573",
+   "templates/optimization/page.html:576",
    "templates/slotting/routes.html:24"
   ]
  },
  "Caminhada média por saída": {
   "src": [
-   "routers/optimization.py:430",
+   "routers/optimization.py:437",
    "routers/site.py:184",
-   "templates/optimization/page.html:496",
+   "templates/optimization/page.html:499",
    "templates/site/project.html:607"
   ]
  },
@@ -6810,7 +6828,7 @@
  },
  "Caminhada total": {
   "src": [
-   "templates/optimization/page.html:566"
+   "templates/optimization/page.html:569"
   ]
  },
  "Caminhada ÷ velocidade + paradas × tempo por parada + peças × tempo por peça + itens fora da zona de ouro × tempo extra. Endereços do mesmo módulo contam como uma parada.": {
@@ -6981,7 +6999,7 @@
  "Capacidade dos níveis": {
   "src": [
    "routers/levels.py:23",
-   "routers/optimization.py:1412",
+   "routers/optimization.py:1423",
    "services/branch_insights.py:379",
    "services/onboarding.py:138",
    "services/onboarding.py:338",
@@ -7710,7 +7728,7 @@
  },
  "Com \"padrão\", a heurística mantém o desempate atual.": {
   "src": [
-   "templates/optimization/page.html:205"
+   "templates/optimization/page.html:230"
   ]
  },
  "Com 100% de enchimento a bin \"cabe no papel\" mas não na prática: as unidades não se encaixam perfeitamente e o separador precisa de espaço para a mão.": {
@@ -7750,7 +7768,7 @@
  },
  "Com alguma bin": {
   "src": [
-   "routers/optimization.py:1379",
+   "routers/optimization.py:1390",
    "templates/locations/list.html:49",
    "templates/optimization/index.html:80",
    "templates/optimization/page.html:110",
@@ -7759,7 +7777,7 @@
  },
  "Com alguma embalagem": {
   "src": [
-   "routers/optimization.py:1375"
+   "routers/optimization.py:1386"
   ]
  },
  "Com bins como recurso infinito o plano é só um dimensionamento e não pode ser aplicado.": {
@@ -7769,7 +7787,7 @@
  },
  "Com bins como recurso infinito o resultado é um dimensionamento (quantas bins de cada tipo seriam necessárias) e não pode ser aplicado. Use \"Bins existentes no escopo\" para gerar um plano de movimentação.": {
   "src": [
-   "routers/optimization.py:1291"
+   "routers/optimization.py:1302"
   ]
  },
  "Com bins em outro nível": {
@@ -7867,7 +7885,7 @@
  },
  "Com o horário de liberação: quanto tempo o separador do lote espera por mais pedidos depois da liberação do 1º pedido; sai quando o lote completa ou quando a janela acaba (0 = sai na hora).": {
   "src": [
-   "templates/optimization/page.html:303",
+   "templates/optimization/page.html:306",
    "templates/settings.html:50",
    "templates/site/view3d.html:210",
    "templates/slotting/routes.html:59"
@@ -7889,7 +7907,7 @@
  },
  "Com o tempo limite, o solver não encontrou solução melhor que a da heurística, que foi a usada. Para a solução do solver a qualquer custo, marque \"Sem limite de tempo\" (pode demorar bastante em escopos grandes).": {
   "src": [
-   "services/or_engine.py:37"
+   "services/or_engine.py:42"
   ],
   "lazy": true
  },
@@ -7947,7 +7965,7 @@
  },
  "Com tempo limite, o resultado pode vir da <b>heurística</b> (se o solver não achar solução melhor a tempo) ou ser só a melhor solução encontrada, sem prova de que é a ótima. Para a solução do solver a qualquer custo, marque <b>Sem limite de tempo</b> (escopos grandes podem levar muitos minutos).": {
   "src": [
-   "templates/optimization/page.html:226"
+   "templates/optimization/page.html:216"
   ],
   "html": true
  },
@@ -8109,7 +8127,7 @@
  "Como funciona": {
   "src": [
    "templates/locations/batch.html:224",
-   "templates/optimization/page.html:401",
+   "templates/optimization/page.html:404",
    "templates/site/index.html:37"
   ]
  },
@@ -8535,7 +8553,7 @@
  },
  "Condição por SKU ({base}; {rule})": {
   "src": [
-   "routers/optimization.py:901"
+   "routers/optimization.py:908"
   ]
  },
  "Condição por SKU: escolha quantidades diferentes para comparar.": {
@@ -8758,7 +8776,7 @@
  "Considerar a saída dos SKUs": {
   "src": [
    "services/field_help.py:466",
-   "templates/optimization/page.html:236"
+   "templates/optimization/page.html:239"
   ],
   "help": true
  },
@@ -8766,7 +8784,7 @@
   "src": [
    "services/field_help.py:485",
    "templates/optimization/index.html:131",
-   "templates/optimization/page.html:336",
+   "templates/optimization/page.html:339",
    "templates/optimization/pool.html:116"
   ],
   "help": true
@@ -8783,7 +8801,7 @@
  },
  "Considerar o horário de liberação dos pedidos": {
   "src": [
-   "templates/optimization/page.html:302"
+   "templates/optimization/page.html:305"
   ]
  },
  "Considere": {
@@ -8912,7 +8930,7 @@
  },
  "Converter quantidades para valor absoluto (saída com sinal negativo)": {
   "src": [
-   "templates/optimization/page.html:251"
+   "templates/optimization/page.html:254"
   ]
  },
  "Copiado!": {
@@ -9051,7 +9069,7 @@
  },
  "Corredor (ou rua) mais perto da expedição": {
   "src": [
-   "templates/optimization/page.html:273"
+   "templates/optimization/page.html:276"
   ]
  },
  "Corredor (valor, lista A,B ou faixa A-C) das estantes a travar ou destravar.": {
@@ -9119,7 +9137,7 @@
  "Corredor mais perto da expedição": {
   "src": [
    "services/field_help.py:468",
-   "templates/optimization/page.html:272"
+   "templates/optimization/page.html:275"
   ],
   "help": true
  },
@@ -9372,7 +9390,7 @@
  },
  "Criar a lista de passos de TODO o plano mostrado na tela? O cadastro muda a cada passo feito.": {
   "src": [
-   "templates/optimization/page.html:931"
+   "templates/optimization/page.html:958"
   ],
   "js": true
  },
@@ -9396,7 +9414,7 @@
  },
  "Criar a lista de passos para trocar as bins de {n} endereço(s)? O cadastro muda a cada passo feito.": {
   "src": [
-   "templates/optimization/page.html:924"
+   "templates/optimization/page.html:951"
   ],
   "js": true
  },
@@ -9408,13 +9426,13 @@
  },
  "Criar a lista de passos para {n} SKU(s)? SKUs que precisam sair das bins de destino vão junto. O cadastro muda a cada passo feito.": {
   "src": [
-   "templates/optimization/page.html:923"
+   "templates/optimization/page.html:950"
   ],
   "js": true
  },
  "Criar a lista de passos só dos SKUs completos? Os SKUs sem bin e os que dependem deles ficam como estão. O cadastro muda a cada passo feito.": {
   "src": [
-   "templates/optimization/page.html:934"
+   "templates/optimization/page.html:961"
   ],
   "js": true
  },
@@ -9502,7 +9520,7 @@
  },
  "Critério (na ordem)": {
   "src": [
-   "templates/optimization/page.html:431"
+   "templates/optimization/page.html:434"
   ]
  },
  "Critério de desempate": {
@@ -9524,7 +9542,7 @@
  },
  "Curva ABC": {
   "src": [
-   "routers/optimization.py:1353",
+   "routers/optimization.py:1364",
    "services/field_help.py:421",
    "services/field_help.py:436",
    "services/site_report.py:351",
@@ -9561,7 +9579,7 @@
  },
  "Curva PQR": {
   "src": [
-   "routers/optimization.py:1353",
+   "routers/optimization.py:1364",
    "services/field_help.py:422",
    "services/field_help.py:437",
    "services/site_report.py:351",
@@ -9647,7 +9665,7 @@
  },
  "Custo de bins (R$)": {
   "src": [
-   "routers/optimization.py:206"
+   "routers/optimization.py:207"
   ],
   "lazy": true
  },
@@ -10097,7 +10115,7 @@
  },
  "Da liberação até o pedido ficar pronto (média)": {
   "src": [
-   "templates/optimization/page.html:584"
+   "templates/optimization/page.html:587"
   ]
  },
  "Da pega: a faixa de altura confortável (ex.: 75–150 cm). Da caminhada: os endereços mais perto da expedição (padrão: os 20% mais perto). Os produtos P devem estar nas duas.": {
@@ -10131,7 +10149,7 @@
    "services/site_import.py:417",
    "services/site_import.py:1471",
    "templates/demand/item.html:233",
-   "templates/optimization/page.html:606",
+   "templates/optimization/page.html:609",
    "templates/slotting/routes.html:201",
    "static/field_help.js:193"
   ],
@@ -10224,7 +10242,7 @@
  },
  "Decide um item por vez (rápido)": {
   "src": [
-   "templates/optimization/page.html:213"
+   "templates/optimization/page.html:203"
   ]
  },
  "Decidido na posição dos SKUs (depois do solver): tipos e SKUs mais procurados nos melhores níveis/endereços": {
@@ -10310,13 +10328,13 @@
  },
  "Deixar fora de bin (órfãos)": {
   "src": [
-   "routers/optimization.py:46"
+   "routers/optimization.py:47"
   ],
   "lazy": true
  },
  "Deixar o que ainda sobrar fora de bin, no próprio endereço": {
   "src": [
-   "routers/optimization.py:790"
+   "routers/optimization.py:797"
   ],
   "lazy": true
  },
@@ -10327,7 +10345,7 @@
  },
  "Deixar perto os itens que saem juntos": {
   "src": [
-   "templates/optimization/page.html:308"
+   "templates/optimization/page.html:311"
   ]
  },
  "Deixar vizinhos os SKUs que saem juntos (precisa da aba Pedidos; pares que aparecem juntos em ao menos 20% dos pedidos do menos vendido)": {
@@ -10412,14 +10430,14 @@
  },
  "Depois de otimizar, testa obras na planta desenhada (passagens transversais e troca de corredores de lugar) com os SKUs onde a proposta os põe, e compara o trajeto dos pedidos do histórico.": {
   "src": [
-   "templates/optimization/page.html:310"
+   "templates/optimization/page.html:313"
   ]
  },
  "Depois — {v}": {
   "src": [
-   "routers/optimization.py:954",
-   "routers/optimization.py:997",
-   "routers/optimization.py:937"
+   "routers/optimization.py:961",
+   "routers/optimization.py:1004",
+   "routers/optimization.py:944"
   ]
  },
  "Depois, cada regra dá uma nota, e vale a pior:": {
@@ -10429,7 +10447,7 @@
  },
  "Depois, desempatar por <span class=\"fw-normal text-muted\">(ordem de prioridade)</span>": {
   "src": [
-   "templates/optimization/page.html:197"
+   "templates/optimization/page.html:222"
   ],
   "html": true
  },
@@ -10457,7 +10475,7 @@
  },
  "Desalojado e realocado": {
   "src": [
-   "routers/optimization.py:193"
+   "routers/optimization.py:194"
   ],
   "lazy": true
  },
@@ -10536,7 +10554,7 @@
  },
  "Desempate": {
   "src": [
-   "services/onboarding.py:187"
+   "services/onboarding.py:190"
   ],
   "lazy": true
  },
@@ -10598,7 +10616,7 @@
  },
  "Desenhar a planta da filial": {
   "src": [
-   "templates/optimization/page.html:264"
+   "templates/optimization/page.html:267"
   ]
  },
  "Desenhar obstáculo": {
@@ -10621,7 +10639,7 @@
  },
  "Desenhe a planta da filial (Mapa do estoque → Planta) para usar esta opção.": {
   "src": [
-   "templates/optimization/page.html:310"
+   "templates/optimization/page.html:313"
   ]
  },
  "Desenhe a planta para medir a caminhada pelos corredores e ver o estoque em 3D.": {
@@ -10836,7 +10854,7 @@
  "Desmarcado: só entram giros em que todas as estantes do bloco cabem no outro sentido. Marcado: entram também os que perdem estantes, com o saldo (as estantes que sobram saem da planta e o que está nelas precisa de outro lugar).": {
   "src": [
    "templates/layout/plan.html:217",
-   "templates/optimization/page.html:512"
+   "templates/optimization/page.html:515"
   ]
  },
  "Desmarcar todos os passos?": {
@@ -10964,7 +10982,7 @@
   "src": [
    "services/field_help.py:88",
    "templates/demand/item.html:202",
-   "templates/optimization/page.html:592",
+   "templates/optimization/page.html:595",
    "templates/site/view3d.html:178",
    "templates/slotting/routes.html:159"
   ],
@@ -11052,8 +11070,8 @@
    "services/plan_export.py:167",
    "templates/applies/detail.html:32",
    "templates/imports/preview_stock.html:14",
-   "templates/optimization/page.html:593",
-   "templates/optimization/page.html:594"
+   "templates/optimization/page.html:596",
+   "templates/optimization/page.html:597"
   ]
  },
  "Diferença das últimas 4 semanas para a média": {
@@ -11137,18 +11155,18 @@
  },
  "Dimensionado": {
   "src": [
-   "routers/optimization.py:192"
+   "routers/optimization.py:193"
   ],
   "lazy": true
  },
  "Dimensionados": {
   "src": [
-   "routers/optimization.py:1212"
+   "routers/optimization.py:1223"
   ]
  },
  "Dimensões (cm)": {
   "src": [
-   "templates/optimization/page.html:709",
+   "templates/optimization/page.html:712",
    "templates/optimization/pool.html:167"
   ]
  },
@@ -11189,7 +11207,7 @@
   "src": [
    "services/bin_optimizer.py:55",
    "templates/locations/form.html:124",
-   "templates/optimization/page.html:841"
+   "templates/optimization/page.html:844"
   ],
   "lazy": true
  },
@@ -11271,7 +11289,7 @@
  },
  "Distância de um corredor para o seguinte": {
   "src": [
-   "templates/optimization/page.html:274"
+   "templates/optimization/page.html:277"
   ]
  },
  "Distância do canto da fileira até a parede de cima do imóvel.": {
@@ -11335,7 +11353,7 @@
  },
  "Distância entre itens que saem juntos": {
   "src": [
-   "routers/optimization.py:433",
+   "routers/optimization.py:440",
    "routers/site.py:187"
   ]
  },
@@ -11358,12 +11376,12 @@
  },
  "Distância estimada pelo endereço (corredores × distância entre corredores + estantes × frente), como na posição pela saída.": {
   "src": [
-   "routers/optimization.py:1608"
+   "routers/optimization.py:1619"
   ]
  },
  "Distância pelo menor caminho na planta desenhada: pelos corredores (respeitando a mão única), saindo pela ponta da fileira ou por uma passagem para trocar de corredor, contornando fileiras e obstáculos.": {
   "src": [
-   "routers/optimization.py:1670"
+   "routers/optimization.py:1681"
   ]
  },
  "Distância pelo menor caminho no piso livre: pelos corredores, saindo pela ponta ou por um transversal para trocar de corredor, contornando estruturas e obstáculos.": {
@@ -11373,7 +11391,7 @@
  },
  "Distância {v}": {
   "src": [
-   "templates/optimization/page.html:652"
+   "templates/optimization/page.html:655"
   ],
   "html": true
  },
@@ -11395,7 +11413,7 @@
  },
  "Dividir o SKU entre endereços": {
   "src": [
-   "routers/optimization.py:786"
+   "routers/optimization.py:793"
   ],
   "lazy": true
  },
@@ -11532,7 +11550,7 @@
  },
  "Dois separadores na planta 3D fazendo os mesmos pedidos: com os SKUs onde estão hoje e onde ficam na proposta": {
   "src": [
-   "templates/optimization/page.html:551"
+   "templates/optimization/page.html:554"
   ]
  },
  "Duas perguntas sobre as semanas completas, com os cortes usados em gestão de estoques (Syntetos e Boylan):": {
@@ -11547,7 +11565,7 @@
  },
  "Duas zonas de ouro: da pega (altura) e da caminhada (perto da expedição)": {
   "src": [
-   "templates/optimization/page.html:278"
+   "templates/optimization/page.html:281"
   ]
  },
  "Dubai": {
@@ -11603,7 +11621,7 @@
  },
  "Editar a planta": {
   "src": [
-   "templates/optimization/page.html:261"
+   "templates/optimization/page.html:264"
   ]
  },
  "Editar armazém ": {
@@ -12143,8 +12161,8 @@
  },
  "Encaixe geométrico": {
   "src": [
-   "routers/optimization.py:1409",
-   "routers/optimization.py:1425"
+   "routers/optimization.py:1420",
+   "routers/optimization.py:1436"
   ]
  },
  "Encaixe geométrico confere se as unidades cabem fisicamente em grade, não só pelo volume. A rotação diz se o produto pode deitar (qualquer orientação) ou só girar com a altura para cima.": {
@@ -12177,7 +12195,7 @@
  },
  "Ench. hoje": {
   "src": [
-   "templates/optimization/page.html:769"
+   "templates/optimization/page.html:772"
   ]
  },
  "Ench. novo": {
@@ -12187,12 +12205,12 @@
  },
  "Ench. plano": {
   "src": [
-   "templates/optimization/page.html:769"
+   "templates/optimization/page.html:772"
   ]
  },
  "Encher as bins até 100% (passa do enchimento máximo)": {
   "src": [
-   "routers/optimization.py:785"
+   "routers/optimization.py:792"
   ],
   "lazy": true
  },
@@ -12214,15 +12232,15 @@
  },
  "Enchimento hoje (%)": {
   "src": [
-   "routers/optimization.py:607",
-   "routers/optimization.py:1260"
+   "routers/optimization.py:614",
+   "routers/optimization.py:1271"
   ],
   "lazy": true
  },
  "Enchimento máx. (%)": {
   "src": [
    "templates/optimization/index.html:126",
-   "templates/optimization/page.html:330",
+   "templates/optimization/page.html:333",
    "templates/optimization/pool.html:111"
   ]
  },
@@ -12238,9 +12256,9 @@
  },
  "Enchimento máximo": {
   "src": [
-   "routers/optimization.py:1019",
-   "routers/optimization.py:1408",
-   "routers/optimization.py:1424",
+   "routers/optimization.py:1026",
+   "routers/optimization.py:1419",
+   "routers/optimization.py:1435",
    "services/onboarding.py:283"
   ],
   "lazy": true
@@ -12260,7 +12278,7 @@
  },
  "Enchimento máximo deve estar entre 5% e 100%.": {
   "src": [
-   "routers/optimization.py:1022"
+   "routers/optimization.py:1029"
   ]
  },
  "Enchimento médio": {
@@ -12271,8 +12289,8 @@
  },
  "Enchimento plano (%)": {
   "src": [
-   "routers/optimization.py:607",
-   "routers/optimization.py:1261"
+   "routers/optimization.py:614",
+   "routers/optimization.py:1272"
   ],
   "lazy": true
  },
@@ -12313,7 +12331,7 @@
  },
  "Endereço": {
   "src": [
-   "routers/optimization.py:605",
+   "routers/optimization.py:612",
    "routers/products.py:214",
    "services/action_plan.py:229",
    "services/field_help.py:569",
@@ -12387,7 +12405,7 @@
  },
  "Endereço contém": {
   "src": [
-   "routers/optimization.py:1364",
+   "routers/optimization.py:1375",
    "services/field_help.py:419",
    "services/field_help.py:434",
    "templates/occupancy/plan.html:29",
@@ -12416,7 +12434,7 @@
  },
  "Endereço fora do escopo da otimização.": {
   "src": [
-   "routers/optimization.py:980"
+   "routers/optimization.py:987"
   ]
  },
  "Endereço físico onde esta quantidade do produto está guardada.": {
@@ -12526,7 +12544,7 @@
  "Endereço padrão hoje": {
   "src": [
    "services/table_export.py:286",
-   "templates/optimization/page.html:677"
+   "templates/optimization/page.html:680"
   ],
   "lazy": true
  },
@@ -12625,7 +12643,7 @@
  },
  "Endereços a alterar": {
   "src": [
-   "routers/optimization.py:560"
+   "routers/optimization.py:567"
   ]
  },
  "Endereços a voltar": {
@@ -12652,7 +12670,7 @@
  },
  "Endereços até esta caminhada estimada da referência; vazio = os 20% mais perto": {
   "src": [
-   "templates/optimization/page.html:279"
+   "templates/optimization/page.html:282"
   ]
  },
  "Endereços com 2+ SKUs": {
@@ -12667,8 +12685,8 @@
  },
  "Endereços com bins": {
   "src": [
-   "routers/optimization.py:559",
-   "routers/optimization.py:1211",
+   "routers/optimization.py:566",
+   "routers/optimization.py:1222",
    "services/apply_log.py:107"
   ],
   "lazy": true
@@ -12851,7 +12869,7 @@
  "Entre corredores (m)": {
   "src": [
    "services/field_help.py:469",
-   "templates/optimization/page.html:274"
+   "templates/optimization/page.html:277"
   ],
   "help": true
  },
@@ -12901,7 +12919,7 @@
  },
  "Enviar histórico": {
   "src": [
-   "templates/optimization/page.html:252"
+   "templates/optimization/page.html:255"
   ]
  },
  "Enviar histórico de pedidos": {
@@ -13031,17 +13049,17 @@
  },
  "Escolha a filial no escopo.": {
   "src": [
-   "templates/optimization/page.html:247"
+   "templates/optimization/page.html:250"
   ]
  },
  "Escolha a filial para simular os trajetos.": {
   "src": [
-   "routers/optimization.py:1605"
+   "routers/optimization.py:1616"
   ]
  },
  "Escolha a filial para ver o relatório de SKUs.": {
   "src": [
-   "routers/optimization.py:1587"
+   "routers/optimization.py:1598"
   ]
  },
  "Escolha a filial, o armazém e, se já cadastrou, a estrutura das estantes: ela é associada às estantes geradas e preenche o vão e a capacidade dos níveis.": {
@@ -13057,7 +13075,7 @@
    "routers/occupancy.py:105",
    "routers/occupancy.py:86",
    "routers/occupancy.py:133",
-   "routers/optimization.py:1725"
+   "routers/optimization.py:1736"
   ]
  },
  "Escolha ao menos uma aba para importar.": {
@@ -13170,8 +13188,8 @@
  },
  "Escolha uma filial para aplicar.": {
   "src": [
-   "routers/optimization.py:720",
-   "routers/optimization.py:1311"
+   "routers/optimization.py:727",
+   "routers/optimization.py:1322"
   ]
  },
  "Escolha, por estrutura, se o sistema <b>otimiza a quantidade</b> (com mínimo/máximo opcional) ou se a quantidade é <b>fixa</b>.": {
@@ -13353,7 +13371,7 @@
  },
  "Espera do pedido (liberação → pronto)": {
   "src": [
-   "templates/optimization/page.html:584"
+   "templates/optimization/page.html:587"
   ]
  },
  "Espera máx. para completar o lote (min)": {
@@ -13375,7 +13393,7 @@
  },
  "Espera p/ agrupar (min)": {
   "src": [
-   "templates/optimization/page.html:303",
+   "templates/optimization/page.html:306",
    "templates/site/view3d.html:210",
    "templates/slotting/routes.html:59"
   ]
@@ -13896,7 +13914,7 @@
  },
  "Este plano foi calculado agora e pode ser diferente do que está na tela da otimização e na filial fictícia: {why}": {
   "src": [
-   "routers/optimization.py:1445"
+   "routers/optimization.py:1456"
   ]
  },
  "Este tipo é bin pai de compartimentos; não pode ser compartimento.": {
@@ -14056,7 +14074,7 @@
    "services/site_import.py:361",
    "services/site_import.py:1419",
    "services/site_report.py:130",
-   "templates/optimization/page.html:368"
+   "templates/optimization/page.html:371"
   ],
   "lazy": true
  },
@@ -14385,12 +14403,12 @@
  },
  "Exato": {
   "src": [
-   "templates/optimization/page.html:211",
-   "templates/optimization/page.html:423",
-   "templates/optimization/page.html:431"
+   "templates/optimization/page.html:201",
+   "templates/optimization/page.html:426",
+   "templates/optimization/page.html:434"
   ]
  },
- "Exato (OR-Tools): busca a melhor solução possível e pode demorar mais. Heurística: chega rápido a uma boa solução, sem garantia de ser a melhor.": {
+ "Exato (OR-Tools): busca a melhor solução possível e pode demorar mais. Heurística: chega rápido a uma boa solução, sem garantia de ser a melhor. Nos objetivos de separação, só a Heurística aproxima os itens que saem juntos.": {
   "src": [
    "services/field_help.py:461"
   ],
@@ -14398,7 +14416,7 @@
  },
  "Exato (padrão) busca a melhor solução para o escopo inteiro; 15 s costumam bastar. Heurística é instantânea e serve para escopos muito grandes ou para conferir.": {
   "src": [
-   "services/onboarding.py:191"
+   "services/onboarding.py:188"
   ],
   "lazy": true
  },
@@ -14994,14 +15012,14 @@
  "Exportar para Excel": {
   "src": [
    "templates/optimization/index.html:204",
-   "templates/optimization/page.html:735",
+   "templates/optimization/page.html:738",
    "templates/optimization/pool.html:196"
   ]
  },
  "Exportar para PDF": {
   "src": [
    "templates/optimization/index.html:205",
-   "templates/optimization/page.html:736",
+   "templates/optimization/page.html:739",
    "templates/optimization/pool.html:197"
   ]
  },
@@ -15029,7 +15047,7 @@
  },
  "Faixa da frente": {
   "src": [
-   "templates/optimization/page.html:844"
+   "templates/optimization/page.html:847"
   ]
  },
  "Faixa de altura da zona de ouro de cada estrutura": {
@@ -15195,14 +15213,14 @@
  },
  "Faltam bins no escopo para este SKU.": {
   "src": [
-   "services/or_engine.py:530",
+   "services/or_engine.py:617",
    "services/pool_optimizer.py:672",
    "services/pool_optimizer.py:1414"
   ]
  },
  "Faltam bins para alguns SKUs (situação \"Sem bin\"): eles não podem ser aplicados. Use \"Aplicar só os completos\" para aplicar o resto (ficam de fora os sem bin e os que dependem deles), ligue as alternativas em \"Quando faltar bin\", ou amplie o escopo, mude o objetivo, cadastre mais bins ou simule com \"Recurso infinito\".": {
   "src": [
-   "templates/optimization/page.html:697"
+   "templates/optimization/page.html:700"
   ]
  },
  "Faltam bins para alguns SKUs (veja \"Sem bin\"). O plano não pode ser aplicado assim — amplie o escopo, mude o objetivo, cadastre mais bins ou simule com \"Recurso infinito\" para saber quantas faltam.": {
@@ -15224,7 +15242,7 @@
  },
  "Faltaram bins nos outros endereços do escopo para o plano dos itens filtrados: ": {
   "src": [
-   "routers/optimization.py:584"
+   "routers/optimization.py:591"
   ]
  },
  "Faltou bin: acrescentar bins novas": {
@@ -15345,8 +15363,8 @@
  },
  "Fica onde está": {
   "src": [
-   "routers/optimization.py:193",
-   "templates/optimization/page.html:851"
+   "routers/optimization.py:194",
+   "templates/optimization/page.html:854"
   ],
   "lazy": true
  },
@@ -15363,7 +15381,7 @@
  },
  "Ficariam de fora: {n} SKU(s).": {
   "src": [
-   "templates/optimization/page.html:697"
+   "templates/optimization/page.html:700"
   ],
   "html": true
  },
@@ -15631,7 +15649,7 @@
  },
  "Filial": {
   "src": [
-   "routers/optimization.py:1360",
+   "routers/optimization.py:1371",
    "services/apply_log.py:469",
    "services/field_help.py:130",
    "services/field_help.py:136",
@@ -16087,7 +16105,7 @@
  },
  "Foco nos SKUs filtrados": {
   "src": [
-   "routers/optimization.py:1428",
+   "routers/optimization.py:1439",
    "services/field_help.py:441",
    "templates/optimization/page.html:116"
   ],
@@ -16266,7 +16284,7 @@
  },
  "Fora do ouro (s/item)": {
   "src": [
-   "templates/optimization/page.html:295",
+   "templates/optimization/page.html:298",
    "templates/site/view3d.html:204",
    "templates/slotting/routes.html:53"
   ]
@@ -16334,7 +16352,7 @@
  },
  "Fracionar <b>{n}× {parent}</b> em <b>{made}× {child}</b> (colocar a divisória)": {
   "src": [
-   "templates/optimization/page.html:662"
+   "templates/optimization/page.html:665"
   ],
   "html": true
  },
@@ -16393,7 +16411,7 @@
  "Frente da estante (m)": {
   "src": [
    "services/field_help.py:470",
-   "templates/optimization/page.html:276"
+   "templates/optimization/page.html:279"
   ],
   "help": true
  },
@@ -16410,7 +16428,7 @@
  },
  "Frente das estantes sem estrutura cadastrada; com estrutura, vale a frente dela": {
   "src": [
-   "templates/optimization/page.html:276"
+   "templates/optimization/page.html:279"
   ]
  },
  "Frente de cada estante que não tem estrutura cadastrada. Com estrutura, vale a frente dela.": {
@@ -16522,7 +16540,7 @@
  },
  "Ganho mín. (bins)": {
   "src": [
-   "templates/optimization/page.html:376"
+   "templates/optimization/page.html:379"
   ]
  },
  "Ganho mínimo por estante": {
@@ -16649,17 +16667,17 @@
  },
  "Gerar proposta combinada (com a recomposição)": {
   "src": [
-   "templates/optimization/page.html:524"
+   "templates/optimization/page.html:527"
   ]
  },
  "Gerar proposta de rearranjo": {
   "src": [
-   "templates/optimization/page.html:516"
+   "templates/optimization/page.html:519"
   ]
  },
  "Gerar proposta de recomposição": {
   "src": [
-   "templates/optimization/page.html:477"
+   "templates/optimization/page.html:480"
   ]
  },
  "Gere automaticamente, ajuste fileiras e obstáculos e marque a expedição: a caminhada passa a ser medida pelos corredores reais.": {
@@ -16916,13 +16934,13 @@
  },
  "HEURÍSTICA: o solver não achou solução melhor no tempo limite": {
   "src": [
-   "services/or_engine.py:33"
+   "services/or_engine.py:38"
   ],
   "lazy": true
  },
  "HEURÍSTICA: solver indisponível": {
   "src": [
-   "services/or_engine.py:34"
+   "services/or_engine.py:39"
   ],
   "lazy": true
  },
@@ -16983,8 +17001,8 @@
  },
  "Heurística": {
   "src": [
-   "templates/optimization/page.html:213",
-   "templates/optimization/page.html:431"
+   "templates/optimization/page.html:203",
+   "templates/optimization/page.html:434"
   ]
  },
  "Hierarquia circular: o modelo {code} já contém este.": {
@@ -17053,12 +17071,12 @@
  },
  "Histórico de saídas da filial": {
   "src": [
-   "templates/optimization/page.html:239"
+   "templates/optimization/page.html:242"
   ]
  },
  "Histórico de saídas removido.": {
   "src": [
-   "routers/optimization.py:1741"
+   "routers/optimization.py:1752"
   ]
  },
  "Histórico de saídas salvo para a filial {code}: {summary_text} (aba {sheet}).{neg}": {
@@ -17083,9 +17101,9 @@
  },
  "Hoje": {
   "src": [
-   "templates/optimization/page.html:642",
-   "templates/optimization/page.html:709",
-   "templates/optimization/page.html:844",
+   "templates/optimization/page.html:645",
+   "templates/optimization/page.html:712",
+   "templates/optimization/page.html:847",
    "templates/products/measures.html:230"
   ],
   "js": true
@@ -17097,22 +17115,22 @@
  },
  "Hoje (h)": {
   "src": [
-   "templates/optimization/page.html:594"
+   "templates/optimization/page.html:597"
   ]
  },
  "Hoje (km)": {
   "src": [
-   "templates/optimization/page.html:593"
+   "templates/optimization/page.html:596"
   ]
  },
  "Hoje (m)": {
   "src": [
-   "templates/optimization/page.html:608"
+   "templates/optimization/page.html:611"
   ]
  },
  "Hoje <span class=\"fw-normal text-muted text-lowercase\">(clique para o 3D)</span>": {
   "src": [
-   "templates/optimization/page.html:765"
+   "templates/optimization/page.html:768"
   ],
   "html": true
  },
@@ -17144,7 +17162,7 @@
  },
  "Horas de separação": {
   "src": [
-   "templates/optimization/page.html:570"
+   "templates/optimization/page.html:573"
   ]
  },
  "Horas de separação no dia (caminhada + paradas + pega), em cada rota": {
@@ -17294,7 +17312,7 @@
  },
  "Ilimitadas (comprar o que faltar)": {
   "src": [
-   "templates/optimization/page.html:374"
+   "templates/optimization/page.html:377"
   ]
  },
  "Imperial (in, lb, ft)": {
@@ -17566,7 +17584,7 @@
  },
  "Inclui os SKUs sem bin suficiente: o que não couber aparece fora de bin": {
   "src": [
-   "templates/optimization/page.html:745"
+   "templates/optimization/page.html:748"
   ]
  },
  "Incluir zerados": {
@@ -17855,7 +17873,7 @@
  },
  "Isso se chama otimização lexicográfica: o 2º critério nunca piora o 1º, só escolhe entre empates. Por isso a ordem importa.": {
   "src": [
-   "services/onboarding.py:189"
+   "services/onboarding.py:192"
   ],
   "lazy": true
  },
@@ -17910,7 +17928,7 @@
  },
  "Item sem saldo": {
   "src": [
-   "templates/optimization/page.html:677"
+   "templates/optimization/page.html:680"
   ]
  },
  "Item sem saldo: muda só o endereço padrão no cadastro (nenhuma unidade a mover)": {
@@ -17936,7 +17954,7 @@
  },
  "Itens desalojados": {
   "src": [
-   "routers/optimization.py:1430"
+   "routers/optimization.py:1441"
   ]
  },
  "Itens fora da faixa": {
@@ -17980,7 +17998,7 @@
  "Itens que saem juntos": {
   "src": [
    "services/field_help.py:358",
-   "templates/optimization/page.html:500",
+   "templates/optimization/page.html:503",
    "templates/site/project.html:625"
   ],
   "help": true
@@ -18001,7 +18019,7 @@
  },
  "Juntar <b>{made}× {child}</b> em <b>{n}× {parent}</b> (tirar a divisória)": {
   "src": [
-   "templates/optimization/page.html:663"
+   "templates/optimization/page.html:666"
   ],
   "html": true
  },
@@ -18207,7 +18225,7 @@
  "Larg. máx. (cm)": {
   "src": [
    "templates/optimization/index.html:146",
-   "templates/optimization/page.html:357"
+   "templates/optimization/page.html:360"
   ]
  },
  "Largura": {
@@ -18324,8 +18342,8 @@
  },
  "Largura de frente": {
   "src": [
-   "routers/optimization.py:556",
-   "routers/optimization.py:1208",
+   "routers/optimization.py:563",
+   "routers/optimization.py:1219",
    "services/action_plan.py:141",
    "services/apply_log.py:112",
    "templates/optimization/index.html:184"
@@ -18334,7 +18352,7 @@
  },
  "Largura de frente (cm)": {
   "src": [
-   "routers/optimization.py:205"
+   "routers/optimization.py:206"
   ],
   "lazy": true
  },
@@ -18445,7 +18463,7 @@
  },
  "Largura máxima": {
   "src": [
-   "routers/optimization.py:99"
+   "routers/optimization.py:100"
   ]
  },
  "Largura máxima (cm)": {
@@ -18484,7 +18502,7 @@
  },
  "Largura/altura máximas e \"remover bins de vazios\" não se aplicam ao pool: as bins não mudam de lugar nem de tipo, salvo as alternativas acima.": {
   "src": [
-   "templates/optimization/page.html:353"
+   "templates/optimization/page.html:356"
   ]
  },
  "Lastro: embalagens em cada camada do palete. Vazio = calculado pelo arranjo na base do palete.": {
@@ -18526,7 +18544,7 @@
  "Letras por rua": {
   "src": [
    "services/field_help.py:474",
-   "templates/optimization/page.html:306"
+   "templates/optimization/page.html:309"
   ],
   "help": true
  },
@@ -18628,7 +18646,7 @@
  },
  "Liberar bins de vazios": {
   "src": [
-   "routers/optimization.py:1416"
+   "routers/optimization.py:1427"
   ]
  },
  "Liberação": {
@@ -18916,8 +18934,8 @@
  "Linhas": {
   "src": [
    "templates/demand/index.html:122",
-   "templates/optimization/page.html:592",
-   "templates/optimization/page.html:606",
+   "templates/optimization/page.html:595",
+   "templates/optimization/page.html:609",
    "templates/slotting/routes.html:159",
    "templates/slotting/routes.html:201",
    "templates/slotting/skus.html:39"
@@ -18954,7 +18972,7 @@
  "Linhas de pedido (visitas ao endereço)": {
   "src": [
    "services/site_service.py:80",
-   "templates/optimization/page.html:270"
+   "templates/optimization/page.html:273"
   ],
   "lazy": true
  },
@@ -19017,7 +19035,7 @@
  },
  "Lista de passos criada para {changed} endereço(s).{extra} Nada mudou ainda: o cadastro é atualizado a cada passo feito.": {
   "src": [
-   "routers/optimization.py:733"
+   "routers/optimization.py:740"
   ]
  },
  "Lista de passos criada: {label}. Nada mudou ainda: a planta muda quando todas as estantes de um corredor forem apontadas como feitas.": {
@@ -19032,7 +19050,7 @@
  },
  "Lista de passos criada: {n} SKU(s) a movimentar em {nl} endereço(s).{extra} Nada mudou ainda: o cadastro é atualizado a cada passo feito.": {
   "src": [
-   "routers/optimization.py:1343"
+   "routers/optimization.py:1354"
   ]
  },
  "Lista de passos criada: {n} estante(s) a recompor. Nada mudou ainda: o cadastro de cada uma é atualizado quando ela for apontada como feita.": {
@@ -19043,7 +19061,7 @@
  "Lista de separação": {
   "src": [
    "services/route_sim.py:702",
-   "templates/optimization/page.html:561",
+   "templates/optimization/page.html:564",
    "templates/slotting/routes.html:42"
   ],
   "lazy": true
@@ -19166,7 +19184,7 @@
  },
  "Lote ({n} pedidos/trajeto):": {
   "src": [
-   "templates/optimization/page.html:556"
+   "templates/optimization/page.html:559"
   ],
   "html": true
  },
@@ -19221,7 +19239,7 @@
  },
  "Lote: os pedidos do mesmo dia são agrupados até {n} por trajeto (os que menos aumentam o caminho) e a caminhada e as paradas do trajeto são divididas entre eles.": {
   "src": [
-   "templates/optimization/page.html:618"
+   "templates/optimization/page.html:621"
   ]
  },
  "Lote: {n} pedidos por trajeto, <b>{trips}</b> trajetos · {km} km · <b>{gain}%</b> menos que a otimizada pedido a pedido": {
@@ -19570,7 +19588,7 @@
  },
  "Margem": {
   "src": [
-   "routers/optimization.py:1020"
+   "routers/optimization.py:1027"
   ]
  },
  "Margem = o maior dos dois ÷ a média.": {
@@ -19585,7 +19603,7 @@
  },
  "Margem de crescimento": {
   "src": [
-   "routers/optimization.py:98",
+   "routers/optimization.py:99",
    "services/site_service.py:324"
   ]
  },
@@ -19608,20 +19626,20 @@
  },
  "Margem deve estar entre 0% e 1000%.": {
   "src": [
-   "routers/optimization.py:1024"
+   "routers/optimization.py:1031"
   ]
  },
  "Margem s/ quantidade (%)": {
   "src": [
    "templates/optimization/index.html:127",
-   "templates/optimization/page.html:331",
+   "templates/optimization/page.html:334",
    "templates/optimization/pool.html:112"
   ]
  },
  "Margem sobre a quantidade": {
   "src": [
-   "routers/optimization.py:1408",
-   "routers/optimization.py:1424"
+   "routers/optimization.py:1419",
+   "routers/optimization.py:1435"
   ]
  },
  "Margem sobre a quantidade (%)": {
@@ -19838,7 +19856,7 @@
  },
  "Max level": {
   "src": [
-   "routers/optimization.py:795",
+   "routers/optimization.py:802",
    "services/branch_insights.py:202",
    "services/site_import.py:384",
    "services/site_import.py:1447",
@@ -19894,7 +19912,7 @@
  },
  "Medida": {
   "src": [
-   "templates/optimization/page.html:268",
+   "templates/optimization/page.html:271",
    "templates/standard_measures/list.html:16"
   ]
  },
@@ -20354,14 +20372,14 @@
  },
  "Mesmo SKU em mais de um endereço": {
   "src": [
-   "routers/optimization.py:1431",
+   "routers/optimization.py:1442",
    "services/field_help.py:490"
   ],
   "help": true
  },
  "Meta": {
   "src": [
-   "routers/optimization.py:1422"
+   "routers/optimization.py:1433"
   ]
  },
  "Metros": {
@@ -20371,7 +20389,7 @@
  },
  "Metros de caminhada que um nível fora da zona de ouro da pega \"custa\"": {
   "src": [
-   "templates/optimization/page.html:281"
+   "templates/optimization/page.html:284"
   ]
  },
  "Mezanino": {
@@ -20399,7 +20417,7 @@
  },
  "Min level": {
   "src": [
-   "routers/optimization.py:795",
+   "routers/optimization.py:802",
    "services/branch_insights.py:203",
    "services/occupancy_plan.py:374",
    "services/site_import.py:383",
@@ -20632,7 +20650,7 @@
  },
  "Modelo matemático (OR-Tools CP-SAT) resolvido para o escopo inteiro": {
   "src": [
-   "templates/optimization/page.html:211"
+   "templates/optimization/page.html:201"
   ]
  },
  "Modelo que contém outro (hierarquia do modelo): a embalagem de dentro é criada em cada SKU que ainda não a tem, e a quantidade vem do modelo.": {
@@ -21293,7 +21311,7 @@
  },
  "Motor": {
   "src": [
-   "templates/optimization/page.html:208"
+   "templates/optimization/page.html:198"
   ]
  },
  "Motor do cálculo": {
@@ -21304,9 +21322,14 @@
  },
  "Motor e tempo limite": {
   "src": [
-   "services/onboarding.py:190"
+   "services/onboarding.py:187"
   ],
   "lazy": true
+ },
+ "Motor exato: \"Deixar perto os itens que saem juntos\" não entrou no cálculo. Para aproximar os pares, use a Heurística.": {
+  "src": [
+   "routers/optimization.py:1126"
+  ]
  },
  "Motor inválido.": {
   "src": [
@@ -21315,11 +21338,11 @@
  },
  "Mover": {
   "src": [
-   "routers/optimization.py:191",
+   "routers/optimization.py:192",
    "services/action_plan.py:586",
    "services/apply_log.py:536",
    "services/plan_steps.py:250",
-   "templates/optimization/page.html:851"
+   "templates/optimization/page.html:854"
   ],
   "lazy": true
  },
@@ -21353,14 +21376,14 @@
  },
  "Movimentação": {
   "src": [
-   "templates/optimization/page.html:767",
+   "templates/optimization/page.html:770",
    "templates/optimization/pool.html:207"
   ]
  },
  "Movimentações": {
   "src": [
-   "routers/optimization.py:1212",
-   "routers/optimization.py:1260",
+   "routers/optimization.py:1223",
+   "routers/optimization.py:1271",
    "services/action_plan.py:480",
    "templates/optimization/pool.html:155"
   ],
@@ -21380,7 +21403,7 @@
  },
  "Mudanças / unidades movimentadas": {
   "src": [
-   "routers/optimization.py:205"
+   "routers/optimization.py:206"
   ],
   "lazy": true
  },
@@ -21431,7 +21454,7 @@
  },
  "Mudar outros SKUs de endereço para abrir espaço": {
   "src": [
-   "routers/optimization.py:789"
+   "routers/optimization.py:796"
   ],
   "lazy": true
  },
@@ -21472,18 +21495,18 @@
  "Máx. bins": {
   "src": [
    "templates/optimization/index.html:145",
-   "templates/optimization/page.html:356"
+   "templates/optimization/page.html:359"
   ]
  },
  "Máx. bins / larg. / alt.": {
   "src": [
-   "routers/optimization.py:1415"
+   "routers/optimization.py:1426"
   ]
  },
  "Máx. bins por SKU": {
   "src": [
-   "routers/optimization.py:1432",
-   "templates/optimization/page.html:346"
+   "routers/optimization.py:1443",
+   "templates/optimization/page.html:349"
   ]
  },
  "Máx. na planta": {
@@ -21552,8 +21575,8 @@
  },
  "Máximo de bins: número inteiro inválido.": {
   "src": [
-   "routers/optimization.py:103",
-   "routers/optimization.py:1034"
+   "routers/optimization.py:104",
+   "routers/optimization.py:1041"
   ]
  },
  "Máximo de módulos": {
@@ -21736,9 +21759,9 @@
    "templates/insights/branch.html:180"
   ]
  },
- "Na heurística do pool, cada desempate entra logo depois do objetivo na escolha do endereço e da bin. Caminhada, zona de ouro e tempo usam o histórico de saídas (etapa Posição pela saída) e levam ao motor heurístico.": {
+ "Na heurística do pool, cada desempate entra logo depois do objetivo na escolha do endereço e da bin. Caminhada, zona de ouro e tempo usam o histórico de saídas (etapa Posição pela saída).": {
   "src": [
-   "templates/optimization/page.html:205"
+   "templates/optimization/page.html:230"
   ]
  },
  "Na largura": {
@@ -21781,7 +21804,7 @@
  },
  "Na simulação hoje × proposta, os pedidos só ficam disponíveis a partir do horário de liberação (pedido sem horário = início do dia).": {
   "src": [
-   "templates/optimization/page.html:300"
+   "templates/optimization/page.html:303"
   ]
  },
  "Na simulação hoje × proposta, os pedidos só ficam disponíveis a partir do horário de liberação: mostra o término do dia e a espera dos pedidos, e o lote só junta pedidos já liberados. Só com a coluna Liberação no histórico.": {
@@ -21810,8 +21833,8 @@
   "src": [
    "routers/layout.py:685",
    "routers/levels.py:555",
-   "routers/optimization.py:729",
-   "routers/optimization.py:1324"
+   "routers/optimization.py:736",
+   "routers/optimization.py:1335"
   ]
  },
  "Nada a fazer nesta opção: nenhuma estante muda de lugar ou é recomposta.": {
@@ -21836,12 +21859,12 @@
  },
  "Nada a otimizar neste escopo.": {
   "src": [
-   "services/or_engine.py:644"
+   "services/or_engine.py:740"
   ]
  },
  "Nada a otimizar neste pool.": {
   "src": [
-   "services/or_engine.py:162"
+   "services/or_engine.py:178"
   ]
  },
  "Nada a recalcular: as quantidades, os pesos e as paletizações gravados são os calculados pelas medidas atuais.": {
@@ -21973,7 +21996,7 @@
    "routers/site.py:192",
    "services/plan_export.py:167",
    "services/plan_export.py:310",
-   "templates/optimization/page.html:709",
+   "templates/optimization/page.html:712",
    "templates/optimization/plan.html:69",
    "templates/optimization/pool.html:167"
   ],
@@ -22028,13 +22051,13 @@
  },
  "Nenhum SKU nesta situação.": {
   "src": [
-   "templates/optimization/page.html:801"
+   "templates/optimization/page.html:804"
   ]
  },
  "Nenhum SKU selecionado.": {
   "src": [
    "routers/fictitious.py:98",
-   "routers/optimization.py:1305",
+   "routers/optimization.py:1316",
    "services/pool_service.py:941"
   ]
  },
@@ -22090,7 +22113,7 @@
  },
  "Nenhum endereço nesta situação.": {
   "src": [
-   "templates/optimization/page.html:825"
+   "templates/optimization/page.html:828"
   ]
  },
  "Nenhum endereço neste depósito. <a href=\"/locations/batch\">Gerar endereços em lote</a>": {
@@ -22107,8 +22130,8 @@
  "Nenhum endereço no escopo.": {
   "src": [
    "routers/fictitious.py:131",
-   "routers/optimization.py:714",
-   "routers/optimization.py:1299"
+   "routers/optimization.py:721",
+   "routers/optimization.py:1310"
   ]
  },
  "Nenhum endereço no filtro.": {
@@ -22123,13 +22146,13 @@
    "routers/locations.py:469",
    "routers/locations.py:510",
    "routers/locations.py:828",
-   "routers/optimization.py:710",
+   "routers/optimization.py:717",
    "services/map_edit.py:911"
   ]
  },
  "Nenhum histórico para a filial selecionada.": {
   "src": [
-   "templates/optimization/page.html:246"
+   "templates/optimization/page.html:249"
   ]
  },
  "Nenhum item atrelado — endereço livre.": {
@@ -22231,12 +22254,12 @@
  },
  "Nenhum pedido da amostra tem SKUs com saldo em estantes da planta.": {
   "src": [
-   "routers/optimization.py:1680"
+   "routers/optimization.py:1691"
   ]
  },
  "Nenhum pedido da amostra tem SKUs com saldo nesta filial.": {
   "src": [
-   "routers/optimization.py:1657"
+   "routers/optimization.py:1668"
   ]
  },
  "Nenhum pedido da amostra tem SKUs em estantes da planta.": {
@@ -22252,7 +22275,7 @@
  },
  "Nenhum pedido da amostra tem SKUs nos endereços do escopo.": {
   "src": [
-   "routers/optimization.py:310"
+   "routers/optimization.py:317"
   ]
  },
  "Nenhum pedido do dia {day} na amostra.": {
@@ -22268,7 +22291,7 @@
  },
  "Nenhum produto corresponde aos filtros de produto do escopo (SKU, material, embalagem, curvas).": {
   "src": [
-   "routers/optimization.py:807"
+   "routers/optimization.py:814"
   ]
  },
  "Nenhum produto ou embalagem selecionado.": {
@@ -22334,7 +22357,7 @@
  "Nenhum tipo cadastrado. <a href=\"/bin-types/new\">Cadastrar</a>": {
   "src": [
    "templates/optimization/index.html:123",
-   "templates/optimization/page.html:327"
+   "templates/optimization/page.html:330"
   ],
   "html": true
  },
@@ -22436,7 +22459,7 @@
   "src": [
    "routers/packing.py:502",
    "templates/_macros.html:91",
-   "templates/optimization/page.html:717",
+   "templates/optimization/page.html:720",
    "templates/optimization/pool.html:175",
    "templates/site/project.html:686"
   ],
@@ -22718,7 +22741,7 @@
  },
  "No plano": {
   "src": [
-   "templates/optimization/page.html:709"
+   "templates/optimization/page.html:712"
   ]
  },
  "No plano atual": {
@@ -22728,7 +22751,7 @@
  },
  "No pool": {
   "src": [
-   "templates/optimization/page.html:709"
+   "templates/optimization/page.html:712"
   ]
  },
  "No projeto, informe as dimensões do imóvel, corredores e áreas reservadas.": {
@@ -23114,7 +23137,7 @@
  "Novo endereço padrão": {
   "src": [
    "services/table_export.py:287",
-   "templates/optimization/page.html:677"
+   "templates/optimization/page.html:680"
   ],
   "lazy": true
  },
@@ -23245,7 +23268,7 @@
  },
  "Não": {
   "src": [
-   "routers/optimization.py:1390",
+   "routers/optimization.py:1401",
    "templates/material_types/list.html:21",
    "templates/material_types/list.html:36"
   ],
@@ -23253,7 +23276,7 @@
  },
  "Não cabe em nenhum tipo de bin do escopo.": {
   "src": [
-   "services/or_engine.py:446",
+   "services/or_engine.py:533",
    "services/pool_optimizer.py:1049"
   ]
  },
@@ -23363,7 +23386,7 @@
  },
  "Não exceder espaço atual": {
   "src": [
-   "routers/optimization.py:1414"
+   "routers/optimization.py:1425"
   ]
  },
  "Não exceder o espaço atual": {
@@ -23374,7 +23397,7 @@
  },
  "Não exceder o espaço atual do endereço": {
   "src": [
-   "templates/optimization/page.html:366"
+   "templates/optimization/page.html:369"
   ]
  },
  "Não exceder o espaço atual do endereço <span class=\"text-muted\">(largura/altura das bins atuais; só para endereços cujo nível não tem capacidade cadastrada)</span>": {
@@ -23430,7 +23453,7 @@
  },
  "Não foi possível guardar o resultado da otimização": {
   "src": [
-   "routers/optimization.py:449"
+   "routers/optimization.py:456"
   ]
  },
  "Não foi possível guardar o resultado do projeto": {
@@ -23663,7 +23686,7 @@
  "Níveis de ouro (pega)": {
   "src": [
    "services/field_help.py:473",
-   "templates/optimization/page.html:288"
+   "templates/optimization/page.html:291"
   ],
   "help": true
  },
@@ -23980,9 +24003,9 @@
    "services/batch_generator.py:322"
   ]
  },
- "O Exato resolve um modelo matemático do escopo todo, critério a critério na ordem acima, partindo da solução da heurística (nunca fica pior). O resultado mostra de onde veio: ótimo comprovado, melhor no tempo ou heurística.": {
+ "O Exato resolve um modelo matemático do escopo todo, critério a critério (o objetivo e depois os desempates), partindo da solução da heurística (nunca fica pior). O resultado mostra de onde veio: ótimo comprovado, melhor no tempo ou heurística.": {
   "src": [
-   "templates/optimization/page.html:227"
+   "templates/optimization/page.html:219"
   ]
  },
  "O JSON que um chat de IA (Claude, Gemini, ChatGPT…) devolve a partir da planta do depósito (foto, PDF ou desenho), com o prompt do botão Copiar prompt: o imóvel, as fileiras (corredor, lado das estantes, posição, direção, lado do corredor), os obstáculos e a referência, em metros. O app conserta os erros comuns e avisa; nada é salvo até Salvar planta.": {
@@ -24167,7 +24190,7 @@
  },
  "O dia inteiro em 3D: hoje × proposta": {
   "src": [
-   "templates/optimization/page.html:602"
+   "templates/optimization/page.html:605"
   ]
  },
  "O endereço de destino, da mesma filial. Se o produto já tem saldo lá, as quantidades se somam.": {
@@ -24310,7 +24333,7 @@
  },
  "O histórico não tem a coluna Liberação (horário de liberação do pedido). Reenvie o histórico com ela para usar esta opção.": {
   "src": [
-   "templates/optimization/page.html:300",
+   "templates/optimization/page.html:303",
    "templates/slotting/routes.html:61"
   ]
  },
@@ -24436,7 +24459,7 @@
  },
  "O motor \"esquece\" os endereços e enxerga só as bins e suas dimensões: pode usar qualquer quantidade das bins de qualquer endereço do escopo (ex.: de 6 bins de um endereço usar só 2 e liberar 4).": {
   "src": [
-   "templates/optimization/page.html:404"
+   "templates/optimization/page.html:407"
   ]
  },
  "O nome de usuário que o administrador cadastrou para você.": {
@@ -24515,7 +24538,7 @@
  },
  "O objetivo de caminhada/zona de ouro usa o histórico de saídas da filial: envie a aba Pedidos (ou a coluna Saída) na etapa Posição pela saída.": {
   "src": [
-   "routers/optimization.py:1103"
+   "routers/optimization.py:1110"
   ]
  },
  "O otimizador não achou combinação possível com as peças disponíveis.": {
@@ -24555,7 +24578,7 @@
  },
  "O pedido em 3D: hoje × proposta": {
   "src": [
-   "templates/optimization/page.html:616"
+   "templates/optimization/page.html:619"
   ]
  },
  "O peso cheia e as caixas por palete das embalagens corrigidas, e das que as contêm, são refeitos pelas medidas. As filiais habilitadas não mudam.": {
@@ -24597,10 +24620,15 @@
    "services/pool_service.py:934"
   ]
  },
+ "O plano foi melhorado por partes (alguns SKUs de cada vez). Mais tempo pode melhorar.": {
+  "src": [
+   "services/or_engine.py:646"
+  ]
+ },
  "O plano leva para lá": {
   "src": [
    "services/storage_check.py:24",
-   "templates/optimization/page.html:677"
+   "templates/optimization/page.html:680"
   ],
   "lazy": true
  },
@@ -24616,7 +24644,7 @@
  },
  "O plano reserva espaço para o planejado; as bins recebem só o saldo físico, o resto fica como reserva.": {
   "src": [
-   "templates/optimization/page.html:781",
+   "templates/optimization/page.html:784",
    "templates/optimization/pool.html:212"
   ]
  },
@@ -24800,7 +24828,7 @@
  },
  "O que passa não tem espaço reservado no plano.": {
   "src": [
-   "routers/optimization.py:588"
+   "routers/optimization.py:595"
   ]
  },
  "O que precisa caber: SKUs com medidas e a quantidade a guardar (de uma planilha ou do cadastro de uma filial existente, com um fator de crescimento).": {
@@ -24827,7 +24855,7 @@
  },
  "O resultado é um <b>plano de movimentação</b> por SKU. Ao aplicar, os <b>saldos</b> são movidos (as bins continuam onde estão) e o endereço padrão acompanha.": {
   "src": [
-   "templates/optimization/page.html:405"
+   "templates/optimization/page.html:408"
   ],
   "html": true
  },
@@ -24898,7 +24926,7 @@
  },
  "O simulador usa a amostra de pedidos do histórico de saídas da filial (aba Pedidos). Envie o histórico — se ele foi enviado antes desta versão, envie de novo.": {
   "src": [
-   "routers/optimization.py:1614"
+   "routers/optimization.py:1625"
   ]
  },
  "O simulador usa os pedidos da aba Pedidos (uma amostra é guardada na importação). Importe a planilha com a aba Pedidos — se ela já foi importada antes desta versão, importe de novo.": {
@@ -24939,8 +24967,8 @@
  },
  "O solver não achou solução no tempo limite.": {
   "src": [
-   "services/or_engine.py:417",
-   "services/or_engine.py:793"
+   "services/or_engine.py:504",
+   "services/or_engine.py:889"
   ]
  },
  "O solver não encontrou nenhum plano no tempo limite. Aumente o tempo ou marque \"Sem limite de tempo\" (etapa Objetivo).": {
@@ -24956,7 +24984,7 @@
  },
  "O tempo acabou antes de o solver provar que é a melhor solução possível. Para a solução do solver a qualquer custo, marque \"Sem limite de tempo\".": {
   "src": [
-   "services/or_engine.py:35"
+   "services/or_engine.py:40"
   ],
   "lazy": true
  },
@@ -25039,14 +25067,14 @@
  },
  "OR-Tools não está instalado (pip install ortools).": {
   "src": [
-   "services/or_engine.py:147",
-   "services/or_engine.py:610",
+   "services/or_engine.py:163",
+   "services/or_engine.py:706",
    "services/site_planner.py:1577"
   ]
  },
  "Objetivo": {
   "src": [
-   "routers/optimization.py:1406",
+   "routers/optimization.py:1417",
    "services/field_help.py:451",
    "services/onboarding.py:184",
    "services/onboarding.py:228",
@@ -25317,8 +25345,8 @@
  },
  "Ocupação das bins": {
   "src": [
-   "routers/optimization.py:557",
-   "routers/optimization.py:1209",
+   "routers/optimization.py:564",
+   "routers/optimization.py:1220",
    "routers/site.py:181",
    "services/apply_log.py:113",
    "services/site_report.py:146",
@@ -25453,7 +25481,7 @@
  },
  "Onde ({parent} / {child})": {
   "src": [
-   "templates/optimization/page.html:665"
+   "templates/optimization/page.html:668"
   ],
   "html": true
  },
@@ -25487,7 +25515,7 @@
  "Onde deixar itens temporariamente quando o destino ainda está ocupado (ex.: DOCA 1, PULMÃO)": {
   "src": [
    "templates/optimization/index.html:130",
-   "templates/optimization/page.html:334",
+   "templates/optimization/page.html:337",
    "templates/optimization/pool.html:115"
   ]
  },
@@ -25665,9 +25693,9 @@
    "services/route_sim.py:854"
   ]
  },
- "Os SKUs mais procurados (por bin) escolhem primeiro e ficam nos endereços mais fáceis; os que saem juntos ficam perto. Usa o motor heurístico.": {
+ "Os SKUs mais procurados (por bin) escolhem primeiro e ficam nos endereços mais fáceis; os que saem juntos ficam perto (só na Heurística). O Exato escolhe o lugar de todos juntos, pela procura de cada um.": {
   "src": [
-   "templates/optimization/page.html:237"
+   "templates/optimization/page.html:240"
   ]
  },
  "Os SKUs que estavam com a medida anterior. Marque os que recebem a nova medida (o do cabeçalho marca ou desmarca todos); os desmarcados continuam como estavam.": {
@@ -25797,7 +25825,7 @@
  },
  "Os produtos continuam nos endereços: o resultado mostra a caminhada e a zona de ouro de hoje e sugere <b>trocas de endereço</b> entre SKUs que usam exatamente as mesmas bins (sempre viáveis).": {
   "src": [
-   "templates/optimization/page.html:237"
+   "templates/optimization/page.html:240"
   ],
   "html": true
  },
@@ -25982,7 +26010,7 @@
  },
  "Outros níveis da estante": {
   "src": [
-   "routers/optimization.py:1414"
+   "routers/optimization.py:1425"
   ]
  },
  "P = 80% das saídas": {
@@ -26048,7 +26076,7 @@
  },
  "Padrão: o objetivo escolhido, depois mínimo de {v} e os demais (bins, volume, largura).": {
   "src": [
-   "templates/optimization/page.html:205"
+   "templates/optimization/page.html:230"
   ],
   "html": true
  },
@@ -26213,7 +26241,7 @@
  },
  "Para caber no tempo, cada SKU considerou até {limit_k} grupos de bins (endereço × tipo): os de onde ele está, os usados pela heurística e os melhores por volume, largura e capacidade.": {
   "src": [
-   "services/or_engine.py:555"
+   "services/or_engine.py:651"
   ]
  },
  "Para cada SKU, testa um tipo de bin ou a combinação de dois tipos (ex.: 3 grandes + 1 pequena) e depois combina os SKUs do endereço.": {
@@ -26223,7 +26251,7 @@
  },
  "Para cada endereço, testa um tipo de bin ou a combinação de dois tipos e escolhe pela meta. Os produtos ficam no mesmo endereço; o que muda são as bins.": {
   "src": [
-   "templates/optimization/page.html:409"
+   "templates/optimization/page.html:412"
   ]
  },
  "Para cada estante com estrutura, o otimizador compara: manter; reespaçar os níveis da própria estrutura (cada nível com o menor vão que ainda guarda as bins dele e, com a altura que sobra, níveis novos no vão da bin mais comum da estante); e trocar por outra estrutura cadastrada de mesma frente, profundidade até a atual e altura até a maior do depósito. O que está guardado não muda de nível (os endereços continuam valendo); só saem níveis de cima sem endereço nem bins. A base de cada nível respeita a espessura do nível e o passo da furação do tipo de estrutura.": {
@@ -26245,7 +26273,7 @@
  "Para cada variação da planta, a recomposição das estruturas calculada nela (laterais pelas estantes vizinhas da variação). Um único Aplicar grava as duas.": {
   "src": [
    "templates/layout/plan.html:226",
-   "templates/optimization/page.html:524"
+   "templates/optimization/page.html:527"
   ]
  },
  "Para criar um usuário novo nesta empresa, troque para ela no menu do usuário e use a tela Usuários.": {
@@ -26354,7 +26382,7 @@
  },
  "Paradas": {
   "src": [
-   "templates/optimization/page.html:607"
+   "templates/optimization/page.html:610"
   ]
  },
  "Paradas de": {
@@ -26366,7 +26394,7 @@
  },
  "Paradas hoje → na proposta": {
   "src": [
-   "templates/optimization/page.html:607"
+   "templates/optimization/page.html:610"
   ]
  },
  "Paradas — {esc}:": {
@@ -26421,7 +26449,7 @@
  },
  "Pares que mais saem juntos ({pairs})": {
   "src": [
-   "templates/optimization/page.html:651",
+   "templates/optimization/page.html:654",
    "templates/site/project.html:634"
   ],
   "html": true
@@ -26460,7 +26488,7 @@
  },
  "Parte fora de bin": {
   "src": [
-   "routers/optimization.py:192"
+   "routers/optimization.py:193"
   ],
   "lazy": true
  },
@@ -26514,7 +26542,7 @@
  },
  "Passagens transversais, troca de corredores, largura dos corredores e giro de blocos de fileiras na planta desenhada, com os SKUs onde a proposta os põe, medidas pelos pedidos do histórico.": {
   "src": [
-   "templates/optimization/page.html:510"
+   "templates/optimization/page.html:513"
   ]
  },
  "Passo": {
@@ -26608,7 +26636,7 @@
    "services/field_help.py:86",
    "services/site_import.py:1471",
    "services/table_export.py:285",
-   "templates/optimization/page.html:606",
+   "templates/optimization/page.html:609",
    "templates/site/suggest.html:48",
    "templates/slotting/routes.html:201"
   ],
@@ -26685,7 +26713,7 @@
    "services/site_import.py:1471",
    "services/slotting.py:689",
    "templates/demand/index.html:46",
-   "templates/optimization/page.html:592",
+   "templates/optimization/page.html:595",
    "templates/simulator/index.html:17",
    "templates/simulator/index.html:49"
   ],
@@ -26722,7 +26750,7 @@
  "Pedidos juntos": {
   "src": [
    "services/slotting.py:685",
-   "templates/optimization/page.html:652",
+   "templates/optimization/page.html:655",
    "templates/site/project.html:635"
   ]
  },
@@ -26743,7 +26771,7 @@
    "services/field_help.py:61",
    "services/field_help.py:455",
    "services/field_help.py:648",
-   "templates/optimization/page.html:297",
+   "templates/optimization/page.html:300",
    "templates/settings.html:49",
    "templates/site/view3d.html:208"
   ],
@@ -26766,7 +26794,7 @@
  },
  "Pedidos: os {shown} de maior diferença, de {n}. Tempo = caminhada ÷ {v} m/s + {stop} s por parada + {piece} s por peça + {gold} s por item fora da zona de ouro. Cada SKU é buscado no endereço dele mais perto da referência; endereços do mesmo módulo são uma parada.": {
   "src": [
-   "templates/optimization/page.html:618"
+   "templates/optimization/page.html:621"
   ],
   "html": true
  },
@@ -26789,7 +26817,7 @@
  },
  "Pega fora vale (m)": {
   "src": [
-   "templates/optimization/page.html:281"
+   "templates/optimization/page.html:284"
   ]
  },
  "Pega pelos dois lados": {
@@ -26806,7 +26834,7 @@
  },
  "Pela estrutura: {s} · dependem deste campo: {f}": {
   "src": [
-   "templates/optimization/page.html:290"
+   "templates/optimization/page.html:293"
   ]
  },
  "Pelas linhas de pedido (frequência): P soma 80%, Q vai até 95% e R é o resto.": {
@@ -26921,7 +26949,7 @@
  "Permitir SKUs diferentes na mesma bin": {
   "src": [
    "templates/optimization/index.html:137",
-   "templates/optimization/page.html:342",
+   "templates/optimization/page.html:345",
    "templates/optimization/pool.html:122"
   ]
  },
@@ -26941,7 +26969,7 @@
  },
  "Permitir o mesmo SKU em mais de um endereço": {
   "src": [
-   "templates/optimization/page.html:348",
+   "templates/optimization/page.html:351",
    "templates/optimization/pool.html:123"
   ]
  },
@@ -27126,8 +27154,8 @@
  },
  "Peso máximo da bin": {
   "src": [
-   "routers/optimization.py:1411",
-   "routers/optimization.py:1427"
+   "routers/optimization.py:1422",
+   "routers/optimization.py:1438"
   ]
  },
  "Peso máximo que a bin suporta.": {
@@ -27207,7 +27235,7 @@
   "src": [
    "templates/levels/recompose.html:50",
    "templates/levels/recompose.html:74",
-   "templates/optimization/page.html:371",
+   "templates/optimization/page.html:374",
    "templates/slotting/routes.html:159"
   ]
  },
@@ -27291,7 +27319,7 @@
  },
  "Peças:": {
   "src": [
-   "templates/optimization/page.html:472"
+   "templates/optimization/page.html:475"
   ]
  },
  "Pico: nenhum pedido isolado passou do limite.": {
@@ -27402,8 +27430,8 @@
  },
  "Plano": {
   "src": [
-   "templates/optimization/page.html:766",
-   "templates/optimization/page.html:844"
+   "templates/optimization/page.html:769",
+   "templates/optimization/page.html:847"
   ]
  },
  "Plano (bins)": {
@@ -27424,7 +27452,7 @@
  "Plano de ação": {
   "src": [
    "templates/optimization/index.html:203",
-   "templates/optimization/page.html:734",
+   "templates/optimization/page.html:737",
    "templates/optimization/plan.html:2",
    "templates/optimization/pool.html:195"
   ]
@@ -27521,7 +27549,7 @@
  },
  "Plano por SKU": {
   "src": [
-   "templates/optimization/page.html:730",
+   "templates/optimization/page.html:733",
    "templates/optimization/pool.html:187"
   ]
  },
@@ -27628,7 +27656,7 @@
  "Pode usar outros níveis da mesma estante com espaço livre": {
   "src": [
    "templates/optimization/index.html:141",
-   "templates/optimization/page.html:364"
+   "templates/optimization/page.html:367"
   ]
  },
  "Política de estoque por filial": {
@@ -27789,7 +27817,7 @@
    "services/onboarding.py:253",
    "templates/demand/item.html:202",
    "templates/demand/item.html:223",
-   "templates/optimization/page.html:553"
+   "templates/optimization/page.html:556"
   ],
   "lazy": true
  },
@@ -27875,7 +27903,7 @@
  },
  "Por pedido": {
   "src": [
-   "templates/optimization/page.html:554"
+   "templates/optimization/page.html:557"
   ]
  },
  "Por peça (s)": {
@@ -28060,7 +28088,7 @@
  },
  "Posição dos SKUs pela saída": {
   "src": [
-   "templates/optimization/page.html:234"
+   "templates/optimization/page.html:237"
   ]
  },
  "Posição dos SKUs pela saída (slotting)": {
@@ -28119,8 +28147,14 @@
   "src": [
    "services/branch_insights.py:431",
    "services/onboarding.py:193",
-   "templates/optimization/page.html:233",
-   "templates/optimization/page.html:485"
+   "templates/optimization/page.html:236",
+   "templates/optimization/page.html:488"
+  ],
+  "lazy": true
+ },
+ "Posição pela saída (m por saída, com a pega fora do ouro)": {
+  "src": [
+   "routers/optimization.py:207"
   ],
   "lazy": true
  },
@@ -28135,11 +28169,6 @@
    "services/onboarding.py:357"
   ],
   "lazy": true
- },
- "Posição pela saída ligada: o pool usou o motor heurístico (é nele que os SKUs mais procurados escolhem os endereços mais fáceis).": {
-  "src": [
-   "routers/optimization.py:1115"
-  ]
  },
  "Posição → Compartimento": {
   "src": [
@@ -28190,7 +28219,7 @@
  },
  "Precisa da amostra de pedidos do histórico (aba Pedidos): reenvie o histórico com ela.": {
   "src": [
-   "templates/optimization/page.html:528"
+   "templates/optimization/page.html:531"
   ]
  },
  "Precisa do histórico de pedidos e da planta desenhada": {
@@ -28700,7 +28729,7 @@
  "Propor rearranjo das estantes": {
   "src": [
    "services/field_help.py:477",
-   "templates/optimization/page.html:312"
+   "templates/optimization/page.html:315"
   ],
   "help": true
  },
@@ -28712,7 +28741,7 @@
  "Propor recomposição das estruturas": {
   "src": [
    "services/field_help.py:478",
-   "templates/optimization/page.html:369"
+   "templates/optimization/page.html:372"
   ],
   "help": true
  },
@@ -28726,17 +28755,17 @@
  },
  "Proposta (h)": {
   "src": [
-   "templates/optimization/page.html:594"
+   "templates/optimization/page.html:597"
   ]
  },
  "Proposta (km)": {
   "src": [
-   "templates/optimization/page.html:593"
+   "templates/optimization/page.html:596"
   ]
  },
  "Proposta (m)": {
   "src": [
-   "templates/optimization/page.html:608"
+   "templates/optimization/page.html:611"
   ]
  },
  "Proposta automática (ainda não salva)": {
@@ -28780,7 +28809,7 @@
   "src": [
    "routers/layout.py:557",
    "templates/layout/rearrange.html:11",
-   "templates/optimization/page.html:508"
+   "templates/optimization/page.html:511"
   ]
  },
  "Proposta de rearranjo — {code}": {
@@ -29123,14 +29152,14 @@
  },
  "Qualquer bin (inclusive com saldo de outros itens)": {
   "src": [
-   "routers/optimization.py:45"
+   "routers/optimization.py:46"
   ],
   "lazy": true
  },
  "Qualquer orientação": {
   "src": [
-   "routers/optimization.py:1410",
-   "routers/optimization.py:1426",
+   "routers/optimization.py:1421",
+   "routers/optimization.py:1437",
    "templates/site/project.html:373"
   ]
  },
@@ -29154,12 +29183,12 @@
  },
  "Quando faltar bin": {
   "src": [
-   "routers/optimization.py:1433"
+   "routers/optimization.py:1444"
   ]
  },
  "Quando faltar bin, o sistema pode:": {
   "src": [
-   "templates/optimization/page.html:349"
+   "templates/optimization/page.html:352"
   ]
  },
  "Quando terminar nesta tela, volte ao guia para a próxima etapa.": {
@@ -29260,7 +29289,7 @@
  },
  "Quantidade": {
   "src": [
-   "routers/optimization.py:1259",
+   "routers/optimization.py:1270",
    "routers/packaging_models.py:76",
    "routers/packagings_bulk.py:152",
    "routers/packagings_bulk.py:204",
@@ -29317,8 +29346,8 @@
  },
  "Quantidade considerada": {
   "src": [
-   "routers/optimization.py:1405",
-   "routers/optimization.py:1421",
+   "routers/optimization.py:1416",
+   "routers/optimization.py:1432",
    "services/field_help.py:66",
    "services/field_help.py:332",
    "templates/optimization/page.html:172",
@@ -29785,7 +29814,7 @@
  },
  "Realocar os itens desalojados": {
   "src": [
-   "routers/optimization.py:46"
+   "routers/optimization.py:47"
   ],
   "lazy": true
  },
@@ -29901,7 +29930,7 @@
    "templates/levels/index.html:20",
    "templates/levels/recompose.html:2",
    "templates/levels/recompose.html:7",
-   "templates/optimization/page.html:470"
+   "templates/optimization/page.html:473"
   ],
   "lazy": true
  },
@@ -29928,22 +29957,22 @@
  },
  "Recurso infinito: as bins novas do plano ainda não têm endereço, então o depois da posição pela saída não é medido (só o hoje). Para comparar, use bins existentes.": {
   "src": [
-   "templates/optimization/page.html:501"
+   "templates/optimization/page.html:504"
   ]
  },
  "Recurso infinito: mesmo sem limite de quantidade, o plano cabe nas bins que já existem no escopo.": {
   "src": [
-   "routers/optimization.py:576"
+   "routers/optimization.py:583"
   ]
  },
  "Recurso infinito: o plano pode usar bins que não existem hoje no escopo (providencie as bins a mais antes de executar; veja Bins por tipo).": {
   "src": [
-   "routers/optimization.py:1497"
+   "routers/optimization.py:1508"
   ]
  },
  "Recurso infinito: o plano usa bins que não existem no escopo — ": {
   "src": [
-   "routers/optimization.py:572"
+   "routers/optimization.py:579"
   ]
  },
  "Redistribui os saldos de cada endereço pelas bins dele com a capacidade <b>atual</b> (encaixe das unidades, inclusive orientações combinadas). Saldos, bins e endereços não mudam; só o conteúdo de cada bin.": {
@@ -29970,7 +29999,7 @@
  },
  "Reduzir excedente: ao escolher, as opções de \"Quando faltar bin\" são ligadas, menos dividir o SKU e deixar fora de bin. Você pode desligar qualquer uma.": {
   "src": [
-   "templates/optimization/page.html:193"
+   "templates/optimization/page.html:194"
   ]
  },
  "Reduziram o saldo fora de bin": {
@@ -29995,7 +30024,7 @@
  },
  "Reespaçar os níveis (menos vão, mais níveis) ou trocar a estrutura de cada estante, com o que está guardado no mesmo nível.": {
   "src": [
-   "templates/optimization/page.html:471"
+   "templates/optimization/page.html:474"
   ]
  },
  "Reespaçar os níveis ou trocar a estrutura das estantes deste depósito, com as peças dos tipos de estrutura.": {
@@ -30134,7 +30163,7 @@
  },
  "Relatório de SKUs (popularidade e afinidade)": {
   "src": [
-   "templates/optimization/page.html:243"
+   "templates/optimization/page.html:246"
   ]
  },
  "Relatório de SKUs: popularidade e afinidade": {
@@ -30264,7 +30293,7 @@
  },
  "Remover o histórico de saídas desta filial?": {
   "src": [
-   "templates/optimization/page.html:245"
+   "templates/optimization/page.html:248"
   ],
   "js": true
  },
@@ -30367,7 +30396,7 @@
   "src": [
    "services/field_help.py:487",
    "templates/optimization/index.html:136",
-   "templates/optimization/page.html:341",
+   "templates/optimization/page.html:344",
    "templates/optimization/pool.html:121"
   ],
   "help": true
@@ -30398,8 +30427,8 @@
  },
  "Restrições": {
   "src": [
-   "templates/optimization/page.html:317",
-   "templates/optimization/page.html:318"
+   "templates/optimization/page.html:320",
+   "templates/optimization/page.html:321"
   ]
  },
  "Resultado": {
@@ -30428,7 +30457,7 @@
  },
  "Resultado salvo como": {
   "src": [
-   "templates/optimization/page.html:447"
+   "templates/optimization/page.html:450"
   ]
  },
  "Resultado {id}": {
@@ -30586,7 +30615,7 @@
  "Rota do separador": {
   "src": [
    "services/field_help.py:452",
-   "templates/optimization/page.html:560"
+   "templates/optimization/page.html:563"
   ],
   "help": true
  },
@@ -30604,7 +30633,7 @@
  },
  "Rota otimizada": {
   "src": [
-   "templates/optimization/page.html:561",
+   "templates/optimization/page.html:564",
    "templates/slotting/routes.html:19"
   ]
  },
@@ -30616,8 +30645,8 @@
  },
  "Rotação": {
   "src": [
-   "routers/optimization.py:1410",
-   "routers/optimization.py:1426"
+   "routers/optimization.py:1421",
+   "routers/optimization.py:1437"
   ]
  },
  "Rotação / tipo único / peso": {
@@ -30648,7 +30677,7 @@
  "Rotação: qualquer orientação (6)": {
   "src": [
    "templates/optimization/index.html:134",
-   "templates/optimization/page.html:339"
+   "templates/optimization/page.html:342"
   ]
  },
  "Rotação: só girar no plano": {
@@ -30659,7 +30688,7 @@
  "Rotação: só girar no plano (altura sempre para cima)": {
   "src": [
    "templates/optimization/index.html:133",
-   "templates/optimization/page.html:338"
+   "templates/optimization/page.html:341"
   ]
  },
  "Rotação: {v} · camadas numeradas de baixo (1) para cima · arraste para girar, roda do mouse para zoom": {
@@ -30688,7 +30717,7 @@
   "src": [
    "services/field_help.py:299",
    "services/field_help.py:475",
-   "templates/optimization/page.html:307"
+   "templates/optimization/page.html:310"
   ],
   "help": true
  },
@@ -30729,7 +30758,7 @@
  },
  "SKU fora do plano neste cenário.": {
   "src": [
-   "routers/optimization.py:938"
+   "routers/optimization.py:945"
   ]
  },
  "SKU não encontrado.": {
@@ -30750,7 +30779,7 @@
  },
  "SKU ou produto": {
   "src": [
-   "routers/optimization.py:1364",
+   "routers/optimization.py:1375",
    "services/field_help.py:328",
    "services/field_help.py:435",
    "services/field_help.py:570",
@@ -30853,8 +30882,8 @@
  },
  "SKUs na mesma bin": {
   "src": [
-   "routers/optimization.py:1411",
-   "routers/optimization.py:1427"
+   "routers/optimization.py:1422",
+   "routers/optimization.py:1438"
   ]
  },
  "SKUs no plano": {
@@ -31020,7 +31049,7 @@
  },
  "Saldo atual": {
   "src": [
-   "routers/optimization.py:795",
+   "routers/optimization.py:802",
    "services/bin_optimizer.py:287",
    "templates/optimization/index.html:97",
    "templates/optimization/page.html:161",
@@ -31298,7 +31327,7 @@
  "Saída": {
   "src": [
    "routers/site.py:195",
-   "templates/optimization/page.html:642",
+   "templates/optimization/page.html:645",
    "templates/site/project.html:711"
   ],
   "lazy": true
@@ -31360,6 +31389,12 @@
    "templates/insights/branch.html:149"
   ]
  },
+ "Saídas fora da zona de ouro da pega (%)": {
+  "src": [
+   "routers/optimization.py:208"
+  ],
+  "lazy": true
+ },
  "Saídas na zona de ouro": {
   "src": [
    "templates/insights/branch.html:156"
@@ -31367,17 +31402,17 @@
  },
  "Saídas na zona de ouro da caminhada": {
   "src": [
-   "routers/optimization.py:432",
+   "routers/optimization.py:439",
    "routers/site.py:186",
-   "templates/optimization/page.html:499",
+   "templates/optimization/page.html:502",
    "templates/site/project.html:620"
   ]
  },
  "Saídas na zona de ouro da pega": {
   "src": [
-   "routers/optimization.py:431",
+   "routers/optimization.py:438",
    "routers/site.py:185",
-   "templates/optimization/page.html:498",
+   "templates/optimization/page.html:501",
    "templates/site/project.html:615"
   ]
  },
@@ -31415,7 +31450,7 @@
  },
  "Se várias soluções empatam no objetivo, o 2º critério decide, depois o 3º e o 4º. Ex.: objetivo Menos bins e desempate por Mínimo de mudanças: entre as soluções com menos bins, a que mexe em menos coisa.": {
   "src": [
-   "services/onboarding.py:188"
+   "services/onboarding.py:191"
   ],
   "lazy": true
  },
@@ -31548,10 +31583,10 @@
  },
  "Selecione ao menos a filial do escopo.": {
   "src": [
-   "routers/optimization.py:1464",
-   "routers/optimization.py:491",
-   "routers/optimization.py:910",
-   "routers/optimization.py:1130"
+   "routers/optimization.py:1475",
+   "routers/optimization.py:498",
+   "routers/optimization.py:917",
+   "routers/optimization.py:1141"
   ]
  },
  "Selecione ao menos um endereço (ou escolha \"todos os filtrados\").": {
@@ -31575,8 +31610,8 @@
  },
  "Selecione ao menos um item com sugestão.": {
   "src": [
-   "templates/optimization/page.html:922",
-   "templates/optimization/page.html:928"
+   "templates/optimization/page.html:949",
+   "templates/optimization/page.html:955"
   ],
   "js": true
  },
@@ -31626,7 +31661,7 @@
  },
  "Sem armazém": {
   "src": [
-   "routers/optimization.py:1363"
+   "routers/optimization.py:1374"
   ]
  },
  "Sem aumento pelo tipo de material": {
@@ -31636,8 +31671,8 @@
  },
  "Sem bin": {
   "src": [
-   "routers/optimization.py:191",
-   "routers/optimization.py:1379",
+   "routers/optimization.py:192",
+   "routers/optimization.py:1390",
    "services/action_plan.py:349",
    "services/action_plan.py:527",
    "services/plan_steps.py:208",
@@ -31691,7 +31726,7 @@
  },
  "Sem configuração que respeite as restrições do escopo (níveis / bins disponíveis).": {
   "src": [
-   "services/or_engine.py:814"
+   "services/or_engine.py:910"
   ]
  },
  "Sem dados de saída no projeto.": {
@@ -31723,7 +31758,7 @@
  },
  "Sem embalagem": {
   "src": [
-   "routers/optimization.py:1375"
+   "routers/optimization.py:1386"
   ]
  },
  "Sem endereço padrão": {
@@ -31733,7 +31768,7 @@
  },
  "Sem espaço": {
   "src": [
-   "templates/optimization/page.html:850"
+   "templates/optimization/page.html:853"
   ]
  },
  "Sem esta opção, esses endereços ficam como estão.": {
@@ -31799,9 +31834,14 @@
   "src": [
    "services/field_help.py:349",
    "services/field_help.py:463",
-   "templates/optimization/page.html:224"
+   "templates/optimization/page.html:214"
   ],
   "help": true
+ },
+ "Sem limite de tempo com a posição pela saída: a busca do motor exato para em {n} minutos.": {
+  "src": [
+   "routers/optimization.py:1123"
+  ]
  },
  "Sem linhas.": {
   "src": [
@@ -31930,7 +31970,7 @@
  },
  "Sem planta: a caminhada é estimada pelo endereço.": {
   "src": [
-   "templates/optimization/page.html:263"
+   "templates/optimization/page.html:266"
   ]
  },
  "Sem planta: distância de um corredor para o seguinte.": {
@@ -32002,7 +32042,7 @@
  },
  "Sem saldo nos endereços do escopo: não há situação atual para comparar com a proposta.": {
   "src": [
-   "routers/optimization.py:288"
+   "routers/optimization.py:295"
   ]
  },
  "Sem saldo.": {
@@ -32025,12 +32065,12 @@
  },
  "Sem saldo: o rearranjo usa só a proposta.": {
   "src": [
-   "templates/optimization/page.html:510"
+   "templates/optimization/page.html:513"
   ]
  },
  "Sem saída": {
   "src": [
-   "routers/optimization.py:1354",
+   "routers/optimization.py:1365",
    "services/field_help.py:423",
    "services/field_help.py:438",
    "templates/_macros.html:231"
@@ -32055,7 +32095,7 @@
  },
  "Sem tipo de material": {
   "src": [
-   "routers/optimization.py:1367",
+   "routers/optimization.py:1378",
    "templates/material_types/list.html:16",
    "templates/material_types/list.html:20"
   ]
@@ -32079,7 +32119,7 @@
  },
  "Sem {label} cadastrado (usou o saldo): ": {
   "src": [
-   "routers/optimization.py:886"
+   "routers/optimization.py:893"
   ]
  },
  "Semana incompleta": {
@@ -32109,7 +32149,7 @@
  },
  "Sempre respeitada": {
   "src": [
-   "routers/optimization.py:1412"
+   "routers/optimization.py:1423"
   ]
  },
  "Senha": {
@@ -32229,6 +32269,11 @@
   ],
   "js": true
  },
+ "Separação (usa o histórico de saídas)": {
+  "src": [
+   "templates/optimization/page.html:188"
+  ]
+ },
  "Separação em lote (4º separador): quantos pedidos do mesmo dia vão no mesmo trajeto": {
   "src": [
    "templates/site/view3d.html:208"
@@ -32236,12 +32281,12 @@
  },
  "Separação em lote na simulação hoje × proposta: quantos pedidos por trajeto": {
   "src": [
-   "templates/optimization/page.html:297"
+   "templates/optimization/page.html:300"
   ]
  },
  "Separação em lote: o separador leva vários pedidos do mesmo dia no mesmo trajeto. Ligue só hoje, só na proposta ou nos dois.": {
   "src": [
-   "templates/optimization/page.html:555"
+   "templates/optimization/page.html:558"
   ]
  },
  "Separação em lote: quantos pedidos do mesmo dia o separador leva no mesmo trajeto. O sistema junta os pedidos que menos aumentam o caminho; a caminhada e as paradas do trajeto são divididas entre eles.": {
@@ -32279,7 +32324,7 @@
  "Serpentina (rota em S)": {
   "src": [
    "services/route_sim.py:702",
-   "templates/optimization/page.html:561",
+   "templates/optimization/page.html:564",
    "templates/site/view3d.html:184"
   ],
   "lazy": true
@@ -32390,7 +32435,7 @@
  },
  "Sim": {
   "src": [
-   "routers/optimization.py:1390",
+   "routers/optimization.py:1401",
    "templates/material_types/list.html:21",
    "templates/material_types/list.html:36"
   ],
@@ -32452,7 +32497,7 @@
  },
  "Simulador de trajeto pelos pedidos": {
   "src": [
-   "templates/optimization/page.html:244"
+   "templates/optimization/page.html:247"
   ]
  },
  "Simulador de trajeto — {title}": {
@@ -32503,12 +32548,12 @@
  },
  "Simulação de separação (hoje × proposta):": {
   "src": [
-   "templates/optimization/page.html:532"
+   "templates/optimization/page.html:535"
   ]
  },
  "Simulação de separação: hoje × proposta": {
   "src": [
-   "templates/optimization/page.html:548"
+   "templates/optimization/page.html:551"
   ]
  },
  "Simulação por dia": {
@@ -32574,8 +32619,8 @@
  },
  "Situação": {
   "src": [
-   "routers/optimization.py:605",
-   "routers/optimization.py:1258",
+   "routers/optimization.py:612",
+   "routers/optimization.py:1269",
    "routers/site.py:194",
    "services/action_plan.py:229",
    "services/field_help.py:572",
@@ -32619,7 +32664,7 @@
  },
  "Sobrou ao montar as bins: revise as restrições ou use a heurística.": {
   "src": [
-   "services/or_engine.py:524"
+   "services/or_engine.py:611"
   ]
  },
  "Solver": {
@@ -32796,7 +32841,7 @@
  },
  "Sugerido": {
   "src": [
-   "templates/optimization/page.html:642"
+   "templates/optimization/page.html:645"
   ]
  },
  "Sugerir 75–150 cm": {
@@ -32812,7 +32857,7 @@
  "Sugerir remover bins de endereços sem saldo e sem produto": {
   "src": [
    "templates/optimization/index.html:149",
-   "templates/optimization/page.html:360"
+   "templates/optimization/page.html:363"
   ]
  },
  "Sugestão": {
@@ -32840,7 +32885,7 @@
  },
  "Sugestões por endereço": {
   "src": [
-   "templates/optimization/page.html:730"
+   "templates/optimization/page.html:733"
   ]
  },
  "Sydney": {
@@ -32892,7 +32937,7 @@
  },
  "Só as das estruturas existentes": {
   "src": [
-   "templates/optimization/page.html:373"
+   "templates/optimization/page.html:376"
   ]
  },
  "Só as das estruturas existentes (as liberadas por uma estante servem para outra) ou ilimitadas (o que faltar é comprado, pelo custo da peça).": {
@@ -32943,7 +32988,7 @@
  },
  "Só bins livres (sem saldo)": {
   "src": [
-   "routers/optimization.py:45"
+   "routers/optimization.py:46"
   ],
   "lazy": true
  },
@@ -33001,8 +33046,8 @@
  },
  "Só girar no plano": {
   "src": [
-   "routers/optimization.py:1410",
-   "routers/optimization.py:1426"
+   "routers/optimization.py:1421",
+   "routers/optimization.py:1437"
   ]
  },
  "Só indicadores": {
@@ -33100,7 +33145,7 @@
  },
  "Só os completos ({n})": {
   "src": [
-   "templates/optimization/page.html:746"
+   "templates/optimization/page.html:749"
   ],
   "html": true
  },
@@ -33130,7 +33175,7 @@
  },
  "Só os selecionados": {
   "src": [
-   "templates/optimization/page.html:747"
+   "templates/optimization/page.html:750"
   ]
  },
  "Só os tipos marcados podem ser sugeridos pelo plano.": {
@@ -33183,12 +33228,12 @@
  },
  "Só para os SKUs que ficariam sem bin, nesta ordem (os outros SKUs não mudam):": {
   "src": [
-   "templates/optimization/page.html:350"
+   "templates/optimization/page.html:353"
   ]
  },
  "Só propõe mexer numa estante quando ela ganha pelo menos este número de bins": {
   "src": [
-   "templates/optimization/page.html:376"
+   "templates/optimization/page.html:379"
   ]
  },
  "Só propõe mexer numa estante quando ela ganha pelo menos este número de bins (do tipo mais comum nela).": {
@@ -33354,7 +33399,7 @@
  },
  "Taxa máxima de enchimento": {
   "src": [
-   "routers/optimization.py:97"
+   "routers/optimization.py:98"
   ]
  },
  "Taxa máxima de enchimento das bins": {
@@ -33420,6 +33465,12 @@
    "templates/slotting/routes.html:201"
   ]
  },
+ "Tempo (s por saída)": {
+  "src": [
+   "routers/optimization.py:209"
+  ],
+  "lazy": true
+ },
  "Tempo a mais para pegar um item (linha do pedido) num nível fora da zona de ouro da pega (agachar, escada…)": {
   "src": [
    "templates/slotting/routes.html:53"
@@ -33460,7 +33511,7 @@
  },
  "Tempo a mais por item pego num nível fora da zona de ouro da pega": {
   "src": [
-   "templates/optimization/page.html:295"
+   "templates/optimization/page.html:298"
   ]
  },
  "Tempo a mais por item pego num nível fora da zona de ouro da pega. No objetivo \"Menor tempo\", vira metros de caminhada pela velocidade.": {
@@ -33511,7 +33562,7 @@
  },
  "Tempo de separação <span class=\"fw-normal text-muted\">(objetivo \"Menor tempo\" e indicador do resultado)</span>": {
   "src": [
-   "templates/optimization/page.html:292"
+   "templates/optimization/page.html:295"
   ],
   "html": true
  },
@@ -33529,7 +33580,7 @@
  },
  "Tempo estimado por saída": {
   "src": [
-   "templates/optimization/page.html:497"
+   "templates/optimization/page.html:500"
   ]
  },
  "Tempo extra fora da zona de ouro": {
@@ -33566,13 +33617,13 @@
  },
  "Tempo hoje": {
   "src": [
-   "templates/optimization/page.html:609"
+   "templates/optimization/page.html:612"
   ]
  },
  "Tempo limite": {
   "src": [
    "services/site_service.py:330",
-   "templates/optimization/page.html:220"
+   "templates/optimization/page.html:210"
   ]
  },
  "Tempo limite (s)": {
@@ -33583,7 +33634,7 @@
  },
  "Tempo limite deve estar entre 1 e 3600 segundos (ou marque \"Sem limite de tempo\").": {
   "src": [
-   "routers/optimization.py:77"
+   "routers/optimization.py:78"
   ]
  },
  "Tempo limite deve estar entre 1 e 3600 segundos (ou sem limite).": {
@@ -33604,7 +33655,7 @@
  },
  "Tempo limite: número inválido.": {
   "src": [
-   "routers/optimization.py:74"
+   "routers/optimization.py:75"
   ]
  },
  "Tempo máximo do motor exato. Ao esgotar, fica a melhor solução achada.": {
@@ -33723,7 +33774,7 @@
  },
  "Tempo proposta": {
   "src": [
-   "templates/optimization/page.html:609"
+   "templates/optimization/page.html:612"
   ]
  },
  "Tempos": {
@@ -33981,7 +34032,7 @@
  },
  "Tipo de embalagem": {
   "src": [
-   "routers/optimization.py:1374",
+   "routers/optimization.py:1385",
    "services/field_help.py:330",
    "services/field_help.py:844",
    "templates/optimization/index.html:75",
@@ -34032,7 +34083,7 @@
  },
  "Tipo de material": {
   "src": [
-   "routers/optimization.py:1364",
+   "routers/optimization.py:1375",
    "routers/products.py:214",
    "services/field_help.py:154",
    "services/field_help.py:172",
@@ -34153,8 +34204,8 @@
  },
  "Tipos de bin permitidos": {
   "src": [
-   "routers/optimization.py:1407",
-   "routers/optimization.py:1423",
+   "routers/optimization.py:1418",
+   "routers/optimization.py:1434",
    "services/field_help.py:347",
    "services/field_help.py:481"
   ],
@@ -34163,7 +34214,7 @@
  "Tipos de bin permitidos <span class=\"text-muted\">(nenhum marcado = todos)</span>": {
   "src": [
    "templates/optimization/index.html:116",
-   "templates/optimization/page.html:320",
+   "templates/optimization/page.html:323",
    "templates/optimization/pool.html:101",
    "templates/site/project.html:350"
   ],
@@ -34373,8 +34424,8 @@
  },
  "Todos": {
   "src": [
-   "routers/optimization.py:1385",
-   "routers/optimization.py:1363",
+   "routers/optimization.py:1396",
+   "routers/optimization.py:1374",
    "routers/products.py:325",
    "templates/layout/index.html:74",
    "templates/layout/index.html:179",
@@ -34385,7 +34436,7 @@
  },
  "Todos ({n})": {
   "src": [
-   "templates/optimization/page.html:745"
+   "templates/optimization/page.html:748"
   ],
   "html": true
  },
@@ -34449,7 +34500,7 @@
  },
  "Todos {n_total}": {
   "src": [
-   "templates/optimization/page.html:753"
+   "templates/optimization/page.html:756"
   ],
   "html": true
  },
@@ -34545,7 +34596,7 @@
  },
  "Trajeto e pega: neste modo os produtos ficam nos endereços — use as <b>trocas sugeridas</b> da posição pela saída (no resultado) ou o modo <a href=\"/optimization/pool\">Pool</a>, que tem os objetivos de menor caminhada e de zona de ouro da pega.": {
   "src": [
-   "templates/optimization/page.html:194"
+   "templates/optimization/page.html:195"
   ],
   "html": true
  },
@@ -34622,7 +34673,7 @@
  },
  "Trazer bins vazias de outros endereços do escopo": {
   "src": [
-   "routers/optimization.py:787"
+   "routers/optimization.py:794"
   ],
   "lazy": true
  },
@@ -34709,12 +34760,12 @@
  },
  "Trocas de endereço sugeridas (mais procurados primeiro)": {
   "src": [
-   "templates/optimization/page.html:640"
+   "templates/optimization/page.html:643"
   ]
  },
  "Trocas sugeridas": {
   "src": [
-   "templates/optimization/page.html:502"
+   "templates/optimization/page.html:505"
   ]
  },
  "Troque o idioma e o sistema de medidas (métrico ou imperial). Os valores são guardados sempre em métrico; só a exibição muda.": {
@@ -34742,7 +34793,7 @@
  },
  "Término do dia (após o 1º pedido liberado)": {
   "src": [
-   "templates/optimization/page.html:581"
+   "templates/optimization/page.html:584"
   ]
  },
  "Tóquio, Seul": {
@@ -34845,7 +34896,7 @@
  },
  "Um separador, pedidos na ordem em que foram liberados: tempo do 1º horário de liberação do dia até o último pedido pronto (média dos dias)": {
   "src": [
-   "templates/optimization/page.html:581"
+   "templates/optimization/page.html:584"
   ]
  },
  "Um separador, rota otimizada, pedidos na ordem em que foram liberados · média de {n} dia(s)": {
@@ -34867,12 +34918,12 @@
  },
  "Um tipo por SKU": {
   "src": [
-   "routers/optimization.py:1431"
+   "routers/optimization.py:1442"
   ]
  },
  "Um tipo por endereço": {
   "src": [
-   "routers/optimization.py:1412"
+   "routers/optimization.py:1423"
   ]
  },
  "Um tour rápido pelo menu e pelo painel.": {
@@ -34889,7 +34940,7 @@
  },
  "Um único tipo de bin por ": {
   "src": [
-   "templates/optimization/page.html:344"
+   "templates/optimization/page.html:347"
   ]
  },
  "Um único tipo de bin por SKU": {
@@ -34904,8 +34955,8 @@
  },
  "Um único tipo de bin por nível": {
   "src": [
-   "routers/optimization.py:1413",
-   "templates/optimization/page.html:365"
+   "routers/optimization.py:1424",
+   "templates/optimization/page.html:368"
   ]
  },
  "Um único tipo de bin por nível <span class=\"text-muted\">(desligado = permite tipos diferentes no mesmo nível)</span>": {
@@ -35097,7 +35148,7 @@
  },
  "Unidades de outros itens desalojadas": {
   "src": [
-   "routers/optimization.py:204"
+   "routers/optimization.py:205"
   ],
   "lazy": true
  },
@@ -35119,7 +35170,7 @@
  "Unidades na bin": {
   "src": [
    "services/onboarding.py:199",
-   "templates/optimization/page.html:335"
+   "templates/optimization/page.html:338"
   ],
   "lazy": true
  },
@@ -35306,7 +35357,7 @@
  },
  "Usa a <a href=\"/structure-kinds\" target=\"_blank\">composição de peças</a> dos tipos de estrutura, a furação e a espessura do nível. A proposta é gerada no resultado e só muda o cadastro quando você aplica.": {
   "src": [
-   "templates/optimization/page.html:379"
+   "templates/optimization/page.html:382"
   ],
   "html": true
  },
@@ -35342,7 +35393,7 @@
   "src": [
    "services/plan_export.py:167",
    "services/plan_export.py:311",
-   "templates/optimization/page.html:709",
+   "templates/optimization/page.html:712",
    "templates/optimization/plan.html:69",
    "templates/optimization/pool.html:167"
   ]
@@ -35768,7 +35819,7 @@
  },
  "Velocidade de caminhada do separador": {
   "src": [
-   "templates/optimization/page.html:293",
+   "templates/optimization/page.html:296",
    "templates/site/view3d.html:198"
   ]
  },
@@ -35857,7 +35908,7 @@
    "templates/layout/plan.html:28",
    "templates/locations/form.html:138",
    "templates/locations/form.html:150",
-   "templates/optimization/page.html:551",
+   "templates/optimization/page.html:554",
    "templates/site/plan.html:27",
    "templates/site/project.html:527"
   ]
@@ -35870,7 +35921,7 @@
  },
  "Ver na lista de endereços": {
   "src": [
-   "templates/optimization/page.html:686"
+   "templates/optimization/page.html:689"
   ]
  },
  "Ver no 3D": {
@@ -35882,7 +35933,7 @@
   "src": [
    "templates/levels/index.html:73",
    "templates/optimization/index.html:178",
-   "templates/optimization/page.html:706"
+   "templates/optimization/page.html:709"
   ]
  },
  "Ver no mapa do estoque": {
@@ -35968,7 +36019,7 @@
  },
  "Violações / falta de bins": {
   "src": [
-   "routers/optimization.py:204"
+   "routers/optimization.py:205"
   ],
   "lazy": true
  },
@@ -36226,8 +36277,8 @@
  },
  "Volume de bins": {
   "src": [
-   "routers/optimization.py:555",
-   "routers/optimization.py:1207",
+   "routers/optimization.py:562",
+   "routers/optimization.py:1218",
    "services/apply_log.py:110",
    "templates/optimization/index.html:183"
   ],
@@ -36235,7 +36286,7 @@
  },
  "Volume de bins (L)": {
   "src": [
-   "routers/optimization.py:204"
+   "routers/optimization.py:205"
   ],
   "lazy": true
  },
@@ -36662,17 +36713,17 @@
  },
  "Zona de ouro da pega para estantes sem estrutura com zona de ouro cadastrada": {
   "src": [
-   "templates/optimization/page.html:288"
+   "templates/optimization/page.html:291"
   ]
  },
  "Zona de ouro da pega: o único endereço do escopo usa a da estrutura da estante.": {
   "src": [
-   "templates/optimization/page.html:286"
+   "templates/optimization/page.html:289"
   ]
  },
  "Zona de ouro da pega: todos os {n} endereços do escopo usam a da estrutura da estante.": {
   "src": [
-   "templates/optimization/page.html:286"
+   "templates/optimization/page.html:289"
   ]
  },
  "Zona de ouro fim (cm)": {
@@ -37112,7 +37163,7 @@
  },
  "altura ergonômica · tem ": {
   "src": [
-   "templates/optimization/page.html:498"
+   "templates/optimization/page.html:501"
   ]
  },
  "altura ergonômica · tem {golden_positions}% das bins": {
@@ -37198,13 +37249,13 @@
  },
  "armazém {v}": {
   "src": [
-   "templates/optimization/page.html:776"
+   "templates/optimization/page.html:779"
   ],
   "html": true
  },
  "armazém {warehouse_id}": {
   "src": [
-   "routers/optimization.py:437"
+   "routers/optimization.py:444"
   ]
  },
  "armazéns": {
@@ -37290,7 +37341,7 @@
  },
  "até ": {
   "src": [
-   "templates/optimization/page.html:499"
+   "templates/optimization/page.html:502"
   ]
  },
  "até (m)": {
@@ -37376,7 +37427,7 @@
  },
  "base {qty}": {
   "src": [
-   "templates/optimization/page.html:781",
+   "templates/optimization/page.html:784",
    "templates/optimization/pool.html:212"
   ],
   "html": true
@@ -37417,7 +37468,7 @@
  },
  "bins cheias até 100%": {
   "src": [
-   "routers/optimization.py:654"
+   "routers/optimization.py:661"
   ]
  },
  "bins com algum produto dentro": {
@@ -37433,7 +37484,7 @@
  },
  "bins dos endereços do escopo": {
   "src": [
-   "routers/optimization.py:554"
+   "routers/optimization.py:561"
   ]
  },
  "bins novas": {
@@ -37443,7 +37494,7 @@
  },
  "bins novas necessárias": {
   "src": [
-   "routers/optimization.py:1206"
+   "routers/optimization.py:1217"
   ]
  },
  "bins pai que sobram": {
@@ -37556,7 +37607,7 @@
  },
  "caminhada ÷ ": {
   "src": [
-   "templates/optimization/page.html:497"
+   "templates/optimization/page.html:500"
   ]
  },
  "capacidade do piso (módulos)": {
@@ -37642,7 +37693,7 @@
  },
  "com as trocas": {
   "src": [
-   "templates/optimization/page.html:652"
+   "templates/optimization/page.html:655"
   ]
  },
  "com faixa, vazio": {
@@ -37681,7 +37732,7 @@
  },
  "comparar com outros": {
   "src": [
-   "templates/optimization/page.html:448"
+   "templates/optimization/page.html:451"
   ]
  },
  "compartimento {label} · {code} nº {n}, posição {slot} de {k} (grade {grid})": {
@@ -37836,7 +37887,7 @@
  },
  "de {bins} bins no pool": {
   "src": [
-   "routers/optimization.py:1206"
+   "routers/optimization.py:1217"
   ]
  },
  "de {n}": {
@@ -37936,7 +37987,7 @@
  },
  "distância entre os pares mais frequentes": {
   "src": [
-   "templates/optimization/page.html:500"
+   "templates/optimization/page.html:503"
   ]
  },
  "divide a bin com ": {
@@ -37946,7 +37997,7 @@
  },
  "dividido em {n} endereços": {
   "src": [
-   "routers/optimization.py:656"
+   "routers/optimization.py:663"
   ]
  },
  "do comprimento (X)": {
@@ -37994,7 +38045,7 @@
  },
  "e {stocked} com saldo de outros itens": {
   "src": [
-   "templates/optimization/page.html:683"
+   "templates/optimization/page.html:686"
   ],
   "html": true
  },
@@ -38142,7 +38193,7 @@
  },
  "endereço": {
   "src": [
-   "templates/optimization/page.html:344"
+   "templates/optimization/page.html:347"
   ]
  },
  "endereço excluído": {
@@ -38175,7 +38226,7 @@
  "endereço {address}": {
   "src": [
    "routers/locations.py:899",
-   "routers/optimization.py:969"
+   "routers/optimization.py:976"
   ]
  },
  "endereço {address} excluído": {
@@ -38371,7 +38422,7 @@
  },
  "ex.: 2,3": {
   "src": [
-   "templates/optimization/page.html:289"
+   "templates/optimization/page.html:292"
   ]
  },
  "ex.: 3, 8": {
@@ -38396,7 +38447,7 @@
  },
  "exato": {
   "src": [
-   "routers/optimization.py:688",
+   "routers/optimization.py:695",
    "static/field_help.js:312"
   ],
   "js": true
@@ -38509,7 +38560,7 @@
  },
  "fica onde está": {
   "src": [
-   "templates/optimization/page.html:793",
+   "templates/optimization/page.html:796",
    "templates/optimization/pool.html:230"
   ]
  },
@@ -38582,7 +38633,7 @@
    "services/action_plan.py:499",
    "services/action_plan.py:505",
    "services/plan_steps.py:24",
-   "templates/optimization/page.html:793",
+   "templates/optimization/page.html:796",
    "templates/optimization/pool.html:230"
   ],
   "lazy": true
@@ -38611,7 +38662,7 @@
  },
  "fracionar": {
   "src": [
-   "templates/optimization/page.html:666"
+   "templates/optimization/page.html:669"
   ]
  },
  "frações filhas": {
@@ -38713,7 +38764,7 @@
  },
  "heurística (escolhida)": {
   "src": [
-   "routers/optimization.py:686"
+   "routers/optimization.py:693"
   ]
  },
  "heurístico": {
@@ -38747,7 +38798,7 @@
  },
  "hoje": {
   "src": [
-   "templates/optimization/page.html:557"
+   "templates/optimization/page.html:560"
   ]
  },
  "hoje há saldo acima da capacidade das bins": {
@@ -38774,13 +38825,13 @@
  },
  "hoje × {v}": {
   "src": [
-   "templates/optimization/page.html:705"
+   "templates/optimization/page.html:708"
   ],
   "html": true
  },
  "hoje: {n} trajetos": {
   "src": [
-   "templates/optimization/page.html:569"
+   "templates/optimization/page.html:572"
   ],
   "html": true
  },
@@ -38816,7 +38867,7 @@
   "src": [
    "templates/layout/combined.html:12",
    "templates/levels/recompose.html:8",
-   "templates/optimization/page.html:472"
+   "templates/optimization/page.html:475"
   ]
  },
  "impossível: produtos com faixas sem sobreposição": {
@@ -38844,7 +38895,7 @@
  },
  "incluídos": {
   "src": [
-   "routers/optimization.py:1354"
+   "routers/optimization.py:1365"
   ]
  },
  "indisponível": {
@@ -38927,7 +38978,7 @@
  },
  "juntar": {
   "src": [
-   "templates/optimization/page.html:666"
+   "templates/optimization/page.html:669"
   ]
  },
  "kg máx.": {
@@ -38974,7 +39025,7 @@
  },
  "letras por rua": {
   "src": [
-   "routers/optimization.py:1654"
+   "routers/optimization.py:1665"
   ]
  },
  "liberação": {
@@ -39169,7 +39220,7 @@
  "manter": {
   "src": [
    "templates/optimization/index.html:229",
-   "templates/optimization/page.html:817"
+   "templates/optimization/page.html:820"
   ]
  },
  "marca as linhas para a ação em massa": {
@@ -39191,7 +39242,7 @@
  },
  "max level": {
   "src": [
-   "routers/optimization.py:885"
+   "routers/optimization.py:892"
   ]
  },
  "mediana do maior pedido de cada dia": {
@@ -39206,7 +39257,7 @@
  },
  "melhor encontrado": {
   "src": [
-   "templates/optimization/page.html:438"
+   "templates/optimization/page.html:441"
   ]
  },
  "melhor solução no tempo limite (não comprovada ótima)": {
@@ -39242,7 +39293,7 @@
  },
  "min level": {
   "src": [
-   "routers/optimization.py:885"
+   "routers/optimization.py:892"
   ]
  },
  "modelo": {
@@ -39274,7 +39325,7 @@
  },
  "movimentações": {
   "src": [
-   "templates/optimization/page.html:205"
+   "templates/optimization/page.html:230"
   ]
  },
  "muda de lugar": {
@@ -39287,7 +39338,7 @@
  },
  "mudanças": {
   "src": [
-   "templates/optimization/page.html:205"
+   "templates/optimization/page.html:230"
   ]
  },
  "mudou só para abrir espaço para {v}": {
@@ -39394,7 +39445,7 @@
  },
  "necessárias": {
   "src": [
-   "templates/optimization/page.html:705"
+   "templates/optimization/page.html:708"
   ]
  },
  "negativo vira positivo": {
@@ -39480,8 +39531,8 @@
  },
  "no plano": {
   "src": [
-   "templates/optimization/page.html:652",
-   "templates/optimization/page.html:705"
+   "templates/optimization/page.html:655",
+   "templates/optimization/page.html:708"
   ]
  },
  "nos SKUs marcados": {
@@ -39929,7 +39980,7 @@
  },
  "o primeiro": {
   "src": [
-   "templates/optimization/page.html:273"
+   "templates/optimization/page.html:276"
   ]
  },
  "o produto exige faixa e o endereço não tem": {
@@ -39962,12 +40013,12 @@
  },
  "o saldo fica todo em bin; falta bin só para a reserva ({n} un.)": {
   "src": [
-   "routers/optimization.py:678"
+   "routers/optimization.py:685"
   ]
  },
  "o tempo acabou nesta etapa": {
   "src": [
-   "templates/optimization/page.html:438",
+   "templates/optimization/page.html:441",
    "templates/site/project.html:696"
   ]
  },
@@ -40104,7 +40155,7 @@
  },
  "ou em Importações": {
   "src": [
-   "templates/optimization/page.html:253"
+   "templates/optimization/page.html:256"
   ]
  },
  "ou sem medida": {
@@ -40141,7 +40192,7 @@
  "padrão": {
   "src": [
    "routers/locations.py:301",
-   "routers/optimization.py:441",
+   "routers/optimization.py:448",
    "templates/layout/index.html:566",
    "templates/locations/delete.html:18",
    "templates/site/project.html:157",
@@ -40403,12 +40454,12 @@
  },
  "ponderada pela popularidade; ao acaso: ": {
   "src": [
-   "templates/optimization/page.html:496"
+   "templates/optimization/page.html:499"
   ]
  },
  "ponta do corredor {ref}": {
   "src": [
-   "routers/optimization.py:1653"
+   "routers/optimization.py:1664"
   ]
  },
  "ponto": {
@@ -40434,7 +40485,7 @@
  "por endereço": {
   "src": [
    "templates/optimization/page.html:4",
-   "templates/optimization/page.html:356"
+   "templates/optimization/page.html:359"
   ]
  },
  "por lateral": {
@@ -40503,12 +40554,12 @@
  },
  "proposta": {
   "src": [
-   "templates/optimization/page.html:558"
+   "templates/optimization/page.html:561"
   ]
  },
  "proposta: {n} trajetos": {
   "src": [
-   "templates/optimization/page.html:569"
+   "templates/optimization/page.html:572"
   ],
   "html": true
  },
@@ -40638,7 +40689,7 @@
  },
  "recurso infinito: só simulação": {
   "src": [
-   "routers/optimization.py:1214"
+   "routers/optimization.py:1225"
   ]
  },
  "reespaçar os níveis": {
@@ -40665,7 +40716,7 @@
  },
  "referência: {layout} · {summary}": {
   "src": [
-   "templates/optimization/page.html:486"
+   "templates/optimization/page.html:489"
   ],
   "html": true
  },
@@ -40694,7 +40745,7 @@
  },
  "remover": {
   "src": [
-   "templates/optimization/page.html:245",
+   "templates/optimization/page.html:248",
    "templates/site/project.html:47",
    "templates/site/project.html:409"
   ]
@@ -40772,7 +40823,7 @@
  },
  "saldo acima do considerado, fora de bin: {n} un.": {
   "src": [
-   "templates/optimization/page.html:780"
+   "templates/optimization/page.html:783"
   ],
   "html": true
  },
@@ -40784,7 +40835,7 @@
  },
  "saldo hoje {cur}": {
   "src": [
-   "templates/optimization/page.html:781",
+   "templates/optimization/page.html:784",
    "templates/optimization/pool.html:212"
   ],
   "html": true
@@ -40864,7 +40915,7 @@
  },
  "sem bin: {shortage} un.": {
   "src": [
-   "templates/optimization/page.html:779"
+   "templates/optimization/page.html:782"
   ],
   "html": true
  },
@@ -40920,7 +40971,7 @@
  },
  "sem endereço livre no escopo: defina à mão": {
   "src": [
-   "templates/optimization/page.html:680"
+   "templates/optimization/page.html:683"
   ]
  },
  "sem endereço livre: definir à mão": {
@@ -41045,7 +41096,7 @@
   "src": [
    "templates/layout/index.html:738",
    "templates/locations/delete.html:19",
-   "templates/optimization/page.html:782",
+   "templates/optimization/page.html:785",
    "templates/optimization/pool.html:214",
    "templates/stock/move.html:33"
   ],
@@ -41068,7 +41119,7 @@
  },
  "sem tempo": {
   "src": [
-   "templates/optimization/page.html:438"
+   "templates/optimization/page.html:441"
   ]
  },
  "semana incompleta: {n} dia(s)": {
@@ -41143,13 +41194,13 @@
  },
  "solver: melhor solução no tempo limite (não comprovada ótima)": {
   "src": [
-   "services/or_engine.py:32"
+   "services/or_engine.py:37"
   ],
   "lazy": true
  },
  "solver: ótimo comprovado": {
   "src": [
-   "services/or_engine.py:31"
+   "services/or_engine.py:36"
   ],
   "lazy": true
  },
@@ -41187,7 +41238,7 @@
   "src": [
    "templates/layout/combined.html:12",
    "templates/levels/recompose.html:8",
-   "templates/optimization/page.html:472"
+   "templates/optimization/page.html:475"
   ]
  },
  "só as linhas que combinam ficam": {
@@ -41210,7 +41261,7 @@
  },
  "só eles": {
   "src": [
-   "routers/optimization.py:1354"
+   "routers/optimization.py:1365"
   ]
  },
  "só este item é excluído": {
@@ -41422,7 +41473,7 @@
  },
  "todas as filiais": {
   "src": [
-   "routers/optimization.py:441"
+   "routers/optimization.py:448"
   ]
  },
  "todos os caminhos": {
@@ -41506,7 +41557,7 @@
  },
  "trocas de bins": {
   "src": [
-   "routers/optimization.py:560"
+   "routers/optimization.py:567"
   ]
  },
  "tudo vale para esta filial": {
@@ -41540,7 +41591,7 @@
  },
  "uma letra por corredor": {
   "src": [
-   "routers/optimization.py:1655"
+   "routers/optimization.py:1666"
   ]
  },
  "uma letra por corredor (ímpares/pares)": {
@@ -41671,7 +41722,7 @@
  },
  "vai inteiro para {dst}": {
   "src": [
-   "routers/optimization.py:666"
+   "routers/optimization.py:673"
   ]
  },
  "valor fixo (um só código)": {
@@ -41688,7 +41739,7 @@
  },
  "valor ótimo comprovado nesta etapa": {
   "src": [
-   "templates/optimization/page.html:438"
+   "templates/optimization/page.html:441"
   ]
  },
  "vazia": {
@@ -41783,8 +41834,8 @@
  },
  "volume dos produtos ÷ volume das bins": {
   "src": [
-   "routers/optimization.py:558",
-   "routers/optimization.py:1210"
+   "routers/optimization.py:565",
+   "routers/optimization.py:1221"
   ]
  },
  "volume dos produtos ÷ volume útil das bins": {
@@ -42199,7 +42250,7 @@
  },
  "{displaced} outro(s) item(ns) perderam a bin para os itens filtrados e foram realocados (situação \"Desalojado e realocado\").": {
   "src": [
-   "templates/optimization/page.html:673"
+   "templates/optimization/page.html:676"
   ],
   "html": true
  },
@@ -42390,12 +42441,12 @@
  },
  "{i}º critério": {
   "src": [
-   "templates/optimization/page.html:200"
+   "templates/optimization/page.html:225"
   ]
  },
  "{i}º: padrão": {
   "src": [
-   "templates/optimization/page.html:201"
+   "templates/optimization/page.html:226"
   ],
   "html": true
  },
@@ -42535,8 +42586,8 @@
  },
  "{label}: número inválido.": {
   "src": [
-   "routers/optimization.py:94",
-   "routers/optimization.py:1016",
+   "routers/optimization.py:95",
+   "routers/optimization.py:1023",
    "routers/products.py:608",
    "services/site_service.py:88"
   ]
@@ -42706,7 +42757,7 @@
  },
  "{n_pairs} troca(s)": {
   "src": [
-   "templates/optimization/page.html:503"
+   "templates/optimization/page.html:506"
   ],
   "html": true
  },
@@ -42718,7 +42769,7 @@
  },
  "{n_shown} de {n_total}": {
   "src": [
-   "templates/optimization/page.html:731"
+   "templates/optimization/page.html:734"
   ],
   "html": true
  },
@@ -43004,7 +43055,7 @@
  },
  "{n} SKU(s) mudam de endereço para abrir espaço: {v}": {
   "src": [
-   "routers/optimization.py:668"
+   "routers/optimization.py:675"
   ]
  },
  "{n} SKU(s) no endereço": {
@@ -43170,7 +43221,7 @@
  },
  "{n} compartimento(s) vazio(s) nas bins pai divididas depois do plano.": {
   "src": [
-   "templates/optimization/page.html:667"
+   "templates/optimization/page.html:670"
   ],
   "html": true
  },
@@ -43641,7 +43692,7 @@
  },
  "{n} pedidos do histórico, com os SKUs onde estão hoje e onde ficam na proposta do solver": {
   "src": [
-   "templates/optimization/page.html:549"
+   "templates/optimization/page.html:552"
   ],
   "html": true
  },
@@ -43774,17 +43825,17 @@
  },
  "{n} un. continuam na bin de hoje": {
   "src": [
-   "routers/optimization.py:676"
+   "routers/optimization.py:683"
   ]
  },
  "{n} un. continuam na bin de hoje, em {dst}": {
   "src": [
-   "routers/optimization.py:671"
+   "routers/optimization.py:678"
   ]
  },
  "{n} un. ficam fora de bin, no próprio endereço": {
   "src": [
-   "routers/optimization.py:674"
+   "routers/optimization.py:681"
   ]
  },
  "{n} un. soltas no espaço que sobra das caixas": {
@@ -43794,7 +43845,7 @@
  },
  "{n} unidades": {
   "src": [
-   "routers/optimization.py:1214",
+   "routers/optimization.py:1225",
    "services/demand_item.py:389",
    "templates/optimization/pool.html:155"
   ],
@@ -43840,12 +43891,12 @@
  },
  "{n}× {type} nova(s) em {dst}{lvl}, junto às bins dele (a providenciar)": {
   "src": [
-   "routers/optimization.py:662"
+   "routers/optimization.py:669"
   ]
  },
  "{n}× {type} vazia(s) trazida(s) de {src} para {dst}{lvl}, junto às bins dele": {
   "src": [
-   "routers/optimization.py:658"
+   "routers/optimization.py:665"
   ]
  },
  "{occupied} ocupados": {
@@ -44138,7 +44189,7 @@
  },
  "{swaps} SKUs mudam · entre {mono} endereços com 1 SKU e as mesmas bins de outros ({groups} grupos) · só quando o mais procurado ganha {v} m ou mais": {
   "src": [
-   "templates/optimization/page.html:503"
+   "templates/optimization/page.html:506"
   ],
   "html": true
  },
@@ -44415,7 +44466,7 @@
  },
  "{w} de {t} cm": {
   "src": [
-   "templates/optimization/page.html:849"
+   "templates/optimization/page.html:852"
   ],
   "html": true
  },
@@ -44544,7 +44595,7 @@
  },
  "· pool {index}": {
   "src": [
-   "templates/optimization/page.html:425"
+   "templates/optimization/page.html:428"
   ],
   "html": true
  },
@@ -44564,7 +44615,7 @@
   "src": [
    "templates/levels/index.html:233",
    "templates/optimization/index.html:200",
-   "templates/optimization/page.html:731"
+   "templates/optimization/page.html:734"
   ],
   "html": true
  },
@@ -44630,9 +44681,9 @@
  "ÁREA DE ESPERA": {
   "src": [
    "routers/applies.py:72",
-   "routers/optimization.py:47",
-   "routers/optimization.py:781",
-   "routers/optimization.py:1394",
+   "routers/optimization.py:48",
+   "routers/optimization.py:788",
+   "routers/optimization.py:1405",
    "services/action_plan.py:132",
    "services/action_plan.py:257"
   ],
@@ -44675,8 +44726,8 @@
  },
  "Área de espera": {
   "src": [
-   "routers/optimization.py:1416",
-   "routers/optimization.py:1432",
+   "routers/optimization.py:1427",
+   "routers/optimization.py:1443",
    "services/apply_log.py:473",
    "services/field_help.py:484"
   ],
@@ -44685,7 +44736,7 @@
  "Área de espera (para trocas)": {
   "src": [
    "templates/optimization/index.html:129",
-   "templates/optimization/page.html:333",
+   "templates/optimization/page.html:336",
    "templates/optimization/pool.html:114"
   ]
  },
@@ -44878,7 +44929,7 @@
  },
  "ótimo": {
   "src": [
-   "templates/optimization/page.html:438"
+   "templates/optimization/page.html:441"
   ]
  },
  "ótimo comprovado": {
@@ -44894,13 +44945,13 @@
  "Δ bins": {
   "src": [
    "templates/optimization/index.html:217",
-   "templates/optimization/page.html:768"
+   "templates/optimization/page.html:771"
   ]
  },
  "Δ largura": {
   "src": [
    "templates/optimization/index.html:217",
-   "templates/optimization/page.html:768"
+   "templates/optimization/page.html:771"
   ]
  },
  "Δ largura (cm)": {
@@ -44911,12 +44962,12 @@
  "Δ volume": {
   "src": [
    "templates/optimization/index.html:217",
-   "templates/optimization/page.html:768"
+   "templates/optimization/page.html:771"
   ]
  },
  "— (dimensionamento)": {
   "src": [
-   "templates/optimization/page.html:793",
+   "templates/optimization/page.html:796",
    "templates/optimization/pool.html:230"
   ]
  },
@@ -44954,7 +45005,7 @@
  },
  "— ainda falta bin": {
   "src": [
-   "templates/optimization/page.html:693"
+   "templates/optimization/page.html:696"
   ]
  },
  "— capacidade: não alterar —": {
@@ -45052,7 +45103,7 @@
  },
  "— o espaço do nível (frente útil × profundidade × vão) é o contêiner; cada SKU ocupa a faixa da frente de que precisa, num endereço do nível": {
   "src": [
-   "templates/optimization/page.html:842"
+   "templates/optimization/page.html:845"
   ]
  },
  "— padrão do objetivo —": {
@@ -45079,7 +45130,7 @@
  },
  "— sem armazém": {
   "src": [
-   "templates/optimization/page.html:261"
+   "templates/optimization/page.html:264"
   ]
  },
  "— sem bin neste endereço (ex.: desalojado por uma otimização). Informe a bin abaixo ou rode a otimização do item.": {

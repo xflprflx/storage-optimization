@@ -35,6 +35,7 @@ from services.storage_check import address_alerts, applied_alerts, pool_alerts, 
 router = APIRouter(prefix="/optimization", tags=[N_("Otimização de bins")])
 
 PER_PAGE = 200
+SLOT_MAX_SECONDS = 300  # motor exato com a posição pela saída e sem limite de tempo: provar o ótimo pode não ter fim
 ENGINE_KEYS = ("engine", "time_limit", "tl_unlimited", "prio2", "prio3", "prio4", "bin_source", "orphans", "unitization")
 NO_PRODUCT = {k: "" for k in ("sku", "material", "pack", "abc", "pqr", "idle")}  # o escopo sem os filtros de produto
 SCOPE_KEYS = (*FILTER_KEYS, "abc", "pqr", "idle")  # abc="AB", pqr="P" (as classes juntas), idle="1" (sem saída)
@@ -203,15 +204,21 @@ def kpi(label: str, before, after, unit: str = "", places: int = 0, good_negativ
 
 CRIT_LABELS = {"displaced": N_("Unidades de outros itens desalojadas"), "short": N_("Violações / falta de bins"), "bins": N_("Bins"), "volume": N_("Volume de bins (L)"),
                "width": N_("Largura de frente (cm)"), "changes": N_("Mudanças / unidades movimentadas"), "levels": N_("Bins fora do próprio nível"),
-               "cost": N_("Custo de bins (R$)")}
+               "cost": N_("Custo de bins (R$)"), "ease": N_("Posição pela saída (m por saída, com a pega fora do ouro)"),
+               "walk": N_("Caminhada (m por saída)"), "pick": N_("Saídas fora da zona de ouro da pega (%)"),
+               "time": N_("Tempo (s por saída)")}
 
 
-def _solver_view(info: Optional[dict], objective: str, priority, drop_changes: bool = False) -> Optional[dict]:
+def _solver_view(info: Optional[dict], objective: str, priority, drop_changes: bool = False, slot_prm=None) -> Optional[dict]:
     if not info:
         return None
     from services.bin_optimizer import priority_list
 
     order = priority_list(objective, priority)
+    if slot_prm is not None and slot_prm.slotting:  # pool com a posição pela saída
+        from services.pool_parts import slot_priority
+
+        order = slot_priority(slot_prm, order)
     if drop_changes:
         order = [c for c in order if c != "changes"]
     return {**info, "order": order}
@@ -1111,9 +1118,13 @@ def _pool_run(db: Session, filters: dict, prm, basis: str, raw: dict):
                         "gold_s": max(0.0, _slot_num2(raw.get("slot_gold_s"), 5.0))}
         prm.slot_key = sl["key"]
         if prm.engine == "or":
-            prm.engine = "heuristic"
-            slot_notes.append(_("Posição pela saída ligada: o pool usou o motor heurístico (é nele que os "
-                              "SKUs mais procurados escolhem os endereços mais fáceis)."))
+            if prm.time_limit is None:
+                prm.time_limit = SLOT_MAX_SECONDS
+                slot_notes.append(_("Sem limite de tempo com a posição pela saída: a busca do motor exato para em {n} "
+                                  "minutos.", n=SLOT_MAX_SECONDS // 60))
+            if sl["aff"]:
+                slot_notes.append(_("Motor exato: \"Deixar perto os itens que saem juntos\" não entrou no cálculo. Para "
+                                  "aproximar os pares, use a Heurística."))
     results, locs, types, notes = run_pool(db, ids, prm, basis, focus)
     return ids, (results, locs, types, list(notes) + slot_notes), sl
 
@@ -1237,7 +1248,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                            sort_dir="desc" if desc else "asc", status_filter=status_f, chips=chips, kpis=kpis,
                            chip_cls={k: c for k, (_l, c) in POOL_STATUS.items()},
                            chip_lbl={k: lbl for k, (lbl, _c) in POOL_STATUS.items()}, locs=locs,
-                           solvers=[_solver_view(r.solver, prm.objective, prm.priority, prm.unlimited) for r in results],
+                           solvers=[_solver_view(r.solver, prm.objective, prm.priority, prm.unlimited, prm) for r in results],
                            orphans=[(sku, locs[l][0] if l in locs else "—", b.tag if b is not None else "—", q)
                                     for r in results for sku, l, b, q in (r.orphans or [])],
                            splits=_pool_reshape_view(results, types),

@@ -17,7 +17,10 @@ Regras que evitam erro no depósito:
   - um passo só pode ser feito depois dos que liberam o lugar dele (`after`); passo pulado ou com problema segura os que
     dependem dele;
   - antes de gravar, o passo confere se o saldo, as bins, a estante e a planta continuam como o plano espera. Se mudaram
-    (importação, edição), ele não grava e diz o que mudou;
+    (importação, edição), ele não grava e diz o que mudou. Vale também para o que está na bin de destino e o lugar que
+    sobra nela (`_check_dest`) e para as bins da estante no vão novo (recompose.misfit);
+  - na volta, o que foi devolvido em parte vira um passo novo com o que falta (`_split_rest`): a aplicação de origem só fica
+    desfeita quando tudo voltar;
   - cada passo fica reservado para o aparelho que o abriu por CLAIM_MIN minutos; os outros recebem o próximo livre;
   - duas execuções abertas não mexem nas mesmas coisas (`touches`);
   - apontar duas vezes o mesmo passo (rede que caiu na resposta) não grava duas vezes.
@@ -109,6 +112,8 @@ def create(db: Session, kind: str, branch_id: int, steps: list[dict], touches: I
                        data={**(data or {}), **({"replaced": replaced} if replaced else {})})
     db.add(ex)
     db.flush()
+    if bins:
+        _foresee(db, ex, steps)
     db.add_all([PlanStep(execution_id=ex.id, n=i, view=s["view"], ops=s["ops"], after=sorted(s.get("after") or []))
                 for i, s in enumerate(steps, 1)])
     db.commit()
@@ -284,6 +289,145 @@ class _Loc:
         db.flush()
 
 
+def _reshape(locs: dict, o: dict) -> None:
+    """Tira e põe as bins de uma operação `bins` nos endereços `locs`, sem gravar."""
+    inside: dict[int, dict] = {}
+    for lid, uid, _t, _lv in o["rm"]:
+        b = locs[lid].bin(uid)
+        for p, q in b["items"].items():
+            inside.setdefault(lid, {})[p] = inside.get(lid, {}).get(p, Decimal(0)) + q
+        locs[lid].bins.remove(b)
+    for lid, uid, t, lv in o["add"]:  # o que estava na bin que mudou de forma segue na 1ª que entra no lugar
+        locs[lid].bins.append({"uid": uid, "type": t, "level": lv, "items": inside.pop(lid, {})})
+
+
+# --------------------------------------------------------------------------- #
+# A bin de destino: quem o plano põe nela e quanto cabe
+# --------------------------------------------------------------------------- #
+class _Sim(_Loc):
+    """Um endereço só na memória, para prever o que o plano deixa em cada bin."""
+
+    def __init__(self, bins: list, stock: dict):
+        from types import SimpleNamespace
+
+        self.bins, self.stock, self.loc = bins, stock, SimpleNamespace(address="")
+
+
+class _Room:
+    """Quanto da bin o conteúdo ocupa (1 = cheia), com as medidas, as embalagens e o vão de agora e o encaixe da rodada."""
+
+    def __init__(self, db: Session, ex: PlanExecution, prm: dict, products: Optional[dict] = None):
+        from services.bin_optimizer import Params
+        from services.packaging import branch_mode, run_mode
+
+        self.db, self.ex, self.products, self.memo = db, ex, products or {}, {}
+        self.mode = run_mode(branch_mode(db, ex.branch_id), prm.get("unitization"))
+        self.prm = Params(fill_limit=1.0, use_geometry=prm["use_geometry"], rotation=prm["rotation"],
+                          enforce_weight=prm["enforce_weight"])
+
+    def cap(self, pid: int, lid: int, b: dict) -> Optional[int]:
+        """Unidades do produto numa bin como `b` (None = sem medidas: não dá para calcular)."""
+        from services.bin_content_service import _caps, level_vaos
+
+        bt, p = self.db.get(BinType, b["type"]), self.products.get(pid) or self.db.get(Product, pid)
+        if bt is None or p is None:
+            return None
+        where = (lid, b["level"])
+        if bt.open_top and where not in self.memo:
+            self.memo[where] = level_vaos(self.db, [where]).get(where)
+        k = (pid, bt.id, self.memo.get(where) if bt.open_top else None)
+        if k not in self.memo:
+            self.memo[k] = _caps(p, bt, self.prm, (self.mode, self.ex.branch_id, k[2]))
+        return self.memo[k]
+
+    def load(self, lid: int, b: dict, plan: Optional[set] = None) -> float:
+        """Fração ocupada da bin. Sem medidas, o produto do plano (`plan`; None = todos são) não conta e o de fora não cabe."""
+        total = 0.0
+        for pid, q in b["items"].items():
+            c = self.cap(pid, lid, b)
+            if c is None:
+                total += 0.0 if plan is None or pid in plan else float("inf")
+            elif q > EPS:
+                total += float(q) / c if c > 0 else float("inf")
+        return total
+
+
+def _foresee(db: Session, ex: PlanExecution, steps: list[dict]) -> None:
+    """Anota em cada movimentação para uma bin o que o plano prevê nela: `with` = os outros produtos que podem estar lá e
+    `load` = o mais cheia que ela fica (None = o plano já passa do que dá para calcular). É com isso que o passo compara a
+    bin na hora de gravar: um item que já estava nela, ou uma bin que já passava de 100%, não impedem o plano."""
+    from services.packaging import load_products
+
+    lids = [int(i) for i in ex.bins]
+    inside: dict[tuple, dict] = {}
+    stock: dict[int, dict] = {}
+    for ch in _chunks(lids):
+        for lid, t, seq, pid, q in db.execute(select(BinContent.location_id, BinContent.bin_type_id, BinContent.seq, BinContent.product_id,
+                                                     BinContent.quantity).where(BinContent.location_id.in_(ch))):
+            inside.setdefault((lid, t, seq), {})[pid] = q
+        for lid, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
+                                      .where(StockItem.location_id.in_(ch))):
+            stock.setdefault(lid, {})[pid] = q
+    locs: dict[int, _Sim] = {}
+    for lid in lids:
+        seq: dict[int, int] = {}
+        rows = []
+        for uid, t, lv in ex.bins[str(lid)]:
+            seq[t] = seq.get(t, 0) + 1
+            rows.append({"uid": uid, "type": t, "level": lv, "items": dict(inside.get((lid, t, seq[t]), {}))})
+        locs[lid] = _Sim(rows, stock.get(lid, {}))
+    prm = (ex.data or {}).get("pool")
+    moves = [o for s in steps for o in s["ops"] if o["t"] == "move"]
+    pids = {o["pid"] for o in moves} | {p for d in inside.values() for p in d}
+    room = _Room(db, ex, prm, load_products(db, pids)) if prm else None
+    puts: dict[int, set] = {}
+    full: dict[int, float] = {}
+    for s in steps:
+        for o in s["ops"]:
+            if o["t"] == "bins":
+                _reshape(locs, o)
+            elif o["t"] == "move":
+                (la, ua), (lb, ub), pid, q = o["a"], o["b"], o["pid"], _d(o["q"])
+                a, b = locs[la], locs[lb]
+                a.take(pid, q, ua)
+                if la != lb:
+                    a.stock[pid] = a.stock.get(pid, Decimal(0)) - q
+                    b.stock[pid] = b.stock.get(pid, Decimal(0)) + q
+                b.put(pid, q, ub)
+                if ub is not None:
+                    at = b.bin(ub)
+                    o["with"] = {p for p, n in at["items"].items() if n > EPS and p != pid}
+                    puts.setdefault(ub, set()).add(pid)
+                    if room is not None:
+                        full[ub] = max(full.get(ub, 0.0), room.load(lb, at))
+    for o in moves:
+        ub = o["b"][1]
+        if ub is not None:
+            o["with"] = sorted((o["with"] | puts[ub]) - {o["pid"]})
+            if ub in full:
+                o["load"] = round(full[ub], 6) if full[ub] != float("inf") else None
+
+
+def _check_dest(db: Session, ex: PlanExecution, o: dict, loc: _Loc) -> None:
+    """Levanta Stale se a bin de destino, já com as unidades do passo (`loc`, na memória), tem item que o plano não previu
+    (sem mistura de SKUs) ou passa do que cabe nela."""
+    at, pid, prm = loc.bin(o["b"][1]), o["pid"], (ex.data or {}).get("pool")
+    if "with" in o:
+        plan = {pid, *o["with"]}
+    else:  # execução criada antes desta conferência: os SKUs que os passos dela põem nesta bin
+        plan = {x["pid"] for ops in db.scalars(select(PlanStep.ops).where(PlanStep.execution_id == ex.id)) for x in ops
+                if x["t"] == "move" and x["b"] == o["b"]}
+    other = [p for p, q in at["items"].items() if q > EPS and p not in plan]
+    if other and not (prm or {}).get("mix"):
+        raise Stale(_("A bin de destino em {a} foi ocupada depois do plano, por {v}.", a=loc.loc.address,
+                      v=", ".join(sorted(db.scalars(select(Product.sku).where(Product.id.in_(other)))))))
+    if prm and o.get("load") is not None and _Room(db, ex, prm).load(loc.lid, at, plan) > max(1.0, o["load"]) + 1e-6:
+        skus = dict(db.execute(select(Product.id, Product.sku).where(Product.id.in_(list(at["items"])))).all())
+        raise Stale(_("Não cabe na bin de destino em {a}: com este passo ela ficaria com {v}, mais do que comporta agora.",
+                      a=loc.loc.address, v=" + ".join(f"{_n(q)} un. {skus.get(p, p)}" for p, q in sorted(
+                          at["items"].items(), key=lambda kv: str(skus.get(kv[0], kv[0]))))))
+
+
 def _sig(bins: list) -> list:
     """Bins de um endereço ([tipo, nível, …]) sem ordem nem conteúdo, para comparar."""
     return sorted((b[0], b[1]) for b in bins)
@@ -359,8 +503,10 @@ def check(db: Session, ex: PlanExecution, st: PlanStep, qty: Optional[Decimal] =
                 raise Stale(_("O saldo mudou depois do plano: {sku} tem {have} un. em {a}, e o passo pede {need}.", sku=sku,
                               have=_n(have), a=a.loc.address, need=_n(need)))
             b = at(o["b"][0])
+            a.take(o["pid"], need, o["a"][1])  # só na memória: como a bin de destino fica com o passo
+            b.put(o["pid"], need, o["b"][1])
             if o["b"][1] is not None:
-                b.bin(o["b"][1])
+                _check_dest(db, ex, o, b)
         elif o["t"] == "bins":
             for lid, uid, _t, _lv in o["rm"]:
                 at(lid).bin(uid)
@@ -408,6 +554,15 @@ def _check_bay(db: Session, ex: PlanExecution, o: dict) -> None:
         raise Stale(_("A estante {a} foi marcada como não recompor depois do plano.", a=f"{a}-{b}"))
     if bay_shape(_snapshot_bay(db, ex.branch_id, ex.warehouse_id, a, b)) != o["shape"]:
         raise Stale(_("A estrutura ou os vãos da estante {a} mudaram depois do plano.", a=f"{a}-{b}"))
+    from services.recompose import misfit
+
+    why = ""
+    if o["t"] == "recomp":
+        why = misfit(db, ex.branch_id, ex.warehouse_id, a, b, o["change"]["to_id"], o["change"]["vaos_to"])
+    elif o.get("was"):  # na volta, só se antes da recomposição o guardado cabia
+        why = misfit(db, ex.branch_id, ex.warehouse_id, a, b, o["was"]["st"], o["was"]["vaos"], back=True)
+    if why:
+        raise Stale(why)
 
 
 # --------------------------------------------------------------------------- #
@@ -484,6 +639,7 @@ def do(db: Session, ex: PlanExecution, st: PlanStep, key: str = "", qty=None, co
     for o in ops:
         _RUN[o["t"]](db, ex, o, extra)
     st.status = "partial" if part is not None else "done"
+    rest = _split_rest(db, ex, st, ops[0]) if part is not None and (ex.data or {}).get("source") else []
     db.flush()
     moved = {o["pid"] for o in ops if o["t"] == "move" and o["a"][0] != o["b"][0]}
     if lids:
@@ -497,6 +653,8 @@ def do(db: Session, ex: PlanExecution, st: PlanStep, key: str = "", qty=None, co
         db.flush()
         ch = diff(before, capture(db, ex.branch_id, scope()))
     ch["bins"], ch["ops"] = bins0, ops
+    if rest:
+        ch["rest"] = rest
     ch.update(extra)
     if part is not None and st.view.get("pair"):  # foi para a espera: volta de lá só o que foi
         _resize(get_step(db, ex, st.view["pair"]), part)
@@ -506,11 +664,40 @@ def do(db: Session, ex: PlanExecution, st: PlanStep, key: str = "", qty=None, co
     st.order_no = 1 + (db.scalar(select(func.max(PlanStep.order_no)).where(PlanStep.execution_id == ex.id)) or 0)
     st.claim_key, st.claim_name, st.claim_at = "", "", None
     db.flush()
-    if all(s in MADE for n, s in all_st.items() if n != st.n):
+    if not rest and all(s in MADE for n, s in all_st.items() if n != st.n):
         finish(db, ex)
     if commit:
         db.commit()
     return warn
+
+
+def _split_rest(db: Session, ex: PlanExecution, st: PlanStep, op: dict) -> list[int]:
+    """Volta devolvida em parte: o que ficou no endereço (fora de bin, a conferir) vira um passo novo, com a 2ª perna dele se o
+    passo passa pela área de espera. Os passos que tiram a bin aonde essas unidades voltam esperam por ele. Retorna os
+    nº dos passos criados."""
+    top = db.scalar(select(func.max(PlanStep.n)).where(PlanStep.execution_id == ex.id))
+    pair = get_step(db, ex, st.view["pair"]) if st.view.get("pair") else None
+    legs = [(st, {**op, "a": [op["a"][0], None]})]
+    if pair is not None and pair.status not in MADE:
+        legs.append((pair, next(o for o in pair.ops if o["t"] == "move")))
+    todo = list(db.scalars(select(PlanStep).where(PlanStep.execution_id == ex.id, PlanStep.status.not_in(MADE), PlanStep.n != st.n)))
+    made = []
+    for src, o in legs:
+        n = top + 1 + len(made)
+        o = {k: v for k, v in o.items() if k not in ("rest", "q0", "frees")} | {"q": op["rest"]}
+        view = {**src.view, "qty": op["rest"], "lines": [[N_("Falta devolver: o passo {n} levou {a} de {b} un."), {
+            "n": st.n, "a": _n(op["q"]), "b": _n(_d(op["q"]) + _d(op["rest"]))}]], "pair": None}
+        if src is st:
+            view["src_bin"] = [N_("fora de bin"), {}]
+        if len(legs) == 2:
+            view["pair"] = top + 2 if not made else top + 1
+        after = [st.n] if not made else sorted({made[0], *(x for x in src.after or [] if x != st.n)})
+        db.add(PlanStep(execution_id=ex.id, n=n, view=view, ops=[o], after=after))
+        for x in todo:
+            if o["b"][1] is not None and any(y["t"] == "bins" and any(r[1] == o["b"][1] for r in y["rm"]) for y in x.ops):
+                x.after = sorted({*(x.after or []), n})
+        made.append(n)
+    return made
 
 
 def _resize(st: Optional[PlanStep], qty: Optional[Decimal]) -> None:
@@ -550,14 +737,7 @@ def _run_move(db: Session, ex: PlanExecution, o: dict, _x: dict) -> None:
 
 def _run_bins(db: Session, ex: PlanExecution, o: dict, _x: dict) -> None:
     locs = {lid: _Loc(db, ex, lid) for lid in {x[0] for x in [*o["rm"], *o["add"]]}}
-    inside: dict[int, dict] = {}
-    for lid, uid, _t, _lv in o["rm"]:
-        b = locs[lid].bin(uid)
-        for p, q in b["items"].items():
-            inside.setdefault(lid, {})[p] = inside.get(lid, {}).get(p, Decimal(0)) + q
-        locs[lid].bins.remove(b)
-    for lid, uid, t, lv in o["add"]:  # o que estava na bin que mudou de forma segue na 1ª que entra no lugar
-        locs[lid].bins.append({"uid": uid, "type": t, "level": lv, "items": inside.pop(lid, {})})
+    _reshape(locs, o)
     for loc in locs.values():
         loc.save()
 
@@ -595,15 +775,16 @@ def _run_lv(db: Session, ex: PlanExecution, o: dict, _x: dict) -> None:
 
 
 def _run_recomp(db: Session, ex: PlanExecution, o: dict, x: dict) -> None:
-    from services.recompose import _snapshot_bay, apply_changes
+    from services.recompose import _snapshot_bay, apply_changes, shape_now
 
     snap = _snapshot_bay(db, ex.branch_id, ex.warehouse_id, *o["bay"])
+    was = shape_now(db, ex.branch_id, ex.warehouse_id, *o["bay"])
     stats, created = apply_changes(db, ex.branch_id, ex.warehouse_id, [o["change"]])
     if not stats["bays"]:
         raise Stale(_("A estante {a} não tem mais a estrutura do plano.", a="-".join(o["bay"])))
     after = _snapshot_bay(db, ex.branch_id, ex.warehouse_id, *o["bay"])
     x["recomp"] = {"before": [snap], "created": created, "stats": stats, "gain": o["change"].get("gain") or 0,
-                   "shape": bay_shape(after)}
+                   "shape": bay_shape(after), "was": was}
 
 
 def _run_unrecomp(db: Session, ex: PlanExecution, o: dict, x: dict) -> None:
@@ -688,6 +869,7 @@ def undo_step(db: Session, ex: PlanExecution, st: PlanStep) -> None:
     if used:
         raise ValueError(_("O(s) passo(s) {v} contaram com este: desfaça-os primeiro.", v=", ".join(map(str, sorted(used)))))
     ch = st.changes or {}
+    rest = set(ch.get("rest") or [])  # os passos do que faltava devolver (nenhum feito: eles dependem deste)
     if "locs" in ch:
         lids = [int(i) for i in ch["locs"]]
         bad = state_conflicts(db, ch, capture(db, ex.branch_id, (lids, [int(p) for p in ch["pol"]], [int(i) for i in ch["lv"]])))
@@ -713,6 +895,11 @@ def undo_step(db: Session, ex: PlanExecution, st: PlanStep) -> None:
         ex.bins = {**ex.bins, **ch["bins"]}
     if st.status == "partial" and st.view.get("pair"):
         _resize(get_step(db, ex, st.view["pair"]), None)
+    if rest:
+        for x in db.scalars(select(PlanStep).where(PlanStep.execution_id == ex.id, PlanStep.n.not_in(rest))):
+            if rest & set(x.after or []):
+                x.after = [n for n in x.after if n not in rest]
+        db.execute(delete(PlanStep).where(PlanStep.execution_id == ex.id, PlanStep.n.in_(rest)))
     st.status, st.changes, st.found_qty, st.reason, st.note = "pending", None, None, "", ""
     st.done_key, st.done_by, st.done_at, st.order_no = "", "", None, 0
     db.commit()
@@ -897,12 +1084,14 @@ def finish(db: Session, ex: PlanExecution) -> None:
     steps = list(db.scalars(select(PlanStep).where(PlanStep.execution_id == ex.id, PlanStep.status.in_(MADE))
                             .order_by(PlanStep.order_no)))
     total = db.scalar(select(func.count(PlanStep.id)).where(PlanStep.execution_id == ex.id))
+    data = dict(ex.data or {})
     full = len(steps) == total
+    if data.get("source") and any(st.status == "partial" and not (st.changes or {}).get("rest") for st in steps):
+        full = False  # volta devolvida em parte antes de o sistema criar o passo do que falta
     ex.status = "done" if full else ("closed" if steps else "cancelled")
     ex.closed_at = datetime.now()
     db.execute(update(PlanStep).where(PlanStep.execution_id == ex.id).values(claim_key="", claim_name="", claim_at=None)
                .execution_options(synchronize_session=False))
-    data = dict(ex.data or {})
     merged, fits = _merge(steps)
     src = data.get("source") or {}
     if full and src:  # a volta inteira: o que ela desfez deixa de valer
@@ -1025,6 +1214,8 @@ def start_back(db: Session, ex: PlanExecution) -> PlanExecution:
                            .order_by(PlanStep.order_no.desc())))
     data: dict = {"source": {"execution": ex.id, "apply": ex.apply_id, "recomp": (ex.data or {}).get("recomp_log")},
                   "scope": (ex.data or {}).get("scope") or []}
+    if (ex.data or {}).get("pool"):
+        data["pool"] = ex.data["pool"]
     if ex.apply_id:
         data["measured"] = measure(db, capture(db, ex.branch_id), data["scope"])
         log = db.get(OptimizationApply, ex.apply_id)

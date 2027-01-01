@@ -615,7 +615,8 @@ def reverse_steps(made: list, regroup: dict) -> list[dict]:
                 ops.append({**o, "from": o["to"], "to": o["from"]})
             elif t in ("recomp", "unrecomp"):
                 r = ch["recomp"]
-                ops.append({"t": "unrecomp", "bay": o["bay"], "data": {"before": r["before"], "created": r["created"]}, "shape": r["shape"]})
+                ops.append({"t": "unrecomp", "bay": o["bay"], "data": {"before": r["before"], "created": r["created"]}, "shape": r["shape"],
+                            "was": r.get("was")})
             elif t == "bay":
                 if o["group"] in regroup:
                     ops.append({**o, "group": regroup[o["group"]]})
@@ -688,7 +689,9 @@ def start_pool(db: Session, branch_id: int, location_ids: list, prm, basis: str,
         return None, out
     gone = {str(o["pid"]) for s in steps for o in s["ops"] if o["t"] == "move" and o["a"][0] != o["b"][0]}
     pol = {p: d for p, d in after["pol"].items() if p in gone and d is not None}
-    data = {"scope": list(location_ids), "measured": measured, "pol": pol, "staging": staging}
+    data = {"scope": list(location_ids), "measured": measured, "pol": pol, "staging": staging,
+            "pool": {"mix": bool(prm.mix_skus), "use_geometry": prm.use_geometry, "rotation": prm.rotation,
+                     "enforce_weight": prm.enforce_weight, "unitization": prm.unitization}}
     return create(db, "pool", branch_id, steps, _touches(steps), bins, data, run_id=run_id, title=title), out
 
 

@@ -107,6 +107,102 @@ def test_pool_refuses_when_the_destination_no_longer_holds_the_quantity(client, 
     _refused(client, db, w, eid, post, s.n, "Não cabe na bin de destino")
 
 
+def _old_format(db, eid, run=None) -> None:
+    """A execução como a versão anterior a gravava: sem os parâmetros da rodada nem o que o plano previa em cada bin."""
+    from models import PlanExecution
+
+    ex = db.get(PlanExecution, eid)
+    ex.data = {k: v for k, v in ex.data.items() if k != "pool"}
+    ex.run_id = run
+    db.commit()
+    for s in _steps(db, eid):
+        s.ops = [{k: v for k, v in o.items() if k not in ("with", "load", "dims")} for o in s.ops]
+    db.commit()
+    db.expire_all()
+    assert "pool" not in db.get(PlanExecution, eid).data
+    assert not any({"with", "load"} & o.keys() for s in _steps(db, eid) for o in s.ops)
+
+
+def _places(db, o) -> tuple:
+    """Saldo e conteúdo das bins na origem e no destino da movimentação, lidos do banco."""
+    from models import BinContent, StockItem
+
+    db.expire_all()
+    lids = [o["a"][0], o["b"][0]]
+    return (sorted((x.location_id, x.product_id, x.quantity) for x in db.query(StockItem).filter(StockItem.location_id.in_(lids))),
+            sorted((x.location_id, x.bin_type_id, x.seq, x.product_id, x.quantity)
+                   for x in db.query(BinContent).filter(BinContent.location_id.in_(lids))))
+
+
+@pytest.mark.parametrize("how", ["done", "batch"])
+@pytest.mark.parametrize("size, text", [(300, "Não cabe na bin de destino"), (None, "sem medidas")])
+def test_old_format_execution_checks_the_capacity_of_today(client, db, world, how, size, text):  # noqa: F811
+    from models import Product
+
+    w = world(f"RO{how[0]}{'G' if size else 'N'}".upper(), 1)
+    eid, post = _open(client, w)
+    _old_format(db, eid)
+    s = _first_move(db, eid)
+    n, o = s.n, s.ops[0]
+    _only(db, eid, n)
+    p = db.get(Product, o["pid"])
+    p.height = p.width = p.length = Decimal(size) if size else None
+    db.commit()
+    before, all_before = _places(db, o), state(db, w)
+    assert before[0] and before[1]
+    if how == "done":
+        r = post("done", n=n)
+        assert r.status_code == 409
+        why = r.json()["error"]
+    else:
+        j = post("batch").json()
+        assert j["made"] == 0
+        why = j["why"]
+    assert text in why and "gere uma nova" in why
+    assert _places(db, o) == before and state(db, w) == all_before
+    st = _steps(db, eid)[n - 1]
+    assert (st.status, st.changes, st.done_at, st.order_no) == ("pending", None, None, 0)
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_old_format_execution_still_finishes_and_goes_back(client, db, world, seed):  # noqa: F811
+    """Sem nada mudado, a execução antiga vai até o fim, e a volta dela também."""
+    from models import PlanExecution
+
+    w = world(f"RP{seed}", seed)
+    start = state(db, w)
+    eid, _post_ = _open(client, w)
+    _old_format(db, eid)
+    run_all(db, db.get(PlanExecution, eid))
+    db.commit()
+    ex = db.get(PlanExecution, eid)
+    assert ex.status == "done"
+    run_all(db, plan_exec.start_back(db, ex))
+    db.commit()
+    assert state(db, w)["locs"] == start["locs"]
+
+
+def test_old_format_execution_uses_the_parameters_of_its_run(client, db, world):  # noqa: F811
+    """A rodada guardada diz como a capacidade foi calculada: só pelo volume, uma peça de 61 cm cabe numa bin de 60."""
+    from models import OptimizationRun, Product
+
+    w = world("RQ", 1)
+    eid, post = _open(client, w)
+    run = OptimizationRun(kind="pool", key="RQ", params={"objective": "min_bins", "weight": "1"})  # sem "geometry"
+    db.add(run)
+    db.flush()
+    rid = run.id
+    s = _first_move(db, eid)
+    p = db.get(Product, s.ops[0]["pid"])
+    p.height, p.width, p.length = Decimal(1), Decimal(61), Decimal(1)  # não entra em nenhuma bin, mas o volume cabe
+    db.commit()
+    _old_format(db, eid)
+    assert post("done", n=s.n).status_code == 409
+    _old_format(db, eid, rid)
+    r = post("done", n=s.n)
+    assert r.status_code == 200, r.json()
+
+
 @pytest.mark.parametrize("qty, ok", [("1", True), ("5000", False)])
 def test_pool_with_mixing_checks_only_the_room(client, db, world, qty, ok):  # noqa: F811
     from models import BinContent, Product

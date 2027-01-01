@@ -313,17 +313,38 @@ class _Sim(_Loc):
         self.bins, self.stock, self.loc = bins, stock, SimpleNamespace(address="")
 
 
-class _Room:
-    """Quanto da bin o conteúdo ocupa (1 = cheia), com as medidas, as embalagens e o vão de agora e o encaixe da rodada."""
+def _pool_prm(db: Session, ex: PlanExecution) -> Optional[dict]:
+    """Os parâmetros da rodada que definem quanto cabe numa bin. A execução criada antes de eles serem guardados usa os da
+    otimização salva (a volta, os da execução de origem); None = não há como saber."""
+    from models import OptimizationRun
 
-    def __init__(self, db: Session, ex: PlanExecution, prm: dict, products: Optional[dict] = None):
+    data = ex.data or {}
+    if data.get("pool"):
+        return data["pool"]
+    src = db.get(PlanExecution, data["source"]["execution"]) if (data.get("source") or {}).get("execution") else None
+    if src is not None:
+        return _pool_prm(db, src)
+    run = db.get(OptimizationRun, ex.run_id) if ex.run_id else None
+    p = (run.params or {}) if run is not None and run.kind == "pool" else {}
+    if "objective" not in p:  # rodada sem o formulário enviado: as opções não ficaram guardadas
+        return None
+    on = lambda k: str(p.get(k) or "").lower() in {"1", "on", "true"}  # noqa: E731
+    return {"mix": on("mix"), "use_geometry": on("geometry"), "rotation": "any" if p.get("rotation") == "any" else "upright",
+            "enforce_weight": on("weight"), "unitization": p.get("unitization") or "branch"}
+
+
+class _Room:
+    """Quanto da bin o conteúdo ocupa (1 = cheia), com as medidas, as embalagens e o vão de agora e o encaixe da rodada
+    (`prm` None = o encaixe do conteúdo de hoje, como em "Refazer arranjo das bins")."""
+
+    def __init__(self, db: Session, ex: PlanExecution, prm: Optional[dict], products: Optional[dict] = None):
         from services.bin_optimizer import Params
         from services.packaging import branch_mode, run_mode
 
         self.db, self.ex, self.products, self.memo = db, ex, products or {}, {}
-        self.mode = run_mode(branch_mode(db, ex.branch_id), prm.get("unitization"))
-        self.prm = Params(fill_limit=1.0, use_geometry=prm["use_geometry"], rotation=prm["rotation"],
-                          enforce_weight=prm["enforce_weight"])
+        self.mode = run_mode(branch_mode(db, ex.branch_id), (prm or {}).get("unitization"))
+        self.prm = None if prm is None else Params(fill_limit=1.0, use_geometry=prm["use_geometry"], rotation=prm["rotation"],
+                                                   enforce_weight=prm["enforce_weight"])
 
     def cap(self, pid: int, lid: int, b: dict) -> Optional[int]:
         """Unidades do produto numa bin como `b` (None = sem medidas: não dá para calcular)."""
@@ -340,21 +361,21 @@ class _Room:
             self.memo[k] = _caps(p, bt, self.prm, (self.mode, self.ex.branch_id, k[2]))
         return self.memo[k]
 
-    def load(self, lid: int, b: dict, plan: Optional[set] = None) -> float:
-        """Fração ocupada da bin. Sem medidas, o produto do plano (`plan`; None = todos são) não conta e o de fora não cabe."""
-        total = 0.0
+    def load(self, lid: int, b: dict) -> tuple[float, list]:
+        """(fração ocupada da bin, produtos sem medidas, que não entram na conta)."""
+        total, unknown = 0.0, []
         for pid, q in b["items"].items():
-            c = self.cap(pid, lid, b)
+            c = self.cap(pid, lid, b) if q > EPS else 0
             if c is None:
-                total += 0.0 if plan is None or pid in plan else float("inf")
+                unknown.append(pid)
             elif q > EPS:
                 total += float(q) / c if c > 0 else float("inf")
-        return total
+        return total, unknown
 
 
 def _foresee(db: Session, ex: PlanExecution, steps: list[dict]) -> None:
     """Anota em cada movimentação para uma bin o que o plano prevê nela: `with` = os outros produtos que podem estar lá e
-    `load` = o mais cheia que ela fica (None = o plano já passa do que dá para calcular). É com isso que o passo compara a
+    `load` = o mais cheia que ela fica (None = o plano já passa do que dá para calcular) e `dims` = o produto tem medidas. É com isso que o passo compara a
     bin na hora de gravar: um item que já estava nela, ou uma bin que já passava de 100%, não impedem o plano."""
     from services.packaging import load_products
 
@@ -376,10 +397,9 @@ def _foresee(db: Session, ex: PlanExecution, steps: list[dict]) -> None:
             seq[t] = seq.get(t, 0) + 1
             rows.append({"uid": uid, "type": t, "level": lv, "items": dict(inside.get((lid, t, seq[t]), {}))})
         locs[lid] = _Sim(rows, stock.get(lid, {}))
-    prm = (ex.data or {}).get("pool")
     moves = [o for s in steps for o in s["ops"] if o["t"] == "move"]
     pids = {o["pid"] for o in moves} | {p for d in inside.values() for p in d}
-    room = _Room(db, ex, prm, load_products(db, pids)) if prm else None
+    room = _Room(db, ex, _pool_prm(db, ex), load_products(db, pids))
     puts: dict[int, set] = {}
     full: dict[int, float] = {}
     for s in steps:
@@ -398,20 +418,20 @@ def _foresee(db: Session, ex: PlanExecution, steps: list[dict]) -> None:
                     at = b.bin(ub)
                     o["with"] = {p for p, n in at["items"].items() if n > EPS and p != pid}
                     puts.setdefault(ub, set()).add(pid)
-                    if room is not None:
-                        full[ub] = max(full.get(ub, 0.0), room.load(lb, at))
+                    full[ub] = max(full.get(ub, 0.0), room.load(lb, at)[0])
+                    o["dims"] = room.cap(pid, lb, at) is not None
     for o in moves:
         ub = o["b"][1]
         if ub is not None:
             o["with"] = sorted((o["with"] | puts[ub]) - {o["pid"]})
-            if ub in full:
-                o["load"] = round(full[ub], 6) if full[ub] != float("inf") else None
+            o["load"] = round(full[ub], 6) if full[ub] != float("inf") else None
 
 
 def _check_dest(db: Session, ex: PlanExecution, o: dict, loc: _Loc) -> None:
     """Levanta Stale se a bin de destino, já com as unidades do passo (`loc`, na memória), tem item que o plano não previu
-    (sem mistura de SKUs) ou passa do que cabe nela."""
-    at, pid, prm = loc.bin(o["b"][1]), o["pid"], (ex.data or {}).get("pool")
+    (sem mistura de SKUs) ou passa do que cabe nela. A execução criada antes de o plano anotar `load` não sabe se a bin já
+    passava de 100%: nela vale o que cabe agora, e o aviso pede para gerar uma nova."""
+    at, pid, prm = loc.bin(o["b"][1]), o["pid"], _pool_prm(db, ex)
     if "with" in o:
         plan = {pid, *o["with"]}
     else:  # execução criada antes desta conferência: os SKUs que os passos dela põem nesta bin
@@ -421,11 +441,22 @@ def _check_dest(db: Session, ex: PlanExecution, o: dict, loc: _Loc) -> None:
     if other and not (prm or {}).get("mix"):
         raise Stale(_("A bin de destino em {a} foi ocupada depois do plano, por {v}.", a=loc.loc.address,
                       v=", ".join(sorted(db.scalars(select(Product.sku).where(Product.id.in_(other)))))))
-    if prm and o.get("load") is not None and _Room(db, ex, prm).load(loc.lid, at, plan) > max(1.0, o["load"]) + 1e-6:
+    old = "load" not in o
+    full, unknown = _Room(db, ex, prm).load(loc.lid, at)
+    known = set() if old else {*o["with"], *([] if o.get("dims", False) else [pid])}  # já estavam sem medidas no plano
+    unknown = [p for p in unknown if p not in known]
+    why = ""
+    if unknown:
+        why = _("Não dá para conferir se cabe na bin de destino em {a}: {v} está sem medidas no cadastro.", a=loc.loc.address,
+                v=", ".join(sorted(db.scalars(select(Product.sku).where(Product.id.in_(unknown))))))
+    elif (old or o["load"] is not None) and full > (1.0 if old else max(1.0, o["load"])) + 1e-6:
         skus = dict(db.execute(select(Product.id, Product.sku).where(Product.id.in_(list(at["items"])))).all())
-        raise Stale(_("Não cabe na bin de destino em {a}: com este passo ela ficaria com {v}, mais do que comporta agora.",
-                      a=loc.loc.address, v=" + ".join(f"{_n(q)} un. {skus.get(p, p)}" for p, q in sorted(
-                          at["items"].items(), key=lambda kv: str(skus.get(kv[0], kv[0]))))))
+        why = _("Não cabe na bin de destino em {a}: com este passo ela ficaria com {v}, mais do que comporta agora.",
+                a=loc.loc.address, v=" + ".join(f"{_n(q)} un. {skus.get(p, p)}" for p, q in sorted(
+                    at["items"].items(), key=lambda kv: str(skus.get(kv[0], kv[0])))))
+    if why:
+        raise Stale(why + (" " + _("Esta execução é de uma versão anterior e não guardou a ocupação prevista das bins: encerre-a e "
+                                   "gere uma nova.") if old else ""))
 
 
 def _sig(bins: list) -> list:
@@ -1214,8 +1245,8 @@ def start_back(db: Session, ex: PlanExecution) -> PlanExecution:
                            .order_by(PlanStep.order_no.desc())))
     data: dict = {"source": {"execution": ex.id, "apply": ex.apply_id, "recomp": (ex.data or {}).get("recomp_log")},
                   "scope": (ex.data or {}).get("scope") or []}
-    if (ex.data or {}).get("pool"):
-        data["pool"] = ex.data["pool"]
+    if _pool_prm(db, ex):
+        data["pool"] = _pool_prm(db, ex)
     if ex.apply_id:
         data["measured"] = measure(db, capture(db, ex.branch_id), data["scope"])
         log = db.get(OptimizationApply, ex.apply_id)

@@ -2074,7 +2074,7 @@
  },
  "A bin de destino em {a} foi ocupada depois do plano, por {v}.": {
   "src": [
-   "services/plan_exec.py:422"
+   "services/plan_exec.py:442"
   ]
  },
  "A bin nº {seq} do tipo informado não existe neste endereço.": {
@@ -2334,24 +2334,24 @@
  },
  "A estante {a} foi marcada como não recompor depois do plano.": {
   "src": [
-   "services/plan_exec.py:554"
+   "services/plan_exec.py:586"
   ]
  },
  "A estante {a} foi marcada como posição fixa depois do plano.": {
   "src": [
-   "services/plan_exec.py:533"
+   "services/plan_exec.py:565"
   ]
  },
  "A estante {a} não tem mais a estrutura do plano.": {
   "src": [
-   "services/plan_exec.py:784",
+   "services/plan_exec.py:816",
    "services/recompose.py:249"
   ]
  },
  "A estrutura ou os vãos da estante {a} mudaram depois do plano.": {
   "src": [
-   "services/plan_exec.py:556",
-   "services/plan_exec.py:885"
+   "services/plan_exec.py:588",
+   "services/plan_exec.py:917"
   ]
  },
  "A exclusão não pode ser desfeita.": {
@@ -2572,7 +2572,7 @@
  },
  "A planta da filial foi editada depois do plano.": {
   "src": [
-   "services/plan_exec.py:479"
+   "services/plan_exec.py:511"
   ]
  },
  "A planta muda quando todas as estantes de um corredor estiverem feitas.": {
@@ -2670,7 +2670,7 @@
  },
  "A recomposição desta execução já foi desfeita.": {
   "src": [
-   "services/plan_exec.py:1201"
+   "services/plan_exec.py:1233"
   ]
  },
  "A resposta não descreve uma planta (esperado um objeto com building, rows, obstacles e reference).": {
@@ -4891,7 +4891,7 @@
  "As bins do endereço {a} mudaram depois do plano.": {
   "src": [
    "services/plan_exec.py:199",
-   "services/plan_exec.py:518"
+   "services/plan_exec.py:550"
   ]
  },
  "As bins do escopo formam um único pool (por filial + armazém); as bins não mudam de lugar.": {
@@ -7757,7 +7757,7 @@
  },
  "Coluna '{s}' não encontrada no arquivo.": {
   "src": [
-   "services/file_reader.py:272"
+   "services/file_reader.py:288"
   ]
  },
  "Coluna (cm)": {
@@ -7811,8 +7811,8 @@
  },
  "Coluna {v}": {
   "src": [
-   "services/file_reader.py:228",
-   "services/file_reader.py:225"
+   "services/file_reader.py:244",
+   "services/file_reader.py:241"
   ]
  },
  "Colunas de quantidade": {
@@ -13622,15 +13622,20 @@
  "Esta execução já foi encerrada.": {
   "src": [
    "routers/executions.py:168",
-   "services/plan_exec.py:612",
-   "services/plan_exec.py:841",
-   "services/plan_exec.py:864",
-   "services/plan_exec.py:1148"
+   "services/plan_exec.py:644",
+   "services/plan_exec.py:873",
+   "services/plan_exec.py:896",
+   "services/plan_exec.py:1180"
   ]
  },
  "Esta execução já é a volta de outra.": {
   "src": [
-   "services/plan_exec.py:1190"
+   "services/plan_exec.py:1222"
+  ]
+ },
+ "Esta execução é de uma versão anterior e não guardou a ocupação prevista das bins: encerre-a e gere uma nova.": {
+  "src": [
+   "services/plan_exec.py:458"
   ]
  },
  "Esta filial ainda não tem histórico de pedidos. Importe os pedidos (pedido, SKU, quantidade e data) para ver a ABC por unidades, a PQR por frequência e a demanda de cada SKU.": {
@@ -14011,12 +14016,12 @@
  },
  "Este passo ainda não foi feito.": {
   "src": [
-   "services/plan_exec.py:866"
+   "services/plan_exec.py:898"
   ]
  },
  "Este passo depende do(s) passo(s) {v}, que ainda não foram feitos.": {
   "src": [
-   "services/plan_exec.py:618",
+   "services/plan_exec.py:650",
    "templates/executions/page.html:236"
   ],
   "js": true
@@ -14029,13 +14034,13 @@
  },
  "Este passo já foi feito.": {
   "src": [
-   "services/plan_exec.py:614",
-   "services/plan_exec.py:843"
+   "services/plan_exec.py:646",
+   "services/plan_exec.py:875"
   ]
  },
  "Este passo não tem uma quantidade a informar.": {
   "src": [
-   "services/plan_exec.py:624"
+   "services/plan_exec.py:656"
   ]
  },
  "Este plano foi calculado agora e pode ser diferente do que está na tela da otimização e na filial fictícia: {why}": {
@@ -15157,7 +15162,7 @@
  },
  "Extensão não suportada: {ext}": {
   "src": [
-   "services/file_reader.py:205"
+   "services/file_reader.py:221"
   ]
  },
  "Faixa ajustável (o termostato segue o produto)": {
@@ -15333,7 +15338,7 @@
  },
  "Falta devolver: o passo {n} levou {a} de {b} un.": {
   "src": [
-   "services/plan_exec.py:688"
+   "services/plan_exec.py:720"
   ],
   "lazy": true
  },
@@ -17936,7 +17941,7 @@
  },
  "Informe uma quantidade maior que zero e até {max}.": {
   "src": [
-   "services/plan_exec.py:627"
+   "services/plan_exec.py:659"
   ]
  },
  "Iniciar": {
@@ -23475,7 +23480,7 @@
  },
  "Não cabe na bin de destino em {a}: com este passo ela ficaria com {v}, mais do que comporta agora.": {
   "src": [
-   "services/plan_exec.py:426"
+   "services/plan_exec.py:454"
   ]
  },
  "Não cabe nas bins atuais com {p}%: confira medidas ou troque a bin.": {
@@ -23550,9 +23555,14 @@
    "services/pool_service.py:950"
   ]
  },
+ "Não dá para conferir se cabe na bin de destino em {a}: {v} está sem medidas no cadastro.": {
+  "src": [
+   "services/plan_exec.py:450"
+  ]
+ },
  "Não dá para desfazer este passo: {v} mudou depois dele. Desfaça antes os passos mais recentes.": {
   "src": [
-   "services/plan_exec.py:877"
+   "services/plan_exec.py:909"
   ]
  },
  "Não dá para desfazer: estante(s) com posição fixa mudariam de lugar ({list}).": {
@@ -23573,7 +23583,7 @@
  },
  "Não dá para voltar passo a passo: {v} mudou depois da execução.": {
   "src": [
-   "services/plan_exec.py:1198"
+   "services/plan_exec.py:1230"
   ]
  },
  "Não exceder espaço atual": {
@@ -24185,9 +24195,11 @@
  },
  "Número inválido: {value}": {
   "src": [
-   "services/file_reader.py:124",
-   "services/file_reader.py:139",
-   "services/file_reader.py:132"
+   "services/file_reader.py:137",
+   "services/file_reader.py:154",
+   "services/file_reader.py:133",
+   "services/file_reader.py:152",
+   "services/file_reader.py:145"
   ]
  },
  "O 4º separador, de lote, leva até este número de pedidos do mesmo dia no mesmo trajeto. Mude para ver outro agrupamento.": {
@@ -24268,7 +24280,7 @@
  },
  "O arquivo não possui linhas.": {
   "src": [
-   "services/file_reader.py:222"
+   "services/file_reader.py:238"
   ]
  },
  "O arquivo não tem linhas.": {
@@ -24431,7 +24443,7 @@
  },
  "O endereço padrão de {sku} mudou depois do plano.": {
   "src": [
-   "services/plan_exec.py:525"
+   "services/plan_exec.py:557"
   ]
  },
  "O endereço padrão não atende a faixa de armazenagem do produto:": {
@@ -24796,7 +24808,7 @@
   "src": [
    "routers/executions.py:100",
    "routers/executions.py:82",
-   "services/plan_exec.py:1165"
+   "services/plan_exec.py:1197"
   ]
  },
  "O pedido da amostra que será percorrido. A lista vem com as maiores caminhadas primeiro.": {
@@ -25106,7 +25118,7 @@
  },
  "O saldo de {a} mudou depois do plano: o sistema vai distribuir o saldo de agora pelas bins do passo.": {
   "src": [
-   "services/plan_exec.py:520"
+   "services/plan_exec.py:552"
   ]
  },
  "O saldo destas estantes mudou depois da ação ({v}): desfazer duplicaria ou apagaria saldo. Nada foi alterado.": {
@@ -25133,7 +25145,7 @@
  },
  "O saldo mudou depois do plano: {sku} tem {have} un. em {a}, e o passo pede {need}.": {
   "src": [
-   "services/plan_exec.py:503"
+   "services/plan_exec.py:535"
   ]
  },
  "O saldo que ficou sem endereço já foi endereçado ou descartado: não dá para desfazer.": {
@@ -25301,7 +25313,7 @@
  },
  "O(s) passo(s) {v} contaram com este: desfaça-os primeiro.": {
   "src": [
-   "services/plan_exec.py:870"
+   "services/plan_exec.py:902"
   ]
  },
  "OR-Tools não está instalado (pip install ortools).": {
@@ -26868,7 +26880,7 @@
  },
  "Passo {n}: {why}": {
   "src": [
-   "services/plan_exec.py:1170"
+   "services/plan_exec.py:1202"
   ]
  },
  "Passos feitos": {
@@ -33569,7 +33581,7 @@
  },
  "Só uma execução terminada pode ser desfeita passo a passo.": {
   "src": [
-   "services/plan_exec.py:1188"
+   "services/plan_exec.py:1220"
   ]
  },
  "Só uma parte:": {
@@ -36452,7 +36464,7 @@
  },
  "Volta da execução nº {n}": {
   "src": [
-   "services/plan_exec.py:1237",
+   "services/plan_exec.py:1269",
    "templates/executions/page.html:49"
   ],
   "html": true
@@ -38413,7 +38425,7 @@
  },
  "em espera": {
   "src": [
-   "services/plan_exec.py:982"
+   "services/plan_exec.py:1014"
   ]
  },
  "em frações": {
@@ -38982,7 +38994,7 @@
    "services/action_plan.py:484",
    "services/action_plan.py:499",
    "services/action_plan.py:505",
-   "services/plan_exec.py:691",
+   "services/plan_exec.py:723",
    "services/plan_steps.py:24",
    "templates/optimization/page.html:804"
   ],
@@ -40559,9 +40571,9 @@
   "src": [
    "routers/executions.py:80",
    "routers/executions.py:100",
-   "services/plan_exec.py:971",
-   "services/plan_exec.py:1025",
-   "services/plan_exec.py:1165"
+   "services/plan_exec.py:1003",
+   "services/plan_exec.py:1057",
+   "services/plan_exec.py:1197"
   ]
  },
  "outras ({n}): {list}": {
@@ -42811,7 +42823,7 @@
  },
  "{found} de {plan} un.: o resto ficou no saldo da origem, a conferir": {
   "src": [
-   "services/plan_exec.py:991"
+   "services/plan_exec.py:1023"
   ]
  },
  "{fraction_label} de {code} ({grid_label})": {
@@ -45292,7 +45304,7 @@
  },
  "Índice de coluna fora do intervalo: {idx}": {
   "src": [
-   "services/file_reader.py:274"
+   "services/file_reader.py:290"
   ]
  },
  "Última aplicação nesta filial: <b>nº {n}</b> ({kind}, {when}) · {locs} endereço(s) alterado(s).": {

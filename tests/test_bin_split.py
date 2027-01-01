@@ -191,15 +191,15 @@ def test_pool_apply_joins_compartments_in_the_database(client, db):
     db.add(half)
     db.flush()
     locs = []
-    for i, sku in enumerate(("SPJ-X", "SPJ-Y")):
-        pr = Product(sku=sku, name=sku, height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    pr = Product(sku="SPJ-X", name="X", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    for i, (t, n) in enumerate(((half, 2), (par, 1))):  # o SKU ocupa as 2 meias e cabe na bin inteira do outro endereço
         loc = StorageLocation(branch_id=br.id, aisle="J", bay=f"0{i + 1}", level="1", position="1", compartment="",
                               address=f"J-0{i + 1}-1-1")
         db.add_all([pr, loc])
         db.flush()
-        db.add(LocationBin(location_id=loc.id, bin_type_id=half.id, quantity=2))
-        db.add(StockItem(product_id=pr.id, location_id=loc.id, quantity=Decimal(4)))
+        db.add(LocationBin(location_id=loc.id, bin_type_id=t.id, quantity=n))
         locs.append(loc.id)
+    db.add(StockItem(product_id=pr.id, location_id=locs[0], quantity=Decimal(30)))
     db.commit()
     refresh_contents(db, locs, force=True)
     db.commit()
@@ -211,9 +211,8 @@ def test_pool_apply_joins_compartments_in_the_database(client, db):
     apply_pool(db, locs, prm)
     rows = {(lb.location_id, lb.bin_type_id): lb.quantity for lb in db.query(LocationBin).filter(LocationBin.location_id.in_(locs))}
     stock = {si.location_id for si in db.query(StockItem).filter(StockItem.location_id.in_(locs), StockItem.quantity > 0)}
-    assert len(stock) == 1  # os dois SKUs na mesma bin pai dividida
-    kept, freed = (locs[0], locs[1]) if locs[0] in stock else (locs[1], locs[0])
-    assert rows == {(kept, half.id): 2, (freed, par.id): 1}  # a outra voltou a ser uma bin pai inteira
+    assert stock == {locs[1]}
+    assert rows == {(locs[0], par.id): 1, (locs[1], par.id): 1}  # as meias que esvaziaram voltaram a ser uma bin pai inteira
 
 
 def test_pool_keeps_siblings_apart_when_it_would_worsen_the_walk_or_the_golden_zone():

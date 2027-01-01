@@ -52,6 +52,7 @@ from services.batch_generator import (
     run_batch,
 )
 from services.material_service import branch_material, product_conditions
+from services.bin_repeats import problem as bin_problem, repeated_ids
 from services.bin_service import BULK_MODES, bulk_assign, capacity_of, parse_bin_rows, set_location_bins, validate_types
 from services.level_service import (
     capacity_warnings,
@@ -256,6 +257,8 @@ def _validate(db: Session, form: FormData, location_id: int | None):
         bin_err, bin_items = validate_bin_levels(db, data, bin_items)
     if bin_err:
         errors.add("bins", bin_err)
+    elif repeated := bin_problem(db, build_address(*(data[k] for k in chain)), bin_items, location_id):
+        errors.add("bins", repeated)
     data["bins"] = bin_items
     data["bay_form"] = _parse_bay_form(db, form, errors, data["bay"],
                                        bay_form(db, data["branch_id"], data["warehouse_id"], data["aisle"], data["bay"]))
@@ -351,6 +354,8 @@ def _apply_filters(stmt, f: dict, product=None):
         stmt = stmt.where(~exists().where(LocationBin.location_id == L.id))
     elif bt == "any":
         stmt = stmt.where(exists().where(LocationBin.location_id == L.id))
+    elif bt == "repeated":  # mais de um compartimento no mesmo endereço (services/bin_repeats)
+        stmt = stmt.where(L.id.in_(repeated_ids()))
     elif to_int(bt):
         stmt = stmt.where(exists().where(LocationBin.location_id == L.id, LocationBin.bin_type_id == to_int(bt)))
     return stmt
@@ -659,7 +664,7 @@ def batch_run(request: Request, form: FormData = Depends(form_data), db: Session
     error = error or exc_error
     bin_items, bin_err = parse_bin_rows(form.getlist("bin_type_id"), form.getlist("bin_qty"))
     bin_items = [(t, q) for t, q, _x in bin_items]  # na geração em lote as bins ficam no nível do endereço
-    error = error or bin_err or validate_types(db, [t for t, _x in bin_items])
+    error = error or bin_err or validate_types(db, [t for t, _x in bin_items]) or bin_problem(db, "", bin_items)
     data["bins"] = bin_items
 
     if not error:

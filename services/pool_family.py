@@ -67,6 +67,11 @@ def _usable(b, reserved: set) -> bool:
     return not b.locked and b.location_id not in reserved and b.location_id is not None
 
 
+def _joinable(b, reserved: set) -> bool:
+    """O compartimento a mais do endereço (`extra`) não recebe SKU, mas pode voltar a ser bin pai com os irmãos."""
+    return _usable(b, reserved) or (b.extra and b.location_id not in reserved)
+
+
 def renumber(bins: list) -> None:
     """Numera as bins de cada endereço e tipo como o cadastro numera as bins físicas (nível do endereço primeiro, depois
     os outros níveis; dentro do nível, na ordem atual)."""
@@ -100,7 +105,7 @@ def _split_op(bins, b, t, k, nid, types) -> dict:
 def _join_op(bins, grp, p, nid, types) -> dict:
     b0 = grp[0]
     s0 = _seq_after(bins, b0.location_id, p)
-    parent = dataclasses.replace(b0, id=nid(), type_id=p, seq=s0 + 1, contents={}, used=0.0, orig={},
+    parent = dataclasses.replace(b0, id=nid(), type_id=p, seq=s0 + 1, contents={}, used=0.0, orig={}, locked=False, extra=False,
                                  type_code=types[p].code if p in types else str(p))
     return {"kind": "join", "location_id": b0.location_id, "address": b0.address, "level": b0.level, "parent": p,
             "child": b0.type_id, "k": len(grp), "removed": list(grp), "created": [parent]}
@@ -152,8 +157,8 @@ def _shortage_ops(res, bins, demands, types, prm, reserved, splits, prev: list) 
                else 0 for t in types}
         # 1) cabe num compartimento: fraciona bins pai cujo conteúdo do plano caiba num compartimento
         for t, (p, k) in sorted(splits.items(), key=lambda kv: -cap.get(kv[0], 0)):
-            if need <= 0 or not cap.get(t):
-                continue
+            if need <= 0 or not cap.get(t) or t in (prm.fractions or ()):
+                continue  # fracionar deixaria dois ou mais compartimentos no mesmo endereço
             slots = math.ceil(need / cap[t])
             cands = []
             for b in bins:
@@ -190,8 +195,8 @@ def _shortage_ops(res, bins, demands, types, prm, reserved, splits, prev: list) 
                 t = g[2]
                 if splits[t][0] != p or len(grp) != splits[t][1] or not _fits(grp, p, prm):
                     continue
-                if any(x.contents or x.id in used_ids or not _usable(x, reserved) for x in grp):
-                    continue
+                if any(x.contents or x.id in used_ids or not _joinable(x, reserved) or (x.extra and x.orig) for x in grp):
+                    continue  # o saldo de um compartimento a mais só sai dele para um lugar certo (join_empty)
                 if any(s not in by_sku for x in grp for s in x.orig):
                     continue
                 ops.append(_join_op(bins + _ops_bins(prev + ops), grp, p, nid, types))
@@ -280,6 +285,7 @@ def join_empty(res, splits: dict, reserved: set, types: dict, prev: list, prm) -
     """Grupos completos de compartimentos que o plano esvazia (e sem produto que fica) viram bins pai inteiras."""
     _gid, groups = groups_of(res.bins, splits)
     in_plan = {p.sku for p in res.plans}
+    stuck = {p.sku for p in res.plans if p.unplaced > EPS}  # sem lugar: continua no compartimento a mais em que está
     gone = _ops_bins(prev)
     nid = _new_id(res.bins + gone)
     made = {c.id for op in prev for c in op["created"]}
@@ -287,9 +293,11 @@ def join_empty(res, splits: dict, reserved: set, types: dict, prev: list, prm) -
     for g, grp in sorted(groups.items(), key=lambda kv: kv[0]):
         t = g[2]
         p, k = splits[t]
-        if len(grp) != k or not _fits(grp, p, prm) or any(x.contents or not _usable(x, reserved) for x in grp):
+        if len(grp) != k or not _fits(grp, p, prm) or any(x.contents or not _joinable(x, reserved) for x in grp):
             continue
         if any(s not in in_plan for x in grp for s in x.orig):
+            continue
+        if any(x.extra and s in stuck for x in grp for s in x.orig):
             continue
         if not any(x.orig for x in grp) or any(x.id in made for x in grp):
             continue  # já estava vazio, ou acabou de ser fracionado

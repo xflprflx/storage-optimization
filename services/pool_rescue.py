@@ -939,6 +939,8 @@ def make_room(res, demands: list, types: dict, prm, reserved: Optional[set], no_
             m = min(cap(sku, b.type_id), p.shortage)
             if m <= 0:
                 break
+            if b.type_id in (prm.fractions or ()) and any(x.location_id == lid and x.type_id in prm.fractions for x in bins):
+                continue  # um compartimento por endereço
             if not free(b) or (prm.max_bins and len({x.id for x, _m in p.allocations}) >= prm.max_bins) or (
                     prm.single_type and any(x.type_id != b.type_id for x, _m in p.allocations)):
                 continue
@@ -1079,6 +1081,7 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
     for b in bins:
         if b.location_id is not None:
             addr_of.setdefault(b.location_id, b.address)
+    fractions = prm.fractions or set()
     pool_locs = sorted({b.location_id for b in bins if b.location_id is not None and b.location_id not in reserved},
                        key=lambda l: addr_of.get(l, ""))
     from services.pool_optimizer import PoolBin
@@ -1148,14 +1151,15 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
             x.clear()
         for b in bins:
             at.setdefault(b.location_id, []).append(b)
-            if b.locked:
+            if b.locked and not (b.extra and not b.contents):
                 continue
             if b.contents:
                 if len(b.contents) == 1:
                     alone.setdefault(next(iter(b.contents)), {}).setdefault(b.location_id, []).append(b)
                 continue
-            n_t = can_use.setdefault(b.location_id, {})
-            n_t[b.type_id] = n_t.get(b.type_id, 0) + 1
+            if not b.extra:  # o compartimento a mais não recebe SKU ali, mas pode ir para outro endereço
+                n_t = can_use.setdefault(b.location_id, {})
+                n_t[b.type_id] = n_t.get(b.type_id, 0) + 1
             if prm.short_reuse and not b.orig and b.id not in joined and b.location_id is not None and b.location_id not in reserved:
                 donors_t.setdefault(b.type_id, []).append(b)
         for t, lst in donors_t.items():
@@ -1249,6 +1253,8 @@ def _more_bins(bins, plans, by_sku, skus, types, prm, reserved, cap, fill, split
                 if n_new and not prm.short_add:
                     fit = n_don
                 fit = min(fit, n_room + min(n, n_near))
+                if t in fractions:  # um compartimento por endereço
+                    fit = min(fit, 0 if any(b.type_id in fractions for b in at.get(L, ())) else 1)
                 if fit <= 0:
                     continue
                 if fit >= n:

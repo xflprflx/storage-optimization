@@ -24,6 +24,8 @@ import itertools
 import math
 from dataclasses import dataclass, field, replace
 from typing import Iterable, Optional
+
+from services.bin_repeats import count as compartments
 from services.i18n import N_, _, fmt_num, seps
 
 EPS = 1e-9
@@ -332,6 +334,7 @@ class Params:
     splits: Optional[dict] = None
     # unitização da rodada: "branch" (conforme a filial) | "off" | "cases" — só restringe a da filial
     unitization: str = "branch"
+    fractions: Optional[set] = None  # tipos que são compartimento de outra bin: no máximo um por endereço (services/bin_repeats)
 
     def validate(self) -> None:
         if self.objective not in OBJECTIVES:
@@ -737,6 +740,8 @@ def violations(cfg: dict[int, int], m: Metrics, prm: Params, max_w: float, max_h
         v.append(_("mais de um tipo de bin"))
     if prm.max_bins is not None and m.bins > prm.max_bins:
         v.append(f"mais de {prm.max_bins} bin(s)")
+    if compartments(cfg, prm.fractions) > 1:
+        v.append(_("mais de um compartimento no endereço"))
     if max_w < math.inf or max_h < math.inf:
         if m.unknown_dims:
             v.append(_("tipo de bin sem dimensões (não dá para checar o espaço)"))
@@ -783,6 +788,8 @@ def _sku_options(units: int, caps: dict[int, int], types: dict[int, BinSpec], pr
                     continue
                 cfg = {t1: n1, t2: math.ceil(rest / caps[t2])}
                 opts[_key(cfg)] = cfg
+    one = {k: c for k, c in opts.items() if compartments(c, prm.fractions) <= 1}  # um compartimento por endereço
+    opts = one or opts  # sem nenhuma, as violações dizem o motivo
     ranked = sorted(opts.values(), key=lambda c: objective_key(metrics(c, types), prm.objective))
     keep = ranked[:OPTIONS_PER_SKU]
     # garante diversidade: melhor de cada métrica (ajuda quando há restrição de espaço / nº de bins)
@@ -790,6 +797,9 @@ def _sku_options(units: int, caps: dict[int, int], types: dict[int, BinSpec], pr
         best = min(opts.values(), key=lambda c: objective_key(metrics(c, types), obj))
         if best not in keep:
             keep.append(best)
+    whole = [c for c in ranked if not compartments(c, prm.fractions)] if prm.fractions else []
+    if whole and whole[0] not in keep:  # para o compartimento do endereço poder ficar com outro SKU
+        keep.append(whole[0])
     return keep
 
 
@@ -1026,6 +1036,13 @@ def optimize_address(a: AddressIn, all_types: dict[int, BinSpec], prm: Params,
                     candidates.append({t: sum(math.ceil(u / caps[t]) for _x, u, caps in per_sku)})
         else:
             options = [_sku_options(u, caps, types, prm) for _x, u, caps in per_sku]
+            if prm.fractions and len(options) > 1:
+                # o corte das opções abaixo pode deixar só as de compartimento: todos em bins inteiras, ou um SKU só no compartimento
+                pick = lambda o, n: next((c for c in o if compartments(c, prm.fractions) == n), None)  # noqa: E731
+                whole, part = [pick(o, 0) for o in options], [pick(o, 1) for o in options]
+                for combo in [whole] + [whole[:i] + [c] + whole[i + 1:] for i, c in enumerate(part)]:
+                    if all(c is not None for c in combo):
+                        candidates.append(_merge(combo))
             k = max(1, int(MAX_COMBOS ** (1.0 / len(options))))
             options = [o[:k] for o in options]
             for combo in itertools.product(*options):

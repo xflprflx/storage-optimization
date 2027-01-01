@@ -21,6 +21,7 @@ from services.demand import curve_condition, curve_filter
 from services.bin_optimizer import BASES, CRITERIA, OBJECTIVES, STATUS_LABELS, Params, canonical_objective
 from services.action_plan import build_address_plan, build_pool_plan
 from services.file_reader import parse_decimal
+from services.bin_repeats import repeated
 from services.optimization_service import run
 from services.pool_optimizer import POOL_OBJECTIVES, PoolParams, vacated
 from routers.packing import NO_VAO, Arranger, bin_card, section
@@ -585,6 +586,7 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
                                      + _(". O plano foi refeito com o que dá para liberar."))
                 if summary.over:
                     notes.append(over_note(summary.over) + " " + _("O que passa não tem espaço reservado no plano."))
+                ctx["repeated"] = repeated(db, [*ids, *(donors or [])])
                 ctx["storage_alerts"] = address_alerts(db, results, lambda only: _address_changes(db, results, prm, only),
                                                        _staging(raw))
                 ctx.update(orphans=list(summary.orphans or []), addr_focus=dinfo,
@@ -1223,6 +1225,7 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
                     n_complete = sum(1 for m in rows_all if m["status"] in ("mover", "espera") and id(m["plan"]) not in blocked_)
                     n_blocked = len({p.sku for p, _w, _d in blocked_.values()})
                 ctx.update(n_complete=n_complete, n_blocked=n_blocked)
+                ctx["repeated"] = [] if prm.unlimited else repeated(db, ids)
                 ctx["storage_alerts"] = [] if prm.unlimited else pool_alerts(db, locs, results, _staging(raw))
                 # filial fictícia: aplica também o plano incompleto, então conta também os SKUs sem bin suficiente
                 ctx["n_fict"] = 0 if prm.unlimited else (sum(1 for m in rows_all if m["moves"] or m["plan"].shortage)

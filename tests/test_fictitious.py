@@ -241,8 +241,9 @@ def test_incomplete_pool_plan_applies_only_in_the_copy(client, db, fb, extra):
         db.commit()
 
 
-def test_partial_apply_with_reshape_and_short_skus(client, db, fb):
-    """Bin pai fracionada para um SKU que mesmo assim fica com falta: a cópia fraciona e deixa o resto fora de bin."""
+def test_partial_apply_keeps_the_parent_whole_and_leaves_short_skus_loose(client, db, fb):
+    """Falta bin e há uma bin pai: fracioná-la daria dois compartimentos no mesmo endereço, então ela fica inteira e a cópia
+    deixa o resto fora de bin."""
     from database import SessionLocal, use_engine
     from models import BinContent, BinType, Branch, LocationBin, Product, StockItem, StorageLocation
     from services import fictitious
@@ -267,11 +268,11 @@ def test_partial_apply_with_reshape_and_short_skus(client, db, fb):
         types = {**fb, "b": br.id, "big": parent.id, "small": child.id}
         form, url = _open(client, types, "pool")
         page = client.get(url).text
-        assert "Plano incompleto: 1 SKU(s) sem bin suficiente." in page and "FIC-F2 (1 un.)" in page
+        assert "Plano incompleto: 2 SKU(s) sem bin suficiente." in page and "FIC-F2 (1 un.)" in page
         with use_engine(fictitious._STORE[url.rsplit("/", 1)[1]].engine), SessionLocal() as mem:
-            assert _bins(mem, loc.id) == [(child.id, 2)]
+            assert _bins(mem, loc.id) == [(parent.id, 1)]
             assert all(_stock(mem, p.id) == {loc.id: Decimal(1)} for p in ps)  # nada some
-            assert {c.product_id for c in mem.query(BinContent).filter_by(location_id=loc.id)} == {ps[0].id, ps[1].id}
+            assert {c.product_id for c in mem.query(BinContent).filter_by(location_id=loc.id)} == {ps[0].id}
         assert _bins(db, loc.id) == [(parent.id, 1)]
         client.post(f"{url}/close")
     finally:

@@ -20,6 +20,7 @@ from typing import Optional
 from sqlalchemy import delete, insert, inspect, select
 from sqlalchemy.orm import Session
 
+from services.bin_repeats import problem
 from services.i18n import _
 
 UNDO_MAX = 20
@@ -382,6 +383,9 @@ def adjust_bins(db: Session, loc_id, type_id, level: str, delta: int) -> tuple[s
     if not done:
         db.rollback()
         return _("Nada mudou."), "info"
+    if err := problem(db, loc.address, rows, loc.id) if done > 0 else None:
+        db.rollback()
+        return err, "danger"
     _set_bins(db, loc, rows)
     keys |= _keys_of(db, loc)
     lbl = (_("{n} bin(s) {code} a mais em {address}", n=done, code=bt.code, address=loc.address) if done > 0 else
@@ -434,9 +438,12 @@ def move_bins(db: Session, loc_id, type_id, from_level: str, to_loc_id, to_level
         where = to_level or dst.level
         lbl = _("{n} bin(s) {code} de {address} para o nível {level}", n=qty, code=bt.code, address=src.address, level=where)
     else:
-        _set_bins(db, src, rows)
         drows = _rows(db, dst.id)
         _add(drows, bt.id, d_sl, qty)
+        if err := problem(db, dst.address, drows, dst.id):
+            db.rollback()
+            return err, "danger"
+        _set_bins(db, src, rows)
         _set_bins(db, dst, drows)
         lbl = _("{n} bin(s) {code} de {src} para {dst}", n=qty, code=bt.code, src=src.address, dst=dst.address)
     keys |= _keys_of(db, src) | _keys_of(db, dst)

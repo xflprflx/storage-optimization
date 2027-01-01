@@ -413,6 +413,7 @@ def import_bin_types(db: Session, path: Path, mapping: dict, opts: MasterOptions
 # Endereços (+ bins)
 # --------------------------------------------------------------------------- #
 def import_locations(db: Session, path: Path, mapping: dict, opts: MasterOptions) -> MasterResult:
+    from services.bin_repeats import count, current, fraction_ids, message, refused
     from services.bin_service import set_location_bins
     from services.level_service import bays_of_locations, fit_structure, spill_message, spill_overflow, structure_message
 
@@ -425,6 +426,7 @@ def import_locations(db: Session, path: Path, mapping: dict, opts: MasterOptions
         raise ValueError(_("Mapeie a coluna Endereço completo ou, separadamente, Corredor (e Estante, Nível, Posição, Compartimento)."))
     known: dict[tuple, dict[str, int]] = {}  # (filial, armazém) -> endereço -> id
     bins_by_loc: dict[int, dict[int, int]] = {}  # bins do arquivo, somadas por endereço e tipo
+    fractions, frac_now = fraction_ids(db), {}  # compartimentos que cada endereço já tinha
     scopes: set[tuple] = set()
 
     def scope_index(b, w):
@@ -478,6 +480,13 @@ def import_locations(db: Session, path: Path, mapping: dict, opts: MasterOptions
         idx = scope_index(bid, wid)
         scopes.add((bid, wid))
         lid = idx.get(address)
+        if t_code and types[t_code] in fractions:  # um compartimento por endereço (services/bin_repeats)
+            if lid is not None and lid not in frac_now:
+                frac_now[lid] = current(db, [lid], fractions).get(lid, 0)
+            before = frac_now.get(lid, 0)
+            after = count(bins_by_loc.get(lid, {}), fractions) + q + (0 if opts.replace_bins else before)
+            if refused(before, after):
+                raise ValueError(message(address, after))
         graw = get_cell(row, mapping.get("generic")) if mapping.get("generic") is not None else None
         gen = None if graw is None or not str(graw).strip() else \
             str(graw).strip().casefold() in {"s", "sim", "1", "x", "true", "verdadeiro", "yes", "y"}

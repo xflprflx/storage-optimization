@@ -63,6 +63,8 @@ class PoolBin:
     type_code: str = ""
     # bin ocupada por um produto fora do foco, ou por um SKU de outra condição de armazenagem: não entra no pool
     locked: bool = False
+    # compartimento a mais no endereço (só um é usado, services/bin_repeats): travado, e o que há nele sai se houver lugar
+    extra: bool = False
 
     @property
     def label(self) -> str:
@@ -137,6 +139,7 @@ class PoolParams:
     # espaço dos níveis para acrescentar bins: {"slot": {endereço: chave do nível}, "ledger": LevelLedger}
     room: Optional[dict] = field(default=None, repr=False, compare=False)
     parts: int = 1  # interno: em quantas partes a unidade foi dividida (saldo fracionado, ver optimize_pool)
+    fractions: Optional[set] = None  # tipos que são compartimento de outra bin: no máximo um por endereço (services/bin_repeats)
 
     @property
     def rescue_on(self) -> bool:
@@ -502,6 +505,8 @@ def _optimize_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[in
         from services.pool_rescue import leave_leftover, one_address, open_space
 
         kept = _well_stored(res.bins, demands, types, prm, reserved_locations) if hold else {}
+        made = {c.id for op in res.reshape or [] for c in op["created"]}  # a mudança de forma ainda pode ser desfeita: entra
+        kept = {s: at for s, at in kept.items() if not any(b.id in made for b, _m in at)}
         res = one_address(res, [d for d in demands if d.sku not in kept] + list(secondary or []), types, prm,
                           reserved_locations, no_dims)
         res = leave_leftover(res, demands, types, prm, reserved_locations, no_dims)

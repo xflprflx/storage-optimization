@@ -48,6 +48,7 @@
           <option value="">{{ _("Bins: todas") }}</option>
           <option value="any" {% if bin_type_id == 'any' %}selected{% endif %}>{{ _("Com alguma bin") }}</option>
           <option value="none" {% if bin_type_id == 'none' %}selected{% endif %}>{{ _("Sem bin") }}</option>
+          <option value="repeated" {% if bin_type_id == 'repeated' %}selected{% endif %}>{{ _("Com compartimento repetido") }}</option>
           {% for bt in bin_types %}<option value="{{ bt.id }}" {% if bin_type_id == bt.id|string %}selected{% endif %}>{{ _h("Tipo {code}", code=(bt.code)) }}</option>{% endfor %}
         </select>
       </div>

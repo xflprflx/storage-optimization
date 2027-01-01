@@ -103,12 +103,19 @@ def cell_to_str(value) -> str:
     return str(value).strip()
 
 
+_SCI_HINT = re.compile(r"\d[.,]?\s*[eE]\s*[+\-]?\s*\d")  # um E entre números: expoente, e não unidade de medida
+_SCI_RE = re.compile(r"(.*\d[.,]?)[eE]([+\-]?\d+)[^\d.,+\-]*", re.DOTALL)
+_SCI_LIMIT = 14  # casas da parte inteira: o maior número que cabe na coluna do banco (DecimalType(4), 64 bits)
+
+
 def parse_decimal(value) -> Optional[Decimal]:
     """Converte texto em Decimal. Vazio -> None. Inválido -> ValueError.
 
     Aceita: '10', '10,5', '1.234,56', '1,234.56', '1234.56', ' R$ 12,00 ', '-3'.
     Regra: se houver '.' e ',', o separador que aparecer por último é o decimal.
     Se houver somente ',', ela é decimal. Se houver vários '.', são de milhar.
+    Notação científica ('1E5', '1,5E+03') vale o número que representa; malformada ('1E5E3', '10 e 5') ou grande demais
+    para o banco, é inválida.
     """
     if value is None:
         return None
@@ -119,6 +126,12 @@ def parse_decimal(value) -> Optional[Decimal]:
     text = str(value).strip()
     if not text:
         return None
+    exponent = ""
+    if _SCI_HINT.search(text):
+        m = _SCI_RE.fullmatch(text)
+        if not m or _SCI_HINT.search(m.group(1)):
+            raise ValueError(_("Número inválido: {value}", value=f"{value!r}"))
+        text, exponent = m.groups()
     text = re.sub(r"[^\d,.\-+]", "", text)
     if not text or text in {"-", "+"}:
         raise ValueError(_("Número inválido: {value}", value=f"{value!r}"))
@@ -134,9 +147,12 @@ def parse_decimal(value) -> Optional[Decimal]:
     elif text.count(".") > 1:
         text = text.replace(".", "")
     try:
-        return Decimal(text)
+        number = Decimal(f"{text}E{exponent}" if exponent else text)
     except InvalidOperation as exc:
         raise ValueError(_("Número inválido: {value}", value=f"{value!r}")) from exc
+    if exponent and number.adjusted() >= _SCI_LIMIT:
+        raise ValueError(_("Número inválido: {value}", value=f"{value!r}"))
+    return Decimal(f"{number:f}") if exponent and number.as_tuple().exponent > 0 else number  # 100000, e não 1E+5
 
 
 def normalize_header(text: str) -> str:

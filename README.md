@@ -831,7 +831,8 @@ endereço padrão, níveis, estrutura, planta). Fica em *Otimização de bins �
 - **Cadastro mudou no meio** (importação, edição): o passo confere o saldo, as bins e o endereço padrão antes de gravar;
   se mudaram, avisa e não grava nada. Também confere:
   - **a bin de destino:** sem mistura de SKUs, um item que o plano não previa nela recusa o passo; com ou sem mistura, o
-    conteúdo mais as unidades do passo precisam caber (100% da bin, com as medidas, as embalagens e o peso de agora);
+    conteúdo mais as unidades do passo precisam caber (100% da bin, com as medidas, as embalagens e o peso de agora).
+    Uma execução criada antes desta conferência segue a mesma regra; se não couber, o aviso pede para gerar uma nova;
   - **a estante a recompor:** as bins dos níveis, com as medidas e as folgas da estante de agora, precisam caber nos vãos
     novos.
   A tela de importação de saldo avisa que há execução em andamento.

@@ -225,3 +225,53 @@ def test_zero_missing_with_a_spreadsheet_that_declares_the_wrong_size(client, ba
         calc[(x["sku"][-1], x["address"])] = float(x["after"])
     assert {k: v for k, v in calc.items() if v} == want
     assert float(pv.units_after - pv.units_before) == sum(want.values()) - sum(before.values())
+
+
+def _save(client, r):
+    """Confirma a prévia que está na tela."""
+    hidden = dict(re.findall(r'<input type="hidden" name="([^"]+)" value="([^"]*)">',
+                             r.text.split('id="previewForm"')[1].split("</form>")[0]))
+    return client.post("/imports/stock/process", data={**hidden, "step": "save"})
+
+
+@pytest.mark.parametrize("text, qty", [
+    ("1E5", 100000), ("1e+05", 100000), ("1,5E3", 1500), ("1.5E3", 1500), ("1.234,5E2", 123450), ("25E-1", 2.5),  # científica
+    ("10,5", 10.5), ("1.234,56", 1234.56), ("1,234.56", 1234.56), ("1.234.567", 1234567), ("1234.56", 1234.56),  # as de sempre
+    ("R$ 12,00", 12), ("12 UN", 12)])
+def test_quantity_formats_from_preview_to_database(client, base, text, qty):
+    """1E5 era gravado como 15: o E era descartado como se fosse uma unidade."""
+    st = base.stock()
+    _form, r = _post(client, base, [(base.w1, "A-1", 1, text)])
+    assert r.status_code == 200 and base.stock() == st  # a prévia não grava
+    [x] = base.pv((base.w1, "A-1", 1, text)).changed
+    assert (x["address"], float(x["before"]), float(x["after"])) == ("A-1", 10, qty)
+    assert _save(client, r).status_code == 200
+    assert base.stock() == {**st, ("1", "A-1"): qty}
+
+
+@pytest.mark.parametrize("text", ["1E5E3", "1E5,5", "10 e 5", "1E99", "1E999999999"])
+def test_invalid_scientific_quantity_keeps_balances(client, base, text):
+    """A linha recusada aparece na prévia e, com "Zerar saldos ausentes", nada é zerado; a linha boa é gravada."""
+    rows = [(base.w1, "A-1", 1, text), (base.w1, "A-9", 2, 3)]  # A-2 não vem no arquivo
+    st = base.stock()
+    pv = base.pv(*rows, zero_missing=True)
+    [(line, msg)] = pv.result.errors
+    assert (line, msg) == (2, f"Quantidade inválida na coluna 5: {text!r}")
+    assert pv.zeroed == [] and pv.changed == []
+    _form, r = _post(client, base, rows, zero_missing="1")
+    assert "Quantidade inválida na coluna 5" in r.text and base.stock() == st
+    assert _save(client, r).status_code == 200
+    assert base.stock() == {**st, ("2", "A-9"): 3}
+
+
+def test_scientific_quantity_in_spreadsheet(base, tmp_path):
+    """Na planilha, tanto o número quanto o texto 1E5 valem 100.000."""
+    from openpyxl import Workbook
+
+    wb = Workbook()
+    for r in [["Filial", "Armazem", "Posicao", "SKU", "Qtd"], [base.code, base.w1, "A-1", f"{base.code}-1", 1e5],
+              [base.code, base.w1, "A-2", f"{base.code}-2", "1E5"]]:
+        wb.active.append(r)
+    wb.save(tmp_path / "s.xlsx")
+    pv = preview_stock(tmp_path / "s.xlsx", MAP, [4], StockImportOptions())
+    assert [(x["address"], float(x["after"])) for x in pv.changed] == [("A-1", 100000), ("A-2", 100000)]

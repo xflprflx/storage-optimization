@@ -156,6 +156,19 @@
     <a class="navbar-brand ms-1 d-flex align-items-center gap-2" href="/" title="{{ _("Cada item no lugar certo. Cada passo contado.") }}"><img src="/static/brand/slotta-icon.svg" width="28" height="28" alt=""> Slotta</a>
   </div>
   <div class="d-flex align-items-center ms-auto">
+      {% set calc = calc_badge() if current_user() else none %}
+      {% if calc and not request.url.path.startswith('/optimization/calc/') %}
+      <a class="btn btn-sm me-2 {{ 'btn-outline-light' if calc.running else 'btn-warning' }}" id="nkCalc" data-running="{{ 1 if calc.running else 0 }}"
+         href="/optimization/calc/{{ calc.token }}" title="{{ calc.title }}">
+        <span class="spinner-border spinner-border-sm {{ '' if calc.running else 'd-none' }}"></span><i class="bi bi-check-circle {{ 'd-none' if calc.running }}"></i>
+        <span class="nk-calc-t d-none d-sm-inline">{{ _("Calculando") if calc.running else _("Resultado pronto") }}</span></a>
+      <script>(() => { const el = document.getElementById('nkCalc'); if (el.dataset.running !== '1') return;
+        const tick = async () => { let j = null; try { const r = await fetch('/optimization/calc/status.json'); if (r.ok) j = await r.json(); } catch (e) { /* tenta de novo */ }
+          if (j && !j.token) { el.remove(); return; }
+          if (j && !j.running) { el.href = '/optimization/calc/' + j.token; el.classList.replace('btn-outline-light', 'btn-warning'); el.querySelector('.spinner-border').classList.add('d-none');
+            el.querySelector('i').classList.remove('d-none'); el.querySelector('.nk-calc-t').textContent = {{ _("Resultado pronto")|tojson }}; return; }
+          setTimeout(tick, 4000); }; setTimeout(tick, 4000); })();</script>
+      {% endif %}
       {# nk_here: telas que respondem a um envio (POST) dizem para onde voltar; as demais voltam ao próprio endereço #}
       {% set nk_next = (nk_here or (request.url.path ~ ('?' ~ request.url.query if request.url.query else '')))|urlencode %}
       <div class="nav-item dropdown me-1">

@@ -216,6 +216,16 @@ templates.env.globals["current_user"] = _current_user
 templates.env.globals["tours_seen"] = _tours_seen
 
 
+def _calc_badge() -> Optional[dict]:
+    """Cálculo em segundo plano do usuário (em andamento ou pronto para abrir), para o indicador do topo."""
+    from services.calc_jobs import badge
+
+    return badge()
+
+
+templates.env.globals["calc_badge"] = _calc_badge
+
+
 def _storage_title(alerts) -> str:
     from services.storage_check import headline
 

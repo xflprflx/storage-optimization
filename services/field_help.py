@@ -461,6 +461,7 @@ R(POPT, r"prio\d", "Critério de desempate", "Entre planos iguais no objetivo, q
 R(POPT, "engine", "Motor do cálculo", "Exato (OR-Tools): busca a melhor solução possível e pode demorar mais. Heurística: chega rápido a uma boa solução, sem garantia de ser a melhor. Nos objetivos de separação, só a Heurística aproxima os itens que saem juntos.", "solver:engine")
 R(POPT, "time_limit", "Tempo limite (s)", "Tempo máximo do motor exato. Ao esgotar, fica a melhor solução achada.", "solver:time")
 R(POPT, "tl_unlimited", "Sem limite de tempo", "Roda até comprovar a melhor solução. Pode demorar.", "solver:unlimited")
+R(POPT, "tol", "Tolerância por etapa (%)", "Quanto cada critério pode piorar em relação ao melhor valor dele para melhorar os critérios seguintes. 0% = nada.", "solver:time")
 R(POPT, "file", "Arquivo do histórico de pedidos", "Planilha com pedido, SKU e quantidade (ou SKU e Saída). Na próxima etapa você confere as colunas.", "sheet:file")
 R(POPT, "abs", "Converter quantidades negativas", "Relatórios que lançam a saída com sinal negativo: a quantidade vira positiva.", "sheet:neg")
 R(POPT, "slot", "Considerar a saída dos SKUs", "Liga a posição pela saída: curva PQR, zonas de ouro e itens que saem juntos.", "slot:on")

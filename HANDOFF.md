@@ -192,4 +192,4 @@ Nenhuma. O #80 foi mergeado e confirmado. Antes de um trabalho novo, siga o flux
    - renomear uma estante inteira pelo mapa;
    - excluir empresa;
    - restringir Configurações a administradores;
-   - tirar `_UNDO` e `run_store` da memória se houver várias réplicas.
+   - tirar `_UNDO`, `run_store` e `calc_jobs` (cálculo em segundo plano) da memória se houver várias réplicas.

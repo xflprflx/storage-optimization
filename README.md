@@ -649,10 +649,24 @@ Os objetivos de caminhada, zona de ouro e tempo, esses critérios no desempate e
 - **O que ele minimiza:** a soma, por SKU, de *procura × nota do endereço de cada unidade*. A nota é a mesma da heurística (caminhada + o que vale a pega fora do ouro). Endereço sem posição conhecida recebe a pior nota do escopo.
 - **Ordem dos critérios:** guardar tudo → objetivo → desempates escolhidos → posição pela saída → movimentações, bins, volume, largura e custo.
 - **Como calcula:** parte da heurística e melhora o plano **por partes**: 5 a 24 SKUs de cada vez, com as bins deles e algumas livres, resolvidos juntos pelo CP-SAT. Assim acha as trocas que a heurística, SKU a SKU, não vê. Em escopos pequenos (até 3.000 combinações SKU × grupo de bins), metade do tempo vai para o modelo completo, que pode provar o ótimo. Nos maiores, o resultado é "melhor no tempo limite". O plano nunca fica pior que o da heurística nos critérios escolhidos.
-- **Sem limite de tempo:** com a posição pela saída, a busca para em 5 minutos, porque provar o ótimo pode não terminar.
+- **Sem limite de tempo:** em escopos pequenos vai até provar o ótimo; nos maiores, as partes crescem (até 40 SKUs) e a busca para quando não acha mais melhora. Dá para terminar antes (5.0.3).
 - **Não entra no Exato:** *Deixar perto os itens que saem juntos* (a distância depende do lugar dos dois SKUs ao mesmo tempo). O resultado avisa.
 - **Na tela:** o motor fica logo abaixo do objetivo. Ao escolher um objetivo ou desempate de separação, a Heurística vem marcada; ao trocar para o Exato, aparecem os avisos. Com a posição pela saída ligada e um objetivo de bins, o motor marcado continua valendo.
 - **Ganho medido** (filiais simuladas, 15 s, sem pares): caminhada média de 10,6 para 8,6 m com 500 endereços e 350 SKUs, e de 14,8 para 13,5 m com 1.500 endereços e 1.000 SKUs.
+
+## 5.0.3 Cálculo em segundo plano (motor exato)
+
+Por endereço e Pool com o motor **Exato** calculam em segundo plano (`services/calc_jobs.py`). O que termina em até 1,5 s abre direto; senão aparece a tela de andamento (`/optimization/calc/<token>`), com os critérios na ordem, o melhor valor, o da heurística, o mínimo possível e há quanto tempo foi a última melhora.
+
+- **Avançar etapa:** fixa o melhor valor do critério atual e passa ao próximo. Os seguintes não pioram o valor fixado.
+- **Terminar agora:** para tudo e mostra o melhor plano encontrado. **Cancelar:** descarta o cálculo.
+- **Separação em escopo grande:** todos os critérios melhoram juntos, por partes, então só há Terminar agora e Cancelar.
+- **Sair e voltar:** o cálculo continua com o navegador fechado. O aviso **Calculando** no topo de todas as telas leva de volta ao andamento e vira **Resultado pronto**, em qualquer aparelho com o mesmo login.
+- **Limites:** um cálculo por vez para cada usuário; fica na memória do servidor (reiniciar ou publicar uma versão nova perde o cálculo); o resultado espera até 24 h. Se os dados mudaram durante o cálculo, o resultado abre, mas o Aplicar pede para otimizar de novo.
+- **Resultado interrompido** não entra no cache: analisar de novo calcula de novo.
+- **Tolerância por etapa** (0 a 20%, padrão 0%): quanto cada critério pode piorar, sobre o melhor valor dele, para melhorar os seguintes. Falta de bin nunca entra. Na separação em escopo grande, a tolerância vale para o critério principal.
+
+O motor conversa com a tela por `services/solve_control.py` (um ContextVar; sem cálculo em segundo plano, o motor funciona como antes).
 
 ## 5.1 Tempo limite × solução do solver a qualquer custo
 

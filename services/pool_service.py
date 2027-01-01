@@ -11,6 +11,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from models import Product, ShelfLevel, StockItem, StockPolicy, StorageLocation
+from services import solve_control
 from services.bin_optimizer import ProductUnit
 from services.bin_repeats import fraction_ids, lock_extra
 from services.optimization_service import MAX_SCOPE, load_types
@@ -244,7 +245,11 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
     n_left = sum(len(g["demands"]) for g in groups.values())
     ids = itertools.count(max([b.id for g in groups.values() for b in g["bins"]] + [0]) + 1)
     by_group: dict[tuple, PoolResult] = {}
-    for gk, grp in sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0, kv[0][2:] if len(kv[0]) > 2 else ())):
+    ctl = solve_control.current()
+    for n_g, (gk, grp) in enumerate(sorted(groups.items(), key=lambda kv: (kv[0][0], kv[0][1] or 0,
+                                                                           kv[0][2:] if len(kv[0]) > 2 else ())), 1):
+        if ctl is not None:
+            ctl.prepare(n_g, len(groups))
         run_prm = prm
         if end is not None and grp["demands"]:
             run_prm = replace(prm, time_limit=max(1.0, (end - time.monotonic()) * len(grp["demands"]) / n_left))
@@ -256,6 +261,7 @@ def _run_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str 
         gtypes, open_note = _open_types(db, types, grp["bins"], prm.unlimited)
         if open_note and open_note not in notes:
             notes.append(open_note)
+        solve_control.release(db)
         r = optimize_pool(grp["bins"], list(grp["demands"].values()), gtypes, run_prm, grp["reserved"], grp["no_dims"],
                           grp.get("secondary") if (focus is not None and prm.bin_source == "any") else None)
         r.fixed_pids = dict(grp.get("fixed", {}))

@@ -11,11 +11,15 @@ import math
 import random
 import time
 
+from services import solve_control
 from services.bin_optimizer import CRITERIA
 
 SLOT_KEYS = ("ease", "walk", "pick", "time")
 PART_SKUS = (5, 8, 14, 24)  # SKUs por parte: começa com partes pequenas (rápidas) e cresce quando param de melhorar
 PART_STALL = 25  # partes seguidas sem melhora em cada tamanho
+PART_MORE = 40  # sem limite de tempo: um tamanho a mais, e mais partes sem melhora antes de crescer (1 a cada 8 SKUs)
+PART_STALL_MAX = 300
+MAIN_SHARE = 0.7  # com tolerância: parte do tempo para o critério principal; no resto, ele só não pode passar dela
 PART_SECONDS = 2.0  # tempo máximo de cada parte
 MAX_OBJECTIVE = 2 ** 50  # os critérios entram num objetivo só enquanto os pesos couberem aqui
 
@@ -67,11 +71,15 @@ def slot_priority(prm, prio: list) -> list:
     return list(dict.fromkeys([main] + chosen + ["ease"] + [c for c in ["changes", "bins", "volume", "width", "cost"]]))
 
 
-def improve_by_parts(S, needs, caps, cap_of, groups, start, orig, prio, slot, unit_w, prm, scale, budget) -> bool:
+def improve_by_parts(S, needs, caps, cap_of, groups, start, orig, prio, slot, unit_w, prm, scale, budget, tol: float = 0.0,
+                     show=None, heur=None) -> bool:
     """A cada vez, escolhe alguns SKUs, libera as bins deles e as livres de alguns endereços, e o solver acha o melhor
     lugar para todos juntos; o resto do plano fica parado. Muda `start` ((sku, grupo) -> [unidades, bins]) só quando
-    melhora os critérios na ordem de `prio`. `budget` = segundos (None = até parar de melhorar). Retorna se melhorou."""
-    t_end = time.monotonic() + budget if budget is not None else math.inf
+    melhora os critérios na ordem de `prio`. `budget` = segundos (None = até parar de melhorar). Com `tol`, uma 2ª fase
+    melhora os critérios seguintes deixando o principal piorar até essa fração. Retorna se melhorou."""
+    ctl = solve_control.current()
+    t0 = time.monotonic()
+    t_end = t0 + budget if budget is not None else math.inf
     mix = prm.mix_skus
     at: dict[str, dict] = {d.sku: {} for d in S}
     for (s_, g), x in start.items():
@@ -97,39 +105,72 @@ def improve_by_parts(S, needs, caps, cap_of, groups, start, orig, prio, slot, un
     rg = random.Random(0)
     # os mais procurados por unidade têm mais a ganhar: entram em mais partes
     heavy = [slot.pop[s_] ** 0.5 + 1e-9 for s_ in free]
-    stall, better, level = 0, False, 0
-    while time.monotonic() < t_end - 0.05:
-        if stall >= PART_STALL:
-            stall, level = 0, level + 1
-            if level == len(PART_SKUS):
-                break
-        n_sel = PART_SKUS[level]
-        # os SKUs: vizinhos na ordem dos endereços e outros ao acaso; os endereços: os deles e alguns com bin livre
-        order = sorted(free, key=lambda s_: min((rank[g[0]] for g in at[s_]), default=0))
-        near = n_sel // 2 if rg.random() < 0.5 else max(1, n_sel // 6)
-        lo = max(0, rg.randrange(len(order)) - near // 2)
-        sel = sorted(set(order[lo: lo + near]) | set(rg.choices(free, heavy, k=n_sel - near)))
-        out = [s_ for s_ in free if lack(s_)]
-        if out and rg.random() < 0.7:  # quem está sem bin entra primeiro: guardar tudo vem antes de qualquer critério
-            sel = sorted({*sel[:max(1, n_sel - 2)], *rg.sample(out, min(len(out), 2))})
-        rest = dict(used)
-        for s_ in sel:
-            for g, (n, k) in at[s_].items():
-                rest[g] -= load(s_, g, n, k)
-        open_l = [l for l in locs if any(used[g] < size[g] for g in of_loc[l])]
-        ls = {g[0] for s_ in sel for g in at[s_]} | set(open_l[:12]) | set(rg.sample(open_l, min(len(open_l), 24)))
-        new = _solve_part(sel, [g for l in sorted(ls) for g in of_loc[l]], at, rest, used, size, needs, caps, cap_of,
-                          groups, orig, prio, slot, unit_w, prm, scale, min(PART_SECONDS, t_end - time.monotonic()))
-        if new is None:
-            stall += 1
-            continue
-        stall, better = 0, True
-        for s_, now in new.items():
-            for g, (n, k) in at[s_].items():
-                used[g] -= load(s_, g, n, k)
-            for g, (n, k) in now.items():
-                used[g] += load(s_, g, n, k)
-            at[s_] = now
+    first = prio[1]  # o critério principal (o 0 é guardar tudo)
+    whole = sum(needs[s_] for s_ in free)
+
+    def total() -> int:
+        """Valor do critério principal no plano inteiro, na unidade do modelo."""
+        if first in SLOT_KEYS:
+            return sum(slot.coef(first, s_, g[0], needs[s_]) * n for s_, now in at.items() for g, (n, _k) in now.items())
+        if first == "changes":
+            return -sum(int(min(n, orig.get((s_, g), 0))) for s_, now in at.items() for g, (n, _k) in now.items())
+        return sum(unit_w[first](g) * (-(-v // scale) if mix else v) for g, v in used.items())
+
+    if ctl is not None:
+        ctl.begin([first], show or (lambda _c, v: v), heur or {}, "parts")
+        ctl.start_stage(0, None)
+        ctl.solution(total())
+    sizes = PART_SKUS if budget is not None else (*PART_SKUS, PART_MORE)
+    limit = PART_STALL if budget is not None else min(PART_STALL_MAX, max(PART_STALL, len(free) // 8))
+    better = False
+    phases = [(prio, t0 + budget * MAIN_SHARE if budget is not None and tol else t_end, False)]
+    if tol:
+        phases.append(([c for c in prio if c != first], t_end, True))
+    for order_, end, loose in phases:
+        top = None  # 2ª fase: até onde o critério principal pode ir
+        if loose:
+            best = total()
+            top = best + int(tol * max(0, best + (whole if first == "changes" else 0)) + 1e-9)
+        stall, level = 0, 0
+        while time.monotonic() < end - 0.05:
+            if ctl is not None:
+                ctl.check()
+                if ctl.finish:
+                    break
+            if stall >= limit:
+                stall, level = 0, level + 1
+                if level == len(sizes):
+                    break
+            n_sel = sizes[level]
+            # os SKUs: vizinhos na ordem dos endereços e outros ao acaso; os endereços: os deles e alguns com bin livre
+            order = sorted(free, key=lambda s_: min((rank[g[0]] for g in at[s_]), default=0))
+            near = n_sel // 2 if rg.random() < 0.5 else max(1, n_sel // 6)
+            lo = max(0, rg.randrange(len(order)) - near // 2)
+            sel = sorted(set(order[lo: lo + near]) | set(rg.choices(free, heavy, k=n_sel - near)))
+            out = [s_ for s_ in free if lack(s_)]
+            if out and rg.random() < 0.7:  # quem está sem bin entra primeiro: guardar tudo vem antes de qualquer critério
+                sel = sorted({*sel[:max(1, n_sel - 2)], *rg.sample(out, min(len(out), 2))})
+            rest = dict(used)
+            for s_ in sel:
+                for g, (n, k) in at[s_].items():
+                    rest[g] -= load(s_, g, n, k)
+            open_l = [l for l in locs if any(used[g] < size[g] for g in of_loc[l])]
+            ls = {g[0] for s_ in sel for g in at[s_]} | set(open_l[:12]) | set(rg.sample(open_l, min(len(open_l), 24)))
+            new = _solve_part(sel, [g for l in sorted(ls) for g in of_loc[l]], at, rest, used, size, needs, caps, cap_of,
+                              groups, orig, order_, slot, unit_w, prm, scale, min(PART_SECONDS, end - time.monotonic()),
+                              (first, top - total()) if top is not None else None)
+            if new is None:
+                stall += 1
+                continue
+            stall, better = 0, True
+            for s_, now in new.items():
+                for g, (n, k) in at[s_].items():
+                    used[g] -= load(s_, g, n, k)
+                for g, (n, k) in now.items():
+                    used[g] += load(s_, g, n, k)
+                at[s_] = now
+            if ctl is not None and top is None:
+                ctl.solution(total())
     if better:
         for key in [key for key in start if key[0] in at]:
             del start[key]
@@ -137,14 +178,16 @@ def improve_by_parts(S, needs, caps, cap_of, groups, start, orig, prio, slot, un
     return better
 
 
-def _solve_part(sel, gs, at, rest, used, size, needs, caps, cap_of, groups, orig, prio, slot, unit_w, prm, scale, seconds):
+def _solve_part(sel, gs, at, rest, used, size, needs, caps, cap_of, groups, orig, prio, slot, unit_w, prm, scale, seconds,
+                room_for=None):
     """O melhor lugar para os SKUs `sel` nos grupos `gs`, com o resto do plano parado: {sku: {grupo: (unidades, bins)}},
-    ou None se não achou nada melhor que o de hoje."""
+    ou None se não achou nada melhor que o de hoje. `room_for` = (critério fora de `prio`, quanto ele ainda pode piorar)."""
     from ortools.sat.python import cp_model
 
     m = cp_model.CpModel()
     mix = prm.mix_skus
-    terms: dict[str, list] = {c: [] for c in prio}  # critério -> [(peso, variável, valor de hoje, máximo)]
+    prio_ = prio if room_for is None else [*prio, room_for[0]]
+    terms: dict[str, list] = {c: [] for c in prio_}  # critério -> [(peso, variável, valor de hoje, máximo)]
     loads: dict = {}  # grupo -> [peso × variável]
     opts: dict[str, list] = {}  # SKU -> [(grupo, peso das unidades, peso das bins, variável das unidades, das bins)]
 
@@ -196,7 +239,7 @@ def _solve_part(sel, gs, at, rest, used, size, needs, caps, cap_of, groups, orig
                     m.Add(wq * q <= need * kinds[g[1]])
                 loads.setdefault(g, []).append(wq * (scale // c) * q if mix else wk * k)
                 was = int(min(orig.get((s_, g), 0), top))
-                for c_ in prio:
+                for c_ in prio_:
                     if c_ in SLOT_KEYS:
                         terms[c_].append((slot.coef(c_, s_, g[0], need) * wq, q, q0, q_hi))
                     elif c_ == "short":
@@ -231,13 +274,16 @@ def _solve_part(sel, gs, at, rest, used, size, needs, caps, cap_of, groups, orig
                 m.Add(sum(wk * k for _g, _wq, wk, _q, k in mine) <= prm.max_bins)
     for g, lst in loads.items():
         m.Add(sum(lst) <= size[g] - rest[g])
-        if mix and any(c in unit_w for c in prio):  # bins ocupadas do grupo
+        if mix and any(c in unit_w for c in prio_):  # bins ocupadas do grupo
             u0 = -(-used[g] // scale)
             u = var(len(groups[g]), u0)
             m.Add(sum(lst) + rest[g] <= u * scale)
-            for c in prio:
+            for c in prio_:
                 if c in unit_w:
                     terms[c].append((unit_w[c](g), u, u0, len(groups[g])))
+    if room_for is not None:
+        lst = terms[room_for[0]]
+        m.Add(sum(w * v for w, v, _h, _hi in lst) <= sum(w * h for w, _v, h, _hi in lst) + max(0, room_for[1]))
     # os critérios na ordem, num objetivo só: cada um pesa mais que tudo o que vem depois dele
     obj: list = []
     span = 1

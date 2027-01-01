@@ -6,6 +6,8 @@ from decimal import Decimal
 
 import pytest
 
+from tests.plan_helper import finish
+
 
 def test_pieces_and_kinds_crud_with_composition(client, db):
     from models import StructureKind, StructurePiece, StructureType
@@ -171,7 +173,8 @@ def test_recompose_flow_apply_and_undo(client, db, depot):
     assert res.status_code == 200 and "R-01" in res.text and "RC-PRAT" in res.text
     token = base.rsplit("/", 1)[1]
     r = client.post("/levels/recompose/apply", data={"token": token, "only": "1", "pick": ["0"]}, follow_redirects=False)
-    assert "level=" not in r.headers["location"] or "level=danger" not in r.headers["location"]
+    assert "level=danger" not in r.headers["location"]
+    finish(client, r)
     db.expire_all()
 
     def levels(bay):

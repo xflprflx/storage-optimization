@@ -1,0 +1,314 @@
+{% extends "base.html" %}
+{% block title %}{{ _h("Execução {id}", id=ex.id) }}{% endblock %}
+{% block head %}
+<style>
+  .nk-walk-addr { font-size: clamp(1.9rem, 9vw, 3rem); font-weight: 700; letter-spacing: .02em; line-height: 1.1; overflow-wrap: anywhere; }
+  .nk-walk-addr.nk-long { font-size: clamp(1.4rem, 6vw, 2rem); }
+  .nk-walk-qty { font-size: 2.1rem; font-weight: 700; line-height: 1; white-space: nowrap; }
+  .nk-walk-lab { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--bs-secondary-color); }
+  .nk-walk-bar { position: sticky; bottom: 0; z-index: 1020; }
+  #exDoneBtn { min-height: 4.4rem; font-size: 1.35rem; font-weight: 600; }
+  .nk-ex-reason { text-align: left; min-height: 3rem; }
+  /* d-flex do Bootstrap é !important e venceria o atributo hidden */
+  #exWalk [hidden], #exEnd [hidden] { display: none !important; }
+  #exSteps td:nth-child(3), #exSteps td:nth-child(4) { white-space: nowrap; }
+  #exDst { color: var(--nk-accent); }
+  #exMsg:empty, #exPeople:empty, #exStageNote:empty { display: none; }
+</style>
+{% endblock %}
+{% macro badge(s) -%}
+{%- set c = {'done': 'text-bg-success', 'partial': 'text-bg-warning', 'problem': 'text-bg-danger', 'skipped': 'text-bg-secondary'} -%}
+<span class="badge {{ 'text-bg-warning' if s.held else c.get(s.status, 'text-bg-light border') }}">{{ s.label }}</span>
+{%- endmacro %}
+{% block content %}
+{% set c = state.count %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-signpost-split"></i> {{ _h("Execução nº {id}", id=ex.id) }} <small class="text-muted fs-6">{{ _(kinds.get(ex.kind, ex.kind)) }}</small></h1>
+    <div class="small text-muted">{% if ex.branch %}{{ ex.branch.code }} - {{ ex.branch.name }} · {% endif %}{{ fmt_datetime(ex.created_at) if ex.created_at else '' }}{% if ex.user_name %} · {{ ex.user_name }}{% endif %}</div>
+    {% if ex.title %}<div class="small text-muted">{{ ex.title }}</div>{% endif %}
+  </div>
+  <a href="/optimization/executions" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Execuções") }}</a>
+</div>
+
+{# ============================ 1. Antes de começar (e o resultado, depois de encerrada) ============================ #}
+<div id="exPrep">
+  {% if ex.status != 'open' %}
+  <div class="alert {{ 'alert-success' if ex.status == 'done' else 'alert-secondary' }}" id="exClosed">
+    <div class="fw-semibold">{{ _(statuses[ex.status]) }}: {{ _h("{a} de {b} passos feitos", a=state.made|dec, b=state.total|dec) }}</div>
+    <div class="small">{% if ex.status == 'cancelled' %}{{ _("Nada mudou no cadastro.") }}{% elif ex.status == 'done' %}{{ _("O cadastro está como o plano.") }}{% else %}{{ _("Os passos feitos valem no cadastro. Os outros não serão mais executados: para o que faltou, rode a otimização de novo.") }}{% endif %}
+      {% if ex.apply_id %}<a href="/optimization/applies/{{ ex.apply_id }}">{{ _h("Antes e depois medido: aplicação nº {n}", n=ex.apply_id) }}</a>.{% endif %}
+      {% if recomp %}<a href="/levels?branch_id={{ ex.branch_id }}&warehouse_id={{ ex.warehouse_id or 'none' }}">{{ _("Ver a capacidade dos níveis") }}</a>.{% endif %}
+      {% if layout %}<a href="/layout/plan?branch_id={{ ex.branch_id }}&warehouse_id={{ ex.warehouse_id or 'none' }}">{{ _("Ver a planta") }}</a>.{% endif %}</div>
+    {% if not back_why %}
+    <form method="post" action="/optimization/executions/{{ ex.id }}/back" class="mt-2" onsubmit="return confirm(_t('Criar a lista de passos para voltar? O cadastro volta aos poucos, a cada passo feito.'))">
+      <button class="btn btn-sm btn-outline-danger"><i class="bi bi-arrow-counterclockwise"></i> {{ _("Voltar passo a passo") }}</button></form>
+    {% elif ex.status != 'cancelled' %}<div class="small mt-1 text-muted">{{ back_why }}</div>{% endif %}
+  </div>
+  {% endif %}
+  {% if source %}<div class="small mb-2"><a href="/optimization/executions/{{ source }}">{{ _h("Volta da execução nº {n}", n=source) }}</a></div>{% endif %}
+  {% if replaced %}<div class="small text-muted mb-2">{{ _h("Substituiu a execução nº {n}, que não tinha começado.", n=replaced|join(', ')) }}</div>{% endif %}
+  {% if ex.status == 'open' %}
+  <div class="alert alert-info py-2 small"><i class="bi bi-info-circle"></i> {{ _("O cadastro (saldo, bins, estantes e planta) muda a cada passo apontado como feito. O que não foi feito continua como estava.") }}
+    {% if layout %}{{ _("A planta muda quando todas as estantes de um corredor estiverem feitas.") }}{% endif %}</div>
+  {% if state.people %}<div class="alert alert-light border py-2 small"><i class="bi bi-people"></i> {{ _("Executando agora:") }} {% for p in state.people %}{{ p.name }} ({{ _h("passo {n}", n=p.n) }}){% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+  {% endif %}
+  <div class="card mb-3">
+    <div class="card-header bg-white d-flex flex-wrap align-items-center gap-2">
+      <strong id="exCount">{{ _h("{a} de {b} passos feitos", a=state.made|dec, b=state.total|dec) }}</strong>
+      {% if c.problem %}<span class="badge text-bg-danger">{{ _h("{n} com problema", n=c.problem) }}</span>{% endif %}
+      {% if c.skipped %}<span class="badge text-bg-secondary">{{ _h("{n} pulado(s)", n=c.skipped) }}</span>{% endif %}
+      {% if c.blocked %}<span class="badge text-bg-warning">{{ _h("{n} em espera", n=c.blocked) }}</span>{% endif %}
+      {% if c.partial %}<span class="badge text-bg-warning">{{ _h("{n} feito(s) em parte", n=c.partial) }}</span>{% endif %}
+    </div>
+    <div class="table-responsive" style="max-height:60vh"><table class="table table-sm table-hover mb-0 small align-middle" id="exSteps" data-no-resize>
+      <thead class="sticky-top bg-white"><tr><th>{{ _("Passo") }}</th><th>{{ _("Ação") }}</th><th>{{ _("De") }}</th><th>{{ _("Para") }}</th><th>{{ _("Item") }}</th><th class="text-end">{{ _("Qtd") }}</th><th>{{ _("Situação") }}</th></tr></thead>
+      <tbody>{% set ns = namespace(g=None) %}{% for s in state.steps %}
+        <tr data-n="{{ s.n }}"{% if ex.status == 'open' %} role="button"{% endif %}><td class="mono">{{ s.n }}{% if s.group != ns.g %}{% set ns.g = s.group %}<div class="text-muted text-nowrap">{{ s.group }}</div>{% endif %}</td>
+          <td>{{ s.action }}</td><td class="mono">{{ s.src }}</td><td class="mono">{{ s.dst }}</td>
+          <td>{{ s.sku }}{% for x in s.lines %}<div class="text-muted">{{ x }}</div>{% endfor %}{% if s.alert %}<div class="text-danger">{{ s.alert }}</div>{% endif %}</td>
+          <td class="text-end">{{ s.qty }}</td>
+          <td>{{ badge(s) }}{% if s.why %}<div class="text-muted">{{ s.why }}</div>{% endif %}{% if s.with %}<div class="text-muted">{{ _h("com {who}", who=s.with) }}</div>{% endif %}
+            {% if s.wait and s.status == 'pending' %}<div class="text-muted">{{ _h("depois de: {v}", v=s.wait|join(', ')) }}</div>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </div>
+  {% if ex.status == 'open' %}
+  <details class="mb-3"><summary class="small text-muted">{{ _("Outras opções") }}</summary>
+    <div class="card card-body mt-2 small">
+      <p class="mb-2">{{ _("Quem executou pelo papel ou pela planilha pode apontar tudo de uma vez. O sistema para no primeiro passo que não puder gravar.") }}</p>
+      <div class="d-flex flex-wrap gap-2">
+        <button type="button" class="btn btn-sm btn-outline-success" id="exBatch"><i class="bi bi-check2-all"></i> {{ _("Apontar todos como feitos") }}</button>
+        <form method="post" action="/optimization/executions/{{ ex.id }}/close" onsubmit="return confirm(_t('Encerrar a execução? Os passos feitos valem no cadastro e os que faltam não serão mais executados.'))">
+          <button class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle"></i> {{ _("Encerrar com pendências") if state.made else _("Cancelar a execução") }}</button></form>
+      </div>
+      <div class="mt-2" id="exBatchMsg" role="status"></div>
+    </div>
+  </details>
+  <div class="nk-walk-bar bg-body py-2">
+    <button type="button" class="btn btn-accent btn-lg w-100" id="exStart"><i class="bi bi-play-fill"></i> {{ _("Continuar execução") if state.made else _("Iniciar execução") }} ({{ (state.total - state.made)|dec }})</button>
+  </div>
+  {% endif %}
+</div>
+
+{% if ex.status == 'open' %}
+{# ============================ 2. Um passo por vez ============================ #}
+<div id="exWalk" hidden>
+  <div class="d-flex align-items-center gap-2 mb-2">
+    <span class="fw-semibold text-nowrap" id="exPos"></span>
+    <div class="progress flex-grow-1" style="height:.5rem"><div class="progress-bar" id="exBar"></div></div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="exStop"><i class="bi bi-pause"></i> {{ _("Parar") }}</button>
+  </div>
+  <div class="small text-muted mb-2" id="exPeople"></div>
+  <div class="alert py-2 small" id="exMsg" role="status"></div>
+
+  <div id="exStep">
+    <div class="card mb-3"><div class="card-body">
+      <div class="d-flex justify-content-between align-items-center gap-2 mb-1"><span class="badge fs-6" id="exAction"></span><span class="small text-muted" id="exGroup"></span></div>
+      <div id="exSrcBox"><div class="nk-walk-lab">{{ _("Retirar de") }}</div><div class="nk-walk-addr mono" id="exSrc"></div><div class="mono text-muted" id="exSrcBin"></div></div>
+      <div id="exItem" class="d-flex align-items-center gap-3 border-top border-bottom py-3 my-3"><div class="nk-walk-qty" id="exQty"></div>
+        <div style="min-width:0"><div class="mono fw-semibold text-break" id="exSku"></div><div class="small text-muted" id="exName"></div></div></div>
+      <div id="exDstBox"><div class="nk-walk-lab" id="exDstLab"></div><div class="nk-walk-addr mono" id="exDst"></div><div class="mono text-muted" id="exDstBin"></div></div>
+      <ol class="mt-3 mb-0 ps-3" id="exLines"></ol>
+      <div class="small text-success mt-2" id="exFree"></div>
+    </div></div>
+    <div class="alert alert-danger py-2" id="exAlert"></div>
+    <div class="alert alert-warning py-2" id="exWarn"></div>
+    <div class="alert alert-danger py-2" id="exStale"></div>
+    <button type="button" class="btn btn-success w-100 mb-3" id="exDoneBtn"><i class="bi bi-check-lg"></i> {{ _("Feito") }}</button>
+  </div>
+
+  <div id="exProb" class="card mb-3" hidden><div class="card-body">
+    <div class="fw-semibold mb-1" id="exProbTitle"></div><div class="mono small mb-3" id="exProbWhat"></div>
+    <div class="d-grid gap-2" id="exReasons">
+      {% for k, v in reasons.items() %}<button type="button" class="btn btn-outline-secondary nk-ex-reason" data-reason="{{ k }}">{{ _(v) }}</button>{% endfor %}
+    </div>
+    <div class="mt-3" id="exFoundBox" hidden>
+      <label class="form-label mb-1" for="exFound">{{ _("Quantas unidades você encontrou?") }}</label>
+      <div class="input-group"><input class="form-control form-control-lg text-end" id="exFound" inputmode="decimal" autocomplete="off"><span class="input-group-text" id="exFoundOf"></span></div>
+      <div class="form-text">{{ _("O sistema move as encontradas. O resto fica no saldo do endereço de origem, fora de bin, para você conferir.") }}</div>
+    </div>
+    <div class="mt-3" id="exNoteBox" hidden><label class="form-label mb-1" for="exNote">{{ _("Observação (opcional)") }}</label>
+      <input class="form-control" id="exNote" maxlength="300" autocomplete="off">
+      <div class="form-text">{{ _("O cadastro não muda. Os passos que dependem deste ficam em espera.") }}</div></div>
+  </div></div>
+
+  <div class="nk-walk-bar bg-body py-2 d-flex gap-2" id="exBarStep">
+    <button type="button" class="btn btn-outline-danger flex-fill" id="exProbBtn"><i class="bi bi-exclamation-triangle"></i> {{ _("Problema") }}</button>
+    <button type="button" class="btn btn-outline-secondary flex-fill" id="exSkip">{{ _("Pular") }} <i class="bi bi-chevron-right"></i></button>
+    <button type="button" class="btn btn-outline-danger" id="exUndo" title="{{ _("Desfazer último") }}" aria-label="{{ _("Desfazer último") }}"><i class="bi bi-arrow-counterclockwise"></i><span class="d-none d-sm-inline"> {{ _("Desfazer último") }}</span></button>
+  </div>
+  <div class="nk-walk-bar bg-body py-2 d-flex gap-2" id="exBarProb" hidden>
+    <button type="button" class="btn btn-outline-secondary" id="exProbNo">{{ _("Cancelar") }}</button>
+    <button type="button" class="btn btn-danger flex-fill" id="exProbOk" disabled>{{ _("Registrar e seguir") }}</button>
+  </div>
+</div>
+
+{# ============================ 3. Sem passo livre / fim ============================ #}
+<div id="exEnd" hidden>
+  <div class="card mb-3"><div class="card-body text-center py-4">
+    <div class="display-6 mb-2"><i class="bi" id="exEndIcon"></i></div>
+    <h2 class="h4" id="exEndTitle"></h2>
+    <p class="mb-0 text-muted" id="exEndText"></p>
+  </div></div>
+  <div class="alert alert-warning py-2 small" id="exStageNote"></div>
+  <div class="nk-walk-bar bg-body py-2 d-grid gap-2">
+    <button type="button" class="btn btn-accent btn-lg" id="exRetry"><i class="bi bi-arrow-repeat"></i> {{ _("Retomar os que faltam") }}</button>
+    <button type="button" class="btn btn-outline-danger" id="exUndo2"><i class="bi bi-arrow-counterclockwise"></i> {{ _("Desfazer último") }}</button>
+    <a class="btn btn-outline-secondary" href="/optimization/executions/{{ ex.id }}" id="exSee"><i class="bi bi-list-check"></i> {{ _("Ver a lista de passos") }}</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if ex.status == 'open' %}
+<script>
+(function () {
+  const URL_ = '/optimization/executions/{{ ex.id }}';
+  const PAIR = { move: 'text-bg-primary', change: 'text-bg-info', add: 'text-bg-success', remove: 'text-bg-warning' };
+  const $ = id => document.getElementById(id);
+  // chave deste aparelho: é ela que segura a reserva do passo, também se a página for recarregada
+  let key = '';
+  try { key = localStorage.getItem('nkExecKey') || ''; } catch (e) {}
+  if (!key) {
+    key = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+    try { localStorage.setItem('nkExecKey', key); } catch (e) {}
+  }
+  let step = null, busy = false, reason = '', timer = null, view = 'exPrep', last = null;
+  const show = v => { view = v; for (const id of ['exPrep', 'exWalk', 'exEnd']) $(id).hidden = id !== v; window.scrollTo(0, 0); };
+  const txt = (id, t) => { $(id).textContent = t || ''; };
+  const box = (id, t) => { txt(id, t); $(id).hidden = !t; };
+  function msg(t, kind) { const m = $('exMsg'); m.className = 'alert py-2 small alert-' + (kind || 'success'); m.textContent = t || ''; }
+
+  // o passo só avança depois que o servidor confirma: sem rede, a tela fica no mesmo passo e avisa
+  async function api(path, body) {
+    let r;
+    const ctl = new AbortController(), stop = setTimeout(() => ctl.abort(), 30000);
+    try {
+      r = await fetch(URL_ + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key, ...body }), signal: ctl.signal });
+    } catch (e) { throw new Error(_t('Sem conexão: não deu para confirmar a gravação. Este passo continua aqui; tente de novo.')); }
+    finally { clearTimeout(stop); }
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !j || !j.state) { const err = new Error((j && j.error) || _t('Não foi possível gravar. Tente de novo.')); err.taken = j && j.taken; throw err; }
+    return j;
+  }
+  async function act(path, body, ok) {
+    if (busy) return;
+    busy = true; lockUi(true);
+    try {
+      const j = await api(path, body);
+      busy = false; lockUi(false);
+      const t = ok ? ok(j) : '';
+      if (view === 'exWalk' || view === 'exEnd' || path === '/next' || path === '/open') draw(j);
+      if (j.note) msg(j.note, 'warning'); else msg(t);
+    } catch (e) {
+      busy = false; lockUi(false);
+      if (view === 'exPrep') alert(e.message); else if (view === 'exEnd') txt('exEndText', e.message); else msg(e.message, 'danger');
+      window.scrollTo(0, 0);
+    }
+  }
+  function lockUi(on) { for (const b of document.querySelectorAll('#exWalk button, #exEnd button, #exStart, #exBatch')) b.disabled = on; if (!on) { paint(); } }
+  function paint() {
+    $('exUndo').disabled = $('exUndo2').disabled = !last;
+    $('exProbOk').disabled = !reason;
+    $('exDoneBtn').disabled = !step || !!step.stale || !!step.wait.length || !!step.with;
+  }
+  function addr(id, v) { txt(id, v); $(id).classList.toggle('nk-long', (v || '').length > 14); }
+
+  function draw(j) {
+    const s = j.state;
+    last = s.last; step = j.step; reason = '';
+    clearTimeout(timer);
+    txt('exPos', `${s.made} / ${s.total}`);
+    $('exBar').style.width = (s.total ? s.made / s.total * 100 : 0) + '%';
+    txt('exPeople', s.people.length ? _t('Também executando: {v}', { v: s.people.map(p => `${p.name} (${p.n})`).join(', ') }) : '');
+    if (!step) return end(s);
+    show('exWalk'); prob(false);
+    txt('exAction', step.action); $('exAction').className = 'badge fs-6 ' + (PAIR[step.tone] || 'text-bg-secondary');
+    txt('exGroup', `${_t('Passo {n}', { n: step.n })} · ${step.group}`);
+    $('exSrcBox').hidden = !step.src; addr('exSrc', step.src); txt('exSrcBin', step.src_bin);
+    $('exItem').hidden = !step.sku; txt('exQty', step.qty ? step.qty + ' un.' : ''); $('exQty').hidden = !step.qty; txt('exSku', step.sku); txt('exName', step.name);
+    txt('exDstLab', step.src ? _t('Guardar em') : _t('Onde')); addr('exDst', step.dst); txt('exDstBin', step.dst_bin);
+    $('exLines').replaceChildren(...step.lines.map(t => { const li = document.createElement('li'); li.className = 'mb-1'; li.textContent = t; return li; }));
+    $('exLines').hidden = !step.lines.length;
+    txt('exFree', step.after.length && !step.wait.length ? _t('Destino livre: passo(s) {v} já feito(s)', { v: step.after.join(', ') }) : '');
+    box('exAlert', step.alert); box('exWarn', step.warn);
+    box('exStale', step.with ? _t('Este passo está com {who}.', { who: step.with }) :
+      step.wait.length ? _t('Este passo depende do(s) passo(s) {v}, que ainda não foram feitos.', { v: step.wait.join(', ') }) :
+      step.stale ? step.stale + ' ' + _t('Nada foi gravado. Marque como problema e, no fim, rode a otimização de novo para este item.') : '');
+    paint();
+  }
+  function end(s) {
+    if (s.status !== 'open') { location.href = URL_; return; }
+    show('exEnd');
+    const c = s.count, left = c.problem + c.skipped, others = s.people.length;
+    $('exEndIcon').className = 'bi ' + (others && c.pending > c.blocked ? 'bi-hourglass-split text-warning' : 'bi-flag-fill text-success');
+    txt('exEndTitle', others && c.pending > c.blocked ? _t('Nenhum passo livre agora') : _t('{a} de {b} feitos', { a: s.made, b: s.total }));
+    txt('exEndText', others && c.pending > c.blocked ? _t('Os que faltam dependem de passos que estão com {v}. A tela avança sozinha quando um ficar livre.', { v: s.people.map(p => p.name).join(', ') }) :
+      _t('{p} com problema, {k} pulado(s), {e} em espera. O cadastro só mudou nos passos feitos.', { p: c.problem, k: c.skipped, e: c.blocked }));
+    txt('exStageNote', s.staging.length ? _t('Na área de espera: {v}. No sistema, esse saldo continua no endereço de origem, fora de bin.', { v: s.staging.map(x => `${x.qty} un. ${x.sku} (${x.from})`).join('; ') }) : '');
+    $('exRetry').hidden = !left;
+    if (others && c.pending > c.blocked) timer = setTimeout(() => { if (view === 'exEnd' && !busy) act('/next', {}); }, 15000);
+  }
+
+  const label = s => s.sku ? s.sku + (s.dst ? ' → ' + s.dst : '') : s.dst;
+  $('exStart').addEventListener('click', () => act('/next', {}));
+  $('exSteps').addEventListener('click', e => { const tr = e.target.closest('tr[data-n]'); if (tr) act('/open', { n: +tr.dataset.n }); });
+  $('exDoneBtn').addEventListener('click', () => { const s = step; act('/done', { n: s.n }, () => _t('Passo {n} feito: {v}', { n: s.n, v: label(s) })); });
+  $('exSkip').addEventListener('click', () => { const s = step; act('/skip', { n: s.n }, () => _t('Passo {n} pulado.', { n: s.n })); });
+  for (const id of ['exUndo', 'exUndo2']) $(id).addEventListener('click', () => { const n = last; act('/undo', { n }, () => _t('Passo {n} desfeito: o cadastro voltou ao que era antes dele.', { n })); });
+  $('exRetry').addEventListener('click', () => act('/retry', {}));
+  $('exStop').addEventListener('click', async () => { try { await api('/release', {}); } catch (e) {} location.href = URL_; });
+
+  // ---------- problema ----------
+  function prob(on) {
+    $('exProb').hidden = $('exBarProb').hidden = !on; $('exStep').hidden = $('exBarStep').hidden = on;
+    if (!on) return;
+    reason = ''; $('exFound').value = ''; $('exNote').value = ''; $('exFoundBox').hidden = $('exNoteBox').hidden = true;
+    txt('exProbTitle', _t('O que houve no passo {n}?', { n: step.n }));
+    txt('exProbWhat', [step.sku, [step.src, step.dst].filter(Boolean).join(' → ')].filter(Boolean).join(' · '));
+    const can = step.partial_ok && !step.stale && !step.wait.length && !step.with;
+    document.querySelector('[data-reason="qty"]').hidden = !can;
+    $('exReasons').querySelectorAll('button').forEach(b => { b.classList.add('btn-outline-secondary'); b.classList.remove('btn-danger'); });
+    paint(); window.scrollTo(0, 0);
+  }
+  $('exProbBtn').addEventListener('click', () => { msg(''); prob(true); });
+  $('exProbNo').addEventListener('click', () => { reason = ''; prob(false); paint(); });
+  $('exReasons').addEventListener('click', e => {
+    const b = e.target.closest('[data-reason]'); if (!b) return;
+    reason = b.dataset.reason;
+    $('exReasons').querySelectorAll('button').forEach(x => { x.classList.toggle('btn-danger', x === b); x.classList.toggle('btn-outline-secondary', x !== b); });
+    $('exFoundBox').hidden = reason !== 'qty'; $('exNoteBox').hidden = reason === 'qty';
+    txt('exFoundOf', _t('de {v} un.', { v: step.qty }));
+    if (reason === 'qty') $('exFound').focus();
+    paint();
+  });
+  $('exProbOk').addEventListener('click', () => {
+    const s = step;
+    if (reason !== 'qty') return act('/problem', { n: s.n, reason, note: $('exNote').value }, () => _t('Problema registrado no passo {n}.', { n: s.n }));
+    const v = nkU.parse($('exFound').value);
+    if (v == null || !(v >= 0)) { alert(_t('Informe quantas unidades você encontrou.')); $('exFound').focus(); return; }
+    if (v === 0) return act('/problem', { n: s.n, reason: 'missing', note: '' }, () => _t('Problema registrado no passo {n}.', { n: s.n }));
+    act('/done', { n: s.n, qty: v }, () => _t('Passo {n} feito: {v}', { n: s.n, v: label(s) }));
+  });
+
+  // ---------- reserva: renova enquanto a tela do passo está aberta e visível ----------
+  setInterval(() => { if (view === 'exWalk' && step && !busy && document.visibilityState === 'visible') api('/open', { n: step.n }).catch(e => { if (e.taken) { msg(e.message, 'warning'); } }); }, {{ claim_min * 60000 // 3 }});
+
+  // ---------- todos de uma vez ----------
+  $('exBatch').addEventListener('click', async () => {
+    if (busy || !confirm(_t('Apontar todos os passos que faltam como feitos? O cadastro muda de uma vez, como se cada um tivesse sido apontado.'))) return;
+    busy = true; lockUi(true);
+    try {
+      for (;;) {
+        const j = await api('/batch', {});
+        txt('exBatchMsg', _t('{a} de {b} feitos', { a: j.state.made, b: j.state.total }));
+        if (j.why) { txt('exBatchMsg', _t('{a} de {b} feitos', { a: j.state.made, b: j.state.total }) + '. ' + j.why); break; }
+        if (j.state.status !== 'open' || !j.made) { location.href = URL_; return; }
+      }
+    } catch (e) { txt('exBatchMsg', e.message); }
+    busy = false; lockUi(false);
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

@@ -21,12 +21,11 @@ from services.demand import curve_condition, curve_filter
 from services.bin_optimizer import BASES, CRITERIA, OBJECTIVES, STATUS_LABELS, Params, canonical_objective
 from services.action_plan import build_address_plan, build_pool_plan
 from services.file_reader import parse_decimal
-from services.optimization_service import apply as apply_suggestions
 from services.optimization_service import run
 from services.pool_optimizer import POOL_OBJECTIVES, PoolParams, vacated
 from routers.packing import NO_VAO, Arranger, bin_card, section
 from services.plan_export import to_pdf, to_xlsx
-from services.pool_service import apply_pool, plan_key, plan_place, run_pool
+from services.pool_service import plan_key, plan_place, run_pool
 from services.i18n import N_, _, fmt_num
 from services.qty_rule import DEFAULTS as RULE_DEFAULTS, FIELDS as RULE_FIELDS, KEYS as RULE_KEYS, OPS as RULE_OPS
 from services.qty_rule import over_note, parse_rule
@@ -714,34 +713,34 @@ def apply_page(form: FormData = Depends(form_data), db: Session = Depends(get_db
     stored, why = _stored_run(db, form, "address", scope_ids)
     if why:
         return redirect(back, why, "warning")
-    rec = _recorder(db, "address", filters, sorted(set(scope_ids) | set(donors or [])))
+    bid = _one_branch(db, filters, scope_ids)
+    if bid is None:
+        return redirect(back, _("Escolha uma filial para aplicar."), "warning")
+    from services.plan_steps import start_address
+
     try:
-        changed = apply_suggestions(db, scope_ids, prm, only, donors, results=stored)
+        ex, changed = start_address(db, bid, scope_ids, prm, only, donors, stored, to_int(form.get("run_id")))
     except ValueError as exc:
+        db.rollback()
         return redirect(back, str(exc), "danger")
+    if ex is None:
+        return redirect(back, _("Nada a executar: o cadastro já está como o plano."), "info")
     _drop_run(form)
-    log = rec.finish(to_int(form.get("run_id")))
     extra = (_(" {v} endereço(s) foram junto por liberarem as bins recebidas (bins existentes).", v=changed - len(only))
              if only is not None and changed > len(only) else "")
-    return redirect(_no_run(back), _("Sugestões aplicadas em {changed} endereço(s).{extra} Clique em Otimizar para ver a análise com as novas bins.", changed=changed, extra=extra) + _applied_note(log))
+    return redirect(f"/optimization/executions/{ex.id}", _("Lista de passos criada para {changed} endereço(s).{extra} Nada mudou "
+                                                           "ainda: o cadastro é atualizado a cada passo feito.", changed=changed, extra=extra))
 
 
-def _recorder(db: Session, kind: str, filters: dict, scope_ids):
-    """Captura o estado da filial antes do Aplicar (antes e depois medido e Desfazer: services/apply_log)."""
-    from services.apply_log import Recorder
-
+def _one_branch(db: Session, filters: dict, scope_ids) -> Optional[int]:
+    """Filial da execução: a do filtro ou, sem ela, a dos endereços, se for uma só."""
     bid = to_int(filters.get("branch_id"))
-    if not bid and scope_ids:  # sem filial no filtro: a dos endereços, se for uma só
-        bs = set(db.scalars(select(StorageLocation.branch_id).where(StorageLocation.id.in_(list(scope_ids)[:900]))))
-        bid = bs.pop() if len(bs) == 1 else None
-    rec = Recorder(db, kind, bid, scope_ids)
-    rec.start()
-    return rec
-
-
-def _applied_note(log) -> str:
-    return (_(" Antes e depois medido e Desfazer: aplicação nº {n} (Otimização › Aplicações).", n=log.id)
-            if log is not None else "")
+    if bid:
+        return bid
+    ids = list(scope_ids)
+    bs = {b for i in range(0, len(ids), 900) for b in db.scalars(
+        select(StorageLocation.branch_id).where(StorageLocation.id.in_(ids[i:i + 900])).distinct())}
+    return bs.pop() if len(bs) == 1 else None
 
 
 def _stored_run(db: Session, form, kind: str, ids: list[int]):
@@ -1263,15 +1262,15 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
 
 
 def _rehome_msg(results) -> str:
-    """Itens sem saldo que trocaram de endereço padrão no Aplicar, e os que ficaram sem um livre."""
+    """Itens sem saldo que trocam de endereço padrão no plano aplicado, e os que ficaram sem um livre."""
     out = ""
     done = [x for r in results for x in (r.rehomed or []) if x.done]
     if done:
-        out += _(" {n} item(ns) sem saldo mudaram de endereço padrão: {v}.", n=len(done),
+        out += _(" {n} item(ns) sem saldo mudam de endereço padrão: {v}.", n=len(done),
                  v=", ".join(f"{x.sku} → {x.dst_address}" for x in done[:8]) + ("…" if len(done) > 8 else ""))
     miss = [x for r in results for x in (r.rehomed or []) if x.missed]
     if miss:
-        out += _(" {n} item(ns) sem saldo continuam com um endereço padrão que agora guarda outro SKU (defina à mão): {v}.",
+        out += _(" {n} item(ns) sem saldo ficam com um endereço padrão que vai guardar outro SKU (defina à mão): {v}.",
                  n=len(miss), v=", ".join(f"{x.sku} ({x.src_address})" for x in miss[:8]) + ("…" if len(miss) > 8 else ""))
     return out
 
@@ -1304,16 +1303,23 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
     stored, why = _stored_run(db, form, "pool", ids)
     if why:
         return redirect(back, why, "warning")
-    rec = _recorder(db, "pool", filters, ids)
+    bid = _one_branch(db, filters, ids)
+    if bid is None:
+        return redirect(back, _("Escolha uma filial para aplicar."), "warning")
+    from services.plan_steps import start_pool
+
     try:
         if stored is None:  # chamada sem a rodada da tela: roda agora (os resultados também vão para a mensagem)
             stored = run_pool(db, ids, prm, basis, focus)[0]
         alerts = pool_alerts(db, ids, stored, _staging(raw))  # antes de gravar: o plano parte do saldo de hoje
-        n, nl, applied, left_out = apply_pool(db, ids, prm, basis, only, focus, results=stored, complete_only=complete)
+        ex, (n, nl, applied, left_out) = start_pool(db, bid, ids, prm, basis, only, focus, stored, complete,
+                                                    to_int(form.get("run_id")), _staging(raw), alerts)
     except ValueError as exc:
+        db.rollback()
         return redirect(back, str(exc), "danger")
+    if ex is None:
+        return redirect(back, _("Nada a executar: o cadastro já está como o plano."), "info")
     _drop_run(form)
-    log = rec.finish(to_int(form.get("run_id")))
     extra = ""
     if only is not None:
         mine = {p.sku for r in stored for p in r.plans if p.sku in only or plan_key(stored, p) in only}
@@ -1330,8 +1336,9 @@ def pool_apply(form: FormData = Depends(form_data), db: Session = Depends(get_db
         extra += "."
     extra += _rehome_msg(stored)
     warn = alerts_text(applied_alerts(alerts, stored, applied))
-    return redirect(_no_run(back), (warn + " " if warn else "") + _("Plano aplicado: {n} SKU(s) movimentado(s) em {nl} endereço(s).{extra} Clique em Otimizar para ver a análise com os novos saldos.", n=n, nl=nl, extra=extra) + _applied_note(log),
-                    "danger" if warn else "success")
+    return redirect(f"/optimization/executions/{ex.id}", (warn + " " if warn else "")
+                    + _("Lista de passos criada: {n} SKU(s) a movimentar em {nl} endereço(s).{extra} Nada mudou ainda: o cadastro é "
+                        "atualizado a cada passo feito.", n=n, nl=nl, extra=extra), "danger" if warn else "success")
 
 
 # --------------------------------------------------------------------------- #

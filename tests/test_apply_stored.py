@@ -6,6 +6,8 @@ from html import unescape
 
 import pytest
 
+from tests.plan_helper import finish
+
 
 @pytest.fixture(scope="module")
 def small(client):
@@ -95,7 +97,8 @@ def test_address_apply_uses_the_stored_run(client, db, small, monkeypatch):
     r = client.post("/optimization/apply", data=data, follow_redirects=False)
     loc = r.headers["location"]
     assert r.status_code == 303 and "level=danger" not in loc and "level=warning" not in loc
-    assert "run=1" not in loc  # volta à tela sem rodar de novo (o usuário clica Otimizar)
+    assert _bins(db, small["ids"][0]) == [(small["big"], 1)]  # nada muda antes de o passo ser feito
+    finish(client, r)
     assert _bins(db, small["ids"][0]) == [(small["small"], 1)]  # a bin grande virou a pequena
     # aplicada: a rodada não vale mais
     assert run_store.load(db, data["rt"][0], "address", small["ids"])[0] is None
@@ -120,7 +123,8 @@ def test_pool_apply_uses_the_stored_run(client, db, small, monkeypatch):
     monkeypatch.setattr(pool_service, "run_pool", boom)
     r = client.post("/optimization/pool/apply", data={**data, "scope": ["all"]}, follow_redirects=False)
     loc = r.headers["location"]
-    assert "level=danger" not in loc and "level=warning" not in loc and "run=1" not in loc
+    assert "level=danger" not in loc and "level=warning" not in loc
+    finish(client, r)
     # token desconhecido (rodada expirada): pede para otimizar de novo, sem recalcular
     r = client.post("/optimization/pool/apply", data={**data, "rt": ["x"], "scope": ["all"]}, follow_redirects=False)
     assert "level=warning" in r.headers["location"]

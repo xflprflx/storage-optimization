@@ -654,7 +654,7 @@ def _moved_text(moved: set, rot: set, v: dict) -> str:
 
 @router.post("/layout/plan/rearrange/apply")
 async def rearrange_apply(request: Request, db: Session = Depends(get_db)):
-    """Grava a variação escolhida como a planta da filial (a anterior fica guardada para desfazer)."""
+    """Cria a execução que leva a planta da filial à variação escolhida, estante por estante."""
     from routers.common import redirect
     from services.branch_layout import clean, get_layout
 
@@ -674,10 +674,17 @@ async def rearrange_apply(request: Request, db: Session = Depends(get_db)):
     if moved:
         return redirect(back, _("Estante(s) com posição fixa mudariam de lugar ({list}): gere a proposta de novo.",
                                 list=", ".join(moved[:12])), "warning")
-    prev = {k: x for k, x in (lay.data or {}).items() if k != "_prev"}
-    lay.data = {**clean(v["data"]), "_prev": prev}
-    db.commit()
-    return redirect(back, _("Rearranjo aplicado à planta: {label}. Use Desfazer rearranjo para voltar à anterior.", label=v["label"]))
+    from services.plan_steps import start_shelves
+
+    try:
+        ex = start_shelves(db, "rearrange", br.id, wid, [], v["data"], title=str(v["label"]))
+    except ValueError as exc:
+        db.rollback()
+        return redirect(back, str(exc), "warning")
+    if ex is None:
+        return redirect(back, _("Nada a executar: o cadastro já está como o plano."), "info")
+    return redirect(f"/optimization/executions/{ex.id}", _("Lista de passos criada: {label}. Nada mudou ainda: a planta muda quando "
+                                                           "todas as estantes de um corredor forem apontadas como feitas.", label=v["label"]))
 
 
 @router.post("/layout/plan/rearrange/undo")
@@ -692,7 +699,11 @@ async def rearrange_undo(request: Request, db: Session = Depends(get_db)):
     if lay is None or not (lay.data or {}).get("_prev"):
         return redirect(back, _("Não há rearranjo para desfazer."), "warning")
     from services.bay_locks import moved_fixed
+    from services.plan_exec import running_over
 
+    why = running_over(db, br.id, [f"P{wid or 0}"])
+    if why:
+        return redirect(back, why, "warning")
     moved = moved_fixed(db, br.id, wid, clean(lay.data["_prev"]))
     if moved:
         return redirect(back, _("Não dá para desfazer: estante(s) com posição fixa mudariam de lugar ({list}).",
@@ -898,9 +909,9 @@ def combined_workplan(token: str, request: Request, db: Session = Depends(get_db
 
 @router.post("/layout/plan/combined/apply")
 async def combined_apply(request: Request, db: Session = Depends(get_db)):
-    """Grava a opção escolhida: a planta da variação e a recomposição calculada nela."""
+    """Cria a execução da opção escolhida: as estantes que mudam de lugar e a recomposição calculada na planta nova."""
     from routers.common import redirect
-    from services.proposals import apply_combined
+    from services.proposals import start_combined
 
     form = await request.form()
     br, wid, _wl, j = _rearr_job(db, str(form.get("token") or ""))
@@ -911,7 +922,12 @@ async def combined_apply(request: Request, db: Session = Depends(get_db)):
         idx = int(form.get("idx"))
     except (TypeError, ValueError):
         idx = -1
-    msg, level = apply_combined(db, j["res"], idx)
-    if level == "success":
-        j["res"]["applied"] = True
-    return redirect(back, msg, level)
+    try:
+        ex, msg, level = start_combined(db, j["res"], idx)
+    except ValueError as exc:
+        db.rollback()
+        return redirect(back, str(exc), "warning")
+    if ex is None:
+        return redirect(back, msg, level)
+    j["res"]["applied"] = True
+    return redirect(f"/optimization/executions/{ex.id}", msg, level)

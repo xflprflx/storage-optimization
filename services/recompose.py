@@ -678,15 +678,22 @@ def last_log(db: Session, branch_id: int, wid: Optional[int]):
 def undo(db: Session, log) -> int:
     """Volta as estantes da recomposição ao estado anterior (estrutura, vãos e capacidades) e tira os níveis criados
     que continuam sem endereço nem bins. Retorna o nº de estantes."""
+    n = restore(db, log.branch_id, log.warehouse_id, log.data)
+    log.undone = True
+    db.commit()
+    return n
+
+
+def restore(db: Session, b_id: int, wid: Optional[int], data: dict) -> int:
+    """Volta as estantes de `data` ({"before": [_snapshot_bay], "created": {"corredor|estante": [níveis]}}), sem commit."""
     from decimal import Decimal
 
     from models import BayStructure, LevelCapacity
     from services.level_service import drop_unused_levels, ensure_level, get_level, set_capacity
     from services.structure_service import recalc_capacities
 
-    b_id, wid = log.branch_id, log.warehouse_id
     touched: set[tuple] = set()
-    for snap in log.data.get("before") or []:
+    for snap in data.get("before") or []:
         a, bay = snap["aisle"], snap["bay"]
         link = db.scalar(select(BayStructure).where(BayStructure.branch_id == b_id, BayStructure.aisle == a,
                                                     BayStructure.bay == bay,
@@ -708,11 +715,9 @@ def undo(db: Session, log) -> int:
             for t, n in (lv["manual"] if "manual" in lv else lv["caps"]).items():
                 set_capacity(db, [k], int(t), n)
         touched.add((b_id, wid, a, bay))
-        for code in (log.data.get("created") or {}).get(f"{a}|{bay}", []):
+        for code in (data.get("created") or {}).get(f"{a}|{bay}", []):
             if get_level(db, (b_id, wid, a, bay, code)) is not None:
                 drop_unused_levels(db, [(b_id, wid, a, bay, code)])
     db.flush()
     recalc_capacities(db, touched, drop_redundant=True)
-    log.undone = True
-    db.commit()
-    return len(log.data.get("before") or [])
+    return len(data.get("before") or [])

@@ -8,6 +8,8 @@ from urllib.parse import unquote_plus
 
 import pytest
 
+from tests.plan_helper import finish
+
 
 def test_pool_blocked_follows_dependencies():
     from services.pool_service import pool_blocked, short_reasons
@@ -94,6 +96,7 @@ def test_apply_only_complete_skus(client, db, shop):
     msg = unquote_plus(r.headers["location"])
     assert "level=danger" not in msg and "level=warning" not in msg, msg
     assert "Ficaram de fora 1 SKU(s) sem bin (AC-BIG)" in msg
+    finish(client, r)
     db.expire_all()
     assert sorted(float(s.quantity) for s in db.query(StockItem).filter_by(product_id=shop["small"])) == [6]
     assert [float(s.quantity) for s in db.query(StockItem).filter_by(product_id=shop["big"])] == [1]

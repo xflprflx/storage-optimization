@@ -2,7 +2,7 @@
   - carimbo do momento em que a proposta foi gerada (planta e última recomposição), para avisar quando a proposta
     ficou desatualizada porque a outra foi aplicada (ou desfeita) depois;
   - proposta combinada: para cada variação da planta (rearranjo), a recomposição calculada NESSA planta (as laterais
-    compartilhadas seguem as estantes vizinhas dela), com um único "aplicar" que grava as duas.
+    compartilhadas seguem as estantes vizinhas dela), com um único "aplicar", que cria a lista de passos das duas (services/plan_steps.py).
 """
 from __future__ import annotations
 
@@ -98,47 +98,40 @@ def propose_combined(db: Session, branch_id: int, wid: Optional[int], assign: Op
             "skipped": [v for v in rr["variants"] if v.get("error")]}
 
 
-def apply_combined(db: Session, res: dict, idx: int) -> tuple[str, str]:
-    """Grava a opção `idx`: a planta da variação (a anterior fica guardada para Desfazer rearranjo) e a recomposição
-    calculada nela (Desfazer a última recomposição). Retorna (mensagem, nível do aviso)."""
+def start_combined(db: Session, res: dict, idx: int) -> tuple:
+    """Cria a execução da opção `idx`: as estantes que mudam de lugar na planta da variação e a recomposição calculada
+    nela. Retorna (execução ou None, mensagem, nível do aviso)."""
     from services.branch_layout import clean, get_layout
+    from services.plan_steps import start_shelves
     from services.recompose import LockedBays, check_locks
-    from services.recompose import apply as apply_recompose
 
     try:
         opt = res["options"][idx]
     except (IndexError, KeyError, TypeError):
-        return _("A proposta expirou: gere de novo."), "warning"
+        return None, _("A proposta expirou: gere de novo."), "warning"
     bid, wid = res["branch_id"], res["warehouse_id"]
     if not opt["feasible"]:
-        return _("Esta opção não cabe nas peças existentes: gere a proposta com peças ilimitadas."), "warning"
-    if opt["recomp"].get("changes"):  # antes de gravar a planta: ou vale a proposta inteira, ou nada
+        return None, _("Esta opção não cabe nas peças existentes: gere a proposta com peças ilimitadas."), "warning"
+    rc, v = opt["recomp"], opt["variant"]
+    if rc.get("changes"):  # antes de criar: ou vale a proposta inteira, ou nada
         try:
-            check_locks(db, opt["recomp"])
+            check_locks(db, rc)
         except LockedBays as exc:
-            return str(exc), "warning"
-    parts = []
-    v = opt["variant"]
+            return None, str(exc), "warning"
+    data = None
     if not v.get("current"):
-        lay = get_layout(db, bid, wid)
-        if lay is None:
-            return _("A filial não tem planta desenhada."), "warning"
+        if get_layout(db, bid, wid) is None:
+            return None, _("A filial não tem planta desenhada."), "warning"
         from services.bay_locks import moved_fixed
 
-        moved = moved_fixed(db, bid, wid, clean(v["data"]))
+        data = clean(v["data"])
+        moved = moved_fixed(db, bid, wid, data)
         if moved:
-            return (_("Estante(s) com posição fixa mudariam de lugar ({list}): gere a proposta de novo.",
-                      list=", ".join(moved[:12])), "warning")
-        prev = {k: x for k, x in (lay.data or {}).items() if k != "_prev"}
-        lay.data = {**clean(v["data"]), "_prev": prev}
-        db.commit()
-        parts.append(_("planta: {label}", label=v["label"]))
-    rc = opt["recomp"]
-    if rc.get("changes"):
-        st = apply_recompose(db, rc)
-        parts.append(_("recomposição em {bays} estante(s) ({created} nível(is) criado(s), {removed} removido(s))",
-                       bays=st["bays"], created=st["levels_created"], removed=st["levels_removed"]))
-    if not parts:
-        return _("Nada a aplicar nesta opção (a planta atual, sem recomposição)."), "info"
-    return (_("Proposta combinada aplicada — {v}. Para voltar: Desfazer rearranjo (na planta) e Desfazer a última "
-              "recomposição (em Capacidade dos níveis).", v="; ".join(parts)), "success")
+            return (None, _("Estante(s) com posição fixa mudariam de lugar ({list}): gere a proposta de novo.",
+                            list=", ".join(moved[:12])), "warning")
+    ex = start_shelves(db, "combined" if data is not None else "recompose", bid, wid, rc.get("changes") or [], data,
+                       rc.get("pieces"), str(v.get("label") or ""))
+    if ex is None:
+        return None, _("Nada a aplicar nesta opção (a planta atual, sem recomposição)."), "info"
+    return ex, _("Lista de passos criada: {label}. Nada mudou ainda: o cadastro e a planta mudam a cada passo feito.",
+                 label=v.get("label") or ""), "success"

@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 
 import pytest
 
+from tests.plan_helper import finish
 from services.branch_layout import Bay, auto_layout, build, clean
 from services.rearrange import _corridor_demand, add_passages, swap_corridors
 from services.route_sim import dist
@@ -99,6 +100,7 @@ def test_branch_rearrange_flow_apply_and_undo(client, db, seeded):
     if idx is not None:  # aplica e desfaz
         r = client.post("/layout/plan/rearrange/apply", data={"token": token, "idx": idx}, follow_redirects=False)
         assert r.status_code == 303 and "level=danger" not in r.headers["location"]
+        finish(client, r)
         db.expire_all()
         lay = db.query(BranchLayout).filter_by(branch_id=b, warehouse_id=w).one()
         assert lay.data.get("_prev") and lay.data["rows"] != original["rows"]

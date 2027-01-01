@@ -1,0 +1,4 @@
+{# Aviso: há execução de plano em andamento, e o saldo importado muda o que os passos esperam encontrar #}
+{% if executions %}<div class="alert alert-warning py-2 small" id="execWarn"><i class="bi bi-exclamation-triangle"></i>
+  {{ _("Há execução de plano em andamento:") }} {% for i, b in executions %}<a href="/optimization/executions/{{ i }}">nº {{ i }}{% if b %} ({{ b }}){% endif %}</a>{% if not loop.last %}, {% endif %}{% endfor %}.
+  {{ _("Se o saldo importado mudar os endereços dela, os passos que faltam podem não valer mais: a tela da execução avisa em cada um e não grava. Prefira concluir ou encerrar a execução antes.") }}</div>{% endif %}

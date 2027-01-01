@@ -917,17 +917,18 @@
   document.getElementById('applySel').addEventListener('click', e => {
     const n = f.querySelectorAll('.opt-check:checked').length;
     if (!n) { e.preventDefault(); alert(_t('Selecione ao menos um item com sugestão.')); return; }
-    const msg = {{ ("'Aplicar o plano para ' + n + ' SKU(s)? SKUs que precisam sair das bins de destino vão junto.'" if POOL else "'Substituir as bins de ' + n + ' endereço(s) pela sugestão?'")|safe }};
+    {% if POOL %}const msg = _t('Criar a lista de passos para {n} SKU(s)? SKUs que precisam sair das bins de destino vão junto. O cadastro muda a cada passo feito.', { n });
+    {% else %}const msg = _t('Criar a lista de passos para trocar as bins de {n} endereço(s)? O cadastro muda a cada passo feito.', { n });{% endif %}
     if (!confirm(stWarn + msg)) e.preventDefault();
   });
   document.getElementById('fictSel').addEventListener('click', e => {
     if (!f.querySelectorAll('.opt-check:checked').length) { e.preventDefault(); alert(_t('Selecione ao menos um item com sugestão.')); }
   });
   document.getElementById('applyAll').addEventListener('click', e => {
-    if (!confirm(stWarn + _t('Aplicar TODO o plano mostrado na tela?'))) e.preventDefault();
+    if (!confirm(stWarn + _t('Criar a lista de passos de TODO o plano mostrado na tela? O cadastro muda a cada passo feito.'))) e.preventDefault();
   });
   document.getElementById('applyComplete')?.addEventListener('click', e => {
-    if (!confirm(stWarn + _t('Aplicar só os SKUs completos? Os SKUs sem bin e os que dependem deles ficam como estão.'))) e.preventDefault();
+    if (!confirm(stWarn + _t('Criar a lista de passos só dos SKUs completos? Os SKUs sem bin e os que dependem deles ficam como estão. O cadastro muda a cada passo feito.'))) e.preventDefault();
   });
 })();
 </script>

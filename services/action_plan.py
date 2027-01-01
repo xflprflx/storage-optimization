@@ -273,8 +273,10 @@ def sequence_moves(moves: list, addr, staging: str = N_("ÁREA DE ESPERA"), join
         nodes.append({"id": next(ids), "move": mv, "leg": "direct"})
     out_of: dict[int, list] = {}  # bin -> nós que tiram algo dela
     for n in nodes:
-        if n["move"].src_bin is not None:
-            out_of.setdefault(n["move"].src_bin.id, []).append(n)
+        mv = n["move"]
+        for k in {mv.src_bin.id} if mv.src_bin is not None else set(getattr(mv, "frees", ())):
+            out_of.setdefault(k, []).append(n)
+        out_of.setdefault(("D", mv.src_loc), []).append(n)  # endereço direto na estrutura: ele todo faz o papel da bin
     for n in nodes:
         dst = n["move"].dst_bin
         n["blockers"] = {o["id"] for o in out_of.get(dst.id, []) if o["move"].sku != n["move"].sku} if dst is not None else set()

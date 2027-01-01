@@ -57,7 +57,7 @@
       <td class="text-end">{{ p.unit|dec(2) if p.unit is not none else '—' }}</td><td class="text-end">{{ p.cost|dec(2) if p.cost is not none else '—' }}</td></tr>{% endfor %}</tbody>
   </table></div></div>
 {% endif %}
-<form method="post" action="/levels/recompose/apply" onsubmit="return (event.submitter && event.submitter.dataset.plan) || confirm(_t('Gravar a recomposição no cadastro (estrutura das estantes, vão e capacidade dos níveis, níveis novos)? Dá para desfazer em Capacidade dos níveis.'))">
+<form method="post" action="/levels/recompose/apply" onsubmit="return (event.submitter && event.submitter.dataset.plan) || confirm(_t('Criar a lista de passos da recomposição? O cadastro de cada estante (estrutura, vãos, níveis e capacidade) muda quando ela for apontada como feita.'))">
   <input type="hidden" name="token" value="{{ token }}">
   <div class="card mb-3">
     <div class="card-header bg-white d-flex flex-wrap gap-2 align-items-center small">

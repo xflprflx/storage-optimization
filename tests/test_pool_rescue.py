@@ -3,6 +3,8 @@ outros endereços, acrescentar bins novas no espaço livre do nível e deixar o 
 from services.bin_optimizer import BinSpec, LevelLedger, LevelSlot, ProductUnit
 from services.pool_optimizer import PoolBin, PoolParams, SkuDemand, optimize_pool
 
+from tests.plan_helper import finish
+
 T = {1: BinSpec(1, "T", 10, 10, 10)}  # cubos de 5 cm: 6 por bin com 85%, 8 com 100%
 L1, L2, L3 = 101, 102, 103
 ADDR = {L1: "A-01-1-1", L2: "A-01-1-2", L3: "A-02-1-1"}
@@ -203,6 +205,7 @@ def test_page_and_apply_with_reused_bin_and_staging(client, db, rs):
     r = client.post("/optimization/pool/apply", data={**_form(page), "scope": ["all"]}, follow_redirects=False)
     msg = unquote_plus(r.headers["location"])
     assert "level=danger" not in msg, msg
+    finish(client, r)
     db.expire_all()
     l1, _l2, l3, l4 = rs["locs"]
     assert [lb.quantity for lb in db.query(LocationBin).filter_by(location_id=l1)] == [2]  # a bin vazia veio para L1
@@ -253,6 +256,7 @@ def test_new_bins_follow_level_capacity(client, db):
         assert "Bins novas a providenciar: <b>1× RT-T</b>" in page
         r = client.post("/optimization/pool/apply", data={**_form(page), "scope": ["all"]}, follow_redirects=False)
         assert "level=danger" not in unquote_plus(r.headers["location"])
+        finish(client, r)
         db.expire_all()
         assert [lb.quantity for lb in db.query(LocationBin).filter_by(location_id=locs[2])] == [2]
         assert [float(s.quantity) for s in db.query(StockItem).filter_by(product_id=x.id, location_id=locs[2])] == [12]

@@ -5,6 +5,7 @@ from urllib.parse import unquote_plus
 
 import pytest
 
+from tests.plan_helper import finish
 from tests.test_apply_stored import _form
 from tests.test_bug_sweep import _now, site  # noqa: F401
 
@@ -117,6 +118,7 @@ def test_the_screen_applies_and_names_the_warehouse(client, db, two, flip):
     assert f'value="{sku}@0"' in html and f'value="{sku}@1"' in html and f"armazém {bad}" in html
     r = client.post("/optimization/pool/apply", data={**_form(html, "/optimization/pool/apply"), "scope": "complete"}, follow_redirects=False)
     msg = unescape(unquote_plus(r.headers["location"]))
-    assert "Plano aplicado: 1 SKU(s)" in msg and f"{sku} ({bad})" in msg, msg
+    finish(client, r)
+    assert "Lista de passos criada: 1 SKU(s)" in msg and f"{sku} ({bad})" in msg, msg
     st, _bc = _now(db, ls, ps)
     assert sorted(st.values()) == [6, 15]

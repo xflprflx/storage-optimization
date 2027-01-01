@@ -1,6 +1,8 @@
 """Estantes travadas: motivos (cadastro), posição fixa (rearranjo, editor e planta gerada) e não recompor."""
 from decimal import Decimal
 
+from tests.plan_helper import finish
+
 
 def _plan(db, code):
     from models import BranchLayout
@@ -133,7 +135,7 @@ def test_bay_locked_after_the_proposal_is_not_recomposed(client, db):
         assert db.query(RecompositionLog).filter_by(branch_id=bid).count() == 0
     # só estantes sem trava: aplica, e a travada fica como estava
     r = client.post("/levels/recompose/apply", data={"token": token, "only": "1", "pick": [pos["03"]]}, follow_redirects=False)
-    assert "level=warning" not in r.headers["location"]
+    finish(client, r)
     after = _levels(db, bid)
     assert after["01"] == before["01"] and after["03"] != before["03"]
 
@@ -142,7 +144,7 @@ def test_combined_proposal_respects_a_bay_locked_later(db):
     """Na proposta combinada, a trava nova recusa tudo: nem a planta nem as estruturas mudam."""
     from services.bay_locks import set_locks
     from services.branch_layout import get_layout
-    from services.proposals import apply_combined, propose_combined
+    from services.proposals import propose_combined, start_combined
     from tests.test_proposals import _with_plan
     from models import StorageLocation
 
@@ -154,8 +156,8 @@ def test_combined_proposal_respects_a_bay_locked_later(db):
     before, plan = _levels(db, bid), get_layout(db, bid, None).data
     set_locks(db, [(bid, None, "S", "01")], None, True)
     db.commit()
-    msg, level = apply_combined(db, res, idx)
-    assert level == "warning" and "S-01" in msg
+    ex, msg, level = start_combined(db, res, idx)
+    assert ex is None and level == "warning" and "S-01" in msg
     assert _levels(db, bid) == before and get_layout(db, bid, None).data == plan
 
 

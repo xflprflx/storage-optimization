@@ -858,14 +858,15 @@ def _selected_ops(results, chosen: list) -> tuple[list, dict]:
 def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str = "stock",
                only_skus: Optional[set] = None, focus: Optional[set] = None,
                results: Optional[list] = None, complete_only: bool = False,
-               partial: bool = False) -> tuple[int, int, set, dict]:
+               partial: bool = False, commit: bool = True, trace: Optional[dict] = None) -> tuple[int, int, set, dict]:
     """Executa o plano: move os saldos entre endereços e grava o conteúdo de cada bin física. As bins não mudam de
     lugar. `only_skus` = aplicar só esses SKUs (mais os que dependem deles; ver plan_key). `results` = os da rodada mostrada na
     tela (services/run_store); sem eles, recalcula o plano. `complete_only`: aplica só os SKUs completos (deixa de fora
     os com falta de bin e os que dependem deles). `partial` (só na filial fictícia): aplica também o plano incompleto; o
     que não tem bin fica fora de bin, como na opção da área de espera. Retorna (SKUs alterados, endereços tocados, SKUs aplicados,
     {SKU deixado de fora: (motivo, SKU de que depende)}). O SKU que ficou de fora só num dos armazéns aparece nos dois, com
-    o armazém no nome: "SKU (armazém)"."""
+    o armazém no nome: "SKU (armazém)". Com `commit` False nada é gravado (quem chama desfaz) e `trace` recebe o que foi
+    escolhido, para montar os passos da execução (services/plan_steps)."""
     from services.bin_content_service import refresh_contents, set_contents
     from services.pool_rehome import apply_rehome, move_zero_rows
 
@@ -931,6 +932,9 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     # (SKU, endereço) que o plano aplicado grava; o mesmo SKU em outro armazém pode ter ficado de fora
     done_at = {(p.sku, l) for p in going.values() for l in (*p.current, *p.planned)}
     moved_at = {(dp.sku, l) for dp in d_apply if dp.moves for l in (dp.dst, *(l for l, _q in dp.moves))}
+    if trace is not None:  # antes de as bins serem renumeradas
+        trace.update(results=results, going=going, direct=d_apply,
+                     seqs={b.id: b.seq for r in results for b in [*r.bins, *(x for op in r.reshape or [] for x in op["removed"])]})
     reshaped = _reshape_bins(db, results)  # bins pai fracionadas / compartimentos juntados (LocationBin)
     changed, touched_locs, touched_prods = 0, set(), set()
     applied_entries: dict[int, list] = {}  # endereço -> [(tipo, nº, produto, qtd)] dos SKUs aplicados
@@ -1046,6 +1050,9 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
     for ch in _chunks(others):
         pid_of.update(db.execute(select(Product.sku, Product.id).where(Product.sku.in_(ch))).all())
     applied_pids = {(pid_of[s_], l) for s_, l in done_at | moved_at | {(dp.sku, l) for dp in d_apply for l in dp.current}}
+    if trace is not None:
+        trace["orphans"] = [(pid_of[sku], sku, l, b, q) for r in results for sku, l, b, q in (r.orphans or [])
+                            if b is not None and l in targets and sku in pid_of]
     stock_at: dict[int, dict] = {}
     for ch in _chunks(targets):
         for l, pid, q in db.execute(select(StockItem.location_id, StockItem.product_id, StockItem.quantity)
@@ -1067,5 +1074,6 @@ def apply_pool(db: Session, location_ids: list[int], prm: PoolParams, basis: str
         err = set_contents(db, l, entries, allow_loose=bool(orphan_keys) or l in staged_locs or loose)
         if err:
             refresh_contents(db, [l], force=True)
-    db.commit()
+    if commit:
+        db.commit()
     return changed, len({l for l in touched_locs | set(applied_entries) if l}), applied, left_out

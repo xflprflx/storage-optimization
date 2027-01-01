@@ -123,8 +123,8 @@ def create_pool(request: Request, form: FormData = Depends(form_data), db: Sessi
 
 def _create(request: Request, db: Session, form: FormData, kind: str, filters: dict, ids: list, scope: list, go):
     from models import BranchLayout
-    from routers.optimization import _recorder
     from services import run_store
+    from services.apply_log import Recorder
 
     bid = to_int(filters["branch_id"])
     if not bid or not ids:
@@ -135,7 +135,8 @@ def _create(request: Request, db: Session, form: FormData, kind: str, filters: d
     run_id = to_int(form.get("run_id"))
 
     def apply(mem: Session, results) -> dict:
-        rec = _recorder(mem, kind, filters, scope)
+        rec = Recorder(mem, kind, bid, scope)
+        rec.start()
         info = go(mem, results)
         log = rec.finish(run_id)
         info["log_id"] = log.id if log is not None else None

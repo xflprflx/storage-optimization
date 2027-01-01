@@ -7,6 +7,7 @@ from urllib.parse import unquote_plus
 
 import pytest
 
+from tests.plan_helper import finish
 from tests.test_apply_stored import _form
 from tests.test_bug_sweep import _cold, _level, _now, site  # noqa: F401
 from tests.test_plan_replay import STAGING, _clean, _replay, _state
@@ -228,7 +229,9 @@ def test_screens_agree_on_the_combined_case(client, db, mixed):
         assert _state(db, ls) == before[0]
         r = client.post("/optimization/pool/apply", data=data, follow_redirects=False)
         msg = unquote_plus(r.headers["location"])
-        assert "Plano aplicado" in msg, msg
+        assert "Lista de passos criada" in msg, msg
+        assert _state(db, ls) == before[0]  # criar a lista de passos não muda nada
+        finish(client, r)
         if "Ficaram de fora" in msg:
             break
     else:

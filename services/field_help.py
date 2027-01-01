@@ -423,6 +423,10 @@ R(POCC, "#cv_[PQR]", "Curva PQR", "Só os SKUs das classes marcadas, pelas linha
 R(POCC, "idle", "Sem saída", "Inclui os SKUs que não saíram no histórico da filial. Sozinho: só eles.", "stock:basis")
 R(POCC, r"ids|scope", "Aplicar", "Grava o max level sugerido na política de estoque da filial: nos SKUs marcados ou em todos do plano.", "stock:basis")
 R(POCC, r"p_.*", "Parâmetros do plano", "Os mesmos do formulário acima (o plano é recalculado ao aplicar).", "stock:basis")
+PEXE = r"/optimization/executions"
+R(PEXE + r"(/\d+)?", "branch_id", "Filial", "Mostra só as execuções desta filial.", "scope:branch")
+R(PEXE + r"(/\d+)?", "#exFound", "Quantas unidades você encontrou?", "Unidades que você tirou do endereço de origem. O sistema move só essas; o resto continua no saldo da origem, fora de bin, para conferir. Zero registra item não encontrado.", "stock:qty")
+R(PEXE + r"(/\d+)?", "#exNote", "Observação (opcional)", "O que aconteceu, em poucas palavras. Aparece na lista de passos, ao lado do motivo.", "find:text")
 POPT = r"/optimization"
 R(POPT, "rearrLoss", "Aceitar giros que perdem estantes", "Giro de bloco: um bloco de fileiras é desmontado e remontado no outro sentido. Desmarcado, só entram os giros em que todas as estantes do bloco cabem; marcado, entram também os que perdem estantes, com o saldo (as que sobram saem da planta e o que está nelas precisa de outro endereço). Vale para a proposta de rearranjo e para a combinada.", "rack:levels")
 R(POPT, "branch_id", "Filial", "Filial cujos endereços e bins entram na otimização.", "scope:branch")

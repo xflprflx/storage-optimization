@@ -410,10 +410,10 @@ def _kept_contents(db: Session, r) -> list:
 
 
 def apply(db: Session, location_ids: list[int], prm: Params, only: Optional[set] = None,
-          donors: Optional[list[int]] = None, results: Optional[list] = None) -> int:
+          donors: Optional[list[int]] = None, results: Optional[list] = None, commit: bool = True) -> int:
     """Grava as sugestões aplicáveis — todas, ou só as de `only` (com bins existentes, mais os endereços que liberam
     as bins que eles recebem). `results` = os da rodada mostrada na tela (services/run_store); sem eles, recalcula
-    (mesmos parâmetros, no escopo todo). Retorna nº de endereços alterados."""
+    (mesmos parâmetros, no escopo todo). Com `commit` False nada é gravado (quem chama desfaz). Retorna nº de endereços alterados."""
     if results is None:
         results, _x, _x = run(db, location_ids, prm, donors)
     chosen = None
@@ -446,5 +446,6 @@ def apply(db: Session, location_ids: list[int], prm: Params, only: Optional[set]
     for lid, rows in loose.items():
         set_contents(db, lid, rows, allow_loose=True)
     fit_structure(db)  # bin mais alta que o vão: a estrutura (vão) sobe, a bin fica
-    db.commit()
+    if commit:
+        db.commit()
     return changed

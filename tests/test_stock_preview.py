@@ -1,4 +1,5 @@
 """Prévia da importação de saldos (nada gravado até confirmar) e liberação das posições que esvaziaram."""
+import html
 import re
 from decimal import Decimal
 
@@ -237,7 +238,7 @@ def _save(client, r):
 @pytest.mark.parametrize("text, qty", [
     ("1E5", 100000), ("1e+05", 100000), ("1,5E3", 1500), ("1.5E3", 1500), ("1.234,5E2", 123450), ("25E-1", 2.5),  # científica
     ("10,5", 10.5), ("1.234,56", 1234.56), ("1,234.56", 1234.56), ("1.234.567", 1234567), ("1234.56", 1234.56),  # as de sempre
-    ("R$ 12,00", 12), ("12 UN", 12)])
+    ("R$ 12,00", 12), ("12 UN", 12), ("5 EA", 5), ("5EA", 5), ("7 emb", 7), ("1 234,5", 1234.5), ("12 m²", 12)])
 def test_quantity_formats_from_preview_to_database(client, base, text, qty):
     """1E5 era gravado como 15: o E era descartado como se fosse uma unidade."""
     st = base.stock()
@@ -249,19 +250,35 @@ def test_quantity_formats_from_preview_to_database(client, base, text, qty):
     assert base.stock() == {**st, ("1", "A-1"): qty}
 
 
-@pytest.mark.parametrize("text", ["1E5E3", "1E5,5", "10 e 5", "1E99", "1E999999999"])
-def test_invalid_scientific_quantity_keeps_balances(client, base, text):
-    """A linha recusada aparece na prévia e, com "Zerar saldos ausentes", nada é zerado; a linha boa é gravada."""
+@pytest.mark.parametrize("kind", ["csv", "xlsx"])
+@pytest.mark.parametrize("text", ["1E", "1eX5", "1 E", "1E+", "E5", "1E5E3", "1E5,5", "10 e 5", "1x10^5", "12 CX 5", "1E99", "1E999999999"])
+def test_malformed_quantity_keeps_balances(client, base, text, kind):
+    """1E era gravado como 1 e 1eX5 como 15, e o ausente era zerado. A linha é recusada e a prévia avisa que a zeragem
+    não roda; a linha boa é gravada."""
+    from io import BytesIO
+
+    from openpyxl import Workbook
+
     rows = [(base.w1, "A-1", 1, text), (base.w1, "A-9", 2, 3)]  # A-2 não vem no arquivo
     st = base.stock()
-    pv = base.pv(*rows, zero_missing=True)
-    [(line, msg)] = pv.result.errors
-    assert (line, msg) == (2, f"Quantidade inválida na coluna 5: {text!r}")
-    assert pv.zeroed == [] and pv.changed == []
-    _form, r = _post(client, base, rows, zero_missing="1")
-    assert "Quantidade inválida na coluna 5" in r.text and base.stock() == st
+    raw = base.file(*rows).read_bytes()
+    if kind == "xlsx":
+        wb, buf = Workbook(), BytesIO()
+        for line in raw.decode().splitlines():
+            wb.active.append(line.split(";"))
+        wb.save(buf)
+        raw = buf.getvalue()
+    r = client.post("/imports/stock/upload", files={"file": (f"saldos.{kind}", raw)}, data={"has_header": "1"})
+    r = client.post("/imports/stock/process", data={
+        "token": re.search(r'name="token" value="([^"]+)"', r.text).group(1), "has_header": "1", "filename": f"saldos.{kind}",
+        "map_branch_code": "0", "map_warehouse_code": "1", "map_location": "2", "map_sku": "3", "qty_columns": "4",
+        "zero_missing": "1", "release_empty": "1"})
+    page = html.unescape(r.text)
+    assert f"Quantidade inválida na coluna 5: {text!r}" in page
+    assert "Sincronização NÃO executada: o arquivo teve 1 linha(s) com erro" in page
+    assert base.stock() == st
     assert _save(client, r).status_code == 200
-    assert base.stock() == {**st, ("2", "A-9"): 3}
+    assert base.stock() == {**st, ("2", "A-9"): 3}  # A-1 com 10 e A-2 com 5, como antes
 
 
 def test_scientific_quantity_in_spreadsheet(base, tmp_path):

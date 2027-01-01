@@ -103,8 +103,10 @@ def cell_to_str(value) -> str:
     return str(value).strip()
 
 
-_SCI_HINT = re.compile(r"\d[.,]?\s*[eE]\s*[+\-]?\s*\d")  # um E entre números: expoente, e não unidade de medida
 _SCI_RE = re.compile(r"(.*\d[.,]?)[eE]([+\-]?\d+)[^\d.,+\-]*", re.DOTALL)
+# texto que não é um número só: algo além de espaço, separador ou sinal entre dois algarismos ('1eX5', '12 CX 5'), ou um E
+# sozinho depois ('1E') ou antes ('E5') do número, que é notação científica incompleta. Unidade ('5 EA', 'R$ 5') pode
+_NOT_ONE_NUMBER = re.compile(r"\d[\s.,'’+\-]*[^\d\s.,'’+\-][^\d]*\d|\d[.,]?\s*[eE](?![^\W\d_])|(?<![^\W_])[eE][+\-]?\d")
 _SCI_LIMIT = 14  # casas da parte inteira: o maior número que cabe na coluna do banco (DecimalType(4), 64 bits)
 
 
@@ -114,8 +116,8 @@ def parse_decimal(value) -> Optional[Decimal]:
     Aceita: '10', '10,5', '1.234,56', '1,234.56', '1234.56', ' R$ 12,00 ', '-3'.
     Regra: se houver '.' e ',', o separador que aparecer por último é o decimal.
     Se houver somente ',', ela é decimal. Se houver vários '.', são de milhar.
-    Notação científica ('1E5', '1,5E+03') vale o número que representa; malformada ('1E5E3', '10 e 5') ou grande demais
-    para o banco, é inválida.
+    Notação científica ('1E5', '1,5E+03') vale o número que representa; malformada ('1E', '1eX5', '10 e 5') ou grande
+    demais para o banco, é inválida. Dois números no mesmo texto ('12 CX 5') também: juntar os algarismos daria outro.
     """
     if value is None:
         return None
@@ -126,12 +128,10 @@ def parse_decimal(value) -> Optional[Decimal]:
     text = str(value).strip()
     if not text:
         return None
-    exponent = ""
-    if _SCI_HINT.search(text):
-        m = _SCI_RE.fullmatch(text)
-        if not m or _SCI_HINT.search(m.group(1)):
-            raise ValueError(_("Número inválido: {value}", value=f"{value!r}"))
-        text, exponent = m.groups()
+    m = _SCI_RE.fullmatch(text)
+    text, exponent = m.groups() if m else (text, "")
+    if _NOT_ONE_NUMBER.search(text):
+        raise ValueError(_("Número inválido: {value}", value=f"{value!r}"))
     text = re.sub(r"[^\d,.\-+]", "", text)
     if not text or text in {"-", "+"}:
         raise ValueError(_("Número inválido: {value}", value=f"{value!r}"))

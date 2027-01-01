@@ -243,7 +243,7 @@ class FictitiousMiddleware:
             if fictitious.get(token) is None:  # fechada enquanto esperava a vez
                 return await self._refuse(request, _gone(), 410)(scope, receive, send)
             with use_engine(fic.engine):
-                await self.inner({**scope, "path": path, "raw_path": path.encode()}, receive, capture)
+                await self.inner({**scope, "path": path, "raw_path": path.encode(), "fictitious": fic}, receive, capture)
         body, headers = b"".join(out), []
         ctype = dict(start["headers"]).get(b"content-type", b"")
         if ctype.startswith((b"text/html", b"application/json")):

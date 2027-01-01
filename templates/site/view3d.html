@@ -91,8 +91,24 @@
     </select>
     <span id="nkViewMsg" class="small text-muted" role="status"></span></div>{% endif %}
   <div class="form-check form-switch mb-0" id="nkOverWrap" title="{{ _("Com os saldos ligados: o volume que passa da capacidade das bins vira um bloco vermelho acima da bin, com a altura proporcional ao excesso (limitada ao espaço livre até o nível de cima).") }}"><input class="form-check-input" type="checkbox" id="nkOver" checked><label class="form-check-label" for="nkOver">{{ _("Excesso acima da bin") }}</label></div>
-  <div class="d-flex align-items-center gap-1 flex-wrap" id="nkHlWrap" title="{{ _("Destaca as bins cuja ocupação (saldo atual, nível mínimo ou nível máximo ÷ unidades que cabem na bin) está na faixa escolhida, com um aviso em cima de cada estante. À direita no máximo = sem limite.") }}">
-    <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkHl" checked><label class="form-check-label" for="nkHl">{{ _("Destacar ocupação") }}</label></div>
+  <div class="d-flex align-items-center gap-2 flex-wrap" id="nkHlWrap">
+    <span class="text-muted" id="nkHlTitle">{{ _("Destacar:") }}</span>
+    <div class="btn-group btn-group-sm" role="group" aria-labelledby="nkHlTitle">
+      <input type="radio" class="btn-check" name="nk_hl" id="nkHlOcc" value="occ" autocomplete="off" checked><label class="btn btn-outline-primary" for="nkHlOcc">{{ _("Ocupação") }}</label>
+      {% if v3.levels_url %}<input type="radio" class="btn-check" name="nk_hl" id="nkHlHeat" value="heat" autocomplete="off"><label class="btn btn-outline-primary" for="nkHlHeat" id="nkHlHeatLbl"><i class="bi bi-fire"></i> {{ _("Mapa de calor") }}</label>{% endif %}
+      <input type="radio" class="btn-check" name="nk_hl" id="nkHlOff" value="off" autocomplete="off"><label class="btn btn-outline-primary" for="nkHlOff">{{ _("Desligado") }}</label>
+    </div>
+    {% if v3.levels_url %}<div class="d-none align-items-center gap-2 flex-wrap" id="nkHeatBox">
+      <label class="text-muted" for="nkHeatMeas">{{ _("Medida:") }}</label>
+      <select class="form-select form-select-sm w-auto" id="nkHeatMeas" autocomplete="off"><option value="lines">{{ _("Linhas de pedido") }}</option><option value="units">{{ _("Unidades") }}</option></select>
+      <label class="text-muted" for="nkHeatTop">{{ _("Avisos:") }}</label>
+      <select class="form-select form-select-sm w-auto" id="nkHeatTop" autocomplete="off">
+        {% for n in (5, 10, 20) %}<option value="{{ n }}"{{ ' selected' if n == 10 else '' }}>{{ _("{n} estantes mais quentes", n=n) }}</option>{% endfor %}
+        <option value="all">{{ _("todas as estantes") }}</option><option value="0">{{ _("nenhum") }}</option>
+      </select>
+      <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkHeatFloor" checked><label class="form-check-label" for="nkHeatFloor">{{ _("Calor no piso") }}</label></div>
+    </div>{% endif %}
+    <div class="d-flex align-items-center gap-1 flex-wrap" id="nkOccBox" title="{{ _("Destaca as bins cuja ocupação (saldo atual, nível mínimo ou nível máximo ÷ unidades que cabem na bin) está na faixa escolhida, com um aviso em cima de cada estante. À direita no máximo = sem limite.") }}">
     {% if v3.levels_url %}<select class="form-select form-select-sm w-auto" id="nkHlBasis" aria-label="{{ _("Quantidade considerada na ocupação") }}" title="{{ _("Quantidade considerada na ocupação: o saldo de hoje ou o nível mínimo ou máximo de cada SKU na filial.") }}">
       <option value="stock">{{ _("saldo atual") }}</option><option value="min">{{ _("nível mínimo") }}</option><option value="max">{{ _("nível máximo") }}</option>
     </select>{% endif %}
@@ -101,6 +117,7 @@
     <span id="nkHlV" class="mono small text-nowrap"></span>
     <div class="form-check mb-0" title="{{ _("Destaca também as bins com saldo fora delas (excedente), em qualquer ocupação.") }}"><input class="form-check-input" type="checkbox" id="nkHlOut" checked><label class="form-check-label small" for="nkHlOut">{{ _("excedente") }}</label></div>
     <span id="nkHlMsg" class="small text-muted" role="status"></span>
+    </div>
   </div>
   <div class="form-check form-switch mb-0" id="nkLoadsWrap" title="{{ _("Desenha as caixas empilhadas nos paletes fechados (lastro × camadas).") }}"><input class="form-check-input" type="checkbox" id="nkLoads" checked><label class="form-check-label" for="nkLoads">{{ _("Caixas nos paletes") }}</label></div>
   <div class="form-check form-switch mb-0" id="nkLookWrap" title="{{ _("Desenha bins e estruturas com a aparência do cadastro (modelo da biblioteca ou código gerado por IA). Desligado: caixas e montantes simples, mais leve em plantas muito grandes.") }}"><input class="form-check-input" type="checkbox" id="nkLook" checked><label class="form-check-label" for="nkLook">{{ _("Aparência detalhada") }}</label></div>
@@ -535,8 +552,12 @@ const fills = () => {
 };
 fills();
 // destaque: as bins com a ocupação na faixa escolhida (e, se marcado, as com excedente fora delas)
-const HL = { on: true, lo: 101, hi: 200, out: true, basis: 'stock', idx: [], set: new Set() };
-try { Object.assign(HL, JSON.parse(localStorage.getItem('nk-3d-hl') || '{}')); } catch (e) { /* sem armazenamento */ }
+const HL = { mode: 'occ', on: true, lo: 101, hi: 200, out: true, basis: 'stock', idx: [], set: new Set() };
+try {
+  const v = JSON.parse(localStorage.getItem('nk-3d-hl') || '{}');
+  Object.assign(HL, v);
+  if (!v.mode && v.on === false) HL.mode = 'off';  // guardado antes do mapa de calor, com o destaque desligado
+} catch (e) { /* sem armazenamento */ }
 // a quantidade considerada: o saldo atual ou o min/max level de cada SKU (levels3d.json, carregado ao escolher). Só o
 // destaque muda; o que os blocos mostram é o "Estoque representado" (viewSwap).
 const LEVELS_URL = {{ (v3.levels_url or '')|tojson }}, LEVELS = {};
@@ -560,7 +581,14 @@ function hlCompute() {
 }
 // sem bins com ocupação, ou sem saldos (e sem níveis a consultar): nada a destacar
 const HL_NONE = !FILL.some(r => r != null) || (!Object.keys(NOW).length && !LEVELS_URL);
-if (HL_NONE) HL.on = false;
+HL.want = HL.mode;  // a escolha guardada: só muda quando o usuário troca, não quando esta tela não a atende
+const HEAT = data.heat && !data.heat.error ? data.heat : null;
+if (HL.mode === 'heat' && !HEAT) HL.mode = 'occ';
+// um link que pede uma cor (relatório de conformidade) abre nela
+if (HL.mode === 'heat' && new URLSearchParams(location.search).get('color')) HL.mode = 'off';
+if (HL.mode === 'occ' && HL_NONE) HL.mode = 'off';
+HL.on = HL.mode === 'occ';
+const heatOn = () => HL.mode === 'heat';
 const hlWanted = HL.basis;  // a escolha guardada: aplicada no fim da carga, quando os níveis chegarem
 HL.basis = 'stock';
 hlCompute();
@@ -572,20 +600,54 @@ scene.add(overFront);
 // de longe: um aviso em cima de cada estante com bin acima de 100% (ou saldo fora), com quantas bins; tamanho fixo na
 // tela e por cima de tudo. Clicar nele seleciona a 1ª bin da estante com o problema.
 const BEACONS = [];
-function beacon(n, color) {
+// mapa de calor (services/heat_map.py): a movimentação de cada endereço e a soma de cada estante, na medida escolhida.
+// A cor cresce com a raiz do número: poucos endereços concentram a saída, e os outros não ficam todos iguais
+const HT = { m: 'lines', top: '10', floor: true };
+try { Object.assign(HT, JSON.parse(localStorage.getItem('nk-3d-heat') || '{}')); } catch (e) { /* sem armazenamento */ }
+const HEAT_RAMP = ['#fff3c4', '#fed976', '#fd9a3c', '#ef4423', '#8c0a1f'], HEAT_NONE = '#c9d1d6', HEAT_C = HEAT_RAMP.map(c => new THREE.Color(c));
+const heatK = () => HT.m === 'units' || !HEAT?.lines ? 1 : 0;  // histórico pela coluna Saída: só unidades
+const heatMax = of => HEAT.max[of][heatK()];
+const heatAt = b => HEAT?.by[b[9]]?.[heatK()] || 0;
+const heatMod = mi => HEAT?.mods[mi]?.[heatK()] || 0;
+const heatTone = new THREE.Color();
+function heatColor(v, max) {
+  if (!(v > 0)) return heatTone.set(HEAT_NONE);
+  const p = Math.sqrt(max > 0 ? Math.min(1, v / max) : 1) * (HEAT_C.length - 1), i = Math.min(HEAT_C.length - 2, Math.floor(p));
+  return heatTone.copy(HEAT_C[i]).lerp(HEAT_C[i + 1], p - i);
+}
+function heatBeacon(v) {  // o aviso da estante: o total dela, na cor do piso
+  const c = heatColor(v, heatMax('bay')), hex = '#' + c.getHexString(), rgb = c.getRGB({}, THREE.SRGBColorSpace);
+  const sp = beacon(fmt(v, 0), hex, 0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b > 0.5 ? '#1f2d33' : '#fff');
+  sp.material.map.colorSpace = THREE.SRGBColorSpace;
+  return sp;
+}
+function beacon(n, color, ink = '#fff') {
   const c = document.createElement('canvas'), ctx = c.getContext('2d');
   c.width = 128; c.height = 150;
   ctx.fillStyle = color || '#e03131'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 8;
   ctx.beginPath(); ctx.moveTo(64, 146); ctx.lineTo(30, 100); ctx.lineTo(98, 100); ctx.closePath(); ctx.fill();  // ponta
   ctx.beginPath(); ctx.arc(64, 62, 54, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.font = `bold ${n > 99 ? 40 : n > 9 ? 52 : 64}px system-ui, sans-serif`; ctx.fillText(String(n), 64, 66);
+  ctx.fillStyle = ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let px = String(n).length > 2 ? 40 : n > 9 ? 52 : 64;
+  const font = () => { ctx.font = `bold ${px}px system-ui, sans-serif`; };
+  for (font(); px > 16 && ctx.measureText(String(n)).width > 98; px -= 2, font());  // números longos cabem no círculo
+  ctx.fillText(String(n), 64, 66);
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, sizeAttenuation: false }));
   sp.scale.set(0.045 * c.width / c.height, 0.045, 1); sp.center.set(0.5, 0); sp.renderOrder = 40;
   return sp;
 }
 function buildBeacons() {  // um aviso por estante com bins destacadas
   BEACONS.splice(0).forEach(sp => { scene.remove(sp); sp.material.map.dispose(); sp.material.dispose(); });
+  if (heatOn()) {  // as estantes de maior movimentação; clicar seleciona o endereço mais quente dela
+    const top = HT.top === 'all' ? mods.length : +HT.top, hot = {};
+    data.bins.forEach((b, i) => { if (hot[b[8]] == null || heatAt(b) > heatAt(data.bins[hot[b[8]]])) hot[b[8]] = i; });
+    mods.map((m, mi) => [mi, heatMod(mi)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, top).forEach(([mi, v]) => {
+      const m = mods[mi], sp = heatBeacon(v), y = M(m.h) + 0.15;
+      sp.position.set(M(m.x + m.w / 2), y, M(m.y + m.d / 2)); sp.userData = { mi, first: hot[mi] ?? null, y };
+      scene.add(sp); BEACONS.push(sp);
+    });
+    return;
+  }
   const per = {};
   HL.idx.forEach(bi => { const mi = data.bins[bi][8]; (per[mi] = per[mi] || []).push(bi); });
   Object.entries(per).forEach(([mi, list]) => {
@@ -609,14 +671,41 @@ function hlLabel() {
     : n ? _t('{n} SKU(s) sem esse nível: vale o saldo atual.', { n }) : '';
   $('nkHlMsg').title = n ? L.missing.slice(0, 20).join(', ') + (n > 20 ? '…' : '') : '';
 }
-$('nkHl').checked = HL.on; $('nkHlLo').value = HL.lo; $('nkHlHi').value = HL.hi; $('nkHlOut').checked = HL.out; hlLabel();
-if (HL_NONE) $('nkHlWrap').style.setProperty('display', 'none', 'important');
+function hlMode() {  // os controles de cada opção só aparecem com ela escolhida
+  const heat = heatOn(), sel = $('nkColor'), opt = sel.querySelector('option[value=heat]');
+  [['nkHlOcc', 'occ'], ['nkHlHeat', 'heat'], ['nkHlOff', 'off']].forEach(([id, v]) => { if ($(id)) $(id).checked = HL.mode === v; });
+  const box = (id, on) => { const e = $(id); if (e) { e.classList.toggle('d-flex', on); e.classList.toggle('d-none', !on); } };
+  box('nkOccBox', HL.on); box('nkHeatBox', heat);
+  $('nkStock').disabled = $('nkGold').disabled = sel.disabled = heat;  // a faixa da zona de ouro mudaria as cores do mapa
+  gold.visible = !heat && $('nkGold').checked;
+  if (heat && !opt) {  // a cor das bins é a do mapa: a escolha de antes volta quando ele sai
+    sel.dataset.was = sel.value;
+    sel.add(new Option(_t('Mapa de calor'), 'heat')); sel.value = 'heat';
+  } else if (!heat && opt) { opt.remove(); sel.value = sel.dataset.was; }
+  sun.intensity = heat ? 2.3 : 1.2;  // mais luz: as cores ficam próximas das da legenda
+}
+function heatChange() {
+  Object.assign(HT, { m: $('nkHeatMeas').value, top: $('nkHeatTop').value, floor: $('nkHeatFloor').checked });
+  try { localStorage.setItem('nk-3d-heat', JSON.stringify(HT)); } catch (e) { /* idem */ }
+  buildBeacons(); rebuild();
+  if (selected != null) select(selected);
+}
+if ($('nkHlHeat')) {
+  $('nkHeatMeas').value = heatK() ? 'units' : 'lines'; $('nkHeatFloor').checked = HT.floor;
+  if ([...$('nkHeatTop').options].some(o => o.value === HT.top)) $('nkHeatTop').value = HT.top; else HT.top = $('nkHeatTop').value;
+  if (HEAT && !HEAT.lines) { const o = $('nkHeatMeas').options[0]; o.disabled = true; o.title = _t('O histórico veio pela coluna Saída: não tem linhas de pedido.'); }
+  if (!HEAT) { $('nkHlHeat').disabled = true; $('nkHlHeatLbl').title = data.heat?.error || ''; $('nkHlHeatLbl').style.pointerEvents = 'auto'; }
+}
+if (HL_NONE) { $('nkHlOcc').disabled = true; $('nkHlOcc').nextElementSibling.title = _t('Nenhuma bin com ocupação para destacar.'); $('nkHlOcc').nextElementSibling.style.pointerEvents = 'auto'; }
+$('nkHlLo').value = HL.lo; $('nkHlHi').value = HL.hi; $('nkHlOut').checked = HL.out; hlLabel();
+if (HL_NONE && !HEAT) $('nkHlWrap').style.setProperty('display', 'none', 'important');
 function hlChange(e) {
   let lo = +$('nkHlLo').value, hi = +$('nkHlHi').value;
   if (lo > hi) { if (e && e.target.id === 'nkHlLo') hi = lo; else lo = hi; $('nkHlLo').value = lo; $('nkHlHi').value = hi; }
-  Object.assign(HL, { on: $('nkHl').checked, lo, hi, out: $('nkHlOut').checked });
-  try { localStorage.setItem('nk-3d-hl', JSON.stringify({ on: HL.on, lo, hi, out: HL.out, basis: $('nkHlBasis') ? HL.basis : hlWanted })); } catch (x) { /* idem */ }
-  hlLabel(); hlCompute(); buildBeacons(); rebuild();
+  const mode = document.querySelector('input[name=nk_hl]:checked').value;
+  Object.assign(HL, { mode, on: mode === 'occ', lo, hi, out: $('nkHlOut').checked });
+  try { localStorage.setItem('nk-3d-hl', JSON.stringify({ mode: HL.want, lo, hi, out: HL.out, basis: $('nkHlBasis') ? HL.basis : hlWanted })); } catch (x) { /* idem */ }
+  hlMode(); hlLabel(); hlCompute(); buildBeacons(); rebuild();
 }
 let hlReq = 0;
 async function hlBasis(v) {  // troca a quantidade considerada; os níveis são buscados uma vez por abertura da tela
@@ -852,6 +941,7 @@ const skuColor = sku => { let h = 0; for (const ch of sku) h = (h * 31 + ch.char
 const stockColor = sku => { let h = 0; for (const ch of sku) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return col.setHSL((40 + h % 280) / 360, 0.55, 0.55); };
 function binColor(b, mode) {
   if (findSet) return findSet.has(b) ? col.set('#e11d48') : col.set('#d5dade');
+  if (mode === 'heat') return heatColor(heatAt(b), heatMax('address'));
   if (mode === 'fill') return fillColor(b[7]);
   if (mode === 'struct') return col.set(structById[mods[b[8]].s]?.color || '#888');
   if (mode === 'sku') return skuColor(b[10]);
@@ -948,14 +1038,42 @@ async function packsShow(mi) {
   } finally { PACKS.busy = false; }
 }
 
+// calor no piso: uma faixa em frente a cada estante, na cor da soma dos endereços dela. Vai até o meio do corredor
+// quando há outra estante de frente, ou até o fim dele; fora de um corredor desenhado, tem a profundidade da estante
+const heatFloor = new THREE.InstancedMesh(box, new THREE.MeshBasicMaterial(), Math.max(1, mods.length));
+heatFloor.count = HEAT ? mods.length : 0; heatFloor.visible = false; scene.add(heatFloor);
+const heatStrips = !HEAT ? [] : mods.map(m => {
+  const [u, v, lu, lv] = m.fx ? ['x', 'y', 'w', 'd'] : ['y', 'x', 'd', 'w'];  // u = ao longo da frente; v = do fundo para o corredor
+  const at = m.ff ? m[v] + m[lv] : m[v], mid = m[u] + m[lu] / 2, probe = at + (m.ff ? 2 : -2);
+  const ar = data.areas.find(a => (a.kind === 'aisle' || a.kind === 'cross') && mid >= a[u] && mid <= a[u] + a[lu] && probe >= a[v] && probe <= a[v] + a[lv]);
+  let len = ar ? (m.ff ? ar[v] + ar[lv] - at : at - ar[v]) : m[lv];
+  mods.forEach(o => {
+    if (o === m || o[u] >= m[u] + m[lu] - 1 || o[u] + o[lu] <= m[u] + 1) return;
+    const gap = m.ff ? o[v] - at : at - o[v] - o[lv];
+    if (gap > 1) len = Math.min(len, !!o.fx === !!m.fx && !!o.ff !== !!m.ff ? gap / 2 : gap);
+  });
+  const lo = m.ff ? at : at - len;
+  return m.fx ? [m.x, lo, m.w, len] : [lo, m.y, len, m.d];
+});
+function heatFloorDraw(showMod) {
+  heatFloor.visible = heatOn() && HT.floor;
+  if (!heatFloor.visible) return;
+  heatStrips.forEach(([x, y, w, d], i) => {
+    setBox(heatFloor, i, x + 1, y + 1, 0.8, w - 2, d - 2, 0.4, showMod(mods[i]));
+    heatFloor.setColorAt(i, heatColor(heatMod(i), heatMax('bay')));
+  });
+  heatFloor.instanceMatrix.needsUpdate = true; if (heatFloor.instanceColor) heatFloor.instanceColor.needsUpdate = true;
+  heatFloor.computeBoundingSphere();
+}
+
 function rebuild() {
-  const sel = aisleSel(), cut = +$('nkCut').value, mode = $('nkColor').value;
+  const sel = aisleSel(), cut = +$('nkCut').value, mode = heatOn() ? 'heat' : $('nkColor').value;
   aisleText();
   $('nkCutV').textContent = nkU.text(`${fmt(cut / 100, 2)} m`);
   const showMod = m => !sel.size || sel.has(aisleOf(m));
   PACKS.group.visible = [...PACKS.mods].every(mi => showMod(mods[mi]));
   const useLook = $('nkLook').checked;
-  const stockOn = SEG.length > 0 && $('nkStock').checked, lookB = useLook && !stockOn;
+  const stockOn = SEG.length > 0 && $('nkStock').checked && !heatOn(), lookB = useLook && !stockOn;
   const bm = bins.material;
   if (bm.transparent !== stockOn) { bm.transparent = stockOn; bm.opacity = stockOn ? 0.18 : 1; bm.depthWrite = !stockOn; bm.needsUpdate = true; }
   let ip = 0, il = 0;
@@ -1043,6 +1161,7 @@ function rebuild() {
   updateDivs(showMod, cut, lookB);
   DOORS.forEach(D => { D.g.visible = showMod(mods[D.mi]); });
   FENCES.visible = mode === 'climate' || layer3('fences');
+  heatFloorDraw(showMod);
   legend(mode);
   if (VIEW !== 'stock') $('nkLegend').insertAdjacentHTML('afterbegin', '<div class="fw-semibold text-primary mb-1" id="nkViewTag"><i class="bi bi-boxes"><\/i> ' + viewName() + '<\/div>');
 }
@@ -1093,7 +1212,20 @@ async function viewChange(v) {  // os níveis são buscados uma vez por abertura
 function legend(mode) {
   const el = $('nkLegend');
   if (findSet) { el.innerHTML = _t('<b>Busca:<\/b> {findSet} bin(s) encontradas <span class="nk3d-sw" style="background:#e11d48"><\/span>', {findSet: findSet.size}); return; }
-  if (mode === 'fill') {
+  if (mode === 'heat') {
+    const k = heatK(), top = heatMax('address');
+    const all = [...new Set(data.bins.map(b => b[9]))], cold = all.filter(a => !(HEAT.by[a]?.[k] > 0)).length;
+    const plus = Math.max(...Object.values(HEAT.by).map(v => v[k])) > top, bayTop = heatMax('bay'), bayPlus = Math.max(...HEAT.mods.map(v => v[k])) > bayTop;
+    const upTo = (v, more) => more ? _t('{n} ou mais', { n: fmt(v, 0) }) : fmt(v, 0);
+    el.innerHTML = '<b>' + _t('Mapa de calor') + '<\/b> <span class="text-muted">' + (k ? _t('unidades que saíram de cada endereço') : _t('linhas de pedido de cada endereço'))
+      + (HEAT.periods.length ? ' · ' + HEAT.periods.map(p => fmtDay(p[0]) + ' – ' + fmtDay(p[1])).join(', ') : '') + '<\/span>'
+      + '<div class="nk3d-grad my-1" style="background:linear-gradient(90deg,' + HEAT_RAMP.join(',') + ')"><\/div>'
+      + '<div class="d-flex justify-content-between"><span>0<\/span><span>' + fmt(top / 4, top < 40 ? 1 : 0) + '<\/span><span>' + upTo(top, plus) + '<\/span><\/div>'
+      + '<div class="mt-1"><span class="nk3d-sw" style="background:' + HEAT_NONE + '"><\/span>' + _t('sem movimentação · {n} endereço(s)', { n: cold }) + '<\/div>'
+      + (HT.floor || HT.top !== '0' ? '<div class="text-muted">' + _t('Piso e avisos: soma da estante; a cor mais escura é {n}', { n: upTo(bayTop, bayPlus) }) + '<\/div>' : '')
+      + (HEAT.shared ? '<div class="text-muted">' + _t('Mesma escala da filial real') + '<\/div>' : '')
+      + (HEAT.lost[k] > 0 ? '<div class="text-muted">' + _t('Fora do mapa: {n}, de SKUs sem endereço na filial', { n: fmt(HEAT.lost[k], 0) }) + '<\/div>' : '');
+  } else if (mode === 'fill') {
     el.innerHTML = '<b>' + _t('Ocupação das bins') + '<\/b> <span class="text-muted">' + _t('(volume dos produtos ÷ volume da bin)') + '<\/span>\n      <div class="nk3d-grad my-1"><\/div><div class="d-flex justify-content-between"><span>0%<\/span><span>50%<\/span><span>100%<\/span><\/div>\n      <div class="mt-1">' + _t('<span class="nk3d-sw" style="background:#b8c0c6"><\/span>sem dimensões · média {fmt}%', {fmt: fmt(data.kpis.bin_fill)}) + '<\/div>'
       + '<div><span class="nk3d-sw" style="background:' + OVER_FILL + '"><\/span>' + _t('acima de 100% · {n} bin(s)', {n: data.bins.filter(b => b[7] > 100.05).length}) + '<\/div>';
   } else if (mode === 'struct') {
@@ -1165,7 +1297,7 @@ function select(i) {
   info.innerHTML = '<div class="d-flex justify-content-between"><b class="mono">' + (esc(b[9])) + '<\/b><button type="button" class="btn-close btn-sm" aria-label="' + _t('Fechar') + '"><\/button><\/div>\n    <div><span class="mono">' + (esc(b[10])) + '<\/span> — ' + (esc(data.skus[b[10]] || '')) + '<\/div>\n    <div class="mt-1">' + (t?.check ? '<div class="text-danger" id="nkWhy"><i class="bi bi-exclamation-triangle"><\/i> ' + (STOCK[b[9]]?.why === 'bin'
     ? _t('As bins deste endereço não têm medidas. Informe as medidas em Tipos de bin.')
     : _t('Saldo sem bin, e o nível não está marcado como direto na estrutura. Cadastre a bin do endereço ou marque o nível em Capacidade dos níveis.')) + '<\/div><\/div>' : t?.direct ? '<i class="bi bi-bookshelf"><\/i> ' + _t('Direto na estrutura (sem bin) · faixa de {fmt} cm da frente', {fmt: fmt(m.fx ? b[3] : b[4])}) + '<\/div>' : _t('Bin <span class="mono">{esc}<\/span> · {same} bin(s) no endereço', {esc: esc(t?.code), same}) + '<\/div>\n    <div>' + _t('Ocupação das bins: <b>{fmt}%<\/b>', {fmt: fmt(b[7])}) + '<\/div>') + (b[15] ? '<div><i class="bi bi-box2"><\/i> ' + esc(b[15]) + '<\/div>' : '') + dimsHtml(t) + (b[11] ? '<div><span class="badge text-bg-warning">' + _t('Zona de ouro') + '<\/span><\/div>' : '') + '\n    <div class="text-muted">' + _t('Estante {esc} · {esc2}{cap} · altura {fmt} m', {esc: esc(m.code), esc2: esc(s?.code), cap: m.cap ? ' · cabeceira' : '', fmt: fmt(b[2] / 100, 2)}) + '<\/div>';
-  info.insertAdjacentHTML('beforeend', levelHtml(i) + stockHtml(b, t, same));
+  info.insertAdjacentHTML('beforeend', heatHtml(b) + levelHtml(i) + stockHtml(b, t, same));
   if (data.bins.some((x, k) => x[8] === b[8] && hasPacks(k))) {
     const on = PACKS.mods.has(b[8]);
     info.insertAdjacentHTML('beforeend', '<div class="mt-1"><button type="button" class="btn btn-sm ' + (on ? 'btn-primary' : 'btn-outline-primary') + '" id="nkPacks" title="'
@@ -1185,6 +1317,15 @@ function select(i) {
 }
 
 // saldos do endereço no painel (SKU, quantidade, % da capacidade das bins) e o arranjo das unidades de uma bin
+function heatHtml(b) {  // a movimentação do endereço, com o mapa de calor ligado
+  if (!heatOn()) return '';
+  const k = heatK(), v = HEAT.by[b[9]] || [0, 0], d = HEAT.days, rows = Object.values(HEAT.by).filter(x => x[k] > 0);
+  const per = n => d ? ' · ' + _t('{n} por dia', { n: fmt(n / d) }) : '';
+  return '<hr class="my-1"><div class="fw-semibold">' + _t('Movimentação do endereço') + '<\/div>'
+    + (HEAT.lines ? '<div>' + _t('{n} linhas de pedido', { n: fmt(v[0]) }) + per(v[0]) + '<\/div>' : '')
+    + '<div>' + _t('{n} unidades', { n: fmt(v[1]) }) + per(v[1]) + '<\/div>'
+    + (v[k] > 0 ? '<div class="text-muted">' + _t('{p}º de {n} endereços com movimentação', { p: rows.filter(x => x[k] > v[k]).length + 1, n: rows.length }) + '<\/div>' : '');
+}
 // a bin no nível mínimo/máximo, quando é essa a quantidade do destaque
 function levelHtml(i) {
   const x = HL.basis === VIEW ? null : levelContent(i);  // o mesmo nível do desenho: já está no conteúdo da bin
@@ -1398,7 +1539,9 @@ $('nkBins').addEventListener('change', e => { bins.visible = lookBins.visible = 
 $('nkStructs').addEventListener('change', e => { posts.visible = plates.visible = lookStructs.visible = e.target.checked; applyLayers3(); });
 $('nkLook').addEventListener('change', rebuild);
 $('nkLoads').addEventListener('change', rebuild);
-['nkHl', 'nkHlLo', 'nkHlHi', 'nkHlOut'].forEach(id => $(id).addEventListener('input', hlChange));
+['nkHlLo', 'nkHlHi', 'nkHlOut'].forEach(id => $(id).addEventListener('input', hlChange));
+['nkHlOcc', 'nkHlHeat', 'nkHlOff'].forEach(id => $(id)?.addEventListener('change', e => { HL.want = e.target.value; hlChange(); if (selected != null) select(selected); }));
+['nkHeatMeas', 'nkHeatTop', 'nkHeatFloor'].forEach(id => $(id)?.addEventListener('change', heatChange));
 if ($('nkHlBasis')) {
   $('nkHlBasis').addEventListener('change', e => hlBasis(e.target.value));
   if (!HL_NONE && ['min', 'max'].includes(hlWanted)) { $('nkHlBasis').value = hlWanted; hlBasis(hlWanted); }
@@ -1443,6 +1586,7 @@ try { const c = localStorage.getItem('nk-3d-color'); if (c && document.querySele
 { const c = new URLSearchParams(location.search).get('color');  // link do relatório de conformidade
   if (c && document.querySelector(`#nkColor option[value="${CSS.escape(c)}"]`)) $('nkColor').value = c; }
 $('nkColor').addEventListener('change', () => { try { localStorage.setItem('nk-3d-color', $('nkColor').value); } catch (e) { /* idem */ } });
+hlMode();  // depois da cor guardada: é a que volta quando o mapa de calor sai
 
 // ------------------------------------------------------------------ simulação de caminhada (um pedido percorrido em 3D)
 const ROUTES = {{ v3.routes_url|tojson }};  // pedidos da amostra e rotas (routes3d.json)
@@ -2122,6 +2266,6 @@ renderer.domElement.addEventListener('dblclick', e => {
   if (hit) { controls.target.copy(hit.point); controls.update(); }
 });
 window.nk3dView = { scene, camera, controls, bins, data, select, view, rebuild, walk: WK, openWalk, play, pause, doors: DOORS, update,
-  tool: TOOL, setTool, ruler: RUL, measure: MEAS, free: FW, freeWalk };  // para testes e depuração
+  tool: TOOL, setTool, ruler: RUL, measure: MEAS, free: FW, freeWalk, hl: HL, heat: HEAT, heatFloor, heatStrips, beacons: BEACONS };  // para testes e depuração
 </script>
 {% endblock %}

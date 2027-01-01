@@ -213,9 +213,16 @@
           <div class="form-check mb-0 small"><input class="form-check-input" type="checkbox" name="tl_unlimited" value="1" id="tl_unlimited" {% if params.tl_unlimited %}checked{% endif %}>
             <label class="form-check-label" for="tl_unlimited"><b>{{ _("Sem limite de tempo") }}</b></label></div>
         </div>
+        <div class="d-flex align-items-center gap-2 mb-1 flex-wrap" id="tolBox">
+          <label class="small mb-0" for="tol">{{ _("Tolerância por etapa") }}</label>
+          <input class="form-control form-control-sm text-end" style="width:64px" name="tol" id="tol" value="{{ params.tol or '0' }}" inputmode="decimal">
+          <span class="small text-muted">%</span>
+          <div class="form-text mt-0 w-100">{{ _("Quanto cada critério pode piorar para melhorar os seguintes. Com 1%, um plano de 200 bins aceita até 202 se isso reduzir o critério de desempate. 0% = nada.") }}</div>
+        </div>
         <div class="alert alert-warning py-1 px-2 small mb-1" id="tlWarn"><i class="bi bi-exclamation-triangle"></i> {{ _h("Com tempo limite, o resultado pode vir da <b>heurística</b> (se o solver não achar solução melhor a tempo) ou ser só a melhor solução encontrada, sem prova de que é a ótima. Para a solução do solver a qualquer custo, marque <b>Sem limite de tempo</b> (escopos grandes podem levar muitos minutos).") }}</div>
-        {% if POOL %}<div class="alert alert-warning py-1 px-2 small mb-1" id="sepWarn" style="display:none"><i class="bi bi-exclamation-triangle"></i> {{ _h("<b>Separação no Exato:</b> em filiais grandes, pode não chegar à melhor solução no tempo limite. Nesse caso, o resultado é o melhor encontrado até ali ou o da heurística. Sem limite de tempo, a busca para em 5 minutos.") }}</div>
+        {% if POOL %}<div class="alert alert-warning py-1 px-2 small mb-1" id="sepWarn" style="display:none"><i class="bi bi-exclamation-triangle"></i> {{ _h("<b>Separação no Exato:</b> em filiais grandes, pode não chegar à melhor solução no tempo limite. Nesse caso, o resultado é o melhor encontrado até ali ou o da heurística. Sem limite de tempo, a busca vai até parar de achar melhora ou até você terminar.") }}</div>
         <div class="alert alert-secondary py-1 px-2 small mb-1" id="affWarn" style="display:none"><i class="bi bi-info-circle"></i> {{ _h("<b>Deixar perto os itens que saem juntos</b> não entra no cálculo do Exato, só no da Heurística.") }}</div>{% endif %}
+        <div class="form-text mb-1">{{ _("O Exato calcula em segundo plano: você pode sair da tela, avançar uma etapa ou terminar antes.") }}</div>
         <div class="form-text" id="engMore">{{ _("O Exato resolve um modelo matemático do escopo todo, critério a critério (o objetivo e depois os desempates), partindo da solução da heurística (nunca fica pior). O resultado mostra de onde veio: ótimo comprovado, melhor no tempo ou heurística.") }}</div>
         </div>
         <div data-tour="opt-prio">
@@ -429,7 +436,7 @@
           {% if sv.note %}<span class="text-muted">· {{ sv.note }}</span>{% endif %}
           {% if sv.status_help %}<div class="w-100 text-{{ 'danger' if sv.status == 'heuristic' else 'primary' }}"><i class="bi bi-info-circle"></i> {{ sv.status_help }}</div>{% endif %}
         </div>
-        {% set opt = {} %}{% for st in sv.stages %}{% set _ = opt.update({st.criterion: st.optimal}) %}{% endfor %}
+        {% set opt, best, skipped = {}, {}, {} %}{% for st in sv.stages %}{% set _x = opt.update({st.criterion: st.optimal}) %}{% set _x = best.update({st.criterion: st.best}) %}{% if st.skipped %}{% set _x = skipped.update({st.criterion: st.skipped}) %}{% endif %}{% endfor %}
         <table class="table table-sm mb-0 small w-auto" data-no-resize>
           <thead><tr><th>{{ _("Critério (na ordem)") }}</th><th class="text-end">{{ _("Heurística") }}</th><th class="text-end">{{ _("Exato") }}</th><th></th></tr></thead>
           <tbody>
@@ -438,10 +445,11 @@
             {% set pl = 0 if c in ('short', 'bins', 'changes') else (2 if c == 'cost' else 1) %}
             <tr><td>{{ crit_labels.get(c, c) }}</td><td class="text-end">{{ h|dec(pl) }}</td>
               <td class="text-end {{ 'text-success fw-semibold' if f < h else ('text-danger' if f > h else '') }}">{{ f|dec(pl) }}</td>
-              <td>{% if c in opt %}{% if opt[c] %}<span class="text-success" title="{{ _("valor ótimo comprovado nesta etapa") }}"><i class="bi bi-check2-circle"></i> {{ _("ótimo") }}</span>{% else %}<span class="text-muted" title="{{ _("o tempo acabou nesta etapa") }}">{{ _("melhor encontrado") }}</span>{% endif %}{% elif sv.status in ('optimal', 'feasible') %}<span class="text-muted">{{ _("sem tempo") }}</span>{% endif %}</td></tr>
+              <td>{% if c in opt %}{% if opt[c] %}<span class="text-success" title="{{ _("valor ótimo comprovado nesta etapa") }}"><i class="bi bi-check2-circle"></i> {{ _("ótimo") }}</span>{% else %}{% if c in skipped %}<span class="text-primary"><i class="bi bi-skip-forward-circle"></i> {{ _("você avançou · melhor encontrado") if skipped[c] == "skip" else _("você parou · melhor encontrado") }}</span>{% else %}<span class="text-muted" title="{{ _("o tempo acabou nesta etapa") }}">{{ _("melhor encontrado") }}</span>{% endif %}{% endif %}{% if sv.tolerance and best.get(c) is number and f > best[c] + 0.05 %} <span class="text-muted">· {{ _("melhor valor: {v} (dentro da tolerância)", v=best[c]|dec(pl)) }}</span>{% endif %}{% elif sv.status in ('optimal', 'feasible') %}<span class="text-muted">{{ _("não calculado") if sv.finished else _("sem tempo") }}</span>{% endif %}</td></tr>
           {% endif %}{% endfor %}
           </tbody>
         </table>
+        {% set stopped = [] %}{% for c in skipped %}{% set _x = stopped.append(tr(crit_labels.get(c, c))) %}{% endfor %}{% if skipped %}<div class="text-primary mt-1"><i class="bi bi-info-circle"></i> {{ _("Parou antes da prova de ótimo: {v}.", v=stopped|join(', ')) }}</div>{% endif %}
       </div>
     </div>
     {% endif %}{% endfor %}
@@ -931,7 +939,7 @@
     }
     syncEng();
   };
-  const syncEng = () => { const orOn = document.getElementById('eng_or').checked; tl.disabled = !orOn || tlu.checked; tlu.disabled = !orOn;
+  const syncEng = () => { const orOn = document.getElementById('eng_or').checked; tl.disabled = !orOn || tlu.checked; tlu.disabled = !orOn; document.getElementById('tol').disabled = !orOn;
     document.getElementById('engMore').style.display = orOn ? '' : 'none';
     tlw.style.display = orOn && !tlu.checked && !sepOn() ? '' : 'none';
     if (sepw) { sepw.style.display = orOn && sepOn() ? '' : 'none'; affw.style.display = orOn && sepOn() && aff && aff.checked ? '' : 'none'; } };

@@ -20,7 +20,7 @@ from models import OptimizationRun
 from services.i18n import N_, _
 
 KINDS = {"address": N_("Por endereço"), "pool": N_("Pool de bins"), "site": N_("Projeto de filial nova")}
-IGNORED_PARAMS = {"page", "sort", "dir", "status", "run", "order"}  # não mudam o resultado (só a exibição)
+IGNORED_PARAMS = {"page", "sort", "dir", "status", "run", "order", "job", "msg", "msg_level", "_export", "_t"}  # não mudam o resultado (só a exibição)
 MAX_DETAILS = 3000
 
 

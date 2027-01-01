@@ -23,6 +23,7 @@ import time
 from dataclasses import dataclass, field, replace
 from typing import Optional
 
+from services import solve_control
 from services.bin_optimizer import CRITERIA, BinSpec, Params, ProductUnit, capacity
 from services.i18n import N_, _
 
@@ -117,6 +118,7 @@ class PoolParams:
     max_bins: Optional[int] = None  # máximo de bins por SKU
     engine: str = "heuristic"  # "heuristic" | "or" (pesquisa operacional)
     time_limit: Optional[float] = 15.0  # None = sem limite (solução do solver a qualquer custo)
+    tolerance: float = 0.0  # motor exato: fração que cada critério pode piorar para melhorar os seguintes (0 = nada)
     priority: Optional[list] = None  # ordem dos critérios ("bins", "volume", "width", "changes")
     # foco nos SKUs filtrados: "free" = só bins livres (sem saldo de outros produtos); "any" = qualquer bin
     bin_source: str = "free"
@@ -1013,6 +1015,7 @@ def greedy_pool(bins: list[PoolBin], demands: list[SkuDemand], types: dict[int, 
     addr_of = {b.location_id: b.address for b in pool}
 
     for d in order:
+        solve_control.check()
         need = int(math.ceil(d.qty * (1 + prm.growth) - EPS)) if d.qty > 0 else 0
         plan = SkuPlan(d.sku, d.product_id, d.qty, need, dict(d.current), spread=prm.objective != "min_moves",
                        unit_vol=d.unit.volume_cm3 or 0.0)

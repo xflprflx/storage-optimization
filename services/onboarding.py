@@ -285,7 +285,7 @@ CONCEPTS: list[dict] = [
     {"id": "objective", "at": "opt-objective", "t": N_("Objetivo e restrições"), "tour": "optimization", "href": "/optimization?branch_id={b}",
      "d": N_("Objetivo é o que se quer minimizar ou maximizar (ex.: volume de bins). Restrições são regras que nunca podem ser quebradas (o saldo cabe, a bin cabe no nível). Otimizar é achar a melhor solução que respeita todas as regras.")},
     {"id": "lexi", "at": "opt-prio", "t": N_("Desempate (prioridade)"), "tour": "optimization", "href": "/optimization?branch_id={b}",
-     "d": N_("Quando várias soluções empatam no objetivo, o 2º critério escolhe entre elas, depois o 3º. O critério de baixo nunca piora o de cima.")},
+     "d": N_("Quando várias soluções empatam no objetivo, o 2º critério escolhe entre elas, depois o 3º. O critério de baixo nunca piora o de cima, a não ser que você informe uma Tolerância por etapa no motor Exato.")},
     {"id": "engine", "at": "opt-engine", "t": N_("Exato × Heurística"), "tour": "optimization", "href": "/optimization?branch_id={b}",
      "d": N_("Exato: modelo matemático do escopo inteiro resolvido por um solver (OR-Tools); diz se a solução é ótima comprovada ou a melhor achada no tempo limite. Heurística: regra rápida que decide um item por vez; boa, mas sem garantia.")},
     {"id": "modes", "at": "opt-modes", "t": N_("Por endereço × Pool"), "tour": "optimization", "href": "/optimization?branch_id={b}",

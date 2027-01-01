@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from models import BinType, LocationBin, Product, StockItem, StockPolicy, StorageLocation
+from services import solve_control
 from services.bin_optimizer import AddressIn, BinSpec, LevelLedger, LevelSlot, Params, ProductUnit, optimize
 from services.bin_repeats import fraction_ids
 from services.bin_service import set_location_bins
@@ -329,6 +330,7 @@ def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[lis
         addresses, ledger = load_addresses(db, location_ids, prm.basis, types, prm.unitization, prm.rule)
         over = [x for a in addresses for x in a.over]
         addresses, direct = _direct_split(db, addresses, types)
+        solve_control.release(db)
         results, summary = optimize(addresses, types, prm, ledger)
         summary.splits = split_report(results, prm)
         if direct:
@@ -347,6 +349,7 @@ def _run(db: Session, location_ids: list[int], prm: Params, donors: Optional[lis
     pbins = _donor_bins(db, [d.a.id for d in dn if d.stocked], {})
     for d in dn:
         d.bins = pbins.get(d.a.id, [])
+    solve_control.release(db)
     results, summary, dres, uncovered, orphans, _extra = plan_with_donors(addresses, dn, types, prm, ledger0)
     all_res = _in_order(results + direct, location_ids) + dres
     s = summarize(all_res)

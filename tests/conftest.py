@@ -98,12 +98,13 @@ def _reset_memory() -> None:
     """Esvazia o que o servidor guarda em memória: rodadas e cache do solver, filiais fictícias, histórico de desfazer,
     planos de projeto, tarefas, prévias, configurações e tentativas de login; e volta empresa, usuário e idioma ao inicial."""
     from routers import site
-    from services import (app_settings, auth, branch_layout, branch_scope, fictitious, i18n, jobs, layout_service, map_edit,
+    from services import (app_settings, auth, branch_layout, branch_scope, calc_jobs, fictitious, i18n, jobs, layout_service, map_edit,
                           or_engine, route_compare, run_store)
 
     for token in list(fictitious._STORE):
         fictitious._STORE.pop(token).dispose()
-    for store in (run_store._STORE, or_engine._CACHE, map_edit._UNDO, jobs._JOBS, site._PLAN_CACHE, site._JOBS,
+    calc_jobs.INLINE_WAIT = 3600  # as telas esperam o cálculo terminar (test_calc_jobs testa o andamento)
+    for store in (calc_jobs._JOBS, run_store._STORE, or_engine._CACHE, map_edit._UNDO, jobs._JOBS, site._PLAN_CACHE, site._JOBS,
                   layout_service._PREVIEWS, route_compare._STORE, branch_layout._NET_CACHE, app_settings._caches, auth._fails):
         store.clear()
     tenancy.set_company(1)

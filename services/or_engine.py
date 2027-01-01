@@ -24,12 +24,15 @@ import time
 from typing import Optional
 
 from services.bin_optimizer import BinSpec, CRITERIA, capacity, priority_list
+from services import solve_control
 from services.i18n import N_, _
 from services.pool_parts import SLOT_KEYS, SlotCost, improve_by_parts, slot_priority
 
 SCALE = 720720  # divisível por 1..16, 18, 20…: frações de bin exatas para as capacidades comuns
 HEAVY_SHARE = 0.7  # parte do tempo que resta para o critério de separação (o mais difícil do modelo do pool)
 FULL_MODEL_MAX = 3_000  # separação: pares SKU × grupo até onde o modelo completo vale o tempo (acima, só por partes)
+CHECK_SECONDS = 60.0  # escopo grande sem limite de tempo: tempo para o modelo conferir o plano feito por partes
+NO_SLACK = {"short", "displaced", "levels", "splits"}  # etapas sem tolerância: falta de bin e desempates internos
 LOCAL_SHARE = 0.5  # parte do tempo limite para melhorar o plano por partes antes do modelo completo
 CAND_PER_SKU = 30  # grupos de bins candidatos por SKU no modelo do pool (os mais promissores por critério)
 
@@ -67,10 +70,27 @@ class _Lex:
         self.values: Optional[dict] = None
         self.all_optimal = True
 
-    def run(self, objectives: list[tuple[str, object]], hint_vars: list, heavy: Optional[str] = None) -> bool:
-        """`heavy`: critério que fica com a maior parte do tempo que resta (os outros dividem o resto por igual)."""
+    def run(self, objectives: list[tuple[str, object]], hint_vars: list, heavy: Optional[str] = None, tol: float = 0.0,
+            base: Optional[dict] = None, show=None, heur: Optional[dict] = None, quiet: bool = False) -> bool:
+        """`heavy`: critério que fica com a maior parte do tempo que resta (os outros dividem o resto por igual).
+        `tol`: fração que cada critério pode piorar, sobre o melhor valor dele, para melhorar os seguintes (`base`: o que
+        somar ao valor do modelo para ter o valor do critério).
+        Num cálculo em segundo plano, publica o andamento (`show`, `heur`: ver solve_control) e obedece aos botões;
+        `quiet`: sem etapas na tela."""
+        import os
+
+        ctl = solve_control.current()
+        staged = ctl is not None and not quiet
+        if staged:
+            ctl.begin([c for c, _e in objectives], show or (lambda _c, v: v), heur or {})
         n = len(objectives)
+        now: list = []  # valor de cada objetivo na solução atual
         for i, (name, expr) in enumerate(objectives):
+            if ctl is not None:
+                ctl.check()
+                if ctl.finish:
+                    self.all_optimal = False
+                    break
             left = self.deadline - time.monotonic()
             if left <= 0.05:
                 self.all_optimal = False
@@ -82,24 +102,44 @@ class _Lex:
             solver = self.cp.CpSolver()
             if share != math.inf:
                 solver.parameters.max_time_in_seconds = max(0.2, share)
-            import os as _os
-            solver.parameters.num_workers = max(1, min(8, _os.cpu_count() or 1))
-            import os
+            solver.parameters.num_workers = max(1, min(8, os.cpu_count() or 1))
             if os.environ.get("NK_OR_LOG"):
                 solver.parameters.log_search_progress = True
-            st = solver.Solve(self.model)
-            if st not in (self.cp.OPTIMAL, self.cp.FEASIBLE):
+            stopped = False
+            if staged:
+                ctl.start_stage(i, solver)
+                solver.best_bound_callback = ctl.bound
+                st = solver.Solve(self.model, _progress(self.cp, ctl))
+            else:
+                if ctl is not None:
+                    ctl.watch(solver)
+                st = solver.Solve(self.model)
+            found = st in (self.cp.OPTIMAL, self.cp.FEASIBLE)
+            val = int(round(solver.ObjectiveValue())) if found else (now[i] if now else None)
+            opt = st == self.cp.OPTIMAL
+            if staged:
+                stopped = ctl.end_stage(val, opt)
+            elif ctl is not None:
+                ctl.watch(None)
+                ctl.check()
+            if not found:
                 if i == 0:
                     return False
                 self.all_optimal = False
-                break
-            val = int(round(solver.ObjectiveValue()))
-            opt = st == self.cp.OPTIMAL
+                if not stopped:
+                    break
+                # avançou antes da 1ª solução desta etapa: fica o valor que o plano já tinha
             self.all_optimal &= opt
-            self.stages.append({"criterion": name, "value": val, "optimal": opt,
-                                "bound": int(math.floor(solver.BestObjectiveBound() + 1e-6))})
-            self.values = {v.Index(): solver.Value(v) for v in hint_vars}
-            self.model.Add(expr <= val)
+            stage = {"criterion": name, "value": val, "optimal": opt,
+                     "bound": int(math.floor(solver.BestObjectiveBound() + 1e-6)) if found else 0}
+            if stopped:
+                stage["skipped"] = "finish" if ctl.finish else "skip"
+            self.stages.append(stage)
+            if found:
+                self.values = {v.Index(): solver.Value(v) for v in hint_vars}
+                now = [e if isinstance(e, int) else solver.Value(e) for _c, e in objectives]
+            slack = 0 if name in NO_SLACK else int(tol * max(0, val + (base or {}).get(name, 0)) + 1e-9)
+            self.model.Add(expr <= val + slack)
             self.model.ClearHints()
             for v in hint_vars:
                 self.model.AddHint(v, self.values[v.Index()])
@@ -109,9 +149,29 @@ class _Lex:
         return self.values.get(v.Index(), 0) if self.values else 0
 
 
-def _info(engine_status: str, t0: float, stages: list, heur: dict, final: dict, note: str = "") -> dict:
+def _progress(cp, ctl):
+    """Callback do solver que leva cada solução nova à tela de andamento."""
+    class Progress(cp.CpSolverSolutionCallback):
+        def on_solution_callback(self):
+            ctl.solution(self.ObjectiveValue(), self.BestObjectiveBound())
+    return Progress()
+
+
+def _stopped_note() -> str:
+    return _("Você terminou o cálculo antes de o motor exato chegar aqui: este é o plano da heurística.")
+
+
+def _info(engine_status: str, t0: float, stages: list, heur: dict, final: dict, note: str = "", helps: str = "") -> dict:
+    """`helps`: a explicação da situação, no lugar da padrão (que fala do tempo limite)."""
+    ctl = solve_control.current()
+    if ctl is not None and ctl.interrupted and engine_status in STATUS_HELP:
+        text = {"feasible": N_("solver: melhor solução encontrada até você parar (não comprovada ótima)"),
+                "heuristic": N_("HEURÍSTICA: o solver não achou solução melhor até você parar")}[engine_status]
+        return {"engine": "or", "status": engine_status, "status_txt": text, "status_help": helps, "stopped": True,
+                "finished": ctl.finish, "seconds": round(time.monotonic() - t0, 2), "stages": stages, "heuristic": heur,
+                "final": final, "note": note}
     return {"engine": "or", "status": engine_status, "status_txt": STATUS_TXT.get(engine_status, engine_status),
-            "status_help": STATUS_HELP.get(engine_status, ""),
+            "status_help": helps or STATUS_HELP.get(engine_status, ""),
             "seconds": round(time.monotonic() - t0, 2), "stages": stages, "heuristic": heur, "final": final,
             "note": note}
 
@@ -132,11 +192,19 @@ def _pool_metrics(res, types: dict[int, BinSpec]) -> dict:
             "changes": 0 if res.unlimited else round(sum(p.moved_units for p in res.plans), 1)}
 
 
-def _better(a: dict, b: dict, prio: list) -> bool:
-    """a é estritamente melhor que b na ordem (falta primeiro)?"""
-    ka = tuple(a[c] for c in ["short"] + prio)
-    kb = tuple(b[c] for c in ["short"] + prio)
-    return ka < kb
+def _better(a: dict, b: dict, prio: list, tol: float = 0.0) -> bool:
+    """a é melhor que b na ordem (falta primeiro)? Com tolerância, um critério que difere menos que ela não decide, a não
+    ser que a seja melhor ou igual em tudo."""
+    order = ["short"] + prio
+    if tol and all(a[c] <= b[c] for c in order):
+        return any(a[c] < b[c] for c in order)
+    for c in order:
+        t = 0.0 if c == "short" else tol
+        lo = min(a[c], b[c])
+        if abs(a[c] - b[c]) <= (t * abs(lo) + 1e-3 if t else 0.0):
+            continue
+        return a[c] < b[c]
+    return False
 
 
 def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations=None, no_dims=None):
@@ -161,6 +229,9 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
             slot = None
     if not available():
         greedy.solver = _info("fallback", t0, [], heur, heur, _("OR-Tools não está instalado (pip install ortools)."))
+        return _rebind(greedy, bins)
+    if solve_control.finished():
+        greedy.solver = _info("heuristic", t0, [], heur, heur, _stopped_note())
         return _rebind(greedy, bins)
 
     from ortools.sat.python import cp_model
@@ -336,14 +407,23 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
             x[1] += b.id not in seen
             seen.add(b.id)
     small = sum(map(len, cand.values())) <= FULL_MODEL_MAX
+    tol = prm.tolerance
+    # unidades movimentadas = esta base − as que ficam (o modelo maximiza as que ficam)
+    moves0 = heur["changes"] + sum(min(x[0], orig.get(key, 0)) for key, x in start.items())
+    in_unit = {"volume": 10, "width": 10, "cost": 100, **({c: slot.SCALE for c in SLOT_KEYS} if slot else {}),
+             **({"pick": slot.SCALE / 100} if slot else {})}
+
+    def show(c: str, v: float) -> float:
+        return round(v + moves0, 1) if c == "changes" else round(v / in_unit.get(c, 1), 3)
     if slot:
         left = prm.time_limit - (time.monotonic() - t0) if prm.time_limit else None
         budget = None if left is None else max(0.5, left * (LOCAL_SHARE if small else 0.95))
-        improved = improve_by_parts(S, needs, caps, cap_of, groups, start, orig, ["short", *prio], slot, unit_w, prm, scale, budget)
+        improved = improve_by_parts(S, needs, caps, cap_of, groups, start, orig, ["short", *prio], slot, unit_w, prm, scale, budget,
+                                    0.0 if small else tol, show, heur)
         for s_, g in start:
             if s_ in cand and g not in cand[s_]:
                 cand[s_] = sorted([*cand[s_], g], key=pos.__getitem__)
-    full = not slot or small or not prm.time_limit
+    full = not slot or small
     if not full:  # escopo grande demais para o modelo completo no tempo: ele só confere o plano feito por partes
         cand = {s_: [g for g in gl if (s_, g) in start] for s_, gl in cand.items()}
     members_of: dict = {}  # grupo -> SKUs candidatos (na ordem dos SKUs)
@@ -485,8 +565,8 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
                 m.Add(v == 0)
             stages.pop(0)
     # a heurística e a montagem do modelo também gastam o tempo da rodada
-    lex = _Lex(m, max(1.0, prm.time_limit - (time.monotonic() - t0)) if prm.time_limit else None)
-    ok = lex.run(stages, hint_vars, "ease" if slot else None)
+    lex = _Lex(m, max(1.0, prm.time_limit - (time.monotonic() - t0)) if prm.time_limit else None if full else CHECK_SECONDS)
+    ok = lex.run(stages, hint_vars, "ease" if slot else None, tol, {"changes": moves0}, show, heur, quiet=not full)
     if slot and not full:
         lex.all_optimal = False
         for st in lex.stages:
@@ -500,6 +580,9 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
         for st in lex.stages:
             if st["criterion"] in SLOT_KEYS:
                 st["value"], st["bound"] = (round(st[k_] / slot.SCALE, 3) for k_ in ("value", "bound"))
+    for st in lex.stages:  # o melhor valor da etapa na unidade da tela (com tolerância, o plano pode ficar acima dele)
+        st["best"] = (st["value"] * (100 if st["criterion"] == "pick" else 1) if slot and st["criterion"] in SLOT_KEYS
+                      else show(st["criterion"], st["value"]))
     if not ok:
         greedy.solver = _info("heuristic", t0, lex.stages, heur, heur, _("O solver não achou solução no tempo limite."))
         return _rebind(greedy, bins)
@@ -533,12 +616,19 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
             plan.shortage, plan.note = need, _("Não cabe em nenhum tipo de bin do escopo.")
     plan_of = {p.sku: p for p in plans}
     leftover: dict[str, int] = {}
+    # SKUs misturados: o modelo conta as bins ocupadas do grupo (u). Se os critérios das bins vêm antes das movimentações, o
+    # plano usa só essas bins; senão, cada SKU fica nas bins em que já está, mesmo que ocupe mais
+    tight = mix and next((c for c in prio if c in ("bins", "volume", "width", "cost", "changes")), "changes") != "changes"
     for g in gkeys:
         members = [(s_, lex.val(q[(s_, g)])) for s_ in members_of.get(g, ()) if lex.val(q[(s_, g)]) > 0]
         if not members:
             continue
         lst = vgroups[g]
         free = list(lst)
+        if tight and not prm.unlimited:
+            # as que mais aproveitam o que já está nelas; depois as vazias
+            stay = lambda b: sum(min(b.orig.get(s_, 0), n) / cap_of(s_, g) for s_, n in members)  # noqa: E731
+            free = sorted(free, key=lambda b: (-stay(b), bool(b.orig), b.seq))[:lex.val(u[g])]
         # SKUs que já estão nas bins do grupo escolhem primeiro (mantêm as suas bins)
         members.sort(key=lambda x: (-orig.get((x[0], g), 0), x[0]))
         for s_, units in members:
@@ -593,7 +683,7 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
             if not prm.allow_split and not prm.unlimited and locs_ and g[0] not in locs_:
                 continue
             c = cap_of(s_, g)
-            for b in vgroups.get(g, []):
+            for b in sorted(vgroups.get(g, []), key=lambda b: not b.contents):  # as já abertas primeiro
                 if rest <= 0:
                     break
                 if not mix and b.contents and set(b.contents) != {s_}:
@@ -636,20 +726,25 @@ def solve_pool(bins, demands, types: dict[int, BinSpec], prm, reserved_locations
     import os
     if os.environ.get("NK_OR_DEBUG"):
         print("DEBUG stages", lex.stages, "heur", heur, "final", final)
-    if _better(heur, final, prio):
+    if _better(heur, final, prio, tol):
         # o solver não terminou a tempo melhor que a heurística: fica a heurística (com aviso)
         greedy.solver = _info("heuristic", t0, lex.stages, heur, heur,
                               _("A heurística ficou melhor que a solução do solver no tempo limite — aumente o tempo."))
         return _rebind(greedy, bins)
-    note = ""
-    if slot and not lex.all_optimal:
+    note, helps = "", ""
+    if slot and not full and not prm.time_limit and not solve_control.finished():
+        note = _("O plano foi melhorado por partes (alguns SKUs de cada vez).")
+        helps = _("A busca parou quando não achou mais melhora. O escopo é grande demais para provar que é a melhor "
+                  "solução possível.")
+    elif slot and not lex.all_optimal:
         note = _("O plano foi melhorado por partes (alguns SKUs de cada vez). Mais tempo pode melhorar.")
     elif slot and reduced:
         note = _("Cada SKU considerou até {limit_k} grupos de bins (endereço × tipo): os de onde ele está, os da "
                  "heurística e os próximos deles.", limit_k=limit_k)
     elif reduced:
         note = (_("Para caber no tempo, cada SKU considerou até {limit_k} grupos de bins (endereço × tipo): os de onde ele está, os usados pela heurística e os melhores por volume, largura e capacidade.", limit_k=limit_k))
-    res.solver = _info("optimal" if lex.all_optimal else "feasible", t0, lex.stages, heur, final, note)
+    res.solver = _info("optimal" if lex.all_optimal else "feasible", t0, lex.stages, heur, final, note, helps)
+    res.solver["tolerance"] = tol
     return res
 
 
@@ -704,6 +799,8 @@ def solve_addresses(addresses, types: dict[int, BinSpec], prm, ledger=None):
     heur = _addr_metrics(greedy)
     if not available():
         return greedy, _info("fallback", t0, [], heur, heur, _("OR-Tools não está instalado (pip install ortools)."))
+    if solve_control.finished():
+        return greedy, _info("heuristic", t0, [], heur, heur, _stopped_note())
     from ortools.sat.python import cp_model
 
     g_by_id = {r.id: r for r in greedy}
@@ -885,7 +982,12 @@ def solve_addresses(addresses, types: dict[int, BinSpec], prm, ledger=None):
                 m.AddHint(v, int(pl.get(l, {}).get(t, 0)))
 
     lex = _Lex(m, max(1.0, prm.time_limit - (time.monotonic() - t0)) if prm.time_limit else None)
-    if not lex.run(stages, hint_vars):
+    units = {"volume": 10, "width": 10, "cost": 100}
+    show = lambda c, v: round(v / units.get(c, 1), 3)  # noqa: E731
+    ok = lex.run(stages, hint_vars, tol=prm.tolerance, show=show, heur=heur)
+    for st in lex.stages:
+        st["best"] = show(st["criterion"], st["value"])
+    if not ok:
         return greedy, _info("heuristic", t0, lex.stages, heur, heur, _("O solver não achou solução no tempo limite."))
 
     # 6) resultados (situação e observações montadas como na heurística)
@@ -910,10 +1012,11 @@ def solve_addresses(addresses, types: dict[int, BinSpec], prm, ledger=None):
             r.notes.append(_("Sem configuração que respeite as restrições do escopo (níveis / bins disponíveis)."))
         results.append(r)
     final = _addr_metrics(results)
-    if _better(heur, final, prio):
+    if _better(heur, final, prio, prm.tolerance):
         return greedy, _info("heuristic", t0, lex.stages, heur, heur,
                              _("A heurística ficou melhor que a solução do solver no tempo limite — aumente o tempo."))
-    return results, _info("optimal" if lex.all_optimal else "feasible", t0, lex.stages, heur, final)
+    info = _info("optimal" if lex.all_optimal else "feasible", t0, lex.stages, heur, final)
+    return results, {**info, "tolerance": prm.tolerance}
 
 
 # --------------------------------------------------------------------------- #
@@ -947,6 +1050,9 @@ def cached(db, kind: str, location_ids, prm, extra, compute):
     if hit and now - hit[0] < _CACHE_TTL:
         return hit[1]
     val = compute()
+    ctl = solve_control.current()
+    if ctl is not None and ctl.interrupted:
+        return val  # o usuário parou antes: calcular de novo tem de calcular de novo
     _CACHE[key] = (now, val)
     while len(_CACHE) > _CACHE_MAX:
         _CACHE.pop(next(iter(_CACHE)))

@@ -17,6 +17,7 @@ from database import get_db
 from models import BinType, Branch, StockItem, StorageLocation, Warehouse, branch_warehouse
 from routers.common import form_data, redirect, render, to_int
 from routers.locations import FILTER_KEYS, _apply_filters
+from services import solve_control
 from services.demand import curve_condition, curve_filter
 from services.bin_optimizer import BASES, CRITERIA, OBJECTIVES, STATUS_LABELS, Params, canonical_objective
 from services.action_plan import build_address_plan, build_pool_plan
@@ -35,13 +36,14 @@ from services.storage_check import address_alerts, applied_alerts, pool_alerts, 
 router = APIRouter(prefix="/optimization", tags=[N_("Otimização de bins")])
 
 PER_PAGE = 200
-SLOT_MAX_SECONDS = 300  # motor exato com a posição pela saída e sem limite de tempo: provar o ótimo pode não ter fim
-ENGINE_KEYS = ("engine", "time_limit", "tl_unlimited", "prio2", "prio3", "prio4", "bin_source", "orphans", "unitization")
+SYNC_MAX_SECONDS = 300  # sem limite de tempo fora do segundo plano (plano de ação recalculado): a página não pode esperar sem fim
+ENGINE_KEYS = ("engine", "time_limit", "tl_unlimited", "tol", "prio2", "prio3", "prio4", "bin_source", "orphans", "unitization")
+MAX_TOLERANCE = 20  # % que cada critério pode piorar
 NO_PRODUCT = {k: "" for k in ("sku", "material", "pack", "abc", "pqr", "idle")}  # o escopo sem os filtros de produto
 SCOPE_KEYS = (*FILTER_KEYS, "abc", "pqr", "idle")  # abc="AB", pqr="P" (as classes juntas), idle="1" (sem saída)
 PARAM_KEYS = ENGINE_KEYS + RULE_KEYS + ("focus", "staging", "bins_mode", "basis", "objective", "fill_limit", "growth", "geometry", "rotation", "weight", "mix", "single_type",
               "max_bins", "keep_space", "max_width", "max_height", "clear_empty", "levels", "other_levels", "uniform_levels", "types")
-ENGINE_DEFAULTS = {"engine": "or", "time_limit": "15", "tl_unlimited": "", "prio2": "", "prio3": "", "prio4": "", "bin_source": "free",
+ENGINE_DEFAULTS = {"engine": "or", "time_limit": "15", "tl_unlimited": "", "tol": "0", "prio2": "", "prio3": "", "prio4": "", "bin_source": "free",
                    "orphans": "relocate", "unitization": "branch"}
 BIN_SOURCES = {"free": N_("Só bins livres (sem saldo)"), "any": N_("Qualquer bin (inclusive com saldo de outros itens)")}
 ORPHAN_MODES = {"relocate": N_("Realocar os itens desalojados"), "leave": N_("Deixar fora de bin (órfãos)")}
@@ -78,6 +80,20 @@ def parse_engine(raw: dict, errors: list, criteria: Optional[dict] = None) -> tu
         errors.append(_("Tempo limite deve estar entre 1 e 3600 segundos (ou marque \"Sem limite de tempo\")."))
         tl = min(max(tl, 1.0), 3600.0)
     return engine, tl, (prio or None)
+
+
+def parse_tolerance(raw: dict, errors: list) -> float:
+    """Quanto cada critério do motor exato pode piorar para melhorar os seguintes (campo em %; fração de 0 a 0,2)."""
+    try:
+        v = parse_decimal(raw.get("tol") or "0")
+        v = float(v) if v is not None else 0.0
+    except ValueError:
+        errors.append(_("Tolerância por etapa: número inválido."))
+        return 0.0
+    if not 0 <= v <= MAX_TOLERANCE:
+        errors.append(_("Tolerância por etapa deve estar entre 0% e {n}%.", n=MAX_TOLERANCE))
+        return 0.0
+    return v / 100.0
 
 
 def parse_params(src: Mapping) -> tuple[Params, dict, list[str]]:
@@ -128,6 +144,7 @@ def parse_params(src: Mapping) -> tuple[Params, dict, list[str]]:
     prm.limit_inventory = raw.get("bins_mode") != "unlimited"
     prm.rule = parse_rule(raw, errors)
     prm.engine, prm.time_limit, prm.priority = parse_engine(raw, errors)
+    prm.tolerance = parse_tolerance(raw, errors)
     prm.bin_source = "any" if raw.get("bin_source") == "any" else "free"
     prm.orphans = "leave" if raw.get("orphans") == "leave" else "relocate"
     prm.unitization = raw.get("unitization") if raw.get("unitization") in ("branch", "off", "cases", "full") else "branch"
@@ -206,7 +223,8 @@ CRIT_LABELS = {"displaced": N_("Unidades de outros itens desalojadas"), "short":
                "width": N_("Largura de frente (cm)"), "changes": N_("Mudanças / unidades movimentadas"), "levels": N_("Bins fora do próprio nível"),
                "cost": N_("Custo de bins (R$)"), "ease": N_("Posição pela saída (m por saída, com a pega fora do ouro)"),
                "walk": N_("Caminhada (m por saída)"), "pick": N_("Saídas fora da zona de ouro da pega (%)"),
-               "time": N_("Tempo (s por saída)")}
+               "time": N_("Tempo (s por saída)"), "splits": N_("Bins divididas")}
+KIND_TITLES = {"address": N_("Por endereço"), "pool": N_("Pool de bins")}
 
 
 def _solver_view(info: Optional[dict], objective: str, priority, drop_changes: bool = False, slot_prm=None) -> Optional[dict]:
@@ -446,7 +464,7 @@ def _save_run(db: Session, request: Request, kind: str, filters: dict, kpis: lis
         from services.run_history import KINDS
 
         run = save_run(db, kind, f"{KINDS[kind]} · {scope or _('todas as filiais')} · objetivo {params.get('objective', _('padrão'))}",
-                       params, {"kpis": ks, **(extra or {})}, {"rows": rows}, str(request.url.path) + "?" + str(request.query_params),
+                       params, {"kpis": ks, **(extra or {})}, {"rows": rows}, str(request.url.path) + "?" + urlencode([(k, v) for k, v in request.query_params.multi_items() if k != "job"]),
                        fingerprint=data_fingerprint(db), branch_id=bid if br else None)
         return run.id
     except Exception:  # noqa: BLE001  (guardar o histórico nunca impede de ver o resultado)
@@ -485,6 +503,38 @@ def _unit_branch_label(db: Session, filters: dict) -> str:
     return unit_label(branch_mode(db, bid)) if bid else ""
 
 
+def _calculated(request: Request, db: Session, kind: str, filters: dict, prm, compute, objectives: dict):
+    """(resultado de `compute`, None) ou (None, redirecionamento para a tela de andamento). A heurística calcula na hora.
+    O motor exato calcula em segundo plano (services/calc_jobs): o link do resultado leva `job`; sem ele, começa um cálculo,
+    e o que termina logo abre direto."""
+    if prm.engine != "or":
+        return compute(db), None
+    from routers.calc import result_url
+    from services import calc_jobs
+
+    qp = request.query_params
+    key = calc_jobs.key_of(kind, qp.multi_items())
+    url = f"{request.url.path}?{qp}"
+    job = calc_jobs.get(qp.get("job"))
+    if job is None or job.key != key or not job.ready:
+        bid = to_int(filters.get("branch_id"))
+        br = db.get(Branch, bid) if bid else None
+        title = " · ".join(x for x in (_(KIND_TITLES[kind]), br.code if br else "", _(objectives.get(prm.objective, ""))) if x)
+        db.rollback()  # a espera não segura a transação desta tela
+        job, mine = calc_jobs.start(key, url, title, compute)
+        if not mine or not job.over.wait(calc_jobs.INLINE_WAIT):
+            to = f"/optimization/calc/{job.token}"
+            return None, redirect(to if mine else f"{to}?{urlencode({'next': url})}")
+        if job.cancelled:
+            return None, redirect(_no_run(url), _("Cálculo cancelado."), "warning")
+        if job.control.interrupted:
+            return None, redirect(result_url(job))
+    job.seen = True
+    if job.error:
+        raise ValueError(job.error)
+    return job.value, None
+
+
 @router.get("")
 def optimization_page(request: Request, db: Session = Depends(get_db)):
     qp = request.query_params
@@ -499,10 +549,15 @@ def optimization_page(request: Request, db: Session = Depends(get_db)):
         else:
             from services import run_store
 
-            before_run = run_store.inputs(db)
+            def compute(cdb):
+                before = run_store.inputs(cdb)
+                ids_, donors_ = address_scope(cdb, filters, raw)
+                return before, ids_, donors_, run(cdb, ids_, prm, donors_)
             try:
-                ids, donors = address_scope(db, filters, raw)
-                results, summary, types = run(db, ids, prm, donors)
+                out, wait = _calculated(request, db, "address", filters, prm, compute, OBJECTIVES)
+                if wait:
+                    return wait
+                before_run, ids, donors, (results, summary, types) = out
                 sl = _slot_setup(db, filters, raw, ids)
                 if sl.get("on"):
                     ctx["slot"] = {**_address_slotting(db, sl, ids, results), "ref": sl["ref"], "info": sl}
@@ -693,7 +748,8 @@ def _solver_txt(infos: list, prm) -> str:
         return _("heurística (escolhida)")
     sts = [i.get("status_txt") or i.get("status") for i in infos if i]
     txt = " / ".join(dict.fromkeys(s for s in sts if s)) or _("exato")
-    return txt + (_(" · sem limite de tempo") if prm.time_limit is None else f" · limite {prm.time_limit:g} s")
+    return txt + (_(" · sem limite de tempo") if prm.time_limit is None else f" · limite {prm.time_limit:g} s") \
+        + (_(" · tolerância de {v}% por etapa", v=fmt_num(round(prm.tolerance * 100, 2))) if prm.tolerance else "")
 
 
 @router.post("/apply")
@@ -775,7 +831,7 @@ def _no_run(url: str) -> str:
     from urllib.parse import parse_qsl, urlsplit
 
     u = urlsplit(url)
-    q = [(k, v) for k, v in parse_qsl(u.query, keep_blank_values=True) if k != "run"]
+    q = [(k, v) for k, v in parse_qsl(u.query, keep_blank_values=True) if k not in ("run", "job")]
     return f"{u.path}?{urlencode(q)}"
 
 
@@ -1043,6 +1099,7 @@ def parse_pool_params(src: Mapping):
 
     prm.rule = parse_rule(raw, errors)
     prm.engine, prm.time_limit, prm.priority = parse_engine(raw, errors, POOL_CRITERIA)
+    prm.tolerance = parse_tolerance(raw, errors)
     prm.bin_source = "any" if raw.get("bin_source") == "any" else "free"
     prm.orphans = "leave" if raw.get("orphans") == "leave" else "relocate"
     prm.unitization = raw.get("unitization") if raw.get("unitization") in ("branch", "off", "cases", "full") else "branch"
@@ -1118,10 +1175,8 @@ def _pool_run(db: Session, filters: dict, prm, basis: str, raw: dict):
                         "gold_s": max(0.0, _slot_num2(raw.get("slot_gold_s"), 5.0))}
         prm.slot_key = sl["key"]
         if prm.engine == "or":
-            if prm.time_limit is None:
-                prm.time_limit = SLOT_MAX_SECONDS
-                slot_notes.append(_("Sem limite de tempo com a posição pela saída: a busca do motor exato para em {n} "
-                                  "minutos.", n=SLOT_MAX_SECONDS // 60))
+            if prm.time_limit is None and solve_control.current() is None:
+                prm.time_limit = SYNC_MAX_SECONDS
             if sl["aff"]:
                 slot_notes.append(_("Motor exato: \"Deixar perto os itens que saem juntos\" não entrou no cálculo. Para "
                                   "aproximar os pares, use a Heurística."))
@@ -1142,9 +1197,16 @@ def pool_page(request: Request, db: Session = Depends(get_db)):
         else:
             from services import run_store
 
-            before_run = run_store.inputs(db)
+            def compute(cdb):
+                before = run_store.inputs(cdb)
+                return before, _pool_run(cdb, filters, prm, basis, raw), prm, raw
             try:
-                ids, (results, locs, types, notes), sl = _pool_run(db, filters, prm, basis, raw)
+                out, wait = _calculated(request, db, "pool", filters, prm, compute, POOL_OBJECTIVES)
+                if wait:
+                    return wait
+                # a posição pela saída ajusta os parâmetros ao calcular: a tela usa os do cálculo
+                before_run, (ids, (results, locs, types, notes), sl), prm, raw_ = out
+                raw.update(raw_)
                 if sl.get("on"):
                     from services.slotting import kpis as slot_kpis
 

@@ -25,6 +25,7 @@ import math
 from dataclasses import dataclass, field, replace
 from typing import Iterable, Optional
 
+from services import solve_control
 from services.bin_repeats import count as compartments
 from services.i18n import N_, _, fmt_num, seps
 
@@ -321,6 +322,7 @@ class Params:
     # motor: "heuristic" (o atual) | "or" (pesquisa operacional, OR-Tools CP-SAT) e o tempo limite (s) do solver
     engine: str = "heuristic"
     time_limit: Optional[float] = 15.0  # None = sem limite (solução do solver a qualquer custo)
+    tolerance: float = 0.0  # motor exato: fração que cada critério pode piorar para melhorar os seguintes (0 = nada)
     # ordem de prioridade dos critérios ("bins", "volume", "width", "changes"); None = padrão do motor
     priority: Optional[list] = None
     # foco nos SKUs filtrados (bins existentes): de onde vêm as bins além das dos próprios endereços —
@@ -1391,6 +1393,7 @@ def greedy_addresses(addresses: list[AddressIn], types: dict[int, BinSpec], prm:
     """Heurística: endereço por endereço, cada um com a melhor configuração que cabe no que sobrou."""
     results = []
     for a in addresses:
+        solve_control.check()
         r = optimize_address(a, types, prm, ledger)
         if ledger is not None and r.applicable and r.placement is not None:
             ledger.commit(a.current_placement, r.placement)

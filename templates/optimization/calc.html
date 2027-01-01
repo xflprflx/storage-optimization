@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}{{ _("Calculando") }} — {{ job.title }}{% endblock %}
+{% block head %}<style>
+#stages .nk-st { display: flex; align-items: center; gap: .75rem; padding: .6rem .75rem; border-bottom: 1px solid var(--bs-border-color); }
+#stages .nk-st.run { background: var(--bs-success-bg-subtle); border-radius: .5rem; border-bottom: 0; }
+#stages .nk-st.todo { color: var(--bs-secondary-color); }
+#stages .nk-ic { width: 1.25rem; text-align: center; flex: none; }
+#stages .nk-val { margin-left: auto; text-align: right; }
+</style>{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1><i class="bi bi-cpu"></i> {{ _("Calculando no motor Exato") }}</h1>
+    <div class="small text-muted">{{ job.title }}</div>
+  </div>
+  <a href="{{ back }}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left"></i> {{ _("Voltar aos parâmetros") }}</a>
+</div>
+{% if other %}
+<div class="alert alert-warning small" style="max-width:760px" id="otherBox"><i class="bi bi-exclamation-triangle"></i>
+  {{ _("Só um cálculo por vez: este ainda está em andamento, e o que você pediu agora não começou.") }}
+  <button class="btn btn-sm btn-outline-danger ms-1" id="swap">{{ _("Cancelar este e calcular o novo") }}</button></div>
+{% endif %}
+<div class="card" style="max-width:760px">
+  <div class="card-header bg-white d-flex"><strong id="head"></strong><span class="ms-auto text-muted" id="elapsed"></span></div>
+  <div class="card-body">
+    <div id="stages" class="mb-2" aria-live="polite"></div>
+    <div class="small text-muted mb-3" id="idle"></div>
+    <div class="d-flex flex-wrap gap-2 mb-3">
+      <button class="btn btn-accent" id="skip"><i class="bi bi-skip-forward"></i> {{ _("Avançar etapa") }}</button>
+      <button class="btn btn-outline-success" id="finish"><i class="bi bi-check2-square"></i> {{ _("Terminar agora") }}</button>
+      <button class="btn btn-outline-danger" id="cancel"><i class="bi bi-x-lg"></i> {{ _("Cancelar") }}</button>
+    </div>
+    <div class="small text-muted">
+      <div id="skipHelp"></div>
+      <div>{{ _h("<b>Terminar agora:</b> para tudo e mostra o melhor plano encontrado.") }}</div>
+      <div>{{ _h("<b>Cancelar:</b> descarta o cálculo.") }}</div>
+    </div>
+    <div class="alert alert-light border small mt-3 mb-0"><i class="bi bi-info-circle"></i> {{ _("Você pode sair desta tela ou fechar o navegador: o cálculo continua, e o aviso no topo mostra quando terminar. Ele só se perde se o servidor for reiniciado.") }}</div>
+    <div class="alert alert-danger mt-3 mb-0 d-none" id="err"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const base = '/optimization/calc/{{ job.token }}', other = {{ other|tojson }};
+  const $ = id => document.getElementById(id);
+  const esc = s => { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; };
+  const dur = s => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h ? h + ' h ' : '') + (h || m ? m + ' min ' : '') + (h ? '' : x + ' s'); };
+  const ICON = { optimal: '<i class="bi bi-check-circle-fill text-success"></i>', best: '<i class="bi bi-check-circle text-secondary"></i>',
+    skipped: '<i class="bi bi-skip-forward-circle-fill text-primary"></i>', todo: '<i class="bi bi-circle"></i>',
+    run: '<span class="spinner-border spinner-border-sm text-primary"></span>' };
+  let st = {{ state|tojson }}, over = false, swapping = false;
+  function note(s, parts) {
+    if (s.state === 'optimal') return _t('ótimo');
+    if (s.state === 'skipped') return _t('você avançou · melhor encontrado');
+    if (s.state === 'best') return _t('melhor encontrado');
+    if (s.state !== 'run') return '';
+    return [s.heur !== null ? _t('heurística: {v}', { v: s.heur }) : '', !parts && s.bound !== null ? _t('mínimo possível: {v}', { v: s.bound }) : ''].filter(Boolean).join(' · ');
+  }
+  function draw() {
+    const parts = st.mode === 'parts', n = st.stages.length, run = st.stages[st.cur];
+    let head = parts ? _t('Calculando: melhorando por partes') : n ? _t('Calculando: etapa {i} de {n}', { i: Math.max(st.cur, 0) + 1, n }) : _t('Calculando: montando o plano de partida');
+    if (st.groups > 1) head += ' · ' + _t('grupo {i} de {n}', { i: st.group, n: st.groups });
+    if (st.cancelling) head = _t('Cancelando…'); else if (st.finishing) head = _t('Terminando: montando o plano…');
+    $('head').textContent = head; $('elapsed').textContent = dur(st.elapsed);
+    $('stages').innerHTML = st.stages.map(s => `<div class="nk-st ${s.state}"><span class="nk-ic">${ICON[s.state]}</span><span class="${s.state === 'run' ? 'fw-semibold' : ''}">${esc(s.name)}</span>` +
+      `<span class="nk-val">${s.value !== null ? '<b>' + esc(s.value) + '</b>' : ''}<div class="small text-muted">${esc(note(s, parts))}</div></span></div>`).join('');
+    $('idle').textContent = st.skipping ? _t('Avançando assim que houver uma solução…') : st.idle !== null ? _t('Última melhora há {v}', { v: dur(st.idle) }) : '';
+    $('skip').classList.toggle('d-none', st.mode !== 'stages');
+    $('skip').disabled = !st.can_skip; $('finish').disabled = st.finishing || st.cancelling; $('cancel').disabled = st.cancelling;
+    const next = st.stages[st.cur + 1];
+    $('skipHelp').innerHTML = st.mode !== 'stages' || !run ? '' : '<b>' + _t('Avançar etapa') + ':</b> ' + esc(run.value === null ? _t('fica com a 1ª solução que achar e segue.')
+      : next ? _t('fica com {v} em "{a}" e passa para "{b}".', { v: run.value, a: run.name, b: next.name }) : _t('fica com {v} em "{a}" e mostra o plano.', { v: run.value, a: run.name }));
+  }
+  function take(j) {
+    st = j; draw();
+    if (st.done) { over = true; location.replace(swapping ? other : st.url); }
+  }
+  async function call(path, opt) {
+    const r = await fetch(base + path, opt), j = await r.json().catch(() => null);
+    if (!r.ok) { over = true; $('err').textContent = (j && j.error) || _t('Não foi possível ler o andamento.'); $('err').classList.remove('d-none');
+      ['skip', 'finish', 'cancel'].forEach(b => $(b).disabled = true); return; }
+    if (!over) take(j);
+  }
+  async function tick() {
+    if (over) return;
+    try { await call('/status.json'); } catch (e) { /* sem rede: tenta de novo */ }
+    if (!over) setTimeout(tick, 1000);
+  }
+  const press = what => call('/' + what + '?seq=' + st.seq, { method: 'POST' }).catch(() => {});
+  ['skip', 'finish', 'cancel'].forEach(b => $(b).addEventListener('click', () => { $(b).disabled = true; press(b); }));
+  const sw = $('swap');
+  if (sw) sw.addEventListener('click', () => { sw.disabled = true; swapping = true; press('cancel'); });
+  draw(); setTimeout(tick, 700);
+})();
+</script>
+{% endblock %}

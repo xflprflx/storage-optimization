@@ -151,3 +151,13 @@ def test_engine_comes_right_after_the_objective(client, seeded):
     assert at == sorted(at) and 'id="sepWarn"' in t and 'id="affWarn"' in t
     t = client.get("/optimization", params={"branch_id": seeded["b"]}).text  # Por endereço não tem objetivos de separação
     assert 'data-tour="opt-engine"' in t and 'id="sepWarn" ' not in t
+
+
+def test_mixed_bins_plan_uses_the_bins_the_model_counted():
+    """SKUs misturados e menos bins: o plano montado não pode ocupar mais bins que o modelo (cada SKU ficava espalhado nas
+    bins em que já estava)."""
+    bins, demands, _slot = _case(30, 22, most=0.6)
+    res, prm = _run((bins, demands, None), "or", objective="min_bins", mix_skus=True, allow_split=True)
+    _check(res, demands, prm)
+    want = next(s["value"] for s in res.solver["stages"] if s["criterion"] == "bins")
+    assert res.solver["final"]["bins"] <= want + 1  # (+1: as frações podem não fechar em bins inteiras)

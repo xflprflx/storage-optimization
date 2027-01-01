@@ -289,3 +289,27 @@ def test_partial_apply_keeps_the_parent_whole_and_leaves_short_skus_loose(client
         db.query(BinType).filter_by(id=child.id).delete()
         db.query(BinType).filter_by(id=parent.id).delete()
         db.commit()
+
+
+def test_heat_map_uses_the_scale_of_the_real_branch(client, db, fb):
+    """O plano leva o SKU para outro endereço; a cópia mostra a movimentação lá, com a escala de antes do plano."""
+    from models import BranchLayout, PickHistory
+    from services.branch_layout import auto_layout, clean, scope_bays
+
+    hist = PickHistory(branch_id=fb["b"], filename="h.xlsx", data={"kind": "orders", "orders": 9, "skus": {"FIC-SKU": [9, 27]}})
+    lay = BranchLayout(branch_id=fb["b"], warehouse_id=None, data=clean(auto_layout(scope_bays(db, fb["b"], None))))
+    db.add_all([hist, lay])
+    db.commit()
+    try:
+        _f, url = _open(client, fb, "pool")
+        q = f"branch_id={fb['b']}&warehouse_id=none"
+        real = client.get(f"/layout/plan/plan3d.json?{q}").json()["heat"]
+        copy = client.get(f"{url}/v/layout/plan/plan3d.json?{q}").json()["heat"]
+        assert real["by"] == {"F-01-1-1": [9, 27]} and not real["shared"]
+        assert copy["by"] == {"F-01-2-1": [9, 27]} and copy["shared"]
+        assert copy["max"] == real["max"] == {"address": [9, 27], "bay": [9, 27]}
+        client.post(f"{url}/close")
+    finally:
+        db.delete(hist)
+        db.delete(lay)
+        db.commit()

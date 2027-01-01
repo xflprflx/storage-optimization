@@ -356,7 +356,8 @@ def plan_3d_page(request: Request, branch_id: str = "", warehouse_id: str = "", 
 
 
 @router.get("/layout/plan/plan3d.json")
-def plan_3d_json(branch_id: str = "", warehouse_id: str = "", basis: str = "", db: Session = Depends(get_db)):
+def plan_3d_json(request: Request, branch_id: str = "", warehouse_id: str = "", basis: str = "",
+                 db: Session = Depends(get_db)):
     """Dados do 3D. `basis` = "min" ou "max": o estoque desenhado é o nível mínimo ou máximo, no lugar do saldo atual
     ("Estoque representado"); "level" traz quantos SKUs usaram o nível e os que ficaram com o saldo."""
     from services.branch_layout import geometry, layout_3d
@@ -376,6 +377,11 @@ def plan_3d_json(branch_id: str = "", warehouse_id: str = "", basis: str = "", d
     data["curve"] = curve
     if level is not None:
         data["level"] = {"applied": level.applied, "missing": level.missing}
+    else:  # o mapa de calor não depende do estoque representado
+        from services.heat_map import heat
+
+        fic = request.scope.get("fictitious")  # na filial fictícia, a escala é a da filial real
+        data["heat"] = heat(db, br.id, wid, data["modules"], fic.heat if fic is not None else None)
     data["building"]["name"] = f"{br.code} - {br.name}"
     notes = []
     if g.added:

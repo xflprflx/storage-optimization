@@ -103,21 +103,29 @@ def cell_to_str(value) -> str:
     return str(value).strip()
 
 
-_SCI_RE = re.compile(r"(.*\d[.,]?)[eE]([+\-]?\d+)[^\d.,+\-]*", re.DOTALL)
-# texto que não é um número só: algo além de espaço, separador ou sinal entre dois algarismos ('1eX5', '12 CX 5'), ou um E
-# sozinho depois ('1E') ou antes ('E5') do número, que é notação científica incompleta. Unidade ('5 EA', 'R$ 5') pode
-_NOT_ONE_NUMBER = re.compile(r"\d[\s.,'’+\-]*[^\d\s.,'’+\-][^\d]*\d|\d[.,]?\s*[eE](?![^\W\d_])|(?<![^\W_])[eE][+\-]?\d")
+# o texto inteiro tem de ser um número só, num dos formatos aceitos. O que não couber aqui é recusado: descartar o que
+# sobra juntaria os algarismos e daria outro número (1.2.3 e 1eX5 não são 123 e 15)
+_NUMBER_RE = re.compile(r"""
+    (?P<pre>(?:[^\d(.,]|(?<=[^\W\d_])\.)*?)                        # sinal e unidade antes: -, R$, Rs., CX
+    (?: (?P<int>[1-9]\d{0,2}(?:(?P<sep>[.,\s'’])\d{3})(?:(?P=sep)\d{3})*)  # milhar: grupos de 3, com um só separador
+        (?:(?!(?P=sep))[.,](?P<dec>\d*))?
+      | (?P<plain>\d+(?:[.,]\d*)?|(?<![^\W\d_])[.,]\d+) )         # sem milhar: 10  10,5  1234.56  ,5
+    (?:[eE](?P<exp>[+\-]?\d+))?
+    (?P<suf>\s*(?:[^\d\s.,+\-][^\d+\-]*)?)                         # unidade depois: UN, %, m²
+""", re.VERBOSE)
+_LONE_E_BEFORE = re.compile(r"(?<![^\W_])[eE][+\-]?$")  # E5 e 1E: notação científica incompleta, e não unidade (5 EA)
+_LONE_E_AFTER = re.compile(r"\s*[eE](?![^\W\d_])")
 _SCI_LIMIT = 14  # casas da parte inteira: o maior número que cabe na coluna do banco (DecimalType(4), 64 bits)
 
 
 def parse_decimal(value) -> Optional[Decimal]:
     """Converte texto em Decimal. Vazio -> None. Inválido -> ValueError.
 
-    Aceita: '10', '10,5', '1.234,56', '1,234.56', '1234.56', ' R$ 12,00 ', '-3'.
-    Regra: se houver '.' e ',', o separador que aparecer por último é o decimal.
-    Se houver somente ',', ela é decimal. Se houver vários '.', são de milhar.
-    Notação científica ('1E5', '1,5E+03') vale o número que representa; malformada ('1E', '1eX5', '10 e 5') ou grande
-    demais para o banco, é inválida. Dois números no mesmo texto ('12 CX 5') também: juntar os algarismos daria outro.
+    Aceita: '10', '10,5', '1.234,56', '1,234.56', '1234.56', '1 234,5', ' R$ 12,00 ', '5 UN', '-3', '1,5E+03'.
+    Um '.' ou ',' sozinho é decimal ('1.234' = 1,234). Separador de milhar: ponto, vírgula, espaço ou apóstrofo, sempre o
+    mesmo, em grupos de 3 algarismos; a vírgula só é de milhar se houver o ponto decimal ('1,234,567' é inválido).
+    Qualquer outra coisa é inválida ('1.2.3', '1 2 3', '12 CX 5', '1E', '10-5', '(5)'), e também a notação científica
+    grande demais para o banco.
     """
     if value is None:
         return None
@@ -128,30 +136,24 @@ def parse_decimal(value) -> Optional[Decimal]:
     text = str(value).strip()
     if not text:
         return None
-    m = _SCI_RE.fullmatch(text)
-    text, exponent = m.groups() if m else (text, "")
-    if _NOT_ONE_NUMBER.search(text):
-        raise ValueError(_("Número inválido: {value}", value=f"{value!r}"))
-    text = re.sub(r"[^\d,.\-+]", "", text)
-    if not text or text in {"-", "+"}:
-        raise ValueError(_("Número inválido: {value}", value=f"{value!r}"))
-    if "," in text and "." in text:
-        if text.rfind(",") > text.rfind("."):
-            text = text.replace(".", "").replace(",", ".")
-        else:
-            text = text.replace(",", "")
-    elif "," in text:
-        if text.count(",") > 1:
-            raise ValueError(_("Número inválido: {value}", value=f"{value!r}"))
-        text = text.replace(",", ".")
-    elif text.count(".") > 1:
-        text = text.replace(".", "")
+    invalid = ValueError(_("Número inválido: {value}", value=f"{value!r}"))
+    m = _NUMBER_RE.fullmatch(re.sub("[−–]", "-", text))
+    if not m or _LONE_E_BEFORE.search(m["pre"]) or _LONE_E_AFTER.match(m["suf"]):
+        raise invalid
+    groups = re.split(r"\D", m["int"] or "")
+    if len(groups) == 1 or (len(groups) == 2 and m["sep"] in ".," and m["dec"] is None):  # '1.234': decimal
+        digits = (m["plain"] or m["int"]).replace(",", ".")
+    elif m["sep"] == "," and m["dec"] is None:
+        raise invalid
+    else:
+        digits = "".join(groups) + (f".{m['dec']}" if m["dec"] else "")
+    sign, exponent = re.sub(r"[^+\-]", "", m["pre"]), m["exp"]
     try:
-        number = Decimal(f"{text}E{exponent}" if exponent else text)
+        number = Decimal(f"{sign}{digits}E{exponent or 0}")  # dois sinais: inválido
     except InvalidOperation as exc:
-        raise ValueError(_("Número inválido: {value}", value=f"{value!r}")) from exc
+        raise invalid from exc
     if exponent and number.adjusted() >= _SCI_LIMIT:
-        raise ValueError(_("Número inválido: {value}", value=f"{value!r}"))
+        raise invalid
     return Decimal(f"{number:f}") if exponent and number.as_tuple().exponent > 0 else number  # 100000, e não 1E+5
 
 

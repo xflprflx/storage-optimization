@@ -171,7 +171,7 @@ def breakdown(days: list[int], entries: list, r: Rate, half_life: Optional[float
     end, avg = days[-1], r.weighted / r.weight
     w = {n: 0.5 ** ((end - n) / half_life) if half_life else 1.0 for n in days}
     rows = []
-    for n, u, m in entries:
+    for n, u, m, *_k in entries:
         if n not in w:
             continue
         cut = m - r.peak_limit if r.peak_limit and m > r.peak_limit else 0.0

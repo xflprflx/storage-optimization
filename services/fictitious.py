@@ -40,7 +40,7 @@ class Fictitious:
     user_id: Optional[int]
     branch_id: int
     info: dict = field(default_factory=dict)
-    heat: dict = field(default_factory=dict)  # escala do mapa de calor antes do plano (heat_map.scales): a da filial real
+    heat: dict = field(default_factory=dict)  # onde cada SKU estava antes do plano (heat_map.places): a escala do mapa de calor
     used: float = 0.0
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)  # uma requisição de cada vez na cópia
 
@@ -115,7 +115,7 @@ def create(db: Session, branch_id: int, apply: Callable[[Session, Any], dict], r
     from models import Branch
     from services import tenancy
     from services.auth import current_user
-    from services.heat_map import scales
+    from services.heat_map import places
     from services.i18n import _
 
     if db.get(Branch, branch_id) is None:  # passa pelo filtro de empresa e de filiais permitidas
@@ -130,7 +130,7 @@ def create(db: Session, branch_id: int, apply: Callable[[Session, Any], dict], r
             br = mem.get(Branch, branch_id)
             br.name = _("{name} (fictícia)", name=br.name)
             mem.commit()
-            fic.heat = scales(mem, branch_id)
+            fic.heat = places(mem, branch_id)
             fic.info = apply(mem, copy.deepcopy(results))
     except BaseException:
         fic.dispose()

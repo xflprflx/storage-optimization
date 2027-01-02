@@ -101,12 +101,22 @@
     {% if v3.levels_url %}<div class="d-none align-items-center gap-2 flex-wrap" id="nkHeatBox">
       <label class="text-muted" for="nkHeatMeas">{{ _("Medida:") }}</label>
       <select class="form-select form-select-sm w-auto" id="nkHeatMeas" autocomplete="off"><option value="lines">{{ _("Linhas de pedido") }}</option><option value="units">{{ _("Unidades") }}</option></select>
-      <label class="text-muted" for="nkHeatTop">{{ _("Avisos:") }}</label>
-      <select class="form-select form-select-sm w-auto" id="nkHeatTop" autocomplete="off">
-        {% for n in (5, 10, 20) %}<option value="{{ n }}"{{ ' selected' if n == 10 else '' }}>{{ _("{n} estantes mais quentes", n=n) }}</option>{% endfor %}
-        <option value="all">{{ _("todas as estantes") }}</option><option value="0">{{ _("nenhum") }}</option>
+      <label class="text-muted" for="nkHeatPer">{{ _("Período:") }}</label>
+      <select class="form-select form-select-sm w-auto" id="nkHeatPer" autocomplete="off">
+        <option value="all">{{ _("Toda a base") }}</option>
+        {% for n in (30, 90) %}<option value="{{ n }}">{{ _("Últimos {n} dias da base", n=n) }}</option>{% endfor %}
+        <option value="dates">{{ _("Escolher datas…") }}</option>
       </select>
+      <span class="d-none align-items-center gap-1" id="nkHeatDates">
+        <input type="date" class="form-control form-control-sm w-auto" id="nkHeatFrom" aria-label="{{ _("Primeiro dia") }}" autocomplete="off">
+        <span class="text-muted">{{ _("até") }}</span>
+        <input type="date" class="form-control form-control-sm w-auto" id="nkHeatTo" aria-label="{{ _("Último dia") }}" autocomplete="off">
+      </span>
+      <label class="text-muted" for="nkHeatTop">{{ _("Avisos:") }}</label>
+      <input type="number" class="form-control form-control-sm" style="width:72px" id="nkHeatTop" min="0" step="1" value="10" inputmode="numeric" autocomplete="off">
+      <span class="text-muted">{{ _("estantes mais quentes") }}</span>
       <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="nkHeatFloor" checked><label class="form-check-label" for="nkHeatFloor">{{ _("Calor no piso") }}</label></div>
+      <span id="nkHeatMsg" class="small text-muted" role="status"></span>
     </div>{% endif %}
     <div class="d-flex align-items-center gap-1 flex-wrap" id="nkOccBox" title="{{ _("Destaca as bins cuja ocupação (saldo atual, nível mínimo ou nível máximo ÷ unidades que cabem na bin) está na faixa escolhida, com um aviso em cima de cada estante. À direita no máximo = sem limite.") }}">
     {% if v3.levels_url %}<select class="form-select form-select-sm w-auto" id="nkHlBasis" aria-label="{{ _("Quantidade considerada na ocupação") }}" title="{{ _("Quantidade considerada na ocupação: o saldo de hoje ou o nível mínimo ou máximo de cada SKU na filial.") }}">
@@ -582,7 +592,9 @@ function hlCompute() {
 // sem bins com ocupação, ou sem saldos (e sem níveis a consultar): nada a destacar
 const HL_NONE = !FILL.some(r => r != null) || (!Object.keys(NOW).length && !LEVELS_URL);
 HL.want = HL.mode;  // a escolha guardada: só muda quando o usuário troca, não quando esta tela não a atende
-const HEAT = data.heat && !data.heat.error ? data.heat : null;
+const heatLoad = h => { h.mods = data.heat.keys.map(k => h.bays[k] || [0, 0]); return h; };  // a soma de cada estante desenhada
+const HEAT_ALL = data.heat && !data.heat.error ? heatLoad(data.heat) : null;  // toda a base
+let HEAT = HEAT_ALL;  // o período escolhido
 if (HL.mode === 'heat' && !HEAT) HL.mode = 'occ';
 // um link que pede uma cor (relatório de conformidade) abre nela
 if (HL.mode === 'heat' && new URLSearchParams(location.search).get('color')) HL.mode = 'off';
@@ -602,8 +614,9 @@ scene.add(overFront);
 const BEACONS = [];
 // mapa de calor (services/heat_map.py): a movimentação de cada endereço e a soma de cada estante, na medida escolhida.
 // A cor cresce com a raiz do número: poucos endereços concentram a saída, e os outros não ficam todos iguais
-const HT = { m: 'lines', top: '10', floor: true };
+const HT = { m: 'lines', top: 10, floor: true };
 try { Object.assign(HT, JSON.parse(localStorage.getItem('nk-3d-heat') || '{}')); } catch (e) { /* sem armazenamento */ }
+HT.top = HT.top === 'all' ? mods.length : Math.max(0, Math.floor(+HT.top) || 0);  // "todas" = a escolha de antes do número livre
 const HEAT_RAMP = ['#fff3c4', '#fed976', '#fd9a3c', '#ef4423', '#8c0a1f'], HEAT_NONE = '#c9d1d6', HEAT_C = HEAT_RAMP.map(c => new THREE.Color(c));
 const heatK = () => HT.m === 'units' || !HEAT?.lines ? 1 : 0;  // histórico pela coluna Saída: só unidades
 const heatMax = of => HEAT.max[of][heatK()];
@@ -639,9 +652,9 @@ function beacon(n, color, ink = '#fff') {
 function buildBeacons() {  // um aviso por estante com bins destacadas
   BEACONS.splice(0).forEach(sp => { scene.remove(sp); sp.material.map.dispose(); sp.material.dispose(); });
   if (heatOn()) {  // as estantes de maior movimentação; clicar seleciona o endereço mais quente dela
-    const top = HT.top === 'all' ? mods.length : +HT.top, hot = {};
+    const hot = {};
     data.bins.forEach((b, i) => { if (hot[b[8]] == null || heatAt(b) > heatAt(data.bins[hot[b[8]]])) hot[b[8]] = i; });
-    mods.map((m, mi) => [mi, heatMod(mi)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, top).forEach(([mi, v]) => {
+    mods.map((m, mi) => [mi, heatMod(mi)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, HT.top).forEach(([mi, v]) => {
       const m = mods[mi], sp = heatBeacon(v), y = M(m.h) + 0.15;
       sp.position.set(M(m.x + m.w / 2), y, M(m.y + m.d / 2)); sp.userData = { mi, first: hot[mi] ?? null, y };
       scene.add(sp); BEACONS.push(sp);
@@ -684,16 +697,68 @@ function hlMode() {  // os controles de cada opção só aparecem com ela escolh
   } else if (!heat && opt) { opt.remove(); sel.value = sel.dataset.was; }
   sun.intensity = heat ? 2.3 : 1.2;  // mais luz: as cores ficam próximas das da legenda
 }
-function heatChange() {
-  Object.assign(HT, { m: $('nkHeatMeas').value, top: $('nkHeatTop').value, floor: $('nkHeatFloor').checked });
-  try { localStorage.setItem('nk-3d-heat', JSON.stringify(HT)); } catch (e) { /* idem */ }
-  buildBeacons(); rebuild();
-  if (selected != null) select(selected);
+function heatDraw() { buildBeacons(); rebuild(); if (selected != null) select(selected); }
+function heatMeas() {  // sem linhas de pedido (coluna Saída ou período sem elas), a medida mostrada é a de unidades
+  const o = $('nkHeatMeas').options[0];
+  o.disabled = !!HEAT && !HEAT.lines;
+  const why = !o.disabled ? '' : HEAT_ALL.lines ? _t('O histórico salvo não tem as linhas de pedido por dia: o período mostra unidades. Para ver as linhas, importe o período completo de novo, com substituir.')
+    : _t('O histórico veio pela coluna Saída: não tem linhas de pedido.');
+  o.title = why;
+  $('nkHeatMeas').value = heatK() ? 'units' : 'lines';
+  $('nkHeatMsg').textContent = HEAT_ALL?.lines ? why : '';
+}
+function heatChange(e) {
+  if (e.target.id === 'nkHeatMeas') HT.m = e.target.value;
+  if (e.target.id === 'nkHeatTop') {
+    const v = e.target.value;
+    if (v === '' && e.type === 'input') return;  // ainda digitando
+    if (v !== '') HT.top = Math.max(0, Math.floor(+v) || 0);  // campo deixado vazio: volta o número de antes
+    if (e.type === 'change') e.target.value = HT.top;
+  }
+  HT.floor = $('nkHeatFloor').checked;
+  try { localStorage.setItem('nk-3d-heat', JSON.stringify(HT)); } catch (x) { /* idem */ }
+  heatDraw();
+}
+// período: cada um é buscado uma vez por abertura da tela, que sempre começa em toda a base
+const HEAT_URL = {{ (v3.heat_url or '')|tojson }}, HEATS = {};
+let heatReq = 0;
+async function heatPeriod() {
+  const req = ++heatReq, v = $('nkHeatPer').value, R = HEAT_ALL.range, box = $('nkHeatDates'), F = $('nkHeatFrom'), T = $('nkHeatTo');
+  box.classList.toggle('d-none', v !== 'dates'); box.classList.toggle('d-inline-flex', v === 'dates');
+  const show = h => { HEAT = h; heatMeas(); heatDraw(); };
+  if (v === 'all') return show(HEAT_ALL);
+  if (v !== 'dates') {
+    const d = new Date(R.to + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - (+v - 1));
+    const a = d.toISOString().slice(0, 10);
+    F.value = a < R.from ? R.from : a; T.value = R.to;
+  }
+  if (!F.value || !T.value || F.value < R.from || T.value > R.to || F.value > T.value) {
+    $('nkHeatMsg').textContent = _t('Escolha datas entre {a} e {b}, com a primeira antes da última.', { a: fmtDay(R.from), b: fmtDay(R.to) });
+    return;
+  }
+  const key = F.value + '|' + T.value;
+  if (!HEATS[key]) {
+    $('nkHeatMsg').textContent = _t('Calculando…');
+    let h = null;
+    try { const r = await fetch(HEAT_URL + '&start=' + F.value + '&end=' + T.value); if (r.ok) h = await r.json(); } catch (e) { /* avisado abaixo */ }
+    if (h && !h.error) HEATS[key] = heatLoad(h);
+    if (req !== heatReq) return;  // o usuário já escolheu outro
+    if (!HEATS[key]) {  // o mapa volta para toda a base: o que está na tela é sempre o que o seletor diz
+      $('nkHeatPer').value = 'all'; await heatPeriod();
+      $('nkHeatMsg').textContent = h?.error || _t('Falha ao calcular o período.');
+      return;
+    }
+  }
+  show(HEATS[key]);
 }
 if ($('nkHlHeat')) {
-  $('nkHeatMeas').value = heatK() ? 'units' : 'lines'; $('nkHeatFloor').checked = HT.floor;
-  if ([...$('nkHeatTop').options].some(o => o.value === HT.top)) $('nkHeatTop').value = HT.top; else HT.top = $('nkHeatTop').value;
-  if (HEAT && !HEAT.lines) { const o = $('nkHeatMeas').options[0]; o.disabled = true; o.title = _t('O histórico veio pela coluna Saída: não tem linhas de pedido.'); }
+  $('nkHeatFloor').checked = HT.floor; $('nkHeatTop').value = HT.top;
+  if (HEAT) {
+    heatMeas();
+    const R = HEAT.range;
+    if (R.error) { $('nkHeatPer').disabled = true; $('nkHeatPer').title = R.error; }
+    else ['nkHeatFrom', 'nkHeatTo'].forEach((id, i) => { $(id).min = R.from; $(id).max = R.to; $(id).value = i ? R.to : R.from; });
+  }
   if (!HEAT) { $('nkHlHeat').disabled = true; $('nkHlHeatLbl').title = data.heat?.error || ''; $('nkHlHeatLbl').style.pointerEvents = 'auto'; }
 }
 if (HL_NONE) { $('nkHlOcc').disabled = true; $('nkHlOcc').nextElementSibling.title = _t('Nenhuma bin com ocupação para destacar.'); $('nkHlOcc').nextElementSibling.style.pointerEvents = 'auto'; }
@@ -1222,9 +1287,11 @@ function legend(mode) {
       + '<div class="nk3d-grad my-1" style="background:linear-gradient(90deg,' + HEAT_RAMP.join(',') + ')"><\/div>'
       + '<div class="d-flex justify-content-between"><span>0<\/span><span>' + fmt(top / 4, top < 40 ? 1 : 0) + '<\/span><span>' + upTo(top, plus) + '<\/span><\/div>'
       + '<div class="mt-1"><span class="nk3d-sw" style="background:' + HEAT_NONE + '"><\/span>' + _t('sem movimentação · {n} endereço(s)', { n: cold }) + '<\/div>'
-      + (HT.floor || HT.top !== '0' ? '<div class="text-muted">' + _t('Piso e avisos: soma da estante; a cor mais escura é {n}', { n: upTo(bayTop, bayPlus) }) + '<\/div>' : '')
+      + (HT.floor || HT.top > 0 ? '<div class="text-muted">' + _t('Piso e avisos: soma da estante; a cor mais escura é {n}', { n: upTo(bayTop, bayPlus) }) + '<\/div>' : '')
       + (HEAT.shared ? '<div class="text-muted">' + _t('Mesma escala da filial real') + '<\/div>' : '')
-      + (HEAT.lost[k] > 0 ? '<div class="text-muted">' + _t('Fora do mapa: {n}, de SKUs sem endereço na filial', { n: fmt(HEAT.lost[k], 0) }) + '<\/div>' : '');
+      + (HEAT.lost[k] > 0 ? '<div class="text-muted">' + _t('Fora do mapa: {n}, de SKUs sem endereço na filial', { n: fmt(HEAT.lost[k], 0) }) + '<\/div>' : '')
+      + (HEAT.undated[k] > 0 ? '<div class="text-muted">' + _t('Fora do período: {n}, de pedidos sem data', { n: fmt(HEAT.undated[k], 0) }) + '<\/div>' : '')
+      + (HEAT !== HEAT_ALL ? '<div class="text-muted">' + _t('Saídas do período, com os itens nos endereços de hoje') + '<\/div>' : '');
   } else if (mode === 'fill') {
     el.innerHTML = '<b>' + _t('Ocupação das bins') + '<\/b> <span class="text-muted">' + _t('(volume dos produtos ÷ volume da bin)') + '<\/span>\n      <div class="nk3d-grad my-1"><\/div><div class="d-flex justify-content-between"><span>0%<\/span><span>50%<\/span><span>100%<\/span><\/div>\n      <div class="mt-1">' + _t('<span class="nk3d-sw" style="background:#b8c0c6"><\/span>sem dimensões · média {fmt}%', {fmt: fmt(data.kpis.bin_fill)}) + '<\/div>'
       + '<div><span class="nk3d-sw" style="background:' + OVER_FILL + '"><\/span>' + _t('acima de 100% · {n} bin(s)', {n: data.bins.filter(b => b[7] > 100.05).length}) + '<\/div>';
@@ -1542,6 +1609,8 @@ $('nkLoads').addEventListener('change', rebuild);
 ['nkHlLo', 'nkHlHi', 'nkHlOut'].forEach(id => $(id).addEventListener('input', hlChange));
 ['nkHlOcc', 'nkHlHeat', 'nkHlOff'].forEach(id => $(id)?.addEventListener('change', e => { HL.want = e.target.value; hlChange(); if (selected != null) select(selected); }));
 ['nkHeatMeas', 'nkHeatTop', 'nkHeatFloor'].forEach(id => $(id)?.addEventListener('change', heatChange));
+$('nkHeatTop')?.addEventListener('input', heatChange);
+['nkHeatPer', 'nkHeatFrom', 'nkHeatTo'].forEach(id => $(id)?.addEventListener('change', heatPeriod));
 if ($('nkHlBasis')) {
   $('nkHlBasis').addEventListener('change', e => hlBasis(e.target.value));
   if (!HL_NONE && ['min', 'max'].includes(hlWanted)) { $('nkHlBasis').value = hlWanted; hlBasis(hlWanted); }
@@ -2266,6 +2335,6 @@ renderer.domElement.addEventListener('dblclick', e => {
   if (hit) { controls.target.copy(hit.point); controls.update(); }
 });
 window.nk3dView = { scene, camera, controls, bins, data, select, view, rebuild, walk: WK, openWalk, play, pause, doors: DOORS, update,
-  tool: TOOL, setTool, ruler: RUL, measure: MEAS, free: FW, freeWalk, hl: HL, heat: HEAT, heatFloor, heatStrips, beacons: BEACONS };  // para testes e depuração
+  tool: TOOL, setTool, ruler: RUL, measure: MEAS, free: FW, freeWalk, hl: HL, get heat() { return HEAT; }, heatFloor, heatStrips, beacons: BEACONS };  // para testes e depuração
 </script>
 {% endblock %}

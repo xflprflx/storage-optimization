@@ -6,11 +6,15 @@ dele na filial na proporção do saldo de cada um; sem saldo em nenhum, em parte
 atribuído (saldo zero). Duas medidas: linhas de pedido (quantas vezes se vai ao endereço) e unidades. O histórico pela
 coluna Saída só tem unidades.
 
-A escala de cores vai até o endereço (e a estante) de maior movimentação do armazém. Na filial fictícia, ela é a da
-filial real no momento da cópia: a mesma cor vale o mesmo número nas duas telas.
+Com um período escolhido, contam só os pedidos dos dias dele, pelas saídas por dia (PickHistory.flow): unidades e, nos
+históricos importados depois que elas passaram a ser guardadas, linhas de pedido. As posições são sempre as de hoje.
+
+A escala de cores vai até o endereço (e a estante) de maior movimentação do armazém no período. Na filial fictícia, ela
+é a da filial real no momento da cópia (`places`): a mesma cor vale o mesmo número nas duas telas.
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import Optional
 
 from sqlalchemy import select
@@ -39,10 +43,11 @@ def _history(db: Session, branch_id: int) -> tuple[dict, dict[str, Pair]]:
     return data, {s: [lines.get(s, 0.0), units.get(s, 0.0)] for s in {**units, **lines}}
 
 
-def _spread(db: Session, branch_id: int, moves: dict[str, Pair]) -> tuple[dict[tuple, Pair], Pair]:
-    """({(armazém, corredor, estante, endereço): movimentação}, a dos SKUs sem endereço na filial)."""
+def places(db: Session, branch_id: int) -> dict[str, list]:
+    """Onde está cada SKU com saída no histórico: {SKU: [((armazém, corredor, estante, endereço), parte da saída)]}."""
     from models import Product, StockItem
 
+    moves = _history(db, branch_id)[1]
     L = StorageLocation
     held: dict[str, list] = {}
     for sku, q, *loc in db.execute(
@@ -51,18 +56,22 @@ def _spread(db: Session, branch_id: int, moves: dict[str, Pair]) -> tuple[dict[t
             .where(L.branch_id == branch_id, StockItem.quantity >= 0)):
         if sku in moves:
             held.setdefault(sku, []).append((tuple(loc), float(q)))
+    out = {}
+    for sku, rows in held.items():
+        total = sum(q for _loc, q in rows)
+        out[sku] = [(loc, q / total if total > 0 else 1.0 / len(rows)) for loc, q in rows if q or not total]
+    return out
+
+
+def _spread(where: dict[str, list], moves: dict[str, Pair]) -> tuple[dict[tuple, Pair], Pair]:
+    """({(armazém, corredor, estante, endereço): movimentação}, a dos SKUs sem endereço na filial)."""
     by: dict[tuple, Pair] = {}
     lost: Pair = [0.0, 0.0]
     for sku, (n, u) in moves.items():
-        rows = held.get(sku)
-        if not rows:
+        for loc, part in where.get(sku, ()):
+            _add(by, loc, [n * part, u * part])
+        if sku not in where:
             lost = [lost[0] + n, lost[1] + u]
-            continue
-        total = sum(q for _loc, q in rows)
-        for loc, q in rows:
-            part = q / total if total > 0 else 1.0 / len(rows)
-            if part:
-                _add(by, loc, [n * part, u * part])
     return by, lost
 
 
@@ -88,21 +97,38 @@ def _top(rows: dict[str, Pair]) -> Pair:
     return [round(max((v[k] for v in rows.values()), default=0.0), 2) for k in (0, 1)]
 
 
-def scales(db: Session, branch_id: int) -> dict[Optional[int], dict]:
-    """A escala de cada armazém da filial ({armazém: {"address", "bay"}}), guardada ao criar a filial fictícia."""
-    by, _lost = _spread(db, branch_id, _history(db, branch_id)[1])
-    out = {}
-    for wid in {k[0] for k in by}:
-        addr, bays = _scope(by, wid)
-        out[wid] = {"address": _top(addr), "bay": _top(bays)}
-    return out
+def period_error(data: dict, has_flow: bool) -> str:
+    """Por que não dá para escolher um período neste histórico; "" = dá."""
+    if data.get("kind") == "column" or not data.get("dates"):
+        return _("O histórico não tem a data dos pedidos: não dá para escolher um período.")
+    if not has_flow:
+        return _("O histórico salvo é de antes das saídas por dia. Importe o período completo de novo, com substituir, para "
+                 "escolher um período no mapa de calor.")
+    return ""
 
 
-def heat(db: Session, branch_id: int, warehouse_id: Optional[int], modules: list[dict],
-         ref: Optional[dict] = None) -> dict:
-    """O mapa de calor do armazém para o 3D, ou {"error": motivo}. `modules`: as estantes desenhadas (com "code").
-    `ref`: as escalas da filial real (`scales`), na filial fictícia."""
-    from models import Branch
+def _cut(data: dict, flow: dict, period: tuple[date, date]) -> tuple[dict[str, Pair], bool, int, list]:
+    """(saídas por SKU no período, tem as linhas de pedido?, dias com histórico nele, trechos cobertos)."""
+    from services.demand_rate import covered_days, has_lines
+    from services.slotting import history_periods
+
+    a, b = period[0].toordinal(), period[1].toordinal()
+    lines = has_lines(flow)
+    moves: dict[str, Pair] = {}
+    for sku, entries in flow.items():
+        for n, u, _m, *k in entries:
+            if a <= n <= b:
+                _add(moves, sku, [float(k[0]) if lines else 0.0, float(u)])
+    lo, hi = period[0].isoformat(), period[1].isoformat()
+    parts = [[max(p[0], lo), min(p[1], hi)] for p in history_periods(data) if p[0] <= hi and p[1] >= lo]
+    return moves, lines, sum(1 for n in covered_days(data) if a <= n <= b), parts
+
+
+def heat(db: Session, branch_id: int, warehouse_id: Optional[int], ref: Optional[dict] = None,
+         period: Optional[tuple[date, date]] = None) -> dict:
+    """O mapa de calor do armazém para o 3D, ou {"error": motivo}. `ref`: as posições da filial real (`places`), que dão a
+    escala na filial fictícia. `period`: (primeiro dia, último dia); None = toda a base."""
+    from models import Branch, PickHistory
     from services.demand import period_days
     from services.plan_params import saved_days
     from services.slotting import history_periods
@@ -110,18 +136,35 @@ def heat(db: Session, branch_id: int, warehouse_id: Optional[int], modules: list
     data, moves = _history(db, branch_id)
     if not moves:
         return {"error": _("A filial não tem histórico de pedidos. Importe o histórico para ver o mapa de calor.")}
-    by, lost = _spread(db, branch_id, moves)
-    addr, bays = _scope(by, warehouse_id)
-    if not addr:
+    where = places(db, branch_id)
+    if not any(loc[0] == warehouse_id for rows in where.values() for loc, _part in rows):
         return {"error": _("Nenhum SKU com saída no histórico está em um endereço deste armazém.")}
-    top = (ref or {}).get(warehouse_id)
+    has_flow = db.scalar(select(PickHistory.id).where(PickHistory.branch_id == branch_id, PickHistory.flow.is_not(None))) is not None
+    why = period_error(data, has_flow)
+    lines, periods = data.get("kind") != "column", history_periods(data)
+    days = period_days(data, saved_days(db.get(Branch, branch_id)))
+    undated: Pair = [0.0, 0.0]
+    if period is not None:
+        if why:
+            return {"error": why}
+        flow = db.scalar(select(PickHistory.flow).where(PickHistory.branch_id == branch_id))
+        whole = moves
+        moves, lines, days, periods = _cut(data, flow, period)
+        for sku, v in whole.items():  # pedidos sem data: estão em toda a base e em nenhum período
+            entries = flow.get(sku) or []
+            _add({0: undated}, 0, [v[0] - sum(e[3] for e in entries) if lines else 0.0, v[1] - sum(e[1] for e in entries)])
+    by, lost = _spread(where, moves)
+    addr, bays = _scope(by, warehouse_id)
+    top_addr, top_bays = (addr, bays) if ref is None else _scope(_spread(ref, moves)[0], warehouse_id)
     return {
         "by": {a: [round(x, 2) for x in v] for a, v in addr.items()},
-        "mods": [[round(x, 2) for x in bays.get(bay_key(m["code"]), (0.0, 0.0))] for m in modules],
-        "max": top or {"address": _top(addr), "bay": _top(bays)},
-        "shared": top is not None,
-        "lines": data.get("kind") != "column",
-        "periods": history_periods(data),
-        "days": period_days(data, saved_days(db.get(Branch, branch_id))),
+        "bays": {k: [round(x, 2) for x in v] for k, v in bays.items()},
+        "max": {"address": _top(top_addr), "bay": _top(top_bays)},
+        "shared": ref is not None,
+        "lines": lines,
+        "periods": periods,
+        "days": days,
         "lost": [round(x, 2) for x in lost],
+        "undated": [max(0.0, round(x, 2)) for x in undated],
+        "range": {"error": why} if why else {"from": data["dates"][0][:10], "to": data["dates"][1][:10]},
     }

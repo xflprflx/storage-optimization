@@ -501,3 +501,312 @@ def test_partial_return_through_the_waiting_area(client, db):
         assert _ends(db, w, bid) == ("open", False)
         assert post("done", n=post("next").json()["step"]["n"]).status_code == 200
     assert _now(db, w) == (6, 0, 6, 0) and _ends(db, w, bid) == ("done", True)
+
+
+# --------------------------------------------------------------------------- #
+# 4. Por endereço: o que o endereço guarda nas bins que o passo põe
+# --------------------------------------------------------------------------- #
+def _row(st) -> tuple:
+    return st.status, st.changes, st.done_at, st.order_no
+
+
+PENDING = ("pending", None, None, 0)
+
+
+def _swap(db, code: str, qty: int = 3):
+    """Um endereço com `qty` peças de 5 cm numa bin grande; a otimização a troca por uma de 10 cm de altura."""
+    from models import BinType, Branch, LocationBin, Product, StockItem, StorageLocation
+    from services.bin_content_service import refresh_contents
+    from services.bin_optimizer import Params
+    from services.plan_steps import start_address
+
+    br = Branch(code=code, name=code)
+    big = BinType(code=f"{code}-G", name="Grande", height=Decimal(30), width=Decimal(40), length=Decimal(60))
+    low = BinType(code=f"{code}-B", name="Baixa", height=Decimal(10), width=Decimal(30), length=Decimal(40))
+    p = Product(sku=f"{code}-P", name="Peça", height=Decimal(5), width=Decimal(5), length=Decimal(5), weight=Decimal("0.1"))
+    db.add_all([br, big, low, p])
+    db.flush()
+    loc = StorageLocation(branch_id=br.id, aisle="E", bay="01", level="1", position="1", compartment="", address=f"{code}-1")
+    db.add(loc)
+    db.flush()
+    db.add_all([LocationBin(location_id=loc.id, bin_type_id=big.id, quantity=1),
+                StockItem(location_id=loc.id, product_id=p.id, quantity=Decimal(qty))])
+    db.flush()
+    refresh_contents(db, [loc.id], force=True)
+    db.commit()
+    w = {"b": br.id, "loc": loc.id, "big": big.id, "low": low.id, "p": p.id}
+    ex, _n = start_address(db, br.id, [loc.id], Params(objective="min_volume", allowed_types={big.id, low.id}), None, None, None)
+    assert {b[0] for b in _steps(db, ex.id)[0].ops[-1]["to"]} == {low.id}
+    return w, ex.id
+
+
+def _inside(db, lids) -> dict:
+    """Bins, conteúdo e saldo dos endereços, lidos do banco."""
+    from models import BinContent, LocationBin, StockItem
+
+    db.expire_all()
+    return {"bins": sorted((x.location_id, x.bin_type_id, x.quantity) for x in db.query(LocationBin).filter(LocationBin.location_id.in_(lids))),
+            "in": sorted((x.location_id, x.bin_type_id, x.seq, x.product_id, x.quantity)
+                         for x in db.query(BinContent).filter(BinContent.location_id.in_(lids))),
+            "stock": sorted((x.location_id, x.product_id, x.quantity) for x in db.query(StockItem).filter(StockItem.location_id.in_(lids)))}
+
+
+def _resize_sku(db, pid, side) -> None:
+    from models import Product
+
+    p = db.get(Product, pid)
+    p.height = p.width = p.length = Decimal(side) if side else None
+    db.commit()
+
+
+def _without(db, eid, *names) -> None:
+    """A execução como a versão anterior a gravava."""
+    from models import PlanExecution
+
+    db.expire_all()
+    ex = db.get(PlanExecution, eid)
+    ex.data = {k: v for k, v in ex.data.items() if k not in names}
+    for s in _steps_raw(db, eid):
+        s.ops = [{k: v for k, v in o.items() if k not in names} for o in s.ops]
+    db.commit()
+
+
+def _steps_raw(db, eid):
+    from models import PlanStep
+
+    return db.query(PlanStep).filter_by(execution_id=eid).order_by(PlanStep.n).all()
+
+
+@pytest.mark.parametrize("old", [False, True])
+@pytest.mark.parametrize("side, text", [(12, "não cabe mais nas bins deste passo"), (None, "sem medidas")])
+def test_address_refuses_a_bin_that_no_longer_holds_the_sku(client, db, old, side, text):
+    w, eid = _swap(db, f"EA{int(old)}{side or 0}")
+    if old:
+        _without(db, eid, "levels", "loads", "out", "nodims", "pool")
+    _resize_sku(db, w["p"], side)
+    before = _inside(db, [w["loc"]])
+    assert before == {"bins": [(w["loc"], w["big"], 1)], "in": [(w["loc"], w["big"], 1, w["p"], Decimal(3))],
+                      "stock": [(w["loc"], w["p"], Decimal(3))]}
+    _not_done(client, db, eid, 1, text)
+    assert _inside(db, [w["loc"]]) == before
+    assert _row(_steps(db, eid)[0]) == PENDING
+    _resize_sku(db, w["p"], 5)  # a medida volta: o passo vale de novo
+    assert _post(client, eid)("done", n=1).status_code == 200
+    assert _inside(db, [w["loc"]])["in"] == [(w["loc"], w["low"], 1, w["p"], Decimal(3))]
+
+
+@pytest.mark.parametrize("qty, side, ok", [(4, 5, True), (4, 12, False), (5000, 5, False)])
+def test_address_with_another_stock_checks_the_stock_of_now(client, db, qty, side, ok):
+    """O saldo mudou: o passo distribui o de agora, desde que ele caiba nas bins novas como cabia nas de hoje."""
+    from models import StockItem
+    from services.bin_content_service import refresh_contents
+
+    w, eid = _swap(db, f"EB{qty}{side}")
+    db.query(StockItem).filter_by(location_id=w["loc"]).update({"quantity": Decimal(qty)})
+    _resize_sku(db, w["p"], side)
+    refresh_contents(db, [w["loc"]], force=True)
+    db.commit()
+    before = _inside(db, [w["loc"]])
+    if ok:
+        assert _post(client, eid)("done", n=1).status_code == 200
+        assert _inside(db, [w["loc"]])["in"] == [(w["loc"], w["low"], 1, w["p"], Decimal(qty))]
+        return
+    _not_done(client, db, eid, 1, "não cabe mais nas bins deste passo")
+    assert _inside(db, [w["loc"]]) == before
+
+
+def test_address_refuses_more_bins_than_the_level_holds(client, db):
+    """O limite do nível baixou depois do plano: as bins menores, em maior número, não cabem mais nele."""
+    from services.level_service import set_capacity
+
+    w, eid = _swap(db, "EC", qty=300)
+    n = len(_steps(db, eid)[0].ops[-1]["to"])
+    assert n > 1
+    set_capacity(db, [(w["b"], None, "E", "01", "1")], w["low"], n - 1)
+    db.commit()
+    before = _inside(db, [w["loc"]])
+    _not_done(client, db, eid, 1, "não comporta mais")
+    assert _inside(db, [w["loc"]]) == before
+
+
+def test_a_bin_waits_for_the_one_that_leaves_the_full_level(db):
+    """Nível para 1 bin, com dois endereços: a bin que entra num deles só cabe depois que sai a do outro."""
+    from models import BinType, Branch, LocationBin, StorageLocation
+    from services.level_service import set_capacity
+
+    br, bt = Branch(code="ED", name="ED"), BinType(code="ED-B", name="B", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    db.add_all([br, bt])
+    db.flush()
+    a, b = (StorageLocation(branch_id=br.id, aisle="E", bay="01", level="1", position=p, compartment="", address=f"ED-{p}") for p in "12")
+    db.add_all([a, b])
+    db.flush()
+    db.add(LocationBin(location_id=a.id, bin_type_id=bt.id, quantity=1))
+    set_capacity(db, [(br.id, None, "E", "01", "1")], bt.id, 1)
+    db.commit()
+    bin_ = [bt.id, "", {}]
+    steps = [{"view": {"action": "x"}, "after": [], "ops": [{"t": "set", "loc": x.id, "from": f, "to": t, "stock": {}}]}
+             for x, f, t in ((a, [bin_], []), (b, [], [bin_]))]
+    ex = plan_exec.create(db, "address", br.id, steps, {f"L{a.id}", f"L{b.id}"})
+    assert [s.after for s in _steps(db, ex.id)] == [[], [1]]
+    run_all(db, ex)
+    db.commit()
+    assert _inside(db, [a.id, b.id])["bins"] == [(b.id, bt.id, 1)]
+
+
+# --------------------------------------------------------------------------- #
+# 5. Pool: limite do nível ao acrescentar uma bin
+# --------------------------------------------------------------------------- #
+def _add_one(db, code: str):
+    """Um nível com 1 bin e limite de 4, e saldo para 2 bins: o Pool acrescenta uma."""
+    from models import BinType, Branch, LocationBin, Product, StockItem, StorageLocation
+    from services.bin_content_service import refresh_contents
+    from services.level_service import set_capacity
+    from services.plan_steps import start_pool
+    from services.pool_optimizer import PoolParams
+    from services.pool_service import run_pool
+
+    br = Branch(code=code, name=code)
+    bt = BinType(code=f"{code}-B", name="Bin", height=Decimal(10), width=Decimal(10), length=Decimal(10))
+    p = Product(sku=f"{code}-P", name="Peça", height=Decimal(5), width=Decimal(5), length=Decimal(5), weight=Decimal("0.1"))
+    db.add_all([br, bt, p])
+    db.flush()
+    loc = StorageLocation(branch_id=br.id, aisle="N", bay="01", level="1", position="1", compartment="", address=f"{code}-1")
+    db.add(loc)
+    db.flush()
+    db.add_all([LocationBin(location_id=loc.id, bin_type_id=bt.id, quantity=1),
+                StockItem(location_id=loc.id, product_id=p.id, quantity=Decimal(16))])
+    db.flush()
+    set_capacity(db, [(br.id, None, "N", "01", "1")], bt.id, 4)
+    refresh_contents(db, [loc.id], force=True)
+    db.commit()
+    prm = PoolParams(objective="min_bins", fill_limit=1.0, short_add=True, allowed_types={bt.id})
+    ex, _o = start_pool(db, br.id, [loc.id], prm, "stock", None, None, run_pool(db, [loc.id], prm)[0])
+    n = next(s.n for s in _steps(db, ex.id) for o in s.ops if o["t"] == "bins" and len(o["add"]) == 1 and not o["rm"])
+    return {"b": br.id, "loc": loc.id, "bt": bt.id, "p": p.id}, ex.id, n
+
+
+def _limit(db, w, value=None):
+    from models import LevelCapacity, ShelfLevel
+    from services.level_service import set_capacity
+
+    if value:
+        set_capacity(db, [(w["b"], None, "N", "01", "1")], w["bt"], value)
+        db.commit()
+    db.expire_all()
+    c = db.query(LevelCapacity).join(ShelfLevel, ShelfLevel.id == LevelCapacity.shelf_level_id).filter(ShelfLevel.branch_id == w["b"]).one()
+    return c.manual_bins, c.max_bins
+
+
+@pytest.mark.parametrize("old", [False, True])
+def test_pool_refuses_a_new_bin_above_the_limit_of_the_level(client, db, old):
+    w, eid, n = _add_one(db, f"NA{int(old)}")
+    if old:
+        _without(db, eid, "levels", "pool", "with", "load", "dims")
+    assert _limit(db, w, 1) == (1, 1)
+    before = _inside(db, [w["loc"]])
+    assert before["bins"] == [(w["loc"], w["bt"], 1)] and before["in"] and before["stock"] == [(w["loc"], w["p"], Decimal(16))]
+    _not_done(client, db, eid, n, "não comporta mais as bins deste passo")
+    assert _inside(db, [w["loc"]]) == before and _limit(db, w) == (1, 1)
+    assert _row(_steps(db, eid)[n - 1]) == PENDING
+    _limit(db, w, 2)  # cabe a original e a nova
+    assert _post(client, eid)("done", n=n).status_code == 200
+    assert _inside(db, [w["loc"]])["bins"] == [(w["loc"], w["bt"], 2)]
+
+
+# --------------------------------------------------------------------------- #
+# 6. Recomposição: as peças que outra estante libera
+# --------------------------------------------------------------------------- #
+def _donor(db, code: str):
+    """R-01 com 6 níveis e uma bin alta (fica com 4 e libera 2 prateleiras) e R-02 com 4 níveis e bins baixas (vai a 6)."""
+    from models import (BinType, Branch, LocationBin, ShelfLevel, StorageLocation, StructureKind, StructureKindPiece, StructurePiece,
+                        StructureType)
+    from services.plan_steps import start_shelves
+    from services.recompose import propose
+    from services.structure_service import apply_structure, recalc_capacities
+
+    br = Branch(code=code, name=code)
+    shelf = StructurePiece(code=f"{code}-PRAT", name="Prateleira", notes="")
+    db.add_all([br, shelf])
+    db.flush()
+    k = StructureKind(name=f"Estante {code}", pitch_cm=Decimal(5), beam_cm=Decimal(2), notes="")
+    k.pieces = [StructureKindPiece(piece_id=shelf.id, qty=Decimal(1), per="level")]
+    db.add(k)
+    db.flush()
+    six, four = (StructureType(code=f"{code}-E{n}", name=code, kind=k.name, kind_id=k.id, width=Decimal(97), depth=Decimal(60),
+                               height=Decimal(200), levels=n, level_height=Decimal(h)) for n, h in ((6, 28), (4, 45)))
+    tall, low = (BinType(code=f"{code}-{c}", name=c, height=Decimal(h), width=Decimal(30), length=Decimal(40)) for c, h in (("A", 40), ("B", 20)))
+    db.add_all([six, four, tall, low])
+    db.flush()
+    for bay, lv, t in (("01", "1", tall), ("02", "1", low), ("02", "2", low)):
+        loc = StorageLocation(branch_id=br.id, aisle="R", bay=bay, level=lv, position="1", compartment="", address=f"{code}-{bay}-{lv}")
+        db.add(loc)
+        db.flush()
+        db.add(LocationBin(location_id=loc.id, bin_type_id=t.id, quantity=1))
+    db.flush()
+    apply_structure(db, [(br.id, None, "R", "01")], six)
+    apply_structure(db, [(br.id, None, "R", "02")], four)
+    db.query(ShelfLevel).filter_by(branch_id=br.id, bay="01", level="1").update({"height_cm": Decimal(48)})
+    db.flush()
+    recalc_capacities(db, [(br.id, None, "R", "01")])
+    db.commit()
+    res = propose(db, br.id, None, pieces="existing", allow_swap=False)
+    got = {c["bay"]: c for c in res["changes"]}
+    assert got["01"]["pieces"] == {shelf.id: -2.0} and got["02"]["pieces"] == {shelf.id: 2.0}
+    assert (got["02"]["levels_from"], got["02"]["levels_to"]) == (4, 6)
+    return br.id, start_shelves(db, "recompose", br.id, None, res["changes"], pieces=res["pieces"]).id
+
+
+@pytest.mark.parametrize("old", [False, True])
+def test_recompose_waits_for_the_shelf_that_frees_its_parts(client, db, old):
+    from models import PlanExecution, RecompositionLog
+
+    bid, eid = _donor(db, f"RW{int(old)}")
+    if old:  # a lista criada antes: sem a dependência gravada
+        _without(db, eid, "linked")
+        for s in _steps_raw(db, eid):
+            s.after = []
+        db.commit()
+    n = {s.ops[0]["bay"][1]: s.n for s in _steps(db, eid)}
+    post, start = _post(client, eid), _shelves(db, bid)
+    r = post("done", n=n["02"])
+    assert r.status_code == 409 and f"depende do(s) passo(s) {n['01']}" in r.json()["error"]
+    assert _shelves(db, bid) == start
+    assert [_row(s) for s in _steps(db, eid)] == [PENDING, PENDING]
+    assert db.query(RecompositionLog).filter_by(branch_id=bid).count() == 0
+    assert post("open", n=n["02"]).json()["step"]["wait"] == [n["01"]]
+    assert post("done", n=n["01"]).status_code == 200
+    assert post("open", n=n["02"]).json()["step"]["wait"] == []
+    # a doadora não volta atrás enquanto a receptora usa as peças dela
+    assert post("done", n=n["02"]).status_code == 200
+    now = _shelves(db, bid)
+    assert sum(1 for k in now["lv"] if k[1] == "02") == 6
+    ex = db.get(PlanExecution, eid)
+    assert ex.status == "done" and db.query(RecompositionLog).filter_by(branch_id=bid, undone=False).count() == 1
+    back = _steps(db, plan_exec.start_back(db, ex).id)  # na volta, a receptora devolve as peças antes
+    at = {s.ops[0]["bay"][1]: s for s in back}
+    assert at["01"].after == [at["02"].n]
+
+
+def test_undoing_the_donor_needs_the_receiver_undone(client, db):
+    from models import PlanStep
+
+    bid, eid = _donor(db, "RU")
+    n = {s.ops[0]["bay"][1]: s.n for s in _steps(db, eid)}
+    db.add(PlanStep(execution_id=eid, n=99, view={"action": "x"}, ops=[], after=[]))  # mantém a execução aberta
+    db.commit()
+    post = _post(client, eid)
+    assert post("done", n=n["01"]).status_code == post("done", n=n["02"]).status_code == 200
+    start = _shelves(db, bid)
+    assert post("undo", n=n["01"]).status_code == 409
+    assert _shelves(db, bid) == start
+    assert post("undo", n=n["02"]).status_code == post("undo", n=n["01"]).status_code == 200
+
+
+def test_piece_links():
+    from services.plan_steps import piece_links
+
+    assert piece_links([("a", {1: -2.0}), ("b", {1: 2.0})]) == ({"a": set(), "b": {"a"}}, {})
+    assert piece_links([("a", {1: -2.0}), ("b", {1: 2.0}), ("c", {1: 1.0})])[0]["c"] == {"a"}  # 1 comprada, 2 da estante "a"
+    assert piece_links([("b", {1: 2.0}), ("c", {1: 1.0})]) == ({"b": set(), "c": set()}, {})  # tudo comprado
+    need, short = piece_links([("a", {1: -1.0, 2: 1.0}), ("b", {1: 1.0, 2: -1.0})])  # uma usa peças da outra
+    assert need == {"a": set(), "b": {"a"}} and short == {"a": ["b"]}

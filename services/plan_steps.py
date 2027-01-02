@@ -465,29 +465,65 @@ def level_steps(steps: list[dict], ch: dict, lv_keys: dict, after: dict, nm_loc:
 # --------------------------------------------------------------------------- #
 # Recomposição e planta
 # --------------------------------------------------------------------------- #
+def piece_links(order: list[tuple]) -> tuple[dict, dict]:
+    """De quais estantes vêm as peças de cada uma. `order` = [(estante, {peça: a mais (+) ou a menos (-)})] na ordem dos
+    passos. Retorna ({estante: as anteriores que liberam o que ela usa}, {estante: as seguintes que liberam o que ainda
+    falta}). O que a lista toda usa a mais do que libera vem de fora dela (comprado), e não espera ninguém."""
+    total: dict = {}
+    for _k, ps in order:
+        for p, d in ps.items():
+            total[p] = total.get(p, 0.0) + d
+    lots: dict = {p: [[None, d]] for p, d in total.items() if d > 1e-6}
+    need: dict = {}
+    short: dict = {}
+    for i, (k, ps) in enumerate(order):
+        need[k] = set()
+        for p, d in ps.items():
+            for lot in lots.get(p, []) if d > 0 else ():
+                take = min(d, lot[1])
+                if take > 1e-6:
+                    lot[1], d = lot[1] - take, d - take
+                    need[k] |= {lot[0]} - {None}
+            if d > 1e-6:
+                short.setdefault(k, []).extend(x for x, later in order[i + 1:] if later.get(p, 0) < -1e-6)
+        for p, d in ps.items():
+            if d < -1e-6:
+                lots.setdefault(p, []).append([k, -d])
+    return need, short
+
+
 def recompose_steps(db: Session, branch_id: int, wid: Optional[int], changes: list[dict], after_bay: Optional[dict] = None,
-                    pieces: Optional[dict] = None) -> list[dict]:
-    """Um passo por estante a recompor. As que liberam peças vêm antes das que recebem. `after_bay` = {(corredor, estante): nº do
-    passo que a muda de lugar}."""
+                    pieces: Optional[dict] = None, first: int = 0) -> list[dict]:
+    """Um passo por estante a recompor. As que liberam peças vêm antes das que recebem, e estas esperam por elas. `after_bay` =
+    {(corredor, estante): nº do passo que a muda de lugar}; `first` = nº de passos da lista antes destes."""
     from services.layout_service import natural_key
     from services.plan_exec import _n, bay_shape
     from services.recompose import _snapshot_bay
 
     act = {"respace": N_("Reespaçar os níveis"), "swap": N_("Trocar a estrutura")}
     order = sorted(changes, key=lambda c: (natural_key(c["aisle"]), natural_key(c["bay"])))
-    have: dict = {}
-    out = []
+    have: dict = {}  # peças à mão: as de fora da lista (compradas) e as que cada estante libera
+    for c in changes:
+        for p, d in (c.get("pieces") or {}).items():
+            have[p] = have.get(p, 0) + d
+    have = {p: max(0.0, d) for p, d in have.items()}
+    queue, out = [], []
     while order:
         ok = lambda c: all(d <= 1e-6 or have.get(p, 0) + 1e-6 >= d for p, d in (c.get("pieces") or {}).items())  # noqa: E731
         c = next((c for c in order if ok(c)), None) or min(order, key=lambda c: sum(d for d in (c.get("pieces") or {}).values() if d > 0))
         order.remove(c)
         for p, d in (c.get("pieces") or {}).items():
             have[p] = have.get(p, 0) - d
+        queue.append(c)
+    need, short = piece_links([(i, c.get("pieces") or {}) for i, c in enumerate(queue)])
+    at: dict[int, int] = {}
+    for i, c in enumerate(queue):
         bay = f"{c['aisle']}-{c['bay']}"
+        ring = ", ".join(dict.fromkeys(f"{queue[x]['aisle']}-{queue[x]['bay']}" for x in short.get(i, [])))
         empty = [N_("Esvaziar a estante e, no fim, recarregar cada bin no mesmo nível"), {}]
         vao = lambda v: " / ".join(_n(x) for x in v)  # noqa: E731
 
-        def lines(f, t, a, b, sign, c=c):
+        def lines(f, t, a, b, sign, c=c, ring=ring):
             rows = [empty]
             if f != t:
                 rows.append([N_("Estrutura: {a} → {b}"), {"a": f, "b": t}])
@@ -497,13 +533,17 @@ def recompose_steps(db: Session, branch_id: int, wid: Optional[int], changes: li
                 name = (pieces or {}).get(p)
                 if name and d * sign:
                     rows.append([N_("Peças a mais: {n}× {p}") if d * sign > 0 else N_("Peças que sobram: {n}× {p}"), {"n": _n(round(abs(d), 2)), "p": name}])
+            if ring:  # uma usa peças da outra: nenhuma ordem serve
+                rows.append([N_("Usa peças que só saem de {v}: desmonte antes de montar"), {"v": ring}])
             return rows
         view = {"group": [N_("Corredor {aisle}"), {"aisle": c["aisle"]}], "action": act.get(c["kind"], N_("Recompor estante")), "tone": "change",
                 "dst": bay, "lines": lines(c["from_code"], c["to_code"], c["vaos_from"], c["vaos_to"], 1)}
         view["back"] = {**view, "lines": lines(c["to_code"], c["from_code"], c["vaos_to"], c["vaos_from"], -1)}
         n = (after_bay or {}).get((c["aisle"], c["bay"]))
         out.append(_step(view, [{"t": "recomp", "bay": [c["aisle"], c["bay"]], "change": c,
-                                 "shape": bay_shape(_snapshot_bay(db, branch_id, wid, c["aisle"], c["bay"]))}], [n] if n else []))
+                                 "shape": bay_shape(_snapshot_bay(db, branch_id, wid, c["aisle"], c["bay"]))}],
+                         [*([n] if n else []), *(at[x] for x in need[i])]))
+        at[i] = first + len(out)
     return out
 
 
@@ -671,6 +711,12 @@ def _touches(steps: list[dict]) -> set:
     return {f"L{i}" for s in steps for i in _lids(s["ops"])}
 
 
+def _fit_prm(prm) -> dict:
+    """Os parâmetros da rodada que definem quanto cabe numa bin: cada passo confere a capacidade com eles."""
+    return {"mix": bool(prm.mix_skus), "use_geometry": prm.use_geometry, "rotation": prm.rotation,
+            "enforce_weight": prm.enforce_weight, "unitization": prm.unitization}
+
+
 def start_pool(db: Session, branch_id: int, location_ids: list, prm, basis: str, only, focus, results: list, complete: bool = False,
                run_id: Optional[int] = None, staging: str = "", alerts: Optional[list] = None, title: str = ""):
     """Aplicar do Pool: (execução ou None se não há nada a fazer, o retorno de apply_pool)."""
@@ -690,8 +736,7 @@ def start_pool(db: Session, branch_id: int, location_ids: list, prm, basis: str,
     gone = {str(o["pid"]) for s in steps for o in s["ops"] if o["t"] == "move" and o["a"][0] != o["b"][0]}
     pol = {p: d for p, d in after["pol"].items() if p in gone and d is not None}
     data = {"scope": list(location_ids), "measured": measured, "pol": pol, "staging": staging,
-            "pool": {"mix": bool(prm.mix_skus), "use_geometry": prm.use_geometry, "rotation": prm.rotation,
-                     "enforce_weight": prm.enforce_weight, "unitization": prm.unitization}}
+            "pool": _fit_prm(prm)}
     return create(db, "pool", branch_id, steps, _touches(steps), bins, data, run_id=run_id, title=title), out
 
 
@@ -711,7 +756,7 @@ def start_address(db: Session, branch_id: int, location_ids: list, prm, only, do
     level_steps(steps, ch, keys, after, own)
     if not steps:
         return None, n
-    data = {"scope": scope, "measured": measured}
+    data = {"scope": scope, "measured": measured, "pool": _fit_prm(prm)}
     return create(db, "address", branch_id, steps, _touches(steps), {}, data, run_id=run_id, title=title), n
 
 
@@ -721,13 +766,13 @@ def start_shelves(db: Session, kind: str, branch_id: int, wid: Optional[int], ch
     from services.plan_exec import bay_touches, create
 
     steps, layout, at = layout_steps(db, branch_id, wid, new_layout) if new_layout is not None else ([], None, {})
-    data = {}
+    data = {"linked": True}
     touches: set = set()
     if steps:
         data["layout"] = layout
         touches.add(f"P{wid or 0}")
     names = {p["id"]: p["code"] for p in pieces or []}
-    steps += recompose_steps(db, branch_id, wid, changes, at, names)
+    steps += recompose_steps(db, branch_id, wid, changes, at, names, len(steps))
     if not steps:
         return None
     touches |= set(bay_touches(db, branch_id, wid, {(c["aisle"], c["bay"]) for c in changes} | set(at)))

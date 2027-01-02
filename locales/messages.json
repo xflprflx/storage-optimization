@@ -2074,7 +2074,7 @@
  },
  "A bin de destino em {a} foi ocupada depois do plano, por {v}.": {
   "src": [
-   "services/plan_exec.py:442"
+   "services/plan_exec.py:467"
   ]
  },
  "A bin nº {seq} do tipo informado não existe neste endereço.": {
@@ -2318,7 +2318,7 @@
  },
  "A estante sai da planta: não cabe na disposição nova": {
   "src": [
-   "services/plan_steps.py:575"
+   "services/plan_steps.py:615"
   ],
   "lazy": true
  },
@@ -2334,24 +2334,24 @@
  },
  "A estante {a} foi marcada como não recompor depois do plano.": {
   "src": [
-   "services/plan_exec.py:585"
+   "services/plan_exec.py:825"
   ]
  },
  "A estante {a} foi marcada como posição fixa depois do plano.": {
   "src": [
-   "services/plan_exec.py:564"
+   "services/plan_exec.py:802"
   ]
  },
  "A estante {a} não tem mais a estrutura do plano.": {
   "src": [
-   "services/plan_exec.py:815",
+   "services/plan_exec.py:1055",
    "services/recompose.py:249"
   ]
  },
  "A estrutura ou os vãos da estante {a} mudaram depois do plano.": {
   "src": [
-   "services/plan_exec.py:587",
-   "services/plan_exec.py:916"
+   "services/plan_exec.py:827",
+   "services/plan_exec.py:1156"
   ]
  },
  "A exclusão não pode ser desfeita.": {
@@ -2362,7 +2362,7 @@
  },
  "A execução nº {n} está em andamento e mexe nos mesmos endereços: conclua ou encerre antes (Otimização › Execuções).": {
   "src": [
-   "services/plan_exec.py:140"
+   "services/plan_exec.py:142"
   ]
  },
  "A faixa de altura confortável para pegar itens, contada do piso. Um bom começo é 75 a 150 cm (botão Sugerir).": {
@@ -2572,7 +2572,7 @@
  },
  "A planta da filial foi editada depois do plano.": {
   "src": [
-   "services/plan_exec.py:510"
+   "services/plan_exec.py:746"
   ]
  },
  "A planta muda quando todas as estantes de um corredor estiverem feitas.": {
@@ -2670,7 +2670,7 @@
  },
  "A recomposição desta execução já foi desfeita.": {
   "src": [
-   "services/plan_exec.py:1232"
+   "services/plan_exec.py:1472"
   ]
  },
  "A resposta não descreve uma planta (esperado um objeto com building, rows, obstacles e reference).": {
@@ -4890,8 +4890,8 @@
  },
  "As bins do endereço {a} mudaram depois do plano.": {
   "src": [
-   "services/plan_exec.py:199",
-   "services/plan_exec.py:549"
+   "services/plan_exec.py:220",
+   "services/plan_exec.py:786"
   ]
  },
  "As bins do escopo formam um único pool (por filial + armazém); as bins não mudam de lugar.": {
@@ -4919,6 +4919,11 @@
  "As bins que mudaram de forma alteram a numeração do endereço: {v}": {
   "src": [
    "services/action_plan.py:607"
+  ]
+ },
+ "As bins {v} deste passo não cabem mais no nível {lv}, com as medidas de agora.": {
+  "src": [
+   "services/plan_exec.py:654"
   ]
  },
  "As caixas, gavetas ou paletes com as medidas INTERNAS. Inclua os tipos que você poderia comprar: o sistema só propõe tipos cadastrados.": {
@@ -5242,7 +5247,7 @@
  },
  "Atualizar a planta": {
   "src": [
-   "services/plan_steps.py:584"
+   "services/plan_steps.py:624"
   ],
   "lazy": true
  },
@@ -6961,7 +6966,7 @@
  },
  "Cancelada": {
   "src": [
-   "services/plan_exec.py:50"
+   "services/plan_exec.py:51"
   ],
   "lazy": true
  },
@@ -8629,7 +8634,7 @@
  },
  "Concluída": {
   "src": [
-   "services/plan_exec.py:49"
+   "services/plan_exec.py:50"
   ],
   "lazy": true
  },
@@ -9264,8 +9269,8 @@
   "src": [
    "services/action_plan.py:212",
    "services/plan_steps.py:364",
-   "services/plan_steps.py:501",
-   "services/plan_steps.py:577",
+   "services/plan_steps.py:539",
+   "services/plan_steps.py:617",
    "services/site_report.py:239",
    "services/site_report.py:243"
   ],
@@ -11063,7 +11068,7 @@
  },
  "Destino ocupado": {
   "src": [
-   "services/plan_exec.py:53"
+   "services/plan_exec.py:54"
   ],
   "lazy": true
  },
@@ -11877,7 +11882,7 @@
  },
  "Em andamento": {
   "src": [
-   "services/plan_exec.py:49"
+   "services/plan_exec.py:50"
   ],
   "lazy": true
  },
@@ -12306,7 +12311,7 @@
  },
  "Encerrada com pendências": {
   "src": [
-   "services/plan_exec.py:49"
+   "services/plan_exec.py:50"
   ],
   "lazy": true
  },
@@ -13640,21 +13645,22 @@
  "Esta execução já foi encerrada.": {
   "src": [
    "routers/executions.py:168",
-   "services/plan_exec.py:643",
-   "services/plan_exec.py:872",
-   "services/plan_exec.py:895",
-   "services/plan_exec.py:1179"
+   "services/plan_exec.py:883",
+   "services/plan_exec.py:1112",
+   "services/plan_exec.py:1135",
+   "services/plan_exec.py:1419"
   ]
  },
  "Esta execução já é a volta de outra.": {
   "src": [
-   "services/plan_exec.py:1221"
+   "services/plan_exec.py:1461"
   ]
  },
  "Esta execução é de uma versão anterior e não guardou a ocupação prevista das bins: encerre-a e gere uma nova.": {
   "src": [
-   "services/plan_exec.py:458"
-  ]
+   "services/plan_exec.py:635"
+  ],
+  "lazy": true
  },
  "Esta filial ainda não tem histórico de pedidos. Importe os pedidos (pedido, SKU, quantidade e data) para ver a ABC por unidades, a PQR por frequência e a demanda de cada SKU.": {
   "src": [
@@ -14034,12 +14040,12 @@
  },
  "Este passo ainda não foi feito.": {
   "src": [
-   "services/plan_exec.py:897"
+   "services/plan_exec.py:1137"
   ]
  },
  "Este passo depende do(s) passo(s) {v}, que ainda não foram feitos.": {
   "src": [
-   "services/plan_exec.py:649",
+   "services/plan_exec.py:889",
    "templates/executions/page.html:236"
   ],
   "js": true
@@ -14052,13 +14058,13 @@
  },
  "Este passo já foi feito.": {
   "src": [
-   "services/plan_exec.py:645",
-   "services/plan_exec.py:874"
+   "services/plan_exec.py:885",
+   "services/plan_exec.py:1114"
   ]
  },
  "Este passo não tem uma quantidade a informar.": {
   "src": [
-   "services/plan_exec.py:655"
+   "services/plan_exec.py:895"
   ]
  },
  "Este plano foi calculado agora e pode ser diferente do que está na tela da otimização e na filial fictícia: {why}": {
@@ -14212,7 +14218,7 @@
  },
  "Estrutura: {a} → {b}": {
   "src": [
-   "services/plan_steps.py:493"
+   "services/plan_steps.py:529"
   ],
   "lazy": true
  },
@@ -14338,7 +14344,7 @@
  },
  "Esvaziar a estante e, no fim, recarregar cada bin no mesmo nível": {
   "src": [
-   "services/plan_steps.py:487"
+   "services/plan_steps.py:523"
   ],
   "lazy": true
  },
@@ -14365,7 +14371,7 @@
  },
  "Esvaziar, mudar a estante de lugar e recarregar (as bins e os SKUs vão com ela)": {
   "src": [
-   "services/plan_steps.py:573",
+   "services/plan_steps.py:613",
    "services/work_plan.py:199"
   ],
   "lazy": true
@@ -15362,7 +15368,7 @@
  },
  "Falta devolver: o passo {n} levou {a} de {b} un.": {
   "src": [
-   "services/plan_exec.py:719"
+   "services/plan_exec.py:959"
   ],
   "lazy": true
  },
@@ -17971,7 +17977,7 @@
  },
  "Informe uma quantidade maior que zero e até {max}.": {
   "src": [
-   "services/plan_exec.py:658"
+   "services/plan_exec.py:898"
   ]
  },
  "Iniciar": {
@@ -18095,7 +18101,7 @@
  },
  "Item não encontrado": {
   "src": [
-   "services/plan_exec.py:53"
+   "services/plan_exec.py:54"
   ],
   "lazy": true
  },
@@ -21632,7 +21638,7 @@
  },
  "Mudar estante de lugar": {
   "src": [
-   "services/plan_steps.py:577"
+   "services/plan_steps.py:617"
   ],
   "lazy": true
  },
@@ -22754,7 +22760,7 @@
  },
  "Nenhuma estante muda de lugar: só o desenho da planta": {
   "src": [
-   "services/plan_steps.py:585"
+   "services/plan_steps.py:625"
   ],
   "lazy": true
  },
@@ -23510,7 +23516,7 @@
  },
  "Não cabe na bin de destino em {a}: com este passo ela ficaria com {v}, mais do que comporta agora.": {
   "src": [
-   "services/plan_exec.py:454"
+   "services/plan_exec.py:479"
   ]
  },
  "Não cabe nas bins atuais com {p}%: confira medidas ou troque a bin.": {
@@ -23542,7 +23548,7 @@
  },
  "Não cabe no destino": {
   "src": [
-   "services/plan_exec.py:54"
+   "services/plan_exec.py:55"
   ],
   "lazy": true
  },
@@ -23587,12 +23593,17 @@
  },
  "Não dá para conferir se cabe na bin de destino em {a}: {v} está sem medidas no cadastro.": {
   "src": [
-   "services/plan_exec.py:450"
+   "services/plan_exec.py:475"
+  ]
+ },
+ "Não dá para conferir se cabe nas bins deste passo em {a}: {v} está sem medidas no cadastro.": {
+  "src": [
+   "services/plan_exec.py:694"
   ]
  },
  "Não dá para desfazer este passo: {v} mudou depois dele. Desfaça antes os passos mais recentes.": {
   "src": [
-   "services/plan_exec.py:908"
+   "services/plan_exec.py:1148"
   ]
  },
  "Não dá para desfazer: estante(s) com posição fixa mudariam de lugar ({list}).": {
@@ -23613,7 +23624,7 @@
  },
  "Não dá para voltar passo a passo: {v} mudou depois da execução.": {
   "src": [
-   "services/plan_exec.py:1229"
+   "services/plan_exec.py:1469"
   ]
  },
  "Não exceder espaço atual": {
@@ -23971,7 +23982,7 @@
  },
  "Níveis: {a} → {b}": {
   "src": [
-   "services/plan_steps.py:494"
+   "services/plan_steps.py:530"
   ],
   "lazy": true
  },
@@ -24473,7 +24484,7 @@
  },
  "O endereço padrão de {sku} mudou depois do plano.": {
   "src": [
-   "services/plan_exec.py:556"
+   "services/plan_exec.py:794"
   ]
  },
  "O endereço padrão não atende a faixa de armazenagem do produto:": {
@@ -24823,6 +24834,11 @@
    "services/recompose.py:253"
   ]
  },
+ "O nível {lv} não comporta mais as bins deste passo: ele ficaria com {v}, e agora cabem {c}.": {
+  "src": [
+   "services/plan_exec.py:659"
+  ]
+ },
  "O objetivo de caminhada/zona de ouro usa o histórico de saídas da filial: envie a aba Pedidos (ou a coluna Saída) na etapa Posição pela saída.": {
   "src": [
    "routers/optimization.py:1167"
@@ -24854,7 +24870,7 @@
   "src": [
    "routers/executions.py:100",
    "routers/executions.py:82",
-   "services/plan_exec.py:1196"
+   "services/plan_exec.py:1436"
   ]
  },
  "O pedido da amostra que será percorrido. A lista vem com as maiores caminhadas primeiro.": {
@@ -25025,6 +25041,11 @@
    "templates/packaging_models/form.html:46"
   ]
  },
+ "O que está em {a} não cabe mais nas bins deste passo, com as medidas de agora: {v}.": {
+  "src": [
+   "services/plan_exec.py:693"
+  ]
+ },
  "O que está guardado": {
   "src": [
    "services/insight_cases.py:94"
@@ -25164,7 +25185,7 @@
  },
  "O saldo de {a} mudou depois do plano: o sistema vai distribuir o saldo de agora pelas bins do passo.": {
   "src": [
-   "services/plan_exec.py:551"
+   "services/plan_exec.py:788"
   ]
  },
  "O saldo destas estantes mudou depois da ação ({v}): desfazer duplicaria ou apagaria saldo. Nada foi alterado.": {
@@ -25191,7 +25212,7 @@
  },
  "O saldo mudou depois do plano: {sku} tem {have} un. em {a}, e o passo pede {need}.": {
   "src": [
-   "services/plan_exec.py:534"
+   "services/plan_exec.py:771"
   ]
  },
  "O saldo que ficou sem endereço já foi endereçado ou descartado: não dá para desfazer.": {
@@ -25359,7 +25380,7 @@
  },
  "O(s) passo(s) {v} contaram com este: desfaça-os primeiro.": {
   "src": [
-   "services/plan_exec.py:901"
+   "services/plan_exec.py:1141"
   ]
  },
  "OR-Tools não está instalado (pip install ortools).": {
@@ -26307,7 +26328,7 @@
  },
  "Outro motivo": {
   "src": [
-   "services/plan_exec.py:54"
+   "services/plan_exec.py:55"
   ],
   "lazy": true
  },
@@ -26926,7 +26947,7 @@
  },
  "Passo {n}: {why}": {
   "src": [
-   "services/plan_exec.py:1201"
+   "services/plan_exec.py:1441"
   ]
  },
  "Passos feitos": {
@@ -27565,7 +27586,7 @@
  },
  "Peças a mais: {n}× {p}": {
   "src": [
-   "services/plan_steps.py:499"
+   "services/plan_steps.py:535"
   ],
   "lazy": true
  },
@@ -27637,7 +27658,7 @@
  },
  "Peças que sobram: {n}× {p}": {
   "src": [
-   "services/plan_steps.py:499"
+   "services/plan_steps.py:535"
   ],
   "lazy": true
  },
@@ -27891,7 +27912,7 @@
  },
  "Planta": {
   "src": [
-   "services/plan_steps.py:584",
+   "services/plan_steps.py:624",
    "services/work_plan.py:208",
    "services/work_plan.py:191",
    "services/work_plan.py:199",
@@ -28168,7 +28189,7 @@
    "services/apply_log.py:33",
    "services/branch_insights.py:371",
    "services/branch_insights.py:416",
-   "services/plan_exec.py:46",
+   "services/plan_exec.py:47",
    "services/run_history.py:22"
   ],
   "lazy": true
@@ -28475,7 +28496,7 @@
  },
  "Posição nova na planta: X {x} m, Y {y} m": {
   "src": [
-   "services/plan_steps.py:574"
+   "services/plan_steps.py:614"
   ],
   "lazy": true
  },
@@ -29809,7 +29830,7 @@
  },
  "Quantidade diferente": {
   "src": [
-   "services/plan_exec.py:53"
+   "services/plan_exec.py:54"
   ],
   "lazy": true
  },
@@ -30201,7 +30222,7 @@
  },
  "Rearranjo da planta": {
   "src": [
-   "services/plan_exec.py:47"
+   "services/plan_exec.py:48"
   ],
   "lazy": true
  },
@@ -30212,7 +30233,7 @@
  },
  "Rearranjo e recomposição": {
   "src": [
-   "services/plan_exec.py:47"
+   "services/plan_exec.py:48"
   ],
   "lazy": true
  },
@@ -30282,13 +30303,13 @@
  },
  "Recompor estante": {
   "src": [
-   "services/plan_steps.py:501"
+   "services/plan_steps.py:539"
   ],
   "lazy": true
  },
  "Recomposição": {
   "src": [
-   "services/plan_exec.py:46",
+   "services/plan_exec.py:47",
    "services/work_plan.py:202"
   ],
   "lazy": true
@@ -30386,7 +30407,7 @@
  },
  "Reespaçar os níveis": {
   "src": [
-   "services/plan_steps.py:476",
+   "services/plan_steps.py:503",
    "templates/layout/combined.html:6",
    "templates/levels/recompose.html:4"
   ],
@@ -33666,7 +33687,7 @@
  },
  "Só uma execução terminada pode ser desfeita passo a passo.": {
   "src": [
-   "services/plan_exec.py:1219"
+   "services/plan_exec.py:1459"
   ]
  },
  "Só uma parte:": {
@@ -35120,7 +35141,7 @@
  },
  "Troca de lugar com {v}: desmonte antes de montar": {
   "src": [
-   "services/plan_steps.py:576"
+   "services/plan_steps.py:616"
   ],
   "lazy": true
  },
@@ -35131,7 +35152,7 @@
  },
  "Trocar a estrutura": {
   "src": [
-   "services/plan_steps.py:476",
+   "services/plan_steps.py:503",
    "templates/layout/combined.html:6",
    "templates/levels/recompose.html:4"
   ],
@@ -35245,7 +35266,7 @@
  },
  "Um endereço deste passo foi excluído.": {
   "src": [
-   "services/plan_exec.py:186"
+   "services/plan_exec.py:207"
   ]
  },
  "Um endereço genérico (H.06.09, que para antes do último nível) e os sub-endereços dele (H.06.09.01). Não permitir: a linha que criaria o segundo dá conflito de hierarquia. Permitir: os dois são criados. Caso a caso: essas linhas esperam a sua decisão numa tabela no fim da importação. Endereço igual (o mesmo código) continua sendo o mesmo endereço.": {
@@ -35391,7 +35412,7 @@
  },
  "Uma bin deste passo não está mais no endereço {a}.": {
   "src": [
-   "services/plan_exec.py:211"
+   "services/plan_exec.py:232"
   ]
  },
  "Uma fileira é uma linha de estantes de um lado do corredor. Obstáculos (pilares, docas, escritórios) bloqueiam a passagem e desviam a caminhada.": {
@@ -35789,6 +35810,12 @@
   "src": [
    "services/bin_optimizer.py:1134"
   ]
+ },
+ "Usa peças que só saem de {v}: desmonte antes de montar": {
+  "src": [
+   "services/plan_steps.py:537"
+  ],
+  "lazy": true
  },
  "Usada no objetivo \"Menor tempo\" e no indicador \"Tempo estimado por saída\" do resultado.": {
   "src": [
@@ -36554,7 +36581,7 @@
  },
  "Volta da execução nº {n}": {
   "src": [
-   "services/plan_exec.py:1268",
+   "services/plan_exec.py:1510",
    "templates/executions/page.html:49"
   ],
   "html": true
@@ -36562,7 +36589,7 @@
  "Volta passo a passo": {
   "src": [
    "services/apply_log.py:33",
-   "services/plan_exec.py:48"
+   "services/plan_exec.py:49"
   ],
   "lazy": true
  },
@@ -36964,7 +36991,7 @@
  },
  "Vãos, de baixo para cima (cm): {v}": {
   "src": [
-   "services/plan_steps.py:495"
+   "services/plan_steps.py:531"
   ],
   "lazy": true
  },
@@ -37405,7 +37432,7 @@
  },
  "a fazer": {
   "src": [
-   "services/plan_exec.py:51"
+   "services/plan_exec.py:52"
   ],
   "lazy": true
  },
@@ -38520,7 +38547,7 @@
  },
  "em espera": {
   "src": [
-   "services/plan_exec.py:1013"
+   "services/plan_exec.py:1253"
   ]
  },
  "em frações": {
@@ -38992,13 +39019,13 @@
  },
  "feito": {
   "src": [
-   "services/plan_exec.py:51"
+   "services/plan_exec.py:52"
   ],
   "lazy": true
  },
  "feito em parte": {
   "src": [
-   "services/plan_exec.py:51"
+   "services/plan_exec.py:52"
   ],
   "lazy": true
  },
@@ -39094,7 +39121,7 @@
    "services/action_plan.py:484",
    "services/action_plan.py:499",
    "services/action_plan.py:505",
-   "services/plan_exec.py:722",
+   "services/plan_exec.py:962",
    "services/plan_steps.py:24",
    "templates/optimization/page.html:804"
   ],
@@ -40666,9 +40693,9 @@
   "src": [
    "routers/executions.py:80",
    "routers/executions.py:100",
-   "services/plan_exec.py:1002",
-   "services/plan_exec.py:1056",
-   "services/plan_exec.py:1196"
+   "services/plan_exec.py:1242",
+   "services/plan_exec.py:1296",
+   "services/plan_exec.py:1436"
   ]
  },
  "outras ({n}): {list}": {
@@ -41040,7 +41067,7 @@
  },
  "problema": {
   "src": [
-   "services/plan_exec.py:52"
+   "services/plan_exec.py:53"
   ],
   "lazy": true
  },
@@ -41092,7 +41119,7 @@
  },
  "pulado": {
   "src": [
-   "services/plan_exec.py:52"
+   "services/plan_exec.py:53"
   ],
   "lazy": true
  },
@@ -42913,7 +42940,7 @@
  },
  "{found} de {plan} un.: o resto ficou no saldo da origem, a conferir": {
   "src": [
-   "services/plan_exec.py:1022"
+   "services/plan_exec.py:1262"
   ]
  },
  "{fraction_label} de {code} ({grid_label})": {

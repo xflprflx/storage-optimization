@@ -18,7 +18,8 @@ Regras que evitam erro no depósito:
     dependem dele;
   - antes de gravar, o passo confere se o saldo, as bins, a estante e a planta continuam como o plano espera. Se mudaram
     (importação, edição), ele não grava e diz o que mudou. Vale também para o que está na bin de destino e o lugar que
-    sobra nela (`_check_dest`) e para as bins da estante no vão novo (recompose.misfit);
+    sobra nela (`_check_dest`), para as bins que entram num endereço (o que vai dentro delas, `_check_set`, e a capacidade do
+    nível, `_check_levels`) e para as bins da estante no vão novo (recompose.misfit);
   - na volta, o que foi devolvido em parte vira um passo novo com o que falta (`_split_rest`): a aplicação de origem só fica
     desfeita quando tudo voltar;
   - cada passo fica reservado para o aparelho que o abriu por CLAIM_MIN minutos; os outros recebem o próximo livre;
@@ -114,6 +115,7 @@ def create(db: Session, kind: str, branch_id: int, steps: list[dict], touches: I
     db.flush()
     if bins:
         _foresee(db, ex, steps)
+    _foresee_bins(db, ex, steps)
     db.add_all([PlanStep(execution_id=ex.id, n=i, view=s["view"], ops=s["ops"], after=sorted(s.get("after") or []))
                 for i, s in enumerate(steps, 1)])
     db.commit()
@@ -160,7 +162,26 @@ def lock(db: Session, ex_id: int) -> Optional[PlanExecution]:
                      .execution_options(synchronize_session=False)).rowcount
     if not hit:
         return None
-    return db.scalar(select(PlanExecution).where(PlanExecution.id == ex_id).execution_options(populate_existing=True))
+    ex = db.scalar(select(PlanExecution).where(PlanExecution.id == ex_id).execution_options(populate_existing=True))
+    _link_old(db, ex)
+    return ex
+
+
+def _link_old(db: Session, ex: PlanExecution) -> None:
+    """Recomposição criada antes de o passo esperar a estante que libera as peças dele: acrescenta essas dependências (só as
+    de passos anteriores na lista, como ela foi montada)."""
+    if ex.kind not in ("recompose", "combined") or (ex.data or {}).get("linked"):
+        return
+    from services.plan_steps import piece_links
+
+    recs = [(st, o) for st in db.scalars(select(PlanStep).where(PlanStep.execution_id == ex.id).order_by(PlanStep.n))
+            for o in st.ops if o["t"] == "recomp"]
+    need, _short = piece_links([(st.n, o["change"].get("pieces") or {}) for st, o in recs])
+    for st, _o in recs:
+        if need[st.n] - set(st.after or []):
+            st.after = sorted({*(st.after or []), *need[st.n]})
+    ex.data = {**(ex.data or {}), "linked": True}
+    db.flush()
 
 
 def get_step(db: Session, ex: PlanExecution, n: int) -> Optional[PlanStep]:
@@ -314,7 +335,7 @@ class _Sim(_Loc):
 
 
 def _pool_prm(db: Session, ex: PlanExecution) -> Optional[dict]:
-    """Os parâmetros da rodada que definem quanto cabe numa bin. A execução criada antes de eles serem guardados usa os da
+    """Os parâmetros da rodada (Pool ou Por endereço) que definem quanto cabe numa bin. A execução criada antes de eles serem guardados usa os da
     otimização salva (a volta, os da execução de origem); None = não há como saber."""
     from models import OptimizationRun
 
@@ -325,7 +346,7 @@ def _pool_prm(db: Session, ex: PlanExecution) -> Optional[dict]:
     if src is not None:
         return _pool_prm(db, src)
     run = db.get(OptimizationRun, ex.run_id) if ex.run_id else None
-    p = (run.params or {}) if run is not None and run.kind == "pool" else {}
+    p = (run.params or {}) if run is not None and run.kind in ("pool", "address") else {}
     if "objective" not in p:  # rodada sem o formulário enviado: as opções não ficaram guardadas
         return None
     on = lambda k: str(p.get(k) or "").lower() in {"1", "on", "true"}  # noqa: E731
@@ -360,6 +381,10 @@ class _Room:
         if k not in self.memo:
             self.memo[k] = _caps(p, bt, self.prm, (self.mode, self.ex.branch_id, k[2]))
         return self.memo[k]
+
+    def size(self, pid: int) -> float:
+        p = self.products.get(pid) or self.db.get(Product, pid)
+        return float(p.height or 0) * float(p.width or 0) * float(p.length or 0) if p is not None else 0.0
 
     def load(self, lid: int, b: dict) -> tuple[float, list]:
         """(fração ocupada da bin, produtos sem medidas, que não entram na conta)."""
@@ -455,8 +480,219 @@ def _check_dest(db: Session, ex: PlanExecution, o: dict, loc: _Loc) -> None:
                 a=loc.loc.address, v=" + ".join(f"{_n(q)} un. {skus.get(p, p)}" for p, q in sorted(
                     at["items"].items(), key=lambda kv: str(skus.get(kv[0], kv[0])))))
     if why:
-        raise Stale(why + (" " + _("Esta execução é de uma versão anterior e não guardou a ocupação prevista das bins: encerre-a e "
-                                   "gere uma nova.") if old else ""))
+        raise Stale(why + (" " + _(OLD_PLAN) if old else ""))
+
+
+# --------------------------------------------------------------------------- #
+# As bins que entram num endereço: o que vai dentro delas e a capacidade do nível
+# --------------------------------------------------------------------------- #
+def _in_step(ops: list) -> tuple[list, dict]:
+    """(operações que põem ou tiram bins, {nível: vão} dos vãos que o mesmo passo muda)."""
+    from services.level_service import _ck
+
+    return [o for o in ops if o["t"] in ("bins", "set")], {_ck(o["key"]): o["to"] for o in ops if o["t"] == "lv"}
+
+
+def _bin_delta(db: Session, o: dict, raw: dict) -> dict[tuple, dict]:
+    """{nível (armazém, corredor, estante, nível): {tipo: bins a mais ou a menos}} de uma operação. O endereço sem nível (ou
+    genérico) não ocupa nível. `raw` recebe os códigos de cada nível como estão no cadastro."""
+    from services.level_service import _ck
+
+    if o["t"] == "set":
+        rows = [(o["loc"], b[0], b[1], n) for k, n in (("from", -1), ("to", 1)) for b in o[k]]
+    else:
+        rows = [(x[0], x[2], x[3], n) for k, n in (("rm", -1), ("add", 1)) for x in o[k]]
+    out: dict[tuple, dict] = {}
+    for lid, t, lv, n in rows:
+        loc = db.get(StorageLocation, lid)
+        lv = lv or ("" if loc is None or loc.is_generic else loc.level)
+        if loc is not None and loc.bay and lv:
+            k = (loc.warehouse_id, loc.aisle, loc.bay, lv)
+            raw.setdefault(_ck(k), (loc.branch_id, *k))
+            d = out.setdefault(_ck(k), {})
+            d[t] = d.get(t, 0) + n
+    return out
+
+
+class _Levels:
+    """Capacidade e uso de agora dos níveis, pela mesma regra da otimização (optimization_service.level_slots)."""
+
+    def __init__(self, db: Session, keys: dict):  # {nível: códigos do cadastro}
+        from services.level_service import usage_for
+        from services.optimization_service import level_slots, load_types
+
+        use = usage_for(db, set(keys.values())) if keys else {}
+        slots = level_slots(db, use, load_types(db)) if use else {}
+        self.slot = {k: slots[x] for k, x in keys.items()}
+        self.used = {k: dict(use[x].used) for k, x in keys.items()}
+        self.family = {t.id: (t.parent_id, t.per_parent) for t in db.scalars(select(BinType).where(BinType.parent_id.is_not(None)))
+                       if t.is_fraction} if keys else {}
+
+    def put(self, k: tuple, delta: dict) -> tuple[float, float, list]:
+        """Soma `delta` ao nível: (fração ocupada depois, quanto ela muda, tipos que entram e não cabem no nível)."""
+        for t, n in delta.items():
+            self.used[k][t] = self.used[k].get(t, 0) + n
+        caps = self.slot[k].caps or {}
+        net: dict[int, float] = {}  # dividir ou juntar uma bin não muda o que ela ocupa
+        for t, n in delta.items():
+            p, per = self.family.get(t, (t, 1))
+            net[p] = net.get(p, 0.0) + n / per
+        share = lambda d: sum(n / caps[t] for t, n in d.items() if caps.get(t))  # noqa: E731
+        return share({t: n for t, n in self.used[k].items() if n > 0}), share(delta), [
+            t for t, n in net.items() if n > 1e-6 and t in self.slot[k].blocked]
+
+
+def _set_bins(o: dict) -> list[dict]:
+    return [{"type": t, "level": lv, "items": {int(p): _d(q) for p, q in items.items()}} for t, lv, items in o["to"]]
+
+
+def _changed(o: dict) -> list[int]:
+    """Índices das bins de `to` que o passo muda (as outras ficam como estão, com o mesmo conteúdo)."""
+    from services.plan_steps import _match
+
+    return sorted(_match(o["from"], o["to"])[1])
+
+
+def _raise_vaos(db: Session, room: _Room, o: dict, vaos: dict) -> None:
+    """A conta de um passo `set` usa os vãos que o plano muda."""
+    from services.level_service import _ck
+
+    loc = db.get(StorageLocation, o["loc"])
+    for lv in {"", *(b[1] for b in [*o["from"], *o["to"]])} if vaos else ():
+        v = vaos.get(_ck((loc.warehouse_id, loc.aisle, loc.bay, lv or loc.level)))
+        if v is not None:
+            room.memo[(loc.id, lv)] = float(v)
+
+
+def _outside(room: _Room, lid: int, bins: list[dict], stock: dict) -> dict[int, Decimal]:
+    """O que fica fora das bins ao distribuir o saldo por elas, cada uma só até a capacidade (um SKU por bin)."""
+    out = {p: _d(q) for p, q in stock.items() if _d(q) > 0}
+    free = list(bins)
+    for p in sorted(out, key=lambda p: (-(room.size(p) * float(out[p])), p)):
+        for b in list(free):
+            c = room.cap(p, lid, b)
+            if out[p] <= 0 or c == 0:
+                continue
+            free.remove(b)
+            out[p] = Decimal(0) if c is None else max(Decimal(0), out[p] - c)
+    return {p: q for p, q in out.items() if q > EPS}
+
+
+def _foresee_bins(db: Session, ex: PlanExecution, steps: list[dict]) -> None:
+    """Anota em cada passo que põe bins o que o plano já prevê, para a conferência não recusar o que já era assim:
+    `levels` = a ocupação máxima de cada nível ({nível: fração}; None = o plano já passa do que dá para calcular);
+    `loads` = a ocupação de cada bin que ele deixa (Por endereço), `out` = o que fica fora das bins e `nodims` = os
+    produtos sem medidas. Uma bin que só cabe no nível depois que outra sai dele espera o passo que a tira."""
+    from services.packaging import load_products
+
+    todo = [(n, s, *_in_step(s["ops"])) for n, s in enumerate(steps, 1)]
+    todo = [x for x in todo if x[2]]
+    if not todo:
+        return
+    _locs = [x for ch in _chunks({i for _n_, _s, ops, _v in todo for i in _lids(ops)})  # em lote: o db.get abaixo os acha na sessão
+             for x in db.scalars(select(StorageLocation).where(StorageLocation.id.in_(ch)))]
+    raw: dict = {}
+    delta = {id(o): _bin_delta(db, o, raw) for _n_, _s, ops, _v in todo for o in ops}
+    lev = _Levels(db, raw)
+    peak: dict[tuple, float] = {}
+    gone: dict[tuple, list] = {}
+    raised: set = set()
+    notes = []
+    for n, s, ops, vaos in todo:
+        for o in ops:
+            o["levels"] = {}
+            for k, d in delta[id(o)].items():
+                full, more, unfit = lev.put(k, d)
+                peak[k] = max(peak.get(k, 0.0), full)
+                notes.append((o, k, k in raised or bool(unfit and k not in vaos)))
+                if more < -1e-6:
+                    gone.setdefault(k, []).append((n, -more))
+                elif more > 1e-6 and full + sum(x for _m, x in gone.get(k, [])) > 1 + 1e-6:
+                    s["after"] = sorted({*(s.get("after") or []), *(m for m, _x in gone.get(k, []) if m != n)})
+        raised |= set(vaos)
+    for o, k, odd in notes:
+        o["levels"][_lv_id(k)] = None if odd else round(peak[k], 6)
+    sets = [(o, vaos) for _n_, _s, ops, vaos in todo for o in ops if o["t"] == "set"]
+    if not sets:
+        return
+    prods = load_products(db, {int(p) for o, _v in sets for p in [*o["stock"], *(p for b in o["to"] for p in b[2])]})
+    room, high = _Room(db, ex, _pool_prm(db, ex), prods), {}
+    for o, vaos in sets:
+        high.update(vaos)
+        _raise_vaos(db, room, o, high)
+        bins = _set_bins(o)
+        got = [room.load(o["loc"], b) for b in bins]
+        o["loads"] = [round(x, 6) if x != float("inf") else None for x, _u in got]
+        stock = {int(p): _d(q) for p, q in o["stock"].items()}
+        o["nodims"] = sorted({p for _x, u in got for p in u} | {p for p in stock if any(room.cap(p, o["loc"], b) is None for b in bins)})
+        o["out"] = {str(p): str(q) for p, q in _outside(room, o["loc"], bins, stock).items()}
+
+
+def _lv_id(k: tuple) -> str:
+    return "|".join(str(x or "") for x in k)
+
+
+OLD_PLAN = N_("Esta execução é de uma versão anterior e não guardou a ocupação prevista das bins: encerre-a e gere uma nova.")
+
+
+def _check_levels(db: Session, ex: PlanExecution, ops: list[dict], vaos: dict) -> None:
+    """Levanta Stale se as bins que o passo põe num nível não cabem nele ou passam da capacidade de agora (a calculada pela
+    estrutura ou o limite manual)."""
+    raw: dict = {}
+    delta = [(o, _bin_delta(db, o, raw)) for o in ops]
+    lev = _Levels(db, raw)
+    for o, d in delta:
+        for k, types in d.items():
+            full, more, unfit = lev.put(k, types)
+            old = "levels" not in o
+            plan = (o.get("levels") or {}).get(_lv_id(k), 0.0)
+            if plan is None or more <= 1e-6 and not unfit:
+                continue
+            code = {t.id: t.code for t in db.scalars(select(BinType).where(BinType.id.in_([*types, *lev.used[k], *unfit])))}
+            name, why = "-".join(x for x in k[1:] if x), ""
+            if unfit and k not in vaos and not (old and o["t"] == "set"):
+                why = _("As bins {v} deste passo não cabem mais no nível {lv}, com as medidas de agora.", lv=name,
+                        v=", ".join(sorted(code.get(t, str(t)) for t in unfit)))
+            elif more > 1e-6 and full > max(1.0, plan) + 1e-6:
+                caps = lev.slot[k].caps or {}
+                have = {t: n for t, n in lev.used[k].items() if n > 0}
+                why = _("O nível {lv} não comporta mais as bins deste passo: ele ficaria com {v}, e agora cabem {c}.", lv=name,
+                        v=" + ".join(f"{n}× {code.get(t, t)}" for t, n in sorted(have.items())),
+                        c=" / ".join(f"{caps[t]}× {code.get(t, t)}" for t in sorted(have) if caps.get(t)))
+            if why:
+                raise Stale(why + (" " + _(OLD_PLAN) if old else ""))
+
+
+def _check_set(db: Session, ex: PlanExecution, o: dict, loc: _Loc, vaos: dict) -> None:
+    """Levanta Stale se o que o endereço guarda não cabe nas bins que o passo deixa nele, com as medidas de agora. Com o saldo do
+    plano, confere cada bin que muda; com outro saldo, se a troca deixa de fora mais do que o plano previa e do que já fica
+    de fora nas bins de hoje."""
+    from services.packaging import load_products
+
+    stock = {p: q for p, q in loc.stock.items() if q > 0}
+    bins, old, known = _set_bins(o), "loads" not in o, set(o.get("nodims") or [])
+    room = _Room(db, ex, _pool_prm(db, ex), load_products(db, {*stock, *(p for b in bins for p in b["items"])}))
+    _raise_vaos(db, room, o, vaos)
+    bad: set[int] = set()
+    unknown: set[int] = set()
+    if {str(p): _n(q) for p, q in stock.items()} == {p: _n(q) for p, q in o["stock"].items()}:
+        for i in _changed(o):
+            full, no = room.load(loc.lid, bins[i])
+            unknown |= set(no)
+            plan = 1.0 if old else o["loads"][i]
+            if plan is not None and full > max(1.0, plan) + 1e-6:
+                bad |= set(bins[i]["items"])
+    else:
+        now, out = _outside(room, loc.lid, loc.bins, stock), _outside(room, loc.lid, bins, stock)
+        bad = {p for p, q in out.items() if q > max(now.get(p, Decimal(0)), _d((o.get("out") or {}).get(str(p)))) + EPS}
+        unknown = {p for p in stock if any(room.cap(p, loc.lid, b) is None for b in bins)}
+    unknown -= known
+    if not bad and not unknown:
+        return
+    v = ", ".join(sorted(db.scalars(select(Product.sku).where(Product.id.in_(bad or unknown)))))
+    why = (_("O que está em {a} não cabe mais nas bins deste passo, com as medidas de agora: {v}.", a=loc.loc.address, v=v) if bad else
+           _("Não dá para conferir se cabe nas bins deste passo em {a}: {v} está sem medidas no cadastro.", a=loc.loc.address, v=v))
+    raise Stale(why + (" " + _(OLD_PLAN) if old else ""))
 
 
 def _sig(bins: list) -> list:
@@ -518,6 +754,7 @@ def check(db: Session, ex: PlanExecution, st: PlanStep, qty: Optional[Decimal] =
     """Levanta Stale se o passo não pode ser gravado como está; senão, um aviso que não impede ("" = nenhum)."""
     warn = []
     locs: dict[int, _Loc] = {}
+    shape, vaos = _in_step(st.ops)
 
     def at(lid) -> _Loc:
         if lid not in locs:
@@ -550,6 +787,7 @@ def check(db: Session, ex: PlanExecution, st: PlanStep, qty: Optional[Decimal] =
             if {str(p): _n(q) for p, q in loc.stock.items() if q > 0} != {p: _n(q) for p, q in o["stock"].items()}:
                 warn.append(_("O saldo de {a} mudou depois do plano: o sistema vai distribuir o saldo de agora pelas bins do "
                               "passo.", a=loc.loc.address))
+            _check_set(db, ex, o, loc, vaos)
         elif o["t"] == "pol":
             pol = _policy(db, ex, o["pid"])
             if (pol.default_location_id if pol is not None else None) != o["from"]:
@@ -562,6 +800,8 @@ def check(db: Session, ex: PlanExecution, st: PlanStep, qty: Optional[Decimal] =
             _check_layout(db, ex, _groups_done(db, ex))
             if o["bay"] and tuple(o["bay"]) in fixed_bays(db, ex.branch_id, ex.warehouse_id):
                 raise Stale(_("A estante {a} foi marcada como posição fixa depois do plano.", a="-".join(o["bay"])))
+    if shape:
+        _check_levels(db, ex, shape, vaos)
     return " ".join(warn)
 
 
@@ -1241,6 +1481,8 @@ def start_back(db: Session, ex: PlanExecution) -> PlanExecution:
     why = back_blocker(db, ex)
     if why:
         raise ValueError(why)
+    _link_old(db, ex)  # a volta segue as mesmas dependências, ao contrário
+    db.flush()
     made = list(db.scalars(select(PlanStep).where(PlanStep.execution_id == ex.id, PlanStep.status.in_(MADE))
                            .order_by(PlanStep.order_no.desc())))
     data: dict = {"source": {"execution": ex.id, "apply": ex.apply_id, "recomp": (ex.data or {}).get("recomp_log")},

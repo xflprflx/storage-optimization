@@ -823,6 +823,7 @@ endereço padrão, níveis, estrutura, planta). Fica em *Otimização de bins �
   Tocar num passo da lista abre aquele passo.
 - **Ordem:** cada passo guarda de quais depende (a bin de destino precisa estar livre, a bin precisa ter chegado…).
   O que depende de um passo pulado ou com problema fica **em espera** e não pode ser apontado antes dele.
+  Na recomposição, a estante que usa peças de outra espera a que as libera.
 - **Problema:** *Quantidade diferente* move as unidades encontradas e deixa o resto no saldo da origem, fora de bin, a
   conferir. *Destino ocupado*, *Item não encontrado*, *Não cabe* e *Outro motivo* não mudam o cadastro. No fim,
   **Retomar os que faltam** volta aos pulados e aos com problema.
@@ -833,6 +834,9 @@ endereço padrão, níveis, estrutura, planta). Fica em *Otimização de bins �
   - **a bin de destino:** sem mistura de SKUs, um item que o plano não previa nela recusa o passo; com ou sem mistura, o
     conteúdo mais as unidades do passo precisam caber (100% da bin, com as medidas, as embalagens e o peso de agora).
     Uma execução criada antes desta conferência segue a mesma regra; se não couber, o aviso pede para gerar uma nova;
+  - **as bins que entram num endereço (Por endereço):** o que está guardado nele precisa caber nas bins novas, com as
+    medidas de agora;
+  - **o nível que recebe bins:** a soma não pode passar da capacidade de agora (a calculada ou o limite manual);
   - **a estante a recompor:** as bins dos níveis, com as medidas e as folgas da estante de agora, precisam caber nos vãos
     novos.
   A tela de importação de saldo avisa que há execução em andamento.

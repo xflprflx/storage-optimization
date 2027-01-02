@@ -238,7 +238,8 @@ def _save(client, r):
 @pytest.mark.parametrize("text, qty", [
     ("1E5", 100000), ("1e+05", 100000), ("1,5E3", 1500), ("1.5E3", 1500), ("1.234,5E2", 123450), ("25E-1", 2.5),  # científica
     ("10,5", 10.5), ("1.234,56", 1234.56), ("1,234.56", 1234.56), ("1.234.567", 1234567), ("1234.56", 1234.56),  # as de sempre
-    ("R$ 12,00", 12), ("12 UN", 12), ("5 EA", 5), ("5EA", 5), ("7 emb", 7), ("1 234,5", 1234.5), ("12 m²", 12)])
+    ("R$ 12,00", 12), ("12 UN", 12), ("5 EA", 5), ("5EA", 5), ("7 emb", 7), ("1 234,5", 1234.5), ("1 234 567", 1234567), ("1'234.5", 1234.5),
+    ("1,234,567.89", 1234567.89), ("1.234", 1.234), (",5", 0.5), ("1.234.567,5 kg.", 1234567.5), ("12 m²", 12)])
 def test_quantity_formats_from_preview_to_database(client, base, text, qty):
     """1E5 era gravado como 15: o E era descartado como se fosse uma unidade."""
     st = base.stock()
@@ -251,10 +252,11 @@ def test_quantity_formats_from_preview_to_database(client, base, text, qty):
 
 
 @pytest.mark.parametrize("kind", ["csv", "xlsx"])
-@pytest.mark.parametrize("text", ["1E", "1eX5", "1 E", "1E+", "E5", "1E5E3", "1E5,5", "10 e 5", "1x10^5", "12 CX 5", "1E99", "1E999999999"])
+@pytest.mark.parametrize("text", ["1E", "1eX5", "1 E", "1E+", "E5", "1E5E3", "1E5,5", "10 e 5", "1x10^5", "12 CX 5", "1E99", "1E999999999",
+                                  "1.2.3", "1 2 3", "12 34", "1.234.56", "1,2345.6", "1.234 567", "1,5.", "0.123.456", "(5)", "−5", "5-"])
 def test_malformed_quantity_keeps_balances(client, base, text, kind):
     """1E era gravado como 1 e 1eX5 como 15, e o ausente era zerado. A linha é recusada e a prévia avisa que a zeragem
-    não roda; a linha boa é gravada."""
+    não roda; a linha boa é gravada. 1.2.3 e 1 2 3 valiam 123: o milhar tem grupos de 3 algarismos, com o mesmo separador."""
     from io import BytesIO
 
     from openpyxl import Workbook
@@ -274,7 +276,8 @@ def test_malformed_quantity_keeps_balances(client, base, text, kind):
         "map_branch_code": "0", "map_warehouse_code": "1", "map_location": "2", "map_sku": "3", "qty_columns": "4",
         "zero_missing": "1", "release_empty": "1"})
     page = html.unescape(r.text)
-    assert f"Quantidade inválida na coluna 5: {text!r}" in page
+    why = "Quantidade negativa (-5) não permitida" if text == "−5" else f"Quantidade inválida na coluna 5: {text!r}"
+    assert why in page
     assert "Sincronização NÃO executada: o arquivo teve 1 linha(s) com erro" in page
     assert base.stock() == st
     assert _save(client, r).status_code == 200

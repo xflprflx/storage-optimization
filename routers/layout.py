@@ -344,7 +344,7 @@ def plan_3d_page(request: Request, branch_id: str = "", warehouse_id: str = "", 
           "links": [(f"/layout?{qs}", "grid-3x3", _("Mapa do estoque")),
                     (f"/optimization/slotting/routes?branch_id={br.id}&warehouse_id={wid if wid else 'none'}", "signpost-2",
                      _("Simulador de trajeto"))],
-          "data_url": f"/layout/plan/plan3d.json?{qs}", "levels_url": f"/layout/plan/levels3d.json?{qs}", "routes_url": f"/layout/plan/routes3d.json?{qs}",
+          "data_url": f"/layout/plan/plan3d.json?{qs}", "levels_url": f"/layout/plan/levels3d.json?{qs}", "heat_url": f"/layout/plan/heat3d.json?{qs}", "routes_url": f"/layout/plan/routes3d.json?{qs}",
           "fix_url": f"/layout/plan?{qs}", "fix_label": _("Desenhar a planta")}
     if cmp:  # caminhada hoje × proposta de uma otimização
         from urllib.parse import quote
@@ -378,10 +378,9 @@ def plan_3d_json(request: Request, branch_id: str = "", warehouse_id: str = "", 
     if level is not None:
         data["level"] = {"applied": level.applied, "missing": level.missing}
     else:  # o mapa de calor não depende do estoque representado
-        from services.heat_map import heat
+        from services.heat_map import bay_key, heat
 
-        fic = request.scope.get("fictitious")  # na filial fictícia, a escala é a da filial real
-        data["heat"] = heat(db, br.id, wid, data["modules"], fic.heat if fic is not None else None)
+        data["heat"] = {**heat(db, br.id, wid, _heat_ref(request)), "keys": [bay_key(m["code"]) for m in data["modules"]]}
     data["building"]["name"] = f"{br.code} - {br.name}"
     notes = []
     if g.added:
@@ -393,6 +392,32 @@ def plan_3d_json(request: Request, branch_id: str = "", warehouse_id: str = "", 
         data["note"] = " · ".join(notes)
     _climate_3d(db, br.id, wid, data)
     return data
+
+
+def _heat_ref(request: Request) -> Optional[dict]:
+    """Na filial fictícia, as posições da filial real (a escala de cores é a dela); None nas outras."""
+    fic = request.scope.get("fictitious")
+    return fic.heat if fic is not None else None
+
+
+@router.get("/layout/plan/heat3d.json")
+def plan_3d_heat_json(request: Request, branch_id: str = "", warehouse_id: str = "", start: str = "", end: str = "",
+                      db: Session = Depends(get_db)):
+    """O mapa de calor de um período (dias inteiros, com as duas pontas), carregado quando o usuário escolhe."""
+    from datetime import date
+
+    from services.heat_map import heat
+
+    br, wid, _w = _plan_scope(db, branch_id, warehouse_id)
+    if br is None:
+        return JSONResponse({"error": _("Filial não encontrada.")}, status_code=404)
+    try:
+        period = (date.fromisoformat(start), date.fromisoformat(end))
+    except ValueError:
+        period = None
+    if period is None or period[0] > period[1]:
+        return JSONResponse({"error": _("Período inválido.")}, status_code=400)
+    return heat(db, br.id, wid, _heat_ref(request), period)
 
 
 @router.get("/layout/plan/levels3d.json")

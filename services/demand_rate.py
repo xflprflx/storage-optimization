@@ -75,33 +75,40 @@ def day_number(day: str) -> Optional[int]:
 
 
 def flow_of(lines: dict[tuple, float], day_of: dict[str, str]) -> dict[str, list]:
-    """{(pedido, SKU): unidades} -> {SKU: [[dia, unidades, maior pedido], …]}, em ordem de dia; pedidos sem data ficam
-    fora."""
+    """{(pedido, SKU): unidades} -> {SKU: [[dia, unidades, maior pedido, linhas de pedido], …]}, em ordem de dia; pedidos
+    sem data ficam fora. Os históricos salvos antes de as linhas entrarem não têm o 4º número."""
     nums = {d: day_number(d) for d in set(day_of.values())}
     acc: dict[str, dict[int, list]] = {}
     for (o, s), q in lines.items():
         n = nums.get(day_of.get(o, ""))
         if n is None:
             continue
-        e = acc.setdefault(s, {}).setdefault(n, [0.0, 0.0])
+        e = acc.setdefault(s, {}).setdefault(n, [0.0, 0.0, 0])
         e[0] += q
         e[1] = max(e[1], q)
-    return {s: [[n, round(u, 3), round(m, 3)] for n, (u, m) in sorted(days.items())] for s, days in acc.items()}
+        e[2] += 1
+    return {s: [[n, round(u, 3), round(m, 3), k] for n, (u, m, k) in sorted(days.items())] for s, days in acc.items()}
 
 
 def merge_flow(old: Optional[dict], new: Optional[dict]) -> Optional[dict]:
     """Soma as saídas por dia de dois arquivos (o novo já sem os pedidos repetidos). Falta em um deles = None: com só uma
-    parte do período a média sairia errada."""
+    parte do período a média sairia errada. Se um deles não tem as linhas por dia, a soma também fica sem elas."""
     if old is None or new is None:
         return None
-    out = {s: list(v) for s, v in old.items()}
+    size = 4 if has_lines(old) and has_lines(new) else 3
+    out = {s: [e[:size] for e in v] for s, v in old.items()}
     for s, entries in new.items():
-        days = {n: [u, m] for n, u, m in out.get(s, [])}
-        for n, u, m in entries:
-            e = days.setdefault(n, [0.0, 0.0])
-            e[0], e[1] = round(e[0] + u, 3), max(e[1], m)
-        out[s] = [[n, u, m] for n, (u, m) in sorted(days.items())]
+        days = {e[0]: e[1:] for e in out.get(s, [])}
+        for n, u, m, *k in (e[:size] for e in entries):
+            e = days.get(n)
+            days[n] = [round(e[0] + u, 3), max(e[1], m), *(a + b for a, b in zip(e[2:], k))] if e else [u, m, *k]
+        out[s] = [[n, *v] for n, v in sorted(days.items())]
     return out
+
+
+def has_lines(flow: dict) -> bool:
+    """As saídas por dia têm também as linhas de pedido?"""
+    return all(len(e) > 3 for v in flow.values() for e in v)
 
 
 def rates(data: Optional[dict], flow: Optional[dict], ndays: int, half_life: Optional[float] = HALF_LIFE,
@@ -130,7 +137,7 @@ def rates(data: Optional[dict], flow: Optional[dict], ndays: int, half_life: Opt
             continue  # nenhum pedido do SKU tem data: fica a média simples
         limit = _peak_limit([e[2] for e in entries], peak_times)
         units, sales, weeks = 0.0, [], {}
-        for n, u, m in entries:
+        for n, u, m, *_k in entries:
             if limit and m > limit:
                 r.peaks += 1
                 r.peak_limit = limit

@@ -123,6 +123,11 @@ def test_flow_of_two_files_is_the_same_as_one():
         new = read([(p1, "a"), (p2, "b")], known_days(old))  # o segundo arquivo repete o primeiro
         assert merge_flow(old["flow"], new["flow"]) == whole["flow"]
         assert merge_history(old, new)["skus"] == whole["skus"]
+    lines = {s: sum(e[3] for e in v) for s, v in whole["flow"].items()}  # as linhas por dia somam as da base
+    assert lines == {s: v[0] for s, v in whole["skus"].items()}
+    short = {s: [e[:3] for e in v] for s, v in whole["flow"].items()}  # salvo antes das linhas por dia: a soma fica sem elas
+    assert merge_flow(short, {"A": [[1, 2, 2, 1]]})["B"] == short["B"]
+    assert all(len(e) == 3 for v in merge_flow(short, whole["flow"]).values() for e in v)
     assert merge_flow(None, whole["flow"]) is None and merge_flow(whole["flow"], None) is None
 
 

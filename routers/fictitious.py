@@ -25,7 +25,7 @@ router = APIRouter(prefix=BASE, tags=[N_("Filial fictícia")])
 
 # telas que a filial fictícia mostra (só consulta); as demais respondem que não fazem parte dela
 VIEWS = re.compile(
-    r"/layout|/layout/data|/layout/plan/3d|/layout/plan/(plan3d|levels3d|routes3d)\.json"
+    r"/layout|/layout/data|/layout/plan/3d|/layout/plan/(plan3d|levels3d|heat3d|routes3d)\.json"
     r"|/locations|/locations/\d+/edit|/stock|/insights(/cases)?|/products/\d+|/packing/(3d|data)"
     r"|/optimization/applies/\d+|/api/.+")
 READ_POSTS = {"/packing/many"}  # leitura que vai por POST pelo tamanho do pedido (embalagens no 3D)
